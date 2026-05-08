@@ -1,6 +1,7 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { AuditRepository } from "../../audit/repository/audit.repository";
 import { OnboardingRepository } from "../repository/onboarding.repository";
+import { applicationLogger } from "../../../core/logger";
 
 export class OnboardingService {
   private readonly onboardingRepository = new OnboardingRepository();
@@ -27,6 +28,12 @@ export class OnboardingService {
         entityId: result.plant.id,
         ipAddress: input.ipAddress,
         newValue: result.plant
+      });
+      applicationLogger.businessEvent({
+        module: "onboarding",
+        action: "PLANT_CREATED",
+        entityType: "plant",
+        entityId: result.plant.id
       });
 
       return result;
@@ -56,6 +63,11 @@ export class OnboardingService {
       entityType: "onboarding_status",
       ipAddress: input.ipAddress,
       newValue: onboarding
+    });
+    applicationLogger.businessEvent({
+      module: "onboarding",
+      action: "DEFAULT_MASTERS_APPLIED",
+      entityType: "onboarding_status"
     });
 
     return onboarding;

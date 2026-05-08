@@ -10,7 +10,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
   JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
-  SLOW_API_MS: z.coerce.number().int().positive().default(1000)
+  SLOW_API_MS: z.coerce.number().int().positive().default(500)
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

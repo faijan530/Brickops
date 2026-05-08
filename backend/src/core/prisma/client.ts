@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { logger } from "../logger/pino";
+import { logger } from "../logger";
 
 export const prisma = new PrismaClient({
   log: ["warn", "error"]

@@ -1,4 +1,5 @@
 import { prisma } from "../../../core/prisma/client";
+import { auditLogger } from "../../../core/logger";
 
 export class AuditRepository {
   async createLog(input: {
@@ -20,6 +21,17 @@ export class AuditRepository {
         entityId: input.entityId,
         oldValue: input.oldValue as never,
         newValue: input.newValue as never,
+        ipAddress: input.ipAddress
+      }
+    });
+
+    auditLogger({
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      tenantId: input.tenantId,
+      userId: input.userId,
+      metadata: {
         ipAddress: input.ipAddress
       }
     });

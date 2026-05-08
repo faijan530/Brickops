@@ -6,6 +6,7 @@ import { AuthRepository } from "../repository/auth.repository";
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt";
 import { comparePassword } from "../utils/password";
 import { TenantRepository } from "../../tenant/repository/tenant.repository";
+import { applicationLogger, securityLogger } from "../../../core/logger";
 
 export class AuthService {
   private readonly authRepository = new AuthRepository();
@@ -59,6 +60,12 @@ export class AuthService {
       ipAddress: payload.ipAddress,
       newValue: { businessName: created.tenant.businessName }
     });
+    applicationLogger.businessEvent({
+      module: "auth",
+      action: "TENANT_CREATED",
+      entityType: "tenant",
+      entityId: created.tenant.id
+    });
 
     return {
       accessToken,
@@ -79,10 +86,16 @@ export class AuthService {
 
   async login(payload: { identifier: string; password: string; activePlantId?: string; ipAddress?: string; userAgent?: string }) {
     const user = await this.authRepository.findUserByEmailOrMobile(payload.identifier.toLowerCase());
-    if (!user) throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
+    if (!user) {
+      securityLogger.failedLogin(payload.identifier, { reason: "USER_NOT_FOUND", ipAddress: payload.ipAddress });
+      throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
+    }
 
     const isPasswordCorrect = await comparePassword(payload.password, user.passwordHash);
-    if (!isPasswordCorrect) throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
+    if (!isPasswordCorrect) {
+      securityLogger.failedLogin(payload.identifier, { reason: "INVALID_PASSWORD", ipAddress: payload.ipAddress });
+      throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
+    }
 
     const refreshTokenId = randomUUID();
     const session = await this.authRepository.createSession({
@@ -118,6 +131,12 @@ export class AuthService {
       entityType: "session",
       entityId: session.id,
       ipAddress: payload.ipAddress
+    });
+    applicationLogger.businessEvent({
+      module: "auth",
+      action: "USER_LOGGED_IN",
+      entityType: "session",
+      entityId: session.id
     });
 
     return {
