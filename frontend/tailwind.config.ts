@@ -1,0 +1,17 @@
+import type { Config } from "tailwindcss";
+
+export default {
+  content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50: "#eef8ff",
+          500: "#0066b3",
+          700: "#004677"
+        }
+      }
+    }
+  },
+  plugins: []
+} satisfies Config;
