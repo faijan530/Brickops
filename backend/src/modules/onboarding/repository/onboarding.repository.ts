@@ -16,15 +16,8 @@ export class OnboardingRepository {
         throw new Error("DUPLICATE_PLANT_NAME");
       }
 
-      await tx.userPlant.updateMany({
-        where: { tenantId: input.tenantId, userId: input.userId },
-        data: { isActive: false }
-      });
-
-      await tx.plant.updateMany({
-        where: { tenantId: input.tenantId, isDefault: true },
-        data: { isDefault: false }
-      });
+      await tx.userPlant.updateMany({ where: { tenantId: input.tenantId, userId: input.userId }, data: { isActive: false } });
+      await tx.plant.updateMany({ where: { tenantId: input.tenantId, isDefault: true }, data: { isDefault: false } });
 
       const plant = await tx.plant.create({
         data: {
@@ -38,24 +31,11 @@ export class OnboardingRepository {
         }
       });
 
-      await tx.userPlant.create({
-        data: {
-          tenantId: input.tenantId,
-          userId: input.userId,
-          plantId: plant.id,
-          isActive: true
-        }
-      });
+      await tx.userPlant.create({ data: { tenantId: input.tenantId, userId: input.userId, plantId: plant.id, isActive: true } });
 
-      const onboarding = await tx.onboardingStatus.update({
-        where: { tenantId: input.tenantId },
-        data: { plantSetupCompleted: true, completed: false, nextStep: "MASTER_SETUP" }
-      });
+      const onboarding = await tx.onboardingStatus.update({ where: { tenantId: input.tenantId }, data: { plantSetupCompleted: true, completed: false, nextStep: "MASTER_SETUP" } });
 
-      await tx.session.updateMany({
-        where: { tenantId: input.tenantId, userId: input.userId, status: "ACTIVE" },
-        data: { activePlantId: plant.id }
-      });
+      await tx.session.updateMany({ where: { tenantId: input.tenantId, userId: input.userId, status: "ACTIVE" }, data: { activePlantId: plant.id } });
 
       return { plant, onboarding };
     });
@@ -75,41 +55,33 @@ export class OnboardingRepository {
           { name: "8 Inch Brick", sizeLabel: "8 Inch" }
         ];
         for (const item of brickDefaults) {
-          await tx.brickSize.upsert({
-            where: { tenantId_name: { tenantId: input.tenantId, name: item.name } },
-            create: { tenantId: input.tenantId, name: item.name, sizeLabel: item.sizeLabel },
-            update: {}
-          });
+          await tx.brickSize.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name: item.name } }, create: { tenantId: input.tenantId, name: item.name, sizeLabel: item.sizeLabel }, update: {} });
         }
       }
 
       if (input.useDefaultUnits) {
-        for (const name of ["Piece", "KG", "Ton", "Bag"]) {
-          await tx.unit.upsert({
-            where: { tenantId_name: { tenantId: input.tenantId, name } },
-            create: { tenantId: input.tenantId, name },
-            update: {}
-          });
+        const units = [
+          { name: "Piece", code: "PCS" },
+          { name: "KG", code: "KG" },
+          { name: "Ton", code: "TON" },
+          { name: "Bag", code: "BAG" }
+        ];
+        for (const item of units) {
+          await tx.unit.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name: item.name } }, create: { tenantId: input.tenantId, name: item.name, code: item.code }, update: { code: item.code } });
         }
       }
 
-      if (input.useDefaultMaterialTypes) {
+      const kgUnit = await tx.unit.findFirst({ where: { tenantId: input.tenantId, name: "KG", deletedAt: null } });
+
+      if (input.useDefaultMaterialTypes && kgUnit) {
         for (const name of ["Cement", "Fly Ash", "Sand", "Bheksi"]) {
-          await tx.materialType.upsert({
-            where: { tenantId_name: { tenantId: input.tenantId, name } },
-            create: { tenantId: input.tenantId, name },
-            update: {}
-          });
+          await tx.materialType.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name } }, create: { tenantId: input.tenantId, name, unitId: kgUnit.id }, update: { unitId: kgUnit.id } });
         }
       }
 
       if (input.useDefaultExpenseCategories) {
         for (const name of ["Diesel", "Labour", "Maintenance", "Miscellaneous"]) {
-          await tx.expenseCategory.upsert({
-            where: { tenantId_name: { tenantId: input.tenantId, name } },
-            create: { tenantId: input.tenantId, name },
-            update: {}
-          });
+          await tx.expenseCategory.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name } }, create: { tenantId: input.tenantId, name }, update: {} });
         }
       }
 

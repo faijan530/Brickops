@@ -24,24 +24,26 @@ enum OnboardingNextStep {
 }
 
 model Tenant {
-  id               String            @id @default(uuid()) @db.Uuid
-  businessName     String
-  businessType     String?
-  gstin            String?           @unique
-  status           EntityStatus      @default(ACTIVE)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  deletedAt        DateTime?
-  users            User[]
-  plants           Plant[]
-  roles            Role[]
-  auditLogs        AuditLog[]
-  sessions         Session[]
-  onboardingStatus OnboardingStatus?
-  brickSizes       BrickSize[]
-  units            Unit[]
-  materialTypes    MaterialType[]
+  id                String            @id @default(uuid()) @db.Uuid
+  businessName      String
+  businessType      String?
+  gstin             String?           @unique
+  status            EntityStatus      @default(ACTIVE)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+  users             User[]
+  plants            Plant[]
+  roles             Role[]
+  auditLogs         AuditLog[]
+  sessions          Session[]
+  onboardingStatus  OnboardingStatus?
+  brickSizes        BrickSize[]
+  units             Unit[]
+  materialTypes     MaterialType[]
   expenseCategories ExpenseCategory[]
+  customers         Customer[]
+  vendors           Vendor[]
 
   @@index([createdAt])
 }
@@ -144,64 +146,121 @@ model Session {
 }
 
 model OnboardingStatus {
-  id                  String            @id @default(uuid()) @db.Uuid
-  tenantId            String            @unique @db.Uuid
-  plantSetupCompleted Boolean           @default(false)
-  masterSetupCompleted Boolean          @default(false)
-  completed           Boolean           @default(false)
-  nextStep            OnboardingNextStep @default(PLANT_SETUP)
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
-  tenant              Tenant            @relation(fields: [tenantId], references: [id])
+  id                   String             @id @default(uuid()) @db.Uuid
+  tenantId             String             @unique @db.Uuid
+  plantSetupCompleted  Boolean            @default(false)
+  masterSetupCompleted Boolean            @default(false)
+  completed            Boolean            @default(false)
+  nextStep             OnboardingNextStep @default(PLANT_SETUP)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  tenant               Tenant             @relation(fields: [tenantId], references: [id])
 }
 
 model BrickSize {
-  id        String       @id @default(uuid()) @db.Uuid
-  tenantId  String       @db.Uuid
-  name      String
-  sizeLabel String
-  status    EntityStatus @default(ACTIVE)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  id          String       @id @default(uuid()) @db.Uuid
+  tenantId    String       @db.Uuid
+  name        String
+  sizeLabel   String
+  description String?
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
 
   @@unique([tenantId, name])
+  @@index([tenantId, status])
 }
 
 model Unit {
   id        String       @id @default(uuid()) @db.Uuid
   tenantId  String       @db.Uuid
   name      String
+  code      String
   status    EntityStatus @default(ACTIVE)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
   tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  materials MaterialType[]
 
   @@unique([tenantId, name])
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
 }
 
 model MaterialType {
-  id        String       @id @default(uuid()) @db.Uuid
-  tenantId  String       @db.Uuid
-  name      String
-  status    EntityStatus @default(ACTIVE)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  id          String       @id @default(uuid()) @db.Uuid
+  tenantId    String       @db.Uuid
+  name        String
+  unitId      String       @db.Uuid
+  description String?
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  unit        Unit         @relation(fields: [unitId], references: [id])
 
   @@unique([tenantId, name])
+  @@index([tenantId, status])
+  @@index([tenantId, unitId])
 }
 
 model ExpenseCategory {
+  id          String       @id @default(uuid()) @db.Uuid
+  tenantId    String       @db.Uuid
+  name        String
+  description String?
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+}
+
+model Customer {
   id        String       @id @default(uuid()) @db.Uuid
   tenantId  String       @db.Uuid
   name      String
+  mobile    String?
+  gstin     String?
+  address   String?
+  district  String?
+  state     String?
   status    EntityStatus @default(ACTIVE)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
   tenant    Tenant       @relation(fields: [tenantId], references: [id])
 
-  @@unique([tenantId, name])
+  @@unique([tenantId, mobile])
+  @@unique([tenantId, gstin])
+  @@index([tenantId, name])
+  @@index([tenantId, status])
+}
+
+model Vendor {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  name      String
+  mobile    String?
+  gstin     String?
+  address   String?
+  status    EntityStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, mobile])
+  @@unique([tenantId, gstin])
+  @@index([tenantId, name])
+  @@index([tenantId, status])
 }
 
 model AuditLog {

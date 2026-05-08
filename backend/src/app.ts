@@ -15,6 +15,13 @@ import { authRoutes } from "./modules/auth/routes/auth.routes";
 import { tenantRoutes } from "./modules/tenant/routes/tenant.routes";
 import { plantRoutes } from "./modules/plant/routes/plant.routes";
 import { onboardingRoutes } from "./modules/onboarding/routes/onboarding.routes";
+import { brickRoutes } from "./modules/brick/routes/brick.routes";
+import { unitRoutes } from "./modules/unit/routes/unit.routes";
+import { materialRoutes } from "./modules/material/routes/material.routes";
+import { expenseCategoryRoutes } from "./modules/expense-category/routes/expense-category.routes";
+import { customerRoutes } from "./modules/customer/routes/customer.routes";
+import { vendorRoutes } from "./modules/vendor/routes/vendor.routes";
+import { masterSyncRoutes } from "./modules/master-sync/routes/master-sync.routes";
 import { successResponse } from "./shared/utils/api-response";
 
 const app = express();
@@ -53,6 +60,14 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/tenants", tenantRoutes);
 app.use("/api/v1/plants", plantRoutes);
 app.use("/api/v1/onboarding", onboardingRoutes);
+app.use("/api/v1/bricks", brickRoutes);
+app.use("/api/v1/units", unitRoutes);
+app.use("/api/v1/materials", materialRoutes);
+app.use("/api/v1/expense-categories", expenseCategoryRoutes);
+app.use("/api/v1/expense-category", expenseCategoryRoutes);
+app.use("/api/v1/customers", customerRoutes);
+app.use("/api/v1/vendors", vendorRoutes);
+app.use("/api/v1/master-sync", masterSyncRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);
