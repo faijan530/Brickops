@@ -5,19 +5,20 @@ export interface ApiResponse<T> {
   errorCode?: string;
 }
 
-export interface UserDto {
+export interface OnboardingStatus {
+  plantSetupCompleted: boolean;
+  masterSetupCompleted: boolean;
+  completed: boolean;
+  nextStep: "PLANT_SETUP" | "MASTER_SETUP" | "COMPLETED";
+}
+
+export interface LoginUserDto {
   id: string;
   tenantId: string;
   fullName: string;
-  email: string;
+  email?: string | null;
   mobile: string;
   role: { id: string; name: string };
-}
-
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-  sessionId: string;
 }
 
 export interface PlantDto {
@@ -26,5 +27,6 @@ export interface PlantDto {
   address: string;
   state: string;
   district: string;
-  isActive: boolean;
+  mobile?: string | null;
+  isDefault: boolean;
 }

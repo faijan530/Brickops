@@ -1,0 +1,130 @@
+import { prisma } from "../../../core/prisma/client";
+
+export class OnboardingRepository {
+  async createFirstPlant(input: {
+    tenantId: string;
+    userId: string;
+    plantName: string;
+    address: string;
+    state: string;
+    district: string;
+    mobile?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const dup = await tx.plant.findFirst({ where: { tenantId: input.tenantId, name: input.plantName, deletedAt: null } });
+      if (dup) {
+        throw new Error("DUPLICATE_PLANT_NAME");
+      }
+
+      await tx.userPlant.updateMany({
+        where: { tenantId: input.tenantId, userId: input.userId },
+        data: { isActive: false }
+      });
+
+      await tx.plant.updateMany({
+        where: { tenantId: input.tenantId, isDefault: true },
+        data: { isDefault: false }
+      });
+
+      const plant = await tx.plant.create({
+        data: {
+          tenantId: input.tenantId,
+          name: input.plantName,
+          address: input.address,
+          state: input.state,
+          district: input.district,
+          mobile: input.mobile,
+          isDefault: true
+        }
+      });
+
+      await tx.userPlant.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          plantId: plant.id,
+          isActive: true
+        }
+      });
+
+      const onboarding = await tx.onboardingStatus.update({
+        where: { tenantId: input.tenantId },
+        data: { plantSetupCompleted: true, completed: false, nextStep: "MASTER_SETUP" }
+      });
+
+      await tx.session.updateMany({
+        where: { tenantId: input.tenantId, userId: input.userId, status: "ACTIVE" },
+        data: { activePlantId: plant.id }
+      });
+
+      return { plant, onboarding };
+    });
+  }
+
+  async applyDefaultMasters(input: {
+    tenantId: string;
+    useDefaultBrickSizes: boolean;
+    useDefaultUnits: boolean;
+    useDefaultMaterialTypes: boolean;
+    useDefaultExpenseCategories: boolean;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      if (input.useDefaultBrickSizes) {
+        const brickDefaults = [
+          { name: "9 Inch Brick", sizeLabel: "9 Inch" },
+          { name: "8 Inch Brick", sizeLabel: "8 Inch" }
+        ];
+        for (const item of brickDefaults) {
+          await tx.brickSize.upsert({
+            where: { tenantId_name: { tenantId: input.tenantId, name: item.name } },
+            create: { tenantId: input.tenantId, name: item.name, sizeLabel: item.sizeLabel },
+            update: {}
+          });
+        }
+      }
+
+      if (input.useDefaultUnits) {
+        for (const name of ["Piece", "KG", "Ton", "Bag"]) {
+          await tx.unit.upsert({
+            where: { tenantId_name: { tenantId: input.tenantId, name } },
+            create: { tenantId: input.tenantId, name },
+            update: {}
+          });
+        }
+      }
+
+      if (input.useDefaultMaterialTypes) {
+        for (const name of ["Cement", "Fly Ash", "Sand", "Bheksi"]) {
+          await tx.materialType.upsert({
+            where: { tenantId_name: { tenantId: input.tenantId, name } },
+            create: { tenantId: input.tenantId, name },
+            update: {}
+          });
+        }
+      }
+
+      if (input.useDefaultExpenseCategories) {
+        for (const name of ["Diesel", "Labour", "Maintenance", "Miscellaneous"]) {
+          await tx.expenseCategory.upsert({
+            where: { tenantId_name: { tenantId: input.tenantId, name } },
+            create: { tenantId: input.tenantId, name },
+            update: {}
+          });
+        }
+      }
+
+      return tx.onboardingStatus.update({
+        where: { tenantId: input.tenantId },
+        data: {
+          masterSetupCompleted: true,
+          completed: true,
+          nextStep: "COMPLETED"
+        }
+      });
+    });
+  }
+
+  async getOnboardingStatus(tenantId: string) {
+    return prisma.onboardingStatus.findUnique({ where: { tenantId } });
+  }
+}

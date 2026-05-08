@@ -1,21 +1,30 @@
 import { apiClient } from "@/services/api/client";
-import { ApiResponse, PlantDto, UserDto } from "@/types/api";
+import { ApiResponse, LoginUserDto, OnboardingStatus, PlantDto } from "@/types/api";
 
 export interface RegisterPayload {
-  tenant: { name: string; businessType: string; gstin?: string; mobile: string; email: string };
-  owner: { fullName: string; mobile: string; email: string; password: string };
-  plant: { name: string; address: string; state: string; district: string };
+  businessName: string;
+  ownerName: string;
+  mobile: string;
+  email?: string;
+  password: string;
+  gstin?: string | null;
 }
 
-export const registerAuth = async (payload: RegisterPayload) => {
-  const { data } = await apiClient.post<ApiResponse<unknown>>("/auth/register", payload);
-  return data;
+export interface AuthPayload {
+  accessToken: string;
+  refreshToken: string;
+  sessionId: string;
+  user: LoginUserDto;
+  onboarding: OnboardingStatus;
+}
+
+export const registerBusiness = async (payload: RegisterPayload) => {
+  const { data } = await apiClient.post<ApiResponse<AuthPayload & { tenant: { id: string; name: string } }>>("/auth/register", payload);
+  return data.data;
 };
 
 export const loginAuth = async (payload: { identifier: string; password: string; activePlantId?: string }) => {
-  const { data } = await apiClient.post<
-    ApiResponse<{ accessToken: string; refreshToken: string; sessionId: string; user: UserDto }>
-  >("/auth/login", payload);
+  const { data } = await apiClient.post<ApiResponse<AuthPayload>>("/auth/login", payload);
   return data.data;
 };
 
@@ -33,7 +42,28 @@ export const listPlants = async () => {
   return data.data;
 };
 
-export const createPlant = async (payload: { name: string; address: string; state: string; district: string }) => {
-  const { data } = await apiClient.post<ApiResponse<PlantDto>>("/plants", payload);
+export const createPlant = async (payload: {
+  plantName: string;
+  address: string;
+  state: string;
+  district: string;
+  mobile?: string;
+}) => {
+  const { data } = await apiClient.post<ApiResponse<{ plant: PlantDto; onboarding: OnboardingStatus }>>("/onboarding/plant", payload);
+  return data.data;
+};
+
+export const completeDefaults = async (payload: {
+  useDefaultBrickSizes: boolean;
+  useDefaultUnits: boolean;
+  useDefaultMaterialTypes: boolean;
+  useDefaultExpenseCategories: boolean;
+}) => {
+  const { data } = await apiClient.post<ApiResponse<OnboardingStatus>>("/onboarding/masters/defaults", payload);
+  return data.data;
+};
+
+export const getOnboardingStatus = async () => {
+  const { data } = await apiClient.get<ApiResponse<OnboardingStatus>>("/onboarding/status");
   return data.data;
 };

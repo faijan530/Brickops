@@ -7,7 +7,7 @@ export class AuthRepository {
         deletedAt: null,
         OR: [{ email: identifier.toLowerCase() }, { mobile: identifier }]
       },
-      include: { role: true }
+      include: { role: true, tenant: { include: { onboardingStatus: true } } }
     });
   }
 
@@ -33,7 +33,10 @@ export class AuthRepository {
   async findActiveSessionByRefreshTokenId(refreshTokenId: string) {
     return prisma.session.findFirst({
       where: { refreshTokenId, status: "ACTIVE", expiresAt: { gt: new Date() } },
-      include: { user: { include: { role: true } } }
+      include: {
+        user: { include: { role: true, tenant: { include: { onboardingStatus: true } } } },
+        activePlant: true
+      }
     });
   }
 }

@@ -8,6 +8,7 @@ export class PlantRepository {
     state: string;
     district: string;
     createdByUserId: string;
+    mobile?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       const plant = await tx.plant.create({
@@ -16,12 +17,13 @@ export class PlantRepository {
           name: input.name,
           address: input.address,
           state: input.state,
-          district: input.district
+          district: input.district,
+          mobile: input.mobile
         }
       });
 
       await tx.userPlant.create({
-        data: { userId: input.createdByUserId, plantId: plant.id }
+        data: { tenantId: input.tenantId, userId: input.createdByUserId, plantId: plant.id }
       });
 
       return plant;
@@ -32,7 +34,11 @@ export class PlantRepository {
     return prisma.plant.findMany({ where: { tenantId, deletedAt: null }, orderBy: { createdAt: "desc" } });
   }
 
-  async updatePlant(tenantId: string, plantId: string, input: Partial<{ name: string; address: string; state: string; district: string; isActive: boolean }>) {
+  async updatePlant(
+    tenantId: string,
+    plantId: string,
+    input: Partial<{ name: string; address: string; state: string; district: string; status: "ACTIVE" | "INACTIVE" }>
+  ) {
     return prisma.plant.updateMany({ where: { id: plantId, tenantId, deletedAt: null }, data: input });
   }
 }

@@ -1,11 +1,10 @@
 import { randomUUID } from "crypto";
 import { add } from "date-fns";
 import { AppError } from "../../../core/exceptions/app-error";
-import { logger } from "../../../core/logger/pino";
 import { AuditRepository } from "../../audit/repository/audit.repository";
-import { comparePassword, hashPassword } from "../utils/password";
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt";
 import { AuthRepository } from "../repository/auth.repository";
+import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt";
+import { comparePassword } from "../utils/password";
 import { TenantRepository } from "../../tenant/repository/tenant.repository";
 
 export class AuthService {
@@ -14,30 +13,68 @@ export class AuthService {
   private readonly tenantRepository = new TenantRepository();
 
   async register(payload: {
-    tenant: { name: string; businessType: string; gstin?: string; mobile: string; email: string };
-    owner: { fullName: string; mobile: string; email: string; password: string };
-    plant: { name: string; address: string; state: string; district: string };
+    businessName: string;
+    ownerName: string;
+    mobile: string;
+    password: string;
+    email?: string;
+    gstin?: string | null;
+    businessType?: string;
     ipAddress?: string;
+    userAgent?: string;
   }) {
-    const passwordHash = await hashPassword(payload.owner.password);
-    const result = await this.tenantRepository.createTenantWithOwnerAndPlant({
-      tenant: { ...payload.tenant, email: payload.tenant.email.toLowerCase() },
-      owner: { ...payload.owner, email: payload.owner.email.toLowerCase(), passwordHash },
-      plant: payload.plant
+    const created = await this.tenantRepository.createBusinessAccount(payload);
+
+    const refreshTokenId = randomUUID();
+    const session = await this.authRepository.createSession({
+      tenantId: created.tenant.id,
+      userId: created.owner.id,
+      refreshTokenId,
+      expiresAt: add(new Date(), { days: 7 }),
+      ipAddress: payload.ipAddress,
+      userAgent: payload.userAgent
+    });
+
+    const accessToken = signAccessToken({
+      sub: created.owner.id,
+      tenantId: created.tenant.id,
+      roleId: created.owner.roleId,
+      roleName: created.owner.role.name,
+      sessionId: session.id
+    });
+
+    const refreshToken = signRefreshToken({
+      sub: created.owner.id,
+      tenantId: created.tenant.id,
+      tokenId: refreshTokenId,
+      sessionId: session.id
     });
 
     await this.auditRepository.createLog({
+      tenantId: created.tenant.id,
+      userId: created.owner.id,
       action: "REGISTRATION",
       entityType: "tenant",
-      entityId: result.tenant.id,
-      tenantId: result.tenant.id,
-      userId: result.user.id,
+      entityId: created.tenant.id,
       ipAddress: payload.ipAddress,
-      newValue: { tenantName: result.tenant.name, owner: result.user.email, plant: result.plant.name }
+      newValue: { businessName: created.tenant.businessName }
     });
 
-    logger.info({ tenantId: result.tenant.id, userId: result.user.id }, "Tenant registration completed");
-    return result;
+    return {
+      accessToken,
+      refreshToken,
+      sessionId: session.id,
+      user: {
+        id: created.owner.id,
+        name: created.owner.fullName,
+        role: created.owner.role.name
+      },
+      tenant: {
+        id: created.tenant.id,
+        name: created.tenant.businessName
+      },
+      onboarding: created.onboardingStatus
+    };
   }
 
   async login(payload: { identifier: string; password: string; activePlantId?: string; ipAddress?: string; userAgent?: string }) {
@@ -83,7 +120,20 @@ export class AuthService {
       ipAddress: payload.ipAddress
     });
 
-    return { accessToken, refreshToken, user, session };
+    return {
+      accessToken,
+      refreshToken,
+      sessionId: session.id,
+      user: {
+        id: user.id,
+        tenantId: user.tenantId,
+        fullName: user.fullName,
+        email: user.email,
+        mobile: user.mobile,
+        role: user.role
+      },
+      onboarding: user.tenant.onboardingStatus
+    };
   }
 
   async logout(input: { sessionId: string; tenantId: string; userId: string; ipAddress?: string }) {
@@ -124,6 +174,6 @@ export class AuthService {
       ipAddress
     });
 
-    return { accessToken };
+    return { accessToken, onboarding: session.user.tenant.onboardingStatus };
   }
 }

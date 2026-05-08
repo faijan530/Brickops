@@ -7,13 +7,13 @@ export class AuthController {
   private readonly authService = new AuthService();
 
   register = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.authService.register({ ...req.body, ipAddress: req.ip });
-    successResponse(
-      res,
-      "Registration successful",
-      { tenant: result.tenant, owner: result.user, plant: result.plant },
-      StatusCodes.CREATED
-    );
+    const result = await this.authService.register({
+      ...req.body,
+      ipAddress: req.ip,
+      userAgent: req.headers["user-agent"]
+    });
+
+    successResponse(res, "Business account created successfully", result, StatusCodes.CREATED);
   };
 
   login = async (req: Request, res: Response): Promise<void> => {
@@ -23,19 +23,7 @@ export class AuthController {
       userAgent: req.headers["user-agent"]
     });
 
-    successResponse(res, "Login successful", {
-      accessToken: result.accessToken,
-      refreshToken: result.refreshToken,
-      sessionId: result.session.id,
-      user: {
-        id: result.user.id,
-        tenantId: result.user.tenantId,
-        fullName: result.user.fullName,
-        email: result.user.email,
-        mobile: result.user.mobile,
-        role: result.user.role
-      }
-    });
+    successResponse(res, "Login successful", result);
   };
 
   logout = async (req: Request, res: Response): Promise<void> => {

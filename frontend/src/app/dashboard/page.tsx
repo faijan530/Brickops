@@ -1,18 +1,30 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { AuthGuard } from "@/components/auth/auth-guard";
-import { useCreatePlant, useLogout, usePlants, useTenantMe } from "@/modules/auth/hooks";
+import { useLogout, usePlants, useTenantMe } from "@/modules/auth/hooks";
 import { useAuthStore } from "@/store/auth.store";
-import { useState } from "react";
 
 export default function DashboardPage() {
   const { data: tenant } = useTenantMe();
   const { data: plants } = usePlants();
-  const createPlant = useCreatePlant();
   const logout = useLogout();
   const user = useAuthStore((state) => state.user);
+  const onboarding = useAuthStore((state) => state.onboarding);
   const setActivePlantId = useAuthStore((state) => state.setActivePlantId);
-  const [form, setForm] = useState({ name: "", address: "", state: "", district: "" });
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!onboarding?.plantSetupCompleted) {
+      router.replace("/onboarding/plant");
+      return;
+    }
+
+    if (!onboarding.masterSetupCompleted) {
+      router.replace("/onboarding/setup");
+    }
+  }, [onboarding, router]);
 
   return (
     <AuthGuard>
@@ -22,7 +34,7 @@ export default function DashboardPage() {
             <h1 className="text-xl font-semibold">Dashboard</h1>
             <button className="bg-slate-200" onClick={() => logout.mutate()}>Logout</button>
           </div>
-          <p className="mt-2 text-sm text-slate-600">Welcome {user?.fullName}. Tenant: {(tenant as { name?: string } | undefined)?.name}</p>
+          <p className="mt-2 text-sm text-slate-600">Welcome {user?.fullName}. Tenant: {(tenant as { businessName?: string } | undefined)?.businessName}</p>
 
           <section className="mt-6">
             <h2 className="font-medium">Plants</h2>
@@ -36,23 +48,6 @@ export default function DashboardPage() {
                   <button className="bg-brand-500 text-white" onClick={() => setActivePlantId(plant.id)}>Set Active</button>
                 </div>
               ))}
-            </div>
-          </section>
-
-          <section className="mt-6">
-            <h2 className="font-medium">Create Plant</h2>
-            <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-              <input placeholder="Name" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} />
-              <input placeholder="Address" value={form.address} onChange={(e) => setForm((s) => ({ ...s, address: e.target.value }))} />
-              <input placeholder="State" value={form.state} onChange={(e) => setForm((s) => ({ ...s, state: e.target.value }))} />
-              <input placeholder="District" value={form.district} onChange={(e) => setForm((s) => ({ ...s, district: e.target.value }))} />
-              <button
-                className="bg-brand-500 text-white md:col-span-2"
-                onClick={() => createPlant.mutate(form)}
-                disabled={createPlant.isPending}
-              >
-                {createPlant.isPending ? "Creating..." : "Create Plant"}
-              </button>
             </div>
           </section>
         </div>

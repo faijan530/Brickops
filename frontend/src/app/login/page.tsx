@@ -20,7 +20,16 @@ export default function LoginPage() {
   const router = useRouter();
 
   const onSubmit = async (data: FormData) => {
-    await login.mutateAsync(data);
+    const result = await login.mutateAsync(data);
+
+    if (!result.onboarding?.plantSetupCompleted) {
+      router.push("/onboarding/plant");
+      return;
+    }
+    if (!result.onboarding?.masterSetupCompleted) {
+      router.push("/onboarding/setup");
+      return;
+    }
     router.push("/dashboard");
   };
 

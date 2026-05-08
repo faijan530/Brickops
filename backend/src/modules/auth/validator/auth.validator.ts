@@ -1,28 +1,20 @@
 import { z } from "zod";
 
-const phoneSchema = z.string().min(10).max(15);
+const indianMobileSchema = z
+  .string()
+  .regex(/^[6-9]\d{9}$/, "Mobile number must be a valid 10-digit Indian number");
+
+const gstinSchema = z.string().regex(/^[0-9A-Z]{15}$/, "Invalid GSTIN format");
 
 export const registerSchema = z.object({
   body: z.object({
-    tenant: z.object({
-      name: z.string().min(2),
-      businessType: z.string().min(2),
-      gstin: z.string().optional(),
-      mobile: phoneSchema,
-      email: z.string().email()
-    }),
-    owner: z.object({
-      fullName: z.string().min(2),
-      mobile: phoneSchema,
-      email: z.string().email(),
-      password: z.string().min(8)
-    }),
-    plant: z.object({
-      name: z.string().min(2),
-      address: z.string().min(5),
-      state: z.string().min(2),
-      district: z.string().min(2)
-    })
+    businessName: z.string().min(2),
+    ownerName: z.string().min(2),
+    mobile: indianMobileSchema,
+    password: z.string().min(8),
+    email: z.string().email().optional(),
+    gstin: gstinSchema.optional().nullable(),
+    businessType: z.string().min(2).optional()
   }),
   params: z.object({}),
   query: z.object({})

@@ -1,10 +1,34 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createPlant, getMyTenant, listPlants, loginAuth, logoutAuth, registerAuth, RegisterPayload } from "./api";
+import {
+  completeDefaults,
+  createPlant,
+  getMyTenant,
+  getOnboardingStatus,
+  listPlants,
+  loginAuth,
+  logoutAuth,
+  registerBusiness,
+  RegisterPayload
+} from "./api";
 import { useAuthStore } from "@/store/auth.store";
 
-export const useRegister = () => useMutation({ mutationFn: (payload: RegisterPayload) => registerAuth(payload) });
+export const useRegisterBusiness = () => {
+  const setAuth = useAuthStore((state) => state.setAuth);
+  return useMutation({
+    mutationFn: (payload: RegisterPayload) => registerBusiness(payload),
+    onSuccess: (payload) => {
+      setAuth({
+        accessToken: payload.accessToken,
+        refreshToken: payload.refreshToken,
+        sessionId: payload.sessionId,
+        user: payload.user,
+        onboarding: payload.onboarding
+      });
+    }
+  });
+};
 
 export const useLogin = () => {
   const setAuth = useAuthStore((state) => state.setAuth);
@@ -12,14 +36,13 @@ export const useLogin = () => {
   return useMutation({
     mutationFn: loginAuth,
     onSuccess: (payload) => {
-      setAuth(
-        {
-          accessToken: payload.accessToken,
-          refreshToken: payload.refreshToken,
-          sessionId: payload.sessionId
-        },
-        payload.user
-      );
+      setAuth({
+        accessToken: payload.accessToken,
+        refreshToken: payload.refreshToken,
+        sessionId: payload.sessionId,
+        user: payload.user,
+        onboarding: payload.onboarding
+      });
     }
   });
 };
@@ -38,4 +61,6 @@ export const useLogout = () => {
 
 export const useTenantMe = () => useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant });
 export const usePlants = () => useQuery({ queryKey: ["plants"], queryFn: listPlants });
-export const useCreatePlant = () => useMutation({ mutationFn: createPlant });
+export const useCreateFirstPlant = () => useMutation({ mutationFn: createPlant });
+export const useCompleteDefaults = () => useMutation({ mutationFn: completeDefaults });
+export const useOnboardingStatus = () => useQuery({ queryKey: ["onboarding-status"], queryFn: getOnboardingStatus });

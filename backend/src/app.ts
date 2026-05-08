@@ -12,6 +12,7 @@ import { errorHandler } from "./core/middleware/error-handler";
 import { authRoutes } from "./modules/auth/routes/auth.routes";
 import { tenantRoutes } from "./modules/tenant/routes/tenant.routes";
 import { plantRoutes } from "./modules/plant/routes/plant.routes";
+import { onboardingRoutes } from "./modules/onboarding/routes/onboarding.routes";
 import { successResponse } from "./shared/utils/api-response";
 
 const app = express();
@@ -44,6 +45,7 @@ app.get("/health", (_req, res) => successResponse(res, "OK", { status: "healthy"
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/tenants", tenantRoutes);
 app.use("/api/v1/plants", plantRoutes);
+app.use("/api/v1/onboarding", onboardingRoutes);
 
 app.use(errorHandler);
 

@@ -2,17 +2,25 @@
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { AuthTokens, UserDto } from "@/types/api";
+import { LoginUserDto, OnboardingStatus } from "@/types/api";
 
 interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   sessionId: string | null;
-  user: UserDto | null;
+  user: LoginUserDto | null;
   activePlantId: string | null;
-  setAuth: (tokens: AuthTokens, user: UserDto) => void;
+  onboarding: OnboardingStatus | null;
+  setAuth: (input: {
+    accessToken: string;
+    refreshToken: string;
+    sessionId: string;
+    user: LoginUserDto;
+    onboarding: OnboardingStatus | null;
+  }) => void;
   setAccessToken: (token: string) => void;
   setActivePlantId: (plantId: string) => void;
+  setOnboarding: (onboarding: OnboardingStatus) => void;
   clearAuth: () => void;
 }
 
@@ -24,16 +32,14 @@ export const useAuthStore = create<AuthState>()(
       sessionId: null,
       user: null,
       activePlantId: null,
-      setAuth: (tokens, user) =>
-        set({
-          accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
-          sessionId: tokens.sessionId,
-          user
-        }),
+      onboarding: null,
+      setAuth: ({ accessToken, refreshToken, sessionId, user, onboarding }) =>
+        set({ accessToken, refreshToken, sessionId, user, onboarding }),
       setAccessToken: (token) => set({ accessToken: token }),
       setActivePlantId: (plantId) => set({ activePlantId: plantId }),
-      clearAuth: () => set({ accessToken: null, refreshToken: null, sessionId: null, user: null, activePlantId: null })
+      setOnboarding: (onboarding) => set({ onboarding }),
+      clearAuth: () =>
+        set({ accessToken: null, refreshToken: null, sessionId: null, user: null, activePlantId: null, onboarding: null })
     }),
     {
       name: "brickops-auth-cache",

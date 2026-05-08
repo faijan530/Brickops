@@ -5,7 +5,8 @@ export const createPlantSchema = z.object({
     name: z.string().min(2),
     address: z.string().min(5),
     state: z.string().min(2),
-    district: z.string().min(2)
+    district: z.string().min(2),
+    mobile: z.string().regex(/^[6-9]\d{9}$/).optional()
   }),
   params: z.object({}),
   query: z.object({})
@@ -17,7 +18,7 @@ export const updatePlantSchema = z.object({
     address: z.string().min(5).optional(),
     state: z.string().min(2).optional(),
     district: z.string().min(2).optional(),
-    isActive: z.boolean().optional()
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional()
   }),
   params: z.object({ id: z.string().uuid() }),
   query: z.object({})

@@ -13,6 +13,7 @@ export class PlantService {
     address: string;
     state: string;
     district: string;
+    mobile?: string;
     ipAddress?: string;
   }) {
     const plant = await this.plantRepository.createPlant(payload);
@@ -38,7 +39,7 @@ export class PlantService {
     tenantId: string;
     plantId: string;
     userId: string;
-    updates: Partial<{ name: string; address: string; state: string; district: string; isActive: boolean }>;
+    updates: Partial<{ name: string; address: string; state: string; district: string; status: "ACTIVE" | "INACTIVE" }>;
     ipAddress?: string;
   }) {
     const updated = await this.plantRepository.updatePlant(payload.tenantId, payload.plantId, payload.updates);
