@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useRouter } from "next/navigation";
+import { ReactNode } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
@@ -28,34 +29,35 @@ export default function OnboardingSetupPage() {
     <AuthGuard>
       <OnboardingShell
         title="You're almost ready!"
-        subtitle="Let's finish a few quick defaults to get your factory ready."
+        subtitle="Let's complete a few basic setups to get your factory ready to run."
         trustPoints={["Secure & Isolated", "Offline Ready", "Multi-Plant Support", "Real-time Insights"]}
-        footerNote="Setup takes less than 2 minutes and can be changed later."
+        footerNote="Setup takes less than 2 minutes and can be changed later from settings."
+        fullHeight={false}
       >
         <OnboardingStepper current="setup" />
 
         <div className="mb-6">
-          <h2 className="text-4xl font-semibold tracking-tight text-[#1E293B]">Complete basic setup</h2>
-          <p className="mt-2 text-lg text-slate-600">We'll create default data for you. You can customize it later anytime.</p>
+          <h2 className="text-3xl font-semibold tracking-tight text-[#1E293B] sm:text-4xl">Complete basic setup</h2>
+          <p className="mt-2 text-base text-slate-600 sm:text-lg">We&apos;ll create default data for you. You can customize it later anytime.</p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <SetupCard
-            description="Add commonly used brick sizes to get started."
-            items={["9 Inch Brick", "8 Inch Brick"]}
-            title="Default Brick Sizes"
-          />
-          <SetupCard description="Set standard units for materials and inventory." items={["Piece", "KG", "Ton", "Bag"]} title="Default Units" />
-          <SetupCard description="Add common materials used in production." items={["Cement", "Fly Ash", "Sand", "Bheksi"]} title="Default Materials" />
-          <SetupCard description="Add categories to manage your expenses." items={["Diesel", "Labour", "Maintenance", "Miscellaneous"]} title="Default Expense Categories" />
+          <SetupCard accent="green" description="Add commonly used brick sizes to get started." icon={<CubeIcon />} items={["9 Inch Brick", "8 Inch Brick"]} statusLabel="Added" title="Default Brick Sizes" />
+          <SetupCard accent="blue" description="Set standard units for materials and inventory." icon={<ScaleIcon />} items={["Piece", "KG", "Ton", "Bag"]} statusLabel="Added" title="Default Units" />
+          <SetupCard accent="purple" description="Add common materials used in production." icon={<CartIcon />} items={["Cement", "Fly Ash", "Sand", "Bheksi"]} statusLabel="Added" title="Default Materials" />
+          <SetupCard accent="orange" description="Add categories to manage your expenses." icon={<FolderIcon />} items={["Diesel", "Labour", "Maintenance", "Miscellaneous"]} statusLabel="Added" title="Default Expense Categories" />
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 md:col-span-2 xl:col-span-2">
             <h3 className="text-xl font-semibold text-[#1E293B]">Setup Summary</h3>
-            <ul className="mt-4 space-y-2 text-slate-700">
-              <li className="flex items-center gap-2"><span className="text-emerald-600">✓</span> All default data will be added safely</li>
-              <li className="flex items-center gap-2"><span className="text-emerald-600">✓</span> You can modify or add more later</li>
-              <li className="flex items-center gap-2"><span className="text-emerald-600">✓</span> Your factory will be ready to go</li>
+            <ul className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-slate-700">
+              <li className="flex items-center gap-2"><SuccessDot /> All default data has been added</li>
+              <li className="flex items-center gap-2"><SuccessDot /> You can modify or add more later</li>
+              <li className="flex items-center gap-2"><SuccessDot /> Your factory is ready to go!</li>
             </ul>
+            <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="text-xl font-semibold text-emerald-800">Great! You&apos;re all set.</p>
+              <p className="mt-1 text-sm text-emerald-900">Let&apos;s launch your dashboard and start managing your operations.</p>
+            </div>
           </div>
         </div>
 
@@ -70,22 +72,72 @@ export default function OnboardingSetupPage() {
   );
 }
 
-function SetupCard({ title, description, items }: { title: string; description: string; items: string[] }) {
+function SetupCard({
+  title,
+  description,
+  items,
+  icon,
+  statusLabel,
+  accent
+}: {
+  title: string;
+  description: string;
+  items: string[];
+  icon: ReactNode;
+  statusLabel: string;
+  accent: "green" | "blue" | "purple" | "orange" | "amber" | "teal";
+}) {
+  const accentMap: Record<typeof accent, { border: string; chip: string; dot: string }> = {
+    green: { border: "border-emerald-200", chip: "bg-emerald-100 text-emerald-700", dot: "text-emerald-600" },
+    blue: { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", dot: "text-blue-600" },
+    purple: { border: "border-purple-200", chip: "bg-purple-100 text-purple-700", dot: "text-purple-600" },
+    orange: { border: "border-orange-200", chip: "bg-orange-100 text-orange-700", dot: "text-orange-600" },
+    amber: { border: "border-amber-200", chip: "bg-amber-100 text-amber-700", dot: "text-amber-600" },
+    teal: { border: "border-teal-200", chip: "bg-teal-100 text-teal-700", dot: "text-teal-600" }
+  };
+  const current = accentMap[accent];
+
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+    <article className={`rounded-2xl border bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-md ${current.border}`}>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-[#1E293B]">{title}</h3>
-        <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-700">Ready</span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/70 text-slate-700">{icon}</span>
+          <h3 className="text-lg font-semibold text-[#1E293B]">{title}</h3>
+        </div>
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white"><CheckIcon /></span>
       </div>
       <p className="text-sm text-slate-600">{description}</p>
       <ul className="mt-4 space-y-2 text-sm text-slate-700">
         {items.map((item) => (
           <li className="flex items-center gap-2" key={item}>
-            <span className="text-[#2563EB]">•</span>
+            <span className={current.dot}><DotIcon /></span>
             {item}
           </li>
         ))}
       </ul>
+      <div className={`mt-4 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-sm font-semibold ${current.chip}`}>
+        <CheckIcon />
+        <span>{statusLabel}</span>
+      </div>
     </article>
   );
 }
+
+function SuccessDot() {
+  return <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><CheckIcon /></span>;
+}
+
+function IconBase({ children, className = "h-6 w-6" }: { children: ReactNode; className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24">
+      {children}
+    </svg>
+  );
+}
+
+function CheckIcon() { return <IconBase className="h-4 w-4"><path d="m6 12 4 4 8-8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" /></IconBase>; }
+function DotIcon() { return <span className="inline-block h-2 w-2 rounded-full bg-current" />; }
+function CubeIcon() { return <IconBase><path d="m3 8 9-5 9 5-9 5-9-5Zm0 0v8l9 5 9-5V8" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" /></IconBase>; }
+function ScaleIcon() { return <IconBase><path d="M12 5v14M7 7h10M6 10l-3 5h6l-3-5Zm12 0-3 5h6l-3-5Z" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></IconBase>; }
+function CartIcon() { return <IconBase><path d="M3 5h2l2 10h10l2-7H7M10 19a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></IconBase>; }
+function FolderIcon() { return <IconBase><path d="M3 7h6l2 2h10v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" /></IconBase>; }

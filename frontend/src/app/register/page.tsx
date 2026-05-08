@@ -94,18 +94,32 @@ export default function RegisterPage() {
       <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Business Name" required error={errors.businessName?.message}>
-            <input aria-invalid={!!errors.businessName} placeholder="Enter your business name" {...register("businessName")} />
+            <InputWithIcon ariaInvalid={!!errors.businessName} icon={<BusinessIcon />} placeholder="Enter your business name" {...register("businessName")} />
           </Field>
           <Field label="Owner Full Name" required error={errors.ownerName?.message}>
-            <input aria-invalid={!!errors.ownerName} placeholder="Enter owner full name" {...register("ownerName")} />
+            <InputWithIcon ariaInvalid={!!errors.ownerName} icon={<UserIcon />} placeholder="Enter owner full name" {...register("ownerName")} />
           </Field>
           <Field label="Mobile Number" required error={errors.mobile?.message}>
-            <input aria-invalid={!!errors.mobile} inputMode="numeric" placeholder="Enter mobile number" {...register("mobile")} />
+            <div className={`flex overflow-hidden rounded-2xl border ${errors.mobile ? "border-red-500" : "border-slate-300"} focus-within:border-[#C2410C] focus-within:ring-4 focus-within:ring-orange-100`}>
+              <div className="flex min-h-[52px] items-center gap-2 border-r border-slate-200 bg-slate-50 px-3 text-slate-600">
+                <MobileIcon />
+                <span className="text-sm font-semibold">+91</span>
+              </div>
+              <input
+                aria-invalid={!!errors.mobile}
+                className="w-full border-0 !ring-0 focus:!ring-0"
+                inputMode="numeric"
+                placeholder="Enter mobile number"
+                {...register("mobile")}
+              />
+            </div>
           </Field>
           <Field label="Password" required error={errors.password?.message}>
             <div className="relative">
-              <input
+              <InputWithIcon
                 aria-invalid={!!errors.password}
+                ariaInvalid={!!errors.password}
+                icon={<LockIcon />}
                 type={showPassword ? "text" : "password"}
                 placeholder="Create a secure password"
                 {...register("password")}
@@ -116,17 +130,17 @@ export default function RegisterPage() {
                 onClick={() => setShowPassword((p) => !p)}
                 type="button"
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? <EyeOffIcon /> : <EyeIcon />}
               </button>
             </div>
             <div className="mt-2">
               <p className="text-xs text-slate-500">
-                Password strength: <span className="font-semibold text-[#1E293B]">{strengthLabel}</span>
+                Password strength: <span className={`font-semibold ${passwordStrength <= 1 ? "text-red-600" : passwordStrength <= 2 ? "text-amber-600" : "text-emerald-600"}`}>{strengthLabel}</span>
               </p>
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {[0, 1, 2, 3].map((v) => (
                   <span
-                    className={`h-1.5 rounded-full ${passwordStrength > v ? "bg-[#C2410C]" : "bg-slate-200"}`}
+                    className={`h-1.5 rounded-full ${passwordStrength > v ? (passwordStrength <= 1 ? "bg-red-500" : passwordStrength <= 2 ? "bg-amber-500" : "bg-emerald-500") : "bg-slate-200"}`}
                     key={v}
                   />
                 ))}
@@ -135,22 +149,27 @@ export default function RegisterPage() {
           </Field>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
           <p className="text-base font-semibold text-[#1E293B]">Business Details (Optional)</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <Field label="Email Address" error={errors.email?.message}>
-              <input aria-invalid={!!errors.email} placeholder="Enter email address" {...register("email")} />
+              <InputWithIcon ariaInvalid={!!errors.email} icon={<MailIcon />} placeholder="Enter email address" {...register("email")} />
             </Field>
             <Field label="GSTIN" error={errors.gstin?.message}>
-              <input aria-invalid={!!errors.gstin} placeholder="Enter GSTIN (optional)" {...register("gstin")} />
+              <InputWithIcon ariaInvalid={!!errors.gstin} icon={<DocIcon />} placeholder="Enter GSTIN (optional)" {...register("gstin")} />
             </Field>
           </div>
-          <p className="mt-3 text-sm text-slate-500">You can add or update these details later from settings.</p>
+          <div className="mt-4 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
+            You can add or update these details later from settings.
+          </div>
         </div>
 
         <button className="onboard-btn-primary w-full" disabled={registerMutation.isPending} type="submit">
           {registerMutation.isPending ? "Creating account..." : "Create account"}
         </button>
+        <p className="text-center text-sm text-slate-500">
+          By creating an account, you agree to our <span className="text-[#C2410C]">Terms of Service</span> and <span className="text-[#C2410C]">Privacy Policy</span>.
+        </p>
       </form>
     </OnboardingShell>
   );
@@ -165,5 +184,83 @@ function Field({ label, required, error, children }: { label: string; required?:
       {children}
       {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
     </label>
+  );
+}
+
+function InputWithIcon({
+  icon,
+  ariaInvalid,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { icon: ReactNode; ariaInvalid?: boolean }) {
+  return (
+    <div className={`flex items-center gap-3 rounded-2xl border px-3 ${ariaInvalid ? "border-red-500" : "border-slate-300"} focus-within:border-[#C2410C] focus-within:ring-4 focus-within:ring-orange-100`}>
+      <span className="text-slate-500">{icon}</span>
+      <input className="w-full border-0 !ring-0 focus:!ring-0" {...props} />
+    </div>
+  );
+}
+
+function BusinessIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <path d="M4 20V7l8-3 8 3v13" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+      <path d="M9 20v-3h6v3M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function UserIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M5 20c1.8-3.1 4.1-4.5 7-4.5s5.2 1.4 7 4.5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function MobileIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <rect height="16" rx="2.5" stroke="currentColor" strokeWidth="1.8" width="10" x="7" y="4" />
+      <path d="M11 17h2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function LockIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <rect height="10" rx="2" stroke="currentColor" strokeWidth="1.8" width="14" x="5" y="10" />
+      <path d="M8 10V8a4 4 0 1 1 8 0v2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function MailIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <rect height="14" rx="2" stroke="currentColor" strokeWidth="1.8" width="18" x="3" y="5" />
+      <path d="m4 7 8 6 8-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function DocIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <rect height="16" rx="2" stroke="currentColor" strokeWidth="1.8" width="12" x="6" y="4" />
+      <path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function EyeIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+function EyeOffIcon() {
+  return (
+    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+      <path d="M3 3l18 18" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+      <path d="M10.6 6.8A9.7 9.7 0 0 1 12 6.5C18 6.5 21.5 12 21.5 12a15.2 15.2 0 0 1-3.2 3.9M6.1 6.1A15 15 0 0 0 2.5 12S6 17.5 12 17.5c1 0 2-.2 2.9-.6" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+    </svg>
   );
 }
