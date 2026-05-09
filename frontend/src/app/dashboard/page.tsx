@@ -13,13 +13,15 @@ import {
   WelcomeBanner
 } from "@/components/dashboard/widgets";
 import { PageSkeleton } from "@/components/ui/loading";
+import { RetryState } from "@/components/feedback";
 import { useLogout, useOnboardingStatus, usePlants, useTenantMe } from "@/modules/auth/hooks";
 import { useAuthStore } from "@/store/auth.store";
+import { getErrorMessage } from "@/utils/error";
 
 export default function DashboardPage() {
-  const { data: tenant, isLoading: tenantLoading } = useTenantMe();
-  const { data: plants, isLoading: plantsLoading } = usePlants();
-  const { data: onboardingStatus, isLoading: onboardingLoading } = useOnboardingStatus();
+  const { data: tenant, isLoading: tenantLoading, error: tenantError, refetch: refetchTenant } = useTenantMe();
+  const { data: plants, isLoading: plantsLoading, error: plantsError, refetch: refetchPlants } = usePlants();
+  const { data: onboardingStatus, isLoading: onboardingLoading, error: onboardingError, refetch: refetchOnboarding } = useOnboardingStatus();
   const logout = useLogout();
   const user = useAuthStore((state) => state.user);
   const onboarding = useAuthStore((state) => state.onboarding);
@@ -70,6 +72,23 @@ export default function DashboardPage() {
     return (
       <AuthGuard>
         <PageSkeleton title="Loading dashboard workspace" />
+      </AuthGuard>
+    );
+  }
+
+  if (tenantError || plantsError || onboardingError) {
+    return (
+      <AuthGuard>
+        <div className="p-4">
+          <RetryState
+            message={getErrorMessage(tenantError ?? plantsError ?? onboardingError, "Unable to load dashboard.")}
+            onRetry={() => {
+              void refetchTenant();
+              void refetchPlants();
+              void refetchOnboarding();
+            }}
+          />
+        </div>
       </AuthGuard>
     );
   }

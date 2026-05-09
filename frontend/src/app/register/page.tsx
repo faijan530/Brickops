@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { useRouter } from "next/navigation";
 import { ReactNode, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,6 +9,7 @@ import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useRegisterBusiness } from "@/modules/auth/hooks";
+import { errorMapper } from "@/utils/error";
 
 const schema = z.object({
   businessName: z.string().min(2),
@@ -63,18 +63,13 @@ export default function RegisterPage() {
 
       router.push("/dashboard");
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const errorCode = error.response?.data?.errorCode as string | undefined;
-        const message = (error.response?.data?.message as string | undefined) ?? "Registration failed";
-
-        if (errorCode === "AUTH_DUPLICATE_ACCOUNT" || message.toLowerCase().includes("already exists")) {
-          setError("mobile", { type: "server", message: "Mobile number already registered" });
-          setError("email", { type: "server", message: "Email already registered" });
-          return;
-        }
+      const mapped = errorMapper(error);
+      if (mapped.code === "AUTH_DUPLICATE_ACCOUNT") {
+        setError("mobile", { type: "server", message: "Mobile number already registered" });
+        setError("email", { type: "server", message: "Email already registered" });
+        return;
       }
-
-      setError("businessName", { type: "server", message: "Unable to create account. Please try again." });
+      setError("businessName", { type: "server", message: mapped.userMessage || "Unable to create account. Please try again." });
     }
   };
 

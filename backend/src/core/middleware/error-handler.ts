@@ -2,33 +2,66 @@ import { NextFunction, Request, Response } from "express";
 import { AppError } from "../exceptions/app-error";
 import { errorResponse } from "../../shared/utils/api-response";
 import { Prisma } from "@prisma/client";
+import { ValidationError } from "../exceptions/validation-error";
+import { ConflictError } from "../exceptions/conflict-error";
+import { DatabaseError } from "../exceptions/database-error";
 
 export const errorHandler = (err: Error, req: Request, res: Response, _next: NextFunction): void => {
+  const isProd = process.env.NODE_ENV === "production";
+
   if (err instanceof SyntaxError && "body" in err) {
-    res.locals.errorCode = "VALIDATION_ERROR";
-    errorResponse(res, "Malformed JSON body", "BAD_JSON", 400);
+    const parsedError = new ValidationError("Malformed JSON body", "body", "The request body is invalid JSON.");
+    res.locals.errorCode = parsedError.code;
+    errorResponse(res, parsedError);
     return;
   }
 
   if (err instanceof AppError) {
-    res.locals.errorCode = err.errorCode;
-    errorResponse(res, err.message, err.errorCode, err.statusCode);
+    res.locals.errorCode = err.code;
+    errorResponse(res, err);
     return;
   }
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002") {
-      res.locals.errorCode = "DB_DUPLICATE";
-      errorResponse(res, "Unique constraint violation", "DB_DUPLICATE", 409);
+      const fields = Array.isArray(err.meta?.target) ? err.meta?.target.join(", ") : "record";
+      const conflict = new ConflictError("Unique constraint violation", "DB_DUPLICATE", "A record with the same values already exists.", fields);
+      res.locals.errorCode = conflict.code;
+      errorResponse(res, conflict);
       return;
     }
     if (err.code === "P2003") {
-      res.locals.errorCode = "DB_FK_CONSTRAINT";
-      errorResponse(res, "Related record not found", "DB_FK_CONSTRAINT", 409);
+      const fkError = new ConflictError("Foreign key constraint failed", "DB_FK_CONSTRAINT", "A referenced record was not found.");
+      res.locals.errorCode = fkError.code;
+      errorResponse(res, fkError);
       return;
     }
+    const dbError = new DatabaseError(err.message, "DB_QUERY_FAILED");
+    res.locals.errorCode = dbError.code;
+    errorResponse(res, dbError);
+    return;
   }
 
-  res.locals.errorCode = "INTERNAL_ERROR";
-  errorResponse(res, "Internal server error", "INTERNAL_ERROR", 500);
+  if (err instanceof Prisma.PrismaClientInitializationError || err instanceof Prisma.PrismaClientRustPanicError) {
+    const dbError = new DatabaseError("Database connection failed", "DB_UNAVAILABLE");
+    res.locals.errorCode = dbError.code;
+    errorResponse(res, dbError);
+    return;
+  }
+
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    const validationError = new ValidationError("Invalid database input", undefined, "Invalid request data.");
+    res.locals.errorCode = validationError.code;
+    errorResponse(res, validationError);
+    return;
+  }
+
+  const internalError = new AppError(
+    isProd ? "Internal server error" : err.message,
+    500,
+    "INTERNAL_ERROR",
+    { userMessage: "Something went wrong. Please try again." }
+  );
+  res.locals.errorCode = internalError.code;
+  errorResponse(res, internalError);
 };

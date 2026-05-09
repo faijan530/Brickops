@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { DashboardShell } from "@/components/dashboard/layout";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
+import { ErrorState, RetryState } from "@/components/feedback";
 import { PageSkeleton } from "@/components/ui/loading";
 import { useLogout, useOnboardingStatus, usePlants } from "@/modules/auth/hooks";
 import {
@@ -24,6 +25,7 @@ import {
   useUnits
 } from "@/modules/master-data/hooks";
 import { useAuthStore } from "@/store/auth.store";
+import { getErrorMessage } from "@/utils/error";
 
 type Section = "bricks" | "materials" | "units" | "expenses" | "roles" | "preferences";
 const sections: Array<{ key: Section; label: string; description: string }> = [
@@ -59,6 +61,7 @@ export default function MastersPage() {
 
   const version = useMasterSyncVersion();
   const syncMutation = useSyncMasters();
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   if (plantsLoading || onboardingLoading || !user) {
     return <PageSkeleton title="Loading configuration workspace" />;
@@ -100,11 +103,17 @@ export default function MastersPage() {
               <p className="truncate text-sm font-medium text-slate-800">{version.data?.version ?? "not synced"}</p>
               <button
                 className="mt-2 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
-                onClick={() => syncMutation.mutate()}
+                onClick={() => {
+                  setSyncError(null);
+                  syncMutation.mutate(undefined, {
+                    onError: (error) => setSyncError(getErrorMessage(error, "Unable to sync cache right now."))
+                  });
+                }}
                 disabled={syncMutation.isPending}
               >
                 {syncMutation.isPending ? "Syncing..." : "Sync Offline Cache"}
               </button>
+              {syncError ? <p className="mt-2 text-xs text-red-600">{syncError}</p> : null}
             </div>
           </aside>
 
@@ -155,20 +164,28 @@ function HeaderBlock({
 }
 
 function BricksPanel({ title, description, search, setSearch }: { title: string; description: string; search: string; setSearch: (v: string) => void }) {
-  const { data } = useBricks();
+  const { data, error, refetch } = useBricks();
   const create = useCreateBrick();
   const remove = useDeleteBrick();
   const [form, setForm] = useState({ name: "", sizeLabel: "", description: "" });
+  const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => `${row.name} ${row.sizeLabel}`.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    await create.mutateAsync({ name: form.name, sizeLabel: form.sizeLabel, description: form.description || undefined });
-    setForm({ name: "", sizeLabel: "", description: "" });
+    setFormError(null);
+    try {
+      await create.mutateAsync({ name: form.name, sizeLabel: form.sizeLabel, description: form.description || undefined });
+      setForm({ name: "", sizeLabel: "", description: "" });
+    } catch (submitError) {
+      setFormError(getErrorMessage(submitError, "Unable to add brick size."));
+    }
   };
+  if (error) return <RetryState message={getErrorMessage(error, "Unable to load brick sizes.")} onRetry={() => void refetch()} />;
 
   return (
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
+      {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
       <form className="mb-4 grid gap-2 md:grid-cols-4" onSubmit={submit}>
         <input placeholder="Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <input placeholder="Size Label" required value={form.sizeLabel} onChange={(e) => setForm((p) => ({ ...p, sizeLabel: e.target.value }))} />
@@ -185,19 +202,27 @@ function BricksPanel({ title, description, search, setSearch }: { title: string;
 }
 
 function UnitsPanel({ title, description, search, setSearch }: { title: string; description: string; search: string; setSearch: (v: string) => void }) {
-  const { data } = useUnits();
+  const { data, error, refetch } = useUnits();
   const create = useCreateUnit();
   const remove = useDeleteUnit();
   const [form, setForm] = useState({ name: "", code: "" });
+  const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => `${row.name} ${row.code}`.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    await create.mutateAsync({ name: form.name, code: form.code.toUpperCase() });
-    setForm({ name: "", code: "" });
+    setFormError(null);
+    try {
+      await create.mutateAsync({ name: form.name, code: form.code.toUpperCase() });
+      setForm({ name: "", code: "" });
+    } catch (submitError) {
+      setFormError(getErrorMessage(submitError, "Unable to add unit."));
+    }
   };
+  if (error) return <RetryState message={getErrorMessage(error, "Unable to load units.")} onRetry={() => void refetch()} />;
   return (
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
+      {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
       <form className="mb-4 grid gap-2 md:grid-cols-3" onSubmit={submit}>
         <input placeholder="Unit Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <input placeholder="Code" required value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))} />
@@ -209,20 +234,28 @@ function UnitsPanel({ title, description, search, setSearch }: { title: string; 
 }
 
 function MaterialsPanel({ title, description, search, setSearch }: { title: string; description: string; search: string; setSearch: (v: string) => void }) {
-  const { data } = useMaterials();
+  const { data, error, refetch } = useMaterials();
   const units = useUnits();
   const create = useCreateMaterial();
   const remove = useDeleteMaterial();
   const [form, setForm] = useState({ name: "", unitId: "", description: "" });
+  const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => `${row.name} ${row.unit?.name ?? ""}`.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    await create.mutateAsync({ name: form.name, unitId: form.unitId, description: form.description || undefined });
-    setForm({ name: "", unitId: "", description: "" });
+    setFormError(null);
+    try {
+      await create.mutateAsync({ name: form.name, unitId: form.unitId, description: form.description || undefined });
+      setForm({ name: "", unitId: "", description: "" });
+    } catch (submitError) {
+      setFormError(getErrorMessage(submitError, "Unable to add material."));
+    }
   };
+  if (error) return <RetryState message={getErrorMessage(error, "Unable to load materials.")} onRetry={() => void refetch()} />;
   return (
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
+      {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
       <form className="mb-4 grid gap-2 md:grid-cols-4" onSubmit={submit}>
         <input placeholder="Material Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <select required value={form.unitId} onChange={(e) => setForm((p) => ({ ...p, unitId: e.target.value }))}>
@@ -238,19 +271,27 @@ function MaterialsPanel({ title, description, search, setSearch }: { title: stri
 }
 
 function ExpensePanel({ title, description, search, setSearch }: { title: string; description: string; search: string; setSearch: (v: string) => void }) {
-  const { data } = useExpenseCategories();
+  const { data, error, refetch } = useExpenseCategories();
   const create = useCreateExpenseCategory();
   const remove = useDeleteExpenseCategory();
   const [form, setForm] = useState({ name: "", description: "" });
+  const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => row.name.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    await create.mutateAsync({ name: form.name, description: form.description || undefined });
-    setForm({ name: "", description: "" });
+    setFormError(null);
+    try {
+      await create.mutateAsync({ name: form.name, description: form.description || undefined });
+      setForm({ name: "", description: "" });
+    } catch (submitError) {
+      setFormError(getErrorMessage(submitError, "Unable to add expense category."));
+    }
   };
+  if (error) return <RetryState message={getErrorMessage(error, "Unable to load expense categories.")} onRetry={() => void refetch()} />;
   return (
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
+      {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
       <form className="mb-4 grid gap-2 md:grid-cols-3" onSubmit={submit}>
         <input placeholder="Expense Category" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <input placeholder="Description" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />

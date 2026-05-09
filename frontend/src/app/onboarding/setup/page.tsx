@@ -1,29 +1,37 @@
 ﻿"use client";
 
 import { useRouter } from "next/navigation";
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { ErrorState } from "@/components/feedback";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
 import { ButtonLoader, LoadingOverlay } from "@/components/ui/loading";
 import { useCompleteDefaults } from "@/modules/auth/hooks";
 import { useAuthStore } from "@/store/auth.store";
+import { getErrorMessage } from "@/utils/error";
 
 export default function OnboardingSetupPage() {
   const router = useRouter();
   const completeDefaults = useCompleteDefaults();
   const setOnboarding = useAuthStore((s) => s.setOnboarding);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const onComplete = async () => {
-    const onboarding = await completeDefaults.mutateAsync({
-      useDefaultBrickSizes: true,
-      useDefaultUnits: true,
-      useDefaultMaterialTypes: true,
-      useDefaultExpenseCategories: true
-    });
+    setSubmitError(null);
+    try {
+      const onboarding = await completeDefaults.mutateAsync({
+        useDefaultBrickSizes: true,
+        useDefaultUnits: true,
+        useDefaultMaterialTypes: true,
+        useDefaultExpenseCategories: true
+      });
 
-    setOnboarding(onboarding);
-    router.push("/dashboard");
+      setOnboarding(onboarding);
+      router.push("/dashboard");
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Unable to complete setup. Please try again."));
+    }
   };
 
   return (
@@ -43,6 +51,7 @@ export default function OnboardingSetupPage() {
           <h2 className="text-3xl font-semibold tracking-tight text-[#1E293B] sm:text-4xl">Complete basic setup</h2>
           <p className="mt-2 text-base text-slate-600 sm:text-lg">We&apos;ll create default data for you. You can customize it later anytime.</p>
         </div>
+        {submitError ? <div className="mb-4"><ErrorState message={submitError} onRetry={onComplete} /></div> : null}
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <SetupCard accent="green" description="Add commonly used brick sizes to get started." icon={<CubeIcon />} items={["9 Inch Brick", "8 Inch Brick"]} statusLabel="Added" title="Default Brick Sizes" />

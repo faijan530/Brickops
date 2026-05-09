@@ -1,13 +1,14 @@
 import { NextFunction, Request, Response } from "express";
 import { ZodSchema } from "zod";
-import { AppError } from "../exceptions/app-error";
+import { ValidationError } from "../exceptions/validation-error";
 
 export const validateRequest =
   (schema: ZodSchema) =>
   (req: Request, _res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse({ body: req.body, params: req.params, query: req.query });
     if (!parsed.success) {
-      throw new AppError(parsed.error.issues[0]?.message ?? "Validation failed", 422, "VALIDATION_ERROR");
+      const issue = parsed.error.issues[0];
+      throw new ValidationError(issue?.message ?? "Validation failed", issue?.path?.join("."));
     }
 
     req.body = parsed.data.body;

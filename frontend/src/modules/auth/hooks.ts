@@ -30,6 +30,13 @@ export const useRegisterBusiness = () => {
   });
 };
 
+const queryOptions = {
+  staleTime: 30_000,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: true,
+  retry: 1
+} as const;
+
 export const useLogin = () => {
   const setAuth = useAuthStore((state) => state.setAuth);
 
@@ -59,8 +66,33 @@ export const useLogout = () => {
   });
 };
 
-export const useTenantMe = () => useQuery({ queryKey: ["tenant", "me"], queryFn: getMyTenant });
-export const usePlants = () => useQuery({ queryKey: ["plants"], queryFn: listPlants });
+export const useTenantMe = () => {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  return useQuery({
+    queryKey: ["tenant", "me"],
+    queryFn: getMyTenant,
+    enabled: Boolean(accessToken),
+    ...queryOptions
+  });
+};
+
+export const usePlants = () => {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  return useQuery({
+    queryKey: ["plants"],
+    queryFn: listPlants,
+    enabled: Boolean(accessToken),
+    ...queryOptions
+  });
+};
 export const useCreateFirstPlant = () => useMutation({ mutationFn: createPlant });
 export const useCompleteDefaults = () => useMutation({ mutationFn: completeDefaults });
-export const useOnboardingStatus = () => useQuery({ queryKey: ["onboarding-status"], queryFn: getOnboardingStatus });
+export const useOnboardingStatus = () => {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  return useQuery({
+    queryKey: ["onboarding-status"],
+    queryFn: getOnboardingStatus,
+    enabled: Boolean(accessToken),
+    ...queryOptions
+  });
+};

@@ -23,6 +23,8 @@ import { customerRoutes } from "./modules/customer/routes/customer.routes";
 import { vendorRoutes } from "./modules/vendor/routes/vendor.routes";
 import { masterSyncRoutes } from "./modules/master-sync/routes/master-sync.routes";
 import { successResponse } from "./shared/utils/api-response";
+import { AppError } from "./core/exceptions/app-error";
+import { errorResponse } from "./shared/utils/api-response";
 
 const app = express();
 
@@ -39,11 +41,7 @@ app.use(
     max: 200,
     handler: (req, res) => {
       securityLogger.rateLimited({ path: req.originalUrl, method: req.method, ip: req.ip });
-      res.status(429).json({
-        success: false,
-        message: "Too many requests, please try again later.",
-        errorCode: "RATE_LIMITED"
-      });
+      errorResponse(res, new AppError("Too many requests", 429, "RATE_LIMITED", { userMessage: "Too many requests, please try again later." }));
     }
   })
 );

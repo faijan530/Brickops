@@ -1,14 +1,15 @@
 ﻿"use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import axios from "axios";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { DashboardShell } from "@/components/dashboard/layout";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
+import { ErrorState } from "@/components/feedback";
 import { ButtonLoader, PageSkeleton } from "@/components/ui/loading";
 import { useLogout, useOnboardingStatus, usePlants } from "@/modules/auth/hooks";
 import { useCreateCustomer, useCustomers, useDeleteCustomer } from "@/modules/master-data/hooks";
 import { useAuthStore } from "@/store/auth.store";
+import { errorMapper } from "@/utils/error";
 
 type FilterTab = "ALL" | "ACTIVE" | "INACTIVE";
 
@@ -70,24 +71,20 @@ export default function CustomersPage() {
       setForm({ name: "", mobile: "", gstin: "", district: "", state: "", address: "" });
       setOpenForm(false);
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        const payload = error.response?.data as { message?: string; errorCode?: string } | undefined;
-        const code = payload?.errorCode;
-        const message = payload?.message ?? "Unable to add customer. Please try again.";
-        if (code === "CUSTOMER_DUPLICATE_MOBILE") {
-          setFieldErrors({ mobile: "Mobile number already exists for this tenant." });
-          setFormError("Mobile number already exists. Please use a different number.");
-          return;
-        }
-        if (code === "CUSTOMER_DUPLICATE_GSTIN") {
-          setFieldErrors({ gstin: "GSTIN already exists for this tenant." });
-          setFormError("GSTIN already exists. Please check and try again.");
-          return;
-        }
-        setFormError(message);
+      const mapped = errorMapper(error);
+      if (mapped.code === "CUSTOMER_DUPLICATE_MOBILE") {
+        setFieldErrors({ mobile: "Mobile number already exists for this tenant." });
+        setFormError("Mobile number already exists. Please use a different number.");
         return;
       }
-      setFormError("Unable to add customer. Please try again.");
+      if (mapped.code === "CUSTOMER_DUPLICATE_GSTIN") {
+        setFieldErrors({ gstin: "GSTIN already exists for this tenant." });
+        setFormError("GSTIN already exists. Please check and try again.");
+        return;
+      }
+      if (mapped.field === "mobile") setFieldErrors((prev) => ({ ...prev, mobile: mapped.userMessage }));
+      if (mapped.field === "gstin") setFieldErrors((prev) => ({ ...prev, gstin: mapped.userMessage }));
+      setFormError(mapped.userMessage);
     }
   };
 
@@ -195,9 +192,7 @@ export default function CustomersPage() {
               </div>
 
               <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
-                {formError ? (
-                  <div className="md:col-span-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</div>
-                ) : null}
+              {formError ? <div className="md:col-span-2"><ErrorState message={formError} /></div> : null}
                 <input placeholder="Customer Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
                 <div>
                   <input placeholder="Mobile" value={form.mobile} onChange={(e) => setForm((p) => ({ ...p, mobile: e.target.value }))} />

@@ -3,6 +3,15 @@ export interface ApiResponse<T> {
   message: string;
   data: T;
   errorCode?: string;
+  error?: ApiErrorPayload;
+}
+
+export interface ApiErrorPayload {
+  code: string;
+  message: string;
+  userMessage: string;
+  field?: string;
+  statusCode: number;
 }
 
 export interface OnboardingStatus {

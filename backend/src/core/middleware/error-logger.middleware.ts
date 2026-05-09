@@ -4,11 +4,11 @@ import { AppError } from "../exceptions/app-error";
 
 const normalizeErrorCode = (err: Error): string => {
   if (err instanceof AppError) {
-    if (err.errorCode === "AUTH_INVALID") return "AUTH_LOGIN_FAILED";
-    if (err.errorCode === "AUTH_FORBIDDEN") return "PERMISSION_DENIED";
-    if (err.errorCode === "TENANT_NOT_FOUND") return "TENANT_NOT_FOUND";
-    if (err.errorCode === "VALIDATION_ERROR") return "VALIDATION_ERROR";
-    return err.errorCode;
+    if (err.code === "AUTH_INVALID") return "AUTH_LOGIN_FAILED";
+    if (err.code === "AUTH_FORBIDDEN") return "PERMISSION_DENIED";
+    if (err.code === "TENANT_NOT_FOUND") return "TENANT_NOT_FOUND";
+    if (err.code === "VALIDATION_ERROR") return "VALIDATION_ERROR";
+    return err.code;
   }
 
   if (err.name === "SyntaxError") return "VALIDATION_ERROR";

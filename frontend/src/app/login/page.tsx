@@ -11,8 +11,10 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthFooter } from "@/components/auth/AuthFooter";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { ErrorState } from "@/components/feedback";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useLogin } from "@/modules/auth/hooks";
+import { getErrorMessage } from "@/utils/error";
 
 const schema = z.object({
   identifier: z.string().min(3),
@@ -27,19 +29,25 @@ export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const onSubmit = async (data: FormData) => {
-    const result = await login.mutateAsync(data);
+    setSubmitError(null);
+    try {
+      const result = await login.mutateAsync(data);
 
-    if (!result.onboarding?.plantSetupCompleted) {
-      router.push("/onboarding/plant");
-      return;
+      if (!result.onboarding?.plantSetupCompleted) {
+        router.push("/onboarding/plant");
+        return;
+      }
+      if (!result.onboarding?.masterSetupCompleted) {
+        router.push("/onboarding/setup");
+        return;
+      }
+      router.push("/dashboard");
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Invalid credentials. Please try again."));
     }
-    if (!result.onboarding?.masterSetupCompleted) {
-      router.push("/onboarding/setup");
-      return;
-    }
-    router.push("/dashboard");
   };
 
   return (
@@ -63,6 +71,7 @@ export default function LoginPage() {
         <AuthCard>
           <AuthHeader subtitle="Enter your credentials to access your account." title="Login to your workspace" />
           <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+            {submitError ? <ErrorState message={submitError} /> : null}
             <label className="block">
               <span className="mb-2 block text-base font-semibold text-[#0F172A]">Email or Mobile</span>
               <div className={`flex h-[56px] items-center gap-3 rounded-xl border px-4 ${errors.identifier ? "border-red-500" : "border-slate-300"}`}>

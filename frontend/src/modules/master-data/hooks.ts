@@ -30,6 +30,7 @@ import {
   updateVendor
 } from "./api";
 import { useMasterCacheStore } from "./store";
+import { useAuthStore } from "@/store/auth.store";
 
 const keys = {
   bricks: ["masters", "bricks"] as const,
@@ -56,14 +57,36 @@ const useInvalidate = () => {
   };
 };
 
-export const useBricks = () => useQuery({ queryKey: keys.bricks, queryFn: listBricks });
-export const useUnits = () => useQuery({ queryKey: keys.units, queryFn: listUnits });
-export const useMaterials = () => useQuery({ queryKey: keys.materials, queryFn: listMaterials });
-export const useExpenseCategories = () => useQuery({ queryKey: keys.expenses, queryFn: listExpenseCategories });
-export const useCustomers = () => useQuery({ queryKey: keys.customers, queryFn: listCustomers });
-export const useVendors = () => useQuery({ queryKey: keys.vendors, queryFn: listVendors });
+const queryOptions = {
+  staleTime: 30_000,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: true,
+  retry: 1
+} as const;
 
-export const useMasterSyncVersion = () => useQuery({ queryKey: keys.version, queryFn: getMasterSyncVersion, refetchInterval: 60_000 });
+const useMasterQuery = <T>(queryKey: readonly string[], queryFn: () => Promise<T>) => {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  return useQuery({
+    queryKey,
+    queryFn,
+    enabled: Boolean(accessToken),
+    ...queryOptions
+  });
+};
+
+export const useBricks = () => useMasterQuery(keys.bricks, listBricks);
+export const useUnits = () => useMasterQuery(keys.units, listUnits);
+export const useMaterials = () => useMasterQuery(keys.materials, listMaterials);
+export const useExpenseCategories = () => useMasterQuery(keys.expenses, listExpenseCategories);
+export const useCustomers = () => useMasterQuery(keys.customers, listCustomers);
+export const useVendors = () => useMasterQuery(keys.vendors, listVendors);
+
+export const useMasterSyncVersion = () => useQuery({
+  queryKey: keys.version,
+  queryFn: getMasterSyncVersion,
+  refetchInterval: 60_000,
+  ...queryOptions
+});
 
 export const useSyncMasters = () => {
   const setSnapshot = useMasterCacheStore((s) => s.setSnapshot);
