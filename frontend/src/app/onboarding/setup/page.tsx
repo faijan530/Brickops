@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
+import { ButtonLoader, LoadingOverlay } from "@/components/ui/loading";
 import { useCompleteDefaults } from "@/modules/auth/hooks";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -34,6 +35,8 @@ export default function OnboardingSetupPage() {
         footerNote="Setup takes less than 2 minutes and can be changed later from settings."
         fullHeight={false}
       >
+        <div className="relative">
+          <LoadingOverlay show={completeDefaults.isPending} message="Setting up your factory..." />
         <OnboardingStepper current="setup" />
 
         <div className="mb-6">
@@ -63,9 +66,10 @@ export default function OnboardingSetupPage() {
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
           <button className="onboard-btn-secondary" onClick={() => router.push("/onboarding/plant")} type="button">Back</button>
-          <button className="onboard-btn-primary w-full sm:w-auto sm:min-w-[240px]" onClick={onComplete} disabled={completeDefaults.isPending}>
-            {completeDefaults.isPending ? "Applying defaults..." : "Launch Dashboard"}
-          </button>
+          <ButtonLoader className="onboard-btn-primary w-full sm:w-auto sm:min-w-[240px]" isLoading={completeDefaults.isPending} loadingText="Launching dashboard..." tone="light" onClick={onComplete}>
+            Launch Dashboard
+          </ButtonLoader>
+        </div>
         </div>
       </OnboardingShell>
     </AuthGuard>

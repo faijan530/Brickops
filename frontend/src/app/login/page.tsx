@@ -11,6 +11,7 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthFooter } from "@/components/auth/AuthFooter";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { ButtonLoader } from "@/components/ui/loading";
 import { useLogin } from "@/modules/auth/hooks";
 
 const schema = z.object({
@@ -89,9 +90,9 @@ export default function LoginPage() {
               <button className="text-base font-medium text-[#C2410C]" type="button">Forgot password?</button>
             </div>
 
-            <button className="onboard-btn-primary mt-2 w-full" disabled={login.isPending} type="submit">
-              {login.isPending ? "Signing in..." : "Login to BrickOps"}
-            </button>
+            <ButtonLoader className="onboard-btn-primary mt-2 w-full" isLoading={login.isPending} loadingText="Logging in..." tone="light" type="submit">
+              Login to BrickOps
+            </ButtonLoader>
 
             <div className="flex items-center gap-4 py-2">
               <span className="h-px flex-1 bg-slate-200" />

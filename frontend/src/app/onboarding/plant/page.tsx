@@ -8,6 +8,7 @@ import { z } from "zod";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
+import { ButtonLoader, LoadingOverlay } from "@/components/ui/loading";
 import { useCreateFirstPlant } from "@/modules/auth/hooks";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -62,6 +63,8 @@ export default function OnboardingPlantPage() {
         trustPoints={["Production Tracking", "Stock Management", "Dispatch & Billing", "Multi-Plant Ready", "Offline Support"]}
         footerNote="Your plant data remains private and securely isolated."
       >
+        <div className="relative">
+          <LoadingOverlay show={createFirstPlant.isPending} message="Creating your first plant..." />
         <OnboardingStepper current="plant" />
 
         <div className="mb-6">
@@ -143,11 +146,12 @@ export default function OnboardingPlantPage() {
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
             <button className="onboard-btn-secondary" onClick={() => router.push("/register")} type="button">Back</button>
-            <button className="onboard-btn-primary w-full sm:w-auto sm:min-w-[220px]" disabled={createFirstPlant.isPending} type="submit">
-              {createFirstPlant.isPending ? "Creating plant..." : "Continue"}
-            </button>
+            <ButtonLoader className="onboard-btn-primary w-full sm:w-auto sm:min-w-[220px]" isLoading={createFirstPlant.isPending} loadingText="Creating plant..." tone="light" type="submit">
+              Continue
+            </ButtonLoader>
           </div>
         </form>
+        </div>
       </OnboardingShell>
     </AuthGuard>
   );

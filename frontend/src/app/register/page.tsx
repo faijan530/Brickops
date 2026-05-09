@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
+import { ButtonLoader } from "@/components/ui/loading";
 import { useRegisterBusiness } from "@/modules/auth/hooks";
 
 const schema = z.object({
@@ -164,9 +165,9 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <button className="onboard-btn-primary w-full" disabled={registerMutation.isPending} type="submit">
-          {registerMutation.isPending ? "Creating account..." : "Create account"}
-        </button>
+        <ButtonLoader className="onboard-btn-primary w-full" isLoading={registerMutation.isPending} loadingText="Creating account..." tone="light" type="submit">
+          Create account
+        </ButtonLoader>
         <p className="text-center text-sm text-slate-500">
           By creating an account, you agree to our <span className="text-[#C2410C]">Terms of Service</span> and <span className="text-[#C2410C]">Privacy Policy</span>.
         </p>

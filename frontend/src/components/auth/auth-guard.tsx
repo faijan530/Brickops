@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
+import { FullPageLoader } from "@/components/ui/loading";
 
 export const AuthGuard = ({ children }: { children: React.ReactNode }) => {
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -23,11 +24,11 @@ export const AuthGuard = ({ children }: { children: React.ReactNode }) => {
   }, [accessToken, hydrated, router]);
 
   if (!hydrated) {
-    return <div className="p-6">Loading...</div>;
+    return <FullPageLoader message="Restoring your session..." />;
   }
 
   if (!accessToken) {
-    return <div className="p-6">Redirecting...</div>;
+    return <FullPageLoader message="Redirecting to login..." />;
   }
 
   return <>{children}</>;
