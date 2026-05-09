@@ -1,28 +1,18 @@
 ﻿"use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import { AuthGuard } from "@/components/auth/auth-guard";
-import { DashboardShell } from "@/components/dashboard/layout";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
-import { ErrorState } from "@/components/feedback";
-import { ButtonLoader, PageSkeleton } from "@/components/ui/loading";
-import { useLogout, useOnboardingStatus, usePlants } from "@/modules/auth/hooks";
+import { ErrorState, RetryState } from "@/components/feedback";
+import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { useCreateVendor, useDeleteVendor, useVendors } from "@/modules/master-data/hooks";
-import { useAuthStore } from "@/store/auth.store";
 import { errorMapper } from "@/utils/error";
 
 type FilterTab = "ALL" | "ACTIVE" | "INACTIVE";
 
 export default function VendorsPage() {
-  const { data: plants, isLoading: plantsLoading } = usePlants();
-  const { isLoading: onboardingLoading } = useOnboardingStatus();
-  const { data: vendors, isLoading: vendorsLoading } = useVendors();
-  const logout = useLogout();
+  const { data: vendors, isLoading: vendorsLoading, error: vendorsError, refetch } = useVendors();
   const createVendor = useCreateVendor();
   const deleteVendor = useDeleteVendor();
-  const user = useAuthStore((s) => s.user);
-  const activePlantId = useAuthStore((s) => s.activePlantId);
-  const setActivePlantId = useAuthStore((s) => s.setActivePlantId);
 
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<FilterTab>("ALL");
@@ -30,11 +20,6 @@ export default function VendorsPage() {
   const [form, setForm] = useState({ name: "", mobile: "", gstin: "", address: "" });
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ mobile?: string; gstin?: string }>({});
-
-  const activePlant = useMemo(() => {
-    if (!plants?.length) return null;
-    return plants.find((plant) => plant.id === activePlantId) ?? plants.find((plant) => plant.isDefault) ?? plants[0];
-  }, [plants, activePlantId]);
 
   const filtered = useMemo(() => {
     const source = vendors ?? [];
@@ -86,24 +71,26 @@ export default function VendorsPage() {
     }
   };
 
-  if (plantsLoading || onboardingLoading || vendorsLoading || !user) {
-    return <PageSkeleton title="Loading vendors workspace" />;
+  if (vendorsLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+        <TableSkeleton rows={6} columns={6} />
+      </div>
+    );
+  }
+
+  if (vendorsError) {
+    return <RetryState message="Unable to load vendors right now." onRetry={() => void refetch()} />;
   }
 
   return (
-    <AuthGuard>
-      <DashboardShell
-        title="Vendors"
-        subtitle="Manage supplier records, contacts and GST details."
-        plants={plants ?? []}
-        activePlant={activePlant}
-        onSetActivePlant={setActivePlantId}
-        userName={user.fullName}
-        roleName={user.role?.name ?? "Owner"}
-        onLogout={() => logout.mutate()}
-        logoutPending={logout.isPending}
-      >
-        <div className="space-y-4">
+    <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-4xl font-semibold tracking-tight text-[#0F172A]">Vendors</h2>
@@ -173,7 +160,6 @@ export default function VendorsPage() {
               </div>
             </aside>
           </div>
-        </div>
 
         {openForm ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" onClick={() => setOpenForm(false)}>
@@ -208,8 +194,7 @@ export default function VendorsPage() {
             </div>
           </div>
         ) : null}
-      </DashboardShell>
-    </AuthGuard>
+    </div>
   );
 }
 

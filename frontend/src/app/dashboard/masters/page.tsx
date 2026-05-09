@@ -2,12 +2,8 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AuthGuard } from "@/components/auth/auth-guard";
-import { DashboardShell } from "@/components/dashboard/layout";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
-import { PageSkeleton } from "@/components/ui/loading";
-import { useLogout, useOnboardingStatus, usePlants } from "@/modules/auth/hooks";
 import {
   useBricks,
   useCreateBrick,
@@ -24,7 +20,6 @@ import {
   useSyncMasters,
   useUnits
 } from "@/modules/master-data/hooks";
-import { useAuthStore } from "@/store/auth.store";
 import { getErrorMessage } from "@/utils/error";
 
 type Section = "bricks" | "materials" | "units" | "expenses" | "roles" | "preferences";
@@ -48,39 +43,12 @@ export default function MastersPage() {
   const searchParams = useSearchParams();
   const section = parseSection(searchParams.get("section"));
 
-  const { data: plants, isLoading: plantsLoading } = usePlants();
-  const { isLoading: onboardingLoading } = useOnboardingStatus();
-  const logout = useLogout();
-  const user = useAuthStore((s) => s.user);
-  const activePlantId = useAuthStore((s) => s.activePlantId);
-  const setActivePlantId = useAuthStore((s) => s.setActivePlantId);
-  const activePlant = useMemo(() => {
-    if (!plants?.length) return null;
-    return plants.find((plant) => plant.id === activePlantId) ?? plants.find((plant) => plant.isDefault) ?? plants[0];
-  }, [plants, activePlantId]);
-
   const version = useMasterSyncVersion();
   const syncMutation = useSyncMasters();
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  if (plantsLoading || onboardingLoading || !user) {
-    return <PageSkeleton title="Loading configuration workspace" />;
-  }
-
   return (
-    <AuthGuard>
-      <DashboardShell
-        title="Configuration & Masters"
-        subtitle="Manage foundational system settings and operational defaults."
-        plants={plants ?? []}
-        activePlant={activePlant}
-        onSetActivePlant={setActivePlantId}
-        userName={user.fullName}
-        roleName={user.role?.name ?? "Owner"}
-        onLogout={() => logout.mutate()}
-        logoutPending={logout.isPending}
-      >
-        <div className="grid gap-4 xl:grid-cols-[280px_1fr]">
+    <div className="grid gap-4 xl:grid-cols-[280px_1fr]">
           <aside className="rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="text-lg font-semibold text-[#0F172A]">Configuration</h2>
             <p className="mt-1 text-sm text-slate-600">Choose a module to configure.</p>
@@ -121,8 +89,6 @@ export default function MastersPage() {
             <SectionContent section={section} />
           </section>
         </div>
-      </DashboardShell>
-    </AuthGuard>
   );
 }
 

@@ -1,6 +1,7 @@
 export * from "./AppLoader";
 export * from "./ButtonLoader";
 export * from "./CardSkeleton";
+export * from "./DashboardSkeleton";
 export * from "./FullPageLoader";
 export * from "./InlineLoader";
 export * from "./LoadingOverlay";
