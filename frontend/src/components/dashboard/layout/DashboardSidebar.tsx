@@ -1,14 +1,32 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BadgeIndianRupee,
+  Boxes,
+  Building2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Factory,
+  LayoutDashboard,
+  Receipt,
+  Settings2,
+  Settings,
+  ShieldUser,
+  Truck,
+  UserCog,
+  Users,
+  Wrench,
+  LogOut,
+  Building
+} from "lucide-react";
 import { PlantDto } from "@/types/api";
 
-type NavItem = {
-  label: string;
-  href?: string;
-  active?: boolean;
-  disabled?: boolean;
-};
-
 type DashboardSidebarProps = {
+  mobile?: boolean;
   plants: PlantDto[];
   activePlant: PlantDto | null;
   onSetActivePlant: (plantId: string) => void;
@@ -18,25 +36,95 @@ type DashboardSidebarProps = {
   logoutPending?: boolean;
 };
 
-const navItems: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", active: true },
-  { label: "Production", disabled: true },
-  { label: "Inventory", disabled: true },
-  { label: "Dispatch", disabled: true },
-  { label: "Billing", disabled: true },
-  { label: "Masters", href: "/dashboard/masters" },
-  { label: "Reports", disabled: true },
-  { label: "Settings", disabled: true }
+type NavItem = {
+  id: string;
+  label: string;
+  href?: string;
+  disabled?: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+type NavGroup = {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  items: NavItem[];
+};
+
+const groups: NavGroup[] = [
+  {
+    id: "operations",
+    label: "Operations",
+    icon: Factory,
+    items: [
+      { id: "production", label: "Production", disabled: true, icon: Factory },
+      { id: "inventory", label: "Inventory", disabled: true, icon: Boxes },
+      { id: "dispatch", label: "Dispatch", disabled: true, icon: Truck },
+      { id: "billing", label: "Billing", disabled: true, icon: Receipt }
+    ]
+  },
+  {
+    id: "management",
+    label: "Management",
+    icon: Users,
+    items: [
+      { id: "customers", label: "Customers", href: "/dashboard/customers", icon: Users },
+      { id: "vendors", label: "Vendors", href: "/dashboard/vendors", icon: Building2 },
+      { id: "staff", label: "Staff", disabled: true, icon: ShieldUser },
+      { id: "plants", label: "Plants", disabled: true, icon: Building }
+    ]
+  },
+  {
+    id: "pricing",
+    label: "Pricing",
+    icon: BadgeIndianRupee,
+    items: [
+      { id: "brick-rates", label: "Brick Rates", disabled: true, icon: BadgeIndianRupee },
+      { id: "customer-pricing", label: "Customer Pricing", disabled: true, icon: UserCog },
+      { id: "transport-charges", label: "Transport Charges", disabled: true, icon: Truck }
+    ]
+  },
+  {
+    id: "configuration",
+    label: "Configuration",
+    icon: Settings2,
+    items: [
+      { id: "masters", label: "Masters", href: "/dashboard/masters", icon: Wrench },
+      { id: "brick-sizes", label: "Brick Sizes", href: "/dashboard/masters?section=bricks", icon: Wrench },
+      { id: "materials", label: "Materials", href: "/dashboard/masters?section=materials", icon: Factory },
+      { id: "units", label: "Units", href: "/dashboard/masters?section=units", icon: Boxes },
+      { id: "expense-categories", label: "Expense Categories", href: "/dashboard/masters?section=expenses", icon: Receipt },
+      { id: "roles", label: "Roles", href: "/dashboard/masters?section=roles", icon: ShieldUser },
+      { id: "preferences", label: "Preferences", href: "/dashboard/masters?section=preferences", icon: Settings }
+    ]
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    icon: Settings,
+    items: [
+      { id: "system-settings", label: "System Settings", disabled: true, icon: Settings },
+      { id: "logout", label: "Logout", icon: LogOut }
+    ]
+  }
 ];
 
-const shortcuts: NavItem[] = [
-  { label: "Add Production", disabled: true },
-  { label: "Create Dispatch", disabled: true },
-  { label: "Add Inventory", disabled: true },
-  { label: "Open Masters", href: "/dashboard/masters" }
-];
+const defaultGroupState: Record<string, boolean> = {
+  operations: true,
+  management: true,
+  pricing: false,
+  configuration: true,
+  settings: true
+};
+
+function pathActive(pathname: string, href?: string) {
+  if (!href) return false;
+  const clean = href.split("?")[0];
+  return pathname === clean || (clean !== "/dashboard" && pathname.startsWith(clean));
+}
 
 export function DashboardSidebar({
+  mobile = false,
   plants,
   activePlant,
   onSetActivePlant,
@@ -45,83 +133,224 @@ export function DashboardSidebar({
   onLogout,
   logoutPending
 }: DashboardSidebarProps) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(defaultGroupState);
+
+  useEffect(() => {
+    if (mobile) {
+      setCollapsed(false);
+      return;
+    }
+    try {
+      const collapsedStored = localStorage.getItem("brickops-sidebar-collapsed");
+      if (collapsedStored) setCollapsed(collapsedStored === "1");
+      const groupsStored = localStorage.getItem("brickops-sidebar-groups");
+      if (groupsStored) setOpenGroups(JSON.parse(groupsStored) as Record<string, boolean>);
+    } catch {
+      setCollapsed(false);
+    }
+  }, [mobile]);
+
+  useEffect(() => {
+    const expandedForActive = { ...openGroups };
+    for (const group of groups) {
+      const hasActive = group.items.some((item) => pathActive(pathname, item.href));
+      if (hasActive) expandedForActive[group.id] = true;
+    }
+    setOpenGroups(expandedForActive);
+    if (!mobile) {
+      localStorage.setItem("brickops-sidebar-groups", JSON.stringify(expandedForActive));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  const sidebarWidth = mobile ? "w-[280px]" : collapsed ? "w-[78px]" : "w-[272px]";
+  const nameInitial = useMemo(() => (userName?.[0] ?? "U").toUpperCase(), [userName]);
+
+  const toggleGroup = (groupId: string) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      if (!mobile) localStorage.setItem("brickops-sidebar-groups", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("brickops-sidebar-collapsed", next ? "1" : "0");
+  };
+
   return (
-    <aside className="flex h-full w-[280px] flex-shrink-0 flex-col overflow-y-auto border-r border-slate-800 bg-[#0F172A] p-4 text-slate-100">
-      <div>
-        <p className="text-4xl font-semibold tracking-tight">
-          Brick<span className="text-[#C2410C]">Ops</span>
-          <span className="align-top text-sm">TM</span>
-        </p>
+    <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r border-slate-800 bg-[#0F172A] p-3 text-[#E2E8F0] transition-all duration-200 ${sidebarWidth}`}>
+      <div className="flex items-center justify-between px-1 py-1">
+        {!collapsed ? (
+          <p className="truncate text-3xl font-semibold tracking-tight">
+            Brick<span className="text-[#C2410C]">Ops</span>
+            <span className="align-top text-xs">TM</span>
+          </p>
+        ) : (
+          <p className="mx-auto text-2xl font-semibold text-[#C2410C]">B</p>
+        )}
+        {!mobile ? (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        ) : null}
       </div>
 
-      <div className="mt-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">Active Plant</p>
-        <div className="mt-2 rounded-xl border border-slate-700 bg-slate-900/60 p-3">
+      <div className="mt-3">
+        {!collapsed ? <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">Active Plant</p> : null}
+        <div className={`mt-2 rounded-xl border border-slate-700 bg-slate-900/70 ${collapsed ? "p-2" : "p-3"}`} title={activePlant?.name ?? "No active plant"}>
           {activePlant ? (
             <>
-              <p className="truncate text-base font-semibold">{activePlant.name}</p>
-              <p className="truncate text-xs text-slate-400">{activePlant.district}, {activePlant.state}</p>
-              {plants.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <Factory className="h-4 w-4 text-slate-300" />
+                {!collapsed ? <p className="truncate text-sm font-semibold">{activePlant.name}</p> : null}
+              </div>
+              {!collapsed ? <p className="mt-1 truncate text-xs text-[#94A3B8]">{activePlant.district} - {activePlant.state}</p> : null}
+              {!collapsed && plants.length > 1 ? (
                 <select
-                  className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-sm text-slate-100"
+                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-100"
                   value={activePlant.id}
                   onChange={(e) => onSetActivePlant(e.target.value)}
                 >
-                  {plants.map((plant) => (
-                    <option key={plant.id} value={plant.id}>{plant.name}</option>
-                  ))}
+                  {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
                 </select>
               ) : null}
             </>
           ) : (
-            <p className="text-sm text-slate-400">No plant configured yet.</p>
+            <p className="text-xs text-[#94A3B8]">{collapsed ? "Plant" : "No plant configured yet."}</p>
           )}
         </div>
       </div>
 
-      <nav className="mt-6 space-y-1">
-        {navItems.map((item) => {
-          const className = `flex items-center rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-            item.active
-              ? "bg-[#C2410C]/20 text-[#FDBA74]"
-              : item.disabled
-                ? "cursor-not-allowed text-slate-500"
-                : "text-slate-200 hover:bg-slate-800"
-          }`;
+      <div className="mt-3 space-y-1">
+        <NavLink
+          href="/dashboard"
+          label="Dashboard"
+          icon={LayoutDashboard}
+          active={pathname === "/dashboard"}
+          collapsed={collapsed}
+        />
 
-          if (item.href && !item.disabled) {
-            return <Link key={item.label} className={className} href={item.href}>{item.label}</Link>;
-          }
-          return <span key={item.label} className={className}>{item.label}</span>;
+        {groups.map((group) => {
+          const groupHasActive = group.items.some((item) => pathActive(pathname, item.href));
+          const open = openGroups[group.id];
+          const GroupIcon = group.icon;
+          return (
+            <div key={group.id} className="rounded-xl">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                className={`flex h-10 w-full items-center ${collapsed ? "justify-center" : "justify-between px-3"} rounded-xl text-sm transition ${
+                  groupHasActive ? "bg-[#C2410C]/10 text-[#FDBA74]" : "text-[#E2E8F0] hover:bg-slate-800"
+                }`}
+                title={group.label}
+              >
+                <span className={`flex items-center gap-2 ${collapsed ? "" : "min-w-0"}`}>
+                  <GroupIcon className="h-4 w-4 flex-shrink-0" />
+                  {!collapsed ? <span className="truncate font-medium">{group.label}</span> : null}
+                </span>
+                {!collapsed ? <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-0" : "-rotate-90"}`} /> : null}
+              </button>
+              <div
+                className={`overflow-hidden transition-all duration-200 ${open ? "max-h-96 opacity-100" : "max-h-0 opacity-0"}`}
+              >
+                <div className={`${collapsed ? "mt-1 space-y-1" : "mt-1 space-y-1 pl-2"}`}>
+                  {group.items.map((item) => (
+                    item.id === "logout" ? (
+                      <button
+                        key={item.id}
+                        onClick={onLogout}
+                        disabled={logoutPending}
+                        className={`flex h-10 w-full items-center rounded-xl text-sm transition ${
+                          collapsed ? "justify-center" : "gap-2 px-3"
+                        } ${logoutPending ? "opacity-60" : "text-[#E2E8F0] hover:bg-slate-800"}`}
+                        title={item.label}
+                      >
+                        <item.icon className="h-4 w-4 flex-shrink-0" />
+                        {!collapsed ? <span className="truncate">{logoutPending ? "Signing out..." : item.label}</span> : null}
+                      </button>
+                    ) : (
+                      <NavLink
+                        key={item.id}
+                        href={item.href}
+                        label={item.label}
+                        icon={item.icon}
+                        active={pathActive(pathname, item.href)}
+                        disabled={item.disabled}
+                        collapsed={collapsed}
+                      />
+                    )
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
         })}
-      </nav>
+      </div>
 
-      <div className="mt-6 border-t border-slate-800 pt-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">Shortcuts</p>
-        <div className="mt-2 space-y-1">
-          {shortcuts.map((item) => {
-            const className = `flex items-center rounded-lg px-3 py-2 text-sm transition ${
-              item.disabled ? "cursor-not-allowed text-slate-500" : "text-slate-300 hover:bg-slate-800"
-            }`;
-            if (item.href && !item.disabled) {
-              return <Link key={item.label} className={className} href={item.href}>{item.label}</Link>;
-            }
-            return <span key={item.label} className={className}>{item.label}</span>;
-          })}
+      <div className="mt-auto rounded-xl border border-slate-800 bg-slate-900/70 p-2">
+        <div className={`flex items-center ${collapsed ? "justify-center" : "gap-2 px-1 py-1"}`} title={userName}>
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-800">{nameInitial}</span>
+          {!collapsed ? (
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{userName}</span>
+              <span className="block truncate text-xs text-[#94A3B8]">{roleName}</span>
+            </span>
+          ) : null}
         </div>
       </div>
-
-      <div className="mt-auto rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-        <p className="truncate font-semibold">{userName}</p>
-        <p className="text-sm text-slate-400">{roleName}</p>
-        <button
-          className="mt-3 w-full rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
-          onClick={onLogout}
-          disabled={logoutPending}
-        >
-          {logoutPending ? "Signing out..." : "Logout"}
-        </button>
-      </div>
     </aside>
+  );
+}
+
+function NavLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+  disabled,
+  collapsed
+}: {
+  href?: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  active?: boolean;
+  disabled?: boolean;
+  collapsed: boolean;
+}) {
+  const base = `flex h-10 items-center rounded-xl text-sm transition ${
+    collapsed ? "justify-center" : "gap-2 px-3"
+  }`;
+  const state = active
+    ? "border-l-4 border-[#C2410C] bg-[#C2410C]/14 font-semibold text-[#FDBA74] shadow-[inset_0_0_18px_rgba(194,65,12,0.14)]"
+    : disabled
+      ? "cursor-not-allowed text-slate-500"
+      : "text-[#E2E8F0] hover:bg-slate-800";
+  const className = `${base} ${state}`;
+
+  if (!href || disabled) {
+    return (
+      <span className={className} title={label}>
+        <Icon className="h-4 w-4 flex-shrink-0" />
+        {!collapsed ? <span className="truncate">{label}</span> : null}
+      </span>
+    );
+  }
+
+  return (
+    <Link href={href} className={className} title={label}>
+      <Icon className="h-4 w-4 flex-shrink-0" />
+      {!collapsed ? <span className="truncate">{label}</span> : null}
+    </Link>
   );
 }

@@ -1,6 +1,18 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { AuditRepository } from "../../audit/repository/audit.repository";
 import { CustomerRepository } from "../repository/customer.repository";
+import { Prisma } from "@prisma/client";
+
+const duplicateFieldFromPrisma = (error: unknown): string | null => {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    const target = error.meta?.target;
+    if (Array.isArray(target)) {
+      if (target.includes("mobile")) return "mobile";
+      if (target.includes("gstin")) return "gstin";
+    }
+  }
+  return null;
+};
 
 export class CustomerService {
   private readonly repo = new CustomerRepository();
@@ -12,8 +24,9 @@ export class CustomerService {
       await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: "MASTER_CREATED", entityType: "customer", entityId: row.id, newValue: row, ipAddress: input.ipAddress });
       return row;
     } catch (error) {
-      if (error instanceof Error && error.message.includes("mobile")) throw new AppError("Customer mobile already exists", 409, "CUSTOMER_DUPLICATE_MOBILE");
-      if (error instanceof Error && error.message.includes("gstin")) throw new AppError("Customer GSTIN already exists", 409, "CUSTOMER_DUPLICATE_GSTIN");
+      const duplicateField = duplicateFieldFromPrisma(error);
+      if (duplicateField === "mobile") throw new AppError("Customer mobile number already exists", 409, "CUSTOMER_DUPLICATE_MOBILE");
+      if (duplicateField === "gstin") throw new AppError("Customer GSTIN already exists", 409, "CUSTOMER_DUPLICATE_GSTIN");
       throw error;
     }
   }
@@ -28,8 +41,9 @@ export class CustomerService {
       if (!result.count) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
       await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: input.updates.status === "INACTIVE" ? "MASTER_DISABLED" : "MASTER_UPDATED", entityType: "customer", entityId: input.id, oldValue: old, newValue: input.updates, ipAddress: input.ipAddress });
     } catch (error) {
-      if (error instanceof Error && error.message.includes("mobile")) throw new AppError("Customer mobile already exists", 409, "CUSTOMER_DUPLICATE_MOBILE");
-      if (error instanceof Error && error.message.includes("gstin")) throw new AppError("Customer GSTIN already exists", 409, "CUSTOMER_DUPLICATE_GSTIN");
+      const duplicateField = duplicateFieldFromPrisma(error);
+      if (duplicateField === "mobile") throw new AppError("Customer mobile number already exists", 409, "CUSTOMER_DUPLICATE_MOBILE");
+      if (duplicateField === "gstin") throw new AppError("Customer GSTIN already exists", 409, "CUSTOMER_DUPLICATE_GSTIN");
       throw error;
     }
   }
