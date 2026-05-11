@@ -1,0 +1,168 @@
+"use client";
+
+import { useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createVendorAdjustment,
+  createVendor,
+  createVendorPayment,
+  disableVendor,
+  getOutstandingList,
+  getVendor,
+  getVendorFinancialDashboard,
+  getVendorLedger,
+  listVendorPayments,
+  getVendorSummary,
+  getVendorSyncSnapshot,
+  listVendors,
+  updateVendor
+} from "./api";
+import { useAuthStore } from "@/store/auth.store";
+import { useVendorStore } from "./store";
+
+const keys = {
+  vendors: ["vendor", "list"] as const,
+  dashboard: ["vendor", "dashboard"] as const,
+  outstanding: ["vendor", "outstanding"] as const,
+  summary: (vendorId: string) => ["vendor", "summary", vendorId] as const,
+  ledger: (vendorId: string) => ["vendor", "ledger", vendorId] as const,
+  details: (vendorId: string) => ["vendor", "details", vendorId] as const
+};
+
+const queryOptions = { staleTime: 20_000, refetchOnWindowFocus: false, refetchOnReconnect: true, retry: 1 } as const;
+
+export const processVendorPaymentQueue = async (input: {
+  queue: Array<{ localId: string; vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string }>;
+  isOnline: boolean;
+  isMutationPending: boolean;
+  createPayment: (payload: { vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; idempotencyKey: string }) => Promise<unknown>;
+  dequeue: (localId: string) => void;
+}) => {
+  if (!input.isOnline || input.isMutationPending || !input.queue.length) return;
+
+  for (const item of input.queue) {
+    try {
+      await input.createPayment({
+        vendorId: item.vendorId,
+        amount: item.amount,
+        paymentMethod: item.paymentMethod,
+        paymentDate: item.paymentDate,
+        notes: item.notes,
+        idempotencyKey: item.localId
+      });
+      input.dequeue(item.localId);
+    } catch {
+      break;
+    }
+  }
+};
+
+export const useVendorList = (params?: { search?: string; status?: "ACTIVE" | "INACTIVE" | "ALL"; page?: number; pageSize?: number }) => {
+  const accessToken = useAuthStore((s) => s.accessToken);
+  return useQuery({ queryKey: [...keys.vendors, params ?? {}], queryFn: () => listVendors(params), enabled: Boolean(accessToken), ...queryOptions });
+};
+
+export const useVendorDetails = (vendorId?: string) => useQuery({ queryKey: vendorId ? keys.details(vendorId) : ["vendor", "details", "none"], queryFn: () => getVendor(vendorId!), enabled: Boolean(vendorId), ...queryOptions });
+export const useVendorSummary = (vendorId?: string) => useQuery({ queryKey: vendorId ? keys.summary(vendorId) : ["vendor", "summary", "none"], queryFn: () => getVendorSummary(vendorId!), enabled: Boolean(vendorId), ...queryOptions });
+export const useVendorLedger = (
+  vendorId?: string,
+  params?: {
+    page?: number;
+    pageSize?: number;
+    entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
+    dateFrom?: string;
+    dateTo?: string;
+    referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
+    referenceId?: string;
+  }
+) =>
+  useQuery({
+    queryKey: vendorId ? [...keys.ledger(vendorId), params ?? {}] : ["vendor", "ledger", "none"],
+    queryFn: () => getVendorLedger(vendorId!, params),
+    enabled: Boolean(vendorId),
+    ...queryOptions
+  });
+export const useVendorPayments = (vendorId?: string) =>
+  useQuery({
+    queryKey: vendorId ? ["vendor", "payments", vendorId] : ["vendor", "payments", "none"],
+    queryFn: async () => listVendorPayments({ pageSize: 100, vendorId }),
+    enabled: Boolean(vendorId),
+    ...queryOptions
+  });
+export const useVendorDashboard = () => useQuery({ queryKey: keys.dashboard, queryFn: getVendorFinancialDashboard, ...queryOptions });
+export const useOutstandingVendors = () => useQuery({ queryKey: keys.outstanding, queryFn: () => getOutstandingList({ pageSize: 100 }), ...queryOptions });
+
+export const useCreateVendor = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: createVendor, onSuccess: async () => { await qc.invalidateQueries({ queryKey: keys.vendors }); } });
+};
+
+export const useUpdateVendor = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof updateVendor>[1] }) => updateVendor(id, payload), onSuccess: async () => { await qc.invalidateQueries({ queryKey: keys.vendors }); } });
+};
+
+export const useDisableVendor = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: disableVendor, onSuccess: async () => { await qc.invalidateQueries({ queryKey: keys.vendors }); } });
+};
+
+export const useCreateVendorPayment = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: createVendorPayment,
+    onSuccess: async (_data, vars) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.dashboard }),
+        qc.invalidateQueries({ queryKey: keys.outstanding }),
+        qc.invalidateQueries({ queryKey: keys.summary(vars.vendorId) }),
+        qc.invalidateQueries({ queryKey: keys.ledger(vars.vendorId) })
+      ]);
+    }
+  });
+};
+
+export const useCreateVendorAdjustment = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: createVendorAdjustment,
+    onSuccess: async (_data, vars) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.dashboard }),
+        qc.invalidateQueries({ queryKey: keys.outstanding }),
+        qc.invalidateQueries({ queryKey: keys.summary(vars.vendorId) }),
+        qc.invalidateQueries({ queryKey: keys.ledger(vars.vendorId) })
+      ]);
+    }
+  });
+};
+
+export const useVendorSync = () => {
+  const setCache = useVendorStore((s) => s.setCache);
+  return useMutation({ mutationFn: getVendorSyncSnapshot, onSuccess: (snapshot) => setCache(snapshot.vendors, snapshot.summaries) });
+};
+
+export const useVendorPaymentQueueSync = () => {
+  const queue = useVendorStore((s) => s.queue);
+  const dequeue = useVendorStore((s) => s.dequeuePayment);
+  const createPayment = useCreateVendorPayment();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const processQueue = async () => {
+      await processVendorPaymentQueue({
+        queue,
+        isOnline: navigator.onLine,
+        isMutationPending: createPayment.isPending,
+        createPayment: createPayment.mutateAsync,
+        dequeue
+      });
+    };
+
+    const handler = () => void processQueue();
+    void processQueue();
+    window.addEventListener("online", handler);
+    return () => window.removeEventListener("online", handler);
+  }, [queue, dequeue, createPayment]);
+};

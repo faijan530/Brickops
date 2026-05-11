@@ -1,0 +1,144 @@
+import { prisma } from "../../../core/prisma/client";
+import { Prisma } from "@prisma/client";
+
+export class VendorLedgerRepository {
+  async listByVendor(
+    tenantId: string,
+    vendorId: string,
+    filters: {
+      entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
+      referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
+      referenceId?: string;
+      dateFrom?: Date;
+      dateTo?: Date;
+    },
+    page = 1,
+    pageSize = 50
+  ) {
+    const where: Prisma.VendorLedgerWhereInput = {
+      tenantId,
+      vendorId,
+      ...(filters.entryType ? { entryType: filters.entryType } : {}),
+      ...(filters.referenceType ? { referenceType: filters.referenceType } : {}),
+      ...(filters.referenceId ? { referenceId: filters.referenceId } : {}),
+      ...(filters.dateFrom || filters.dateTo
+        ? {
+            createdAt: {
+              ...(filters.dateFrom ? { gte: filters.dateFrom } : {}),
+              ...(filters.dateTo ? { lte: filters.dateTo } : {})
+            }
+          }
+        : {})
+    };
+
+    const [rows, total] = await Promise.all([
+      prisma.vendorLedger.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      prisma.vendorLedger.count({ where })
+    ]);
+
+    return { rows, total, page, pageSize };
+  }
+
+  createAdjustmentWithSummary(input: {
+    tenantId: string;
+    vendorId: string;
+    createdBy: string;
+    amount: Prisma.Decimal;
+    direction: "DEBIT" | "CREDIT";
+    adjustmentDate: Date;
+    notes?: string;
+    idempotencyKey?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      if (input.idempotencyKey) {
+        const existingPayment = await tx.vendorPayment.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }
+        });
+        if (existingPayment) {
+          const existingLedger = await tx.vendorLedger.findFirst({
+            where: { tenantId: input.tenantId, referenceId: existingPayment.id, referenceType: "ADJUSTMENT" }
+          });
+          if (existingLedger) return { ledger: existingLedger, reused: true };
+        }
+      }
+
+      const existingSummary = await tx.vendorAccountSummary.findFirst({
+        where: { tenantId: input.tenantId, vendorId: input.vendorId }
+      });
+
+      const payment = await tx.vendorPayment.create({
+        data: {
+          tenantId: input.tenantId,
+          vendorId: input.vendorId,
+          amount: input.amount,
+          paymentMethod: "CASH",
+          paymentDate: input.adjustmentDate,
+          paidByUserId: input.createdBy,
+          notes: input.notes,
+          idempotencyKey: input.idempotencyKey
+        }
+      });
+
+      let nextBalance: Prisma.Decimal;
+      if (existingSummary) {
+        await tx.vendorAccountSummary.update({
+          where: { id: existingSummary.id },
+          data:
+            input.direction === "DEBIT"
+              ? {
+                  currentOutstanding: { increment: input.amount }
+                }
+              : {
+                  totalPaid: { increment: input.amount },
+                  currentOutstanding: { decrement: input.amount },
+                  lastPaymentDate: input.adjustmentDate
+                }
+        });
+        const updatedSummary = await tx.vendorAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+        nextBalance = updatedSummary.currentOutstanding;
+      } else {
+        const createdSummary = await tx.vendorAccountSummary.create({
+          data: {
+            tenantId: input.tenantId,
+            vendorId: input.vendorId,
+            totalPurchase: new Prisma.Decimal(0),
+            totalPaid: input.direction === "CREDIT" ? input.amount : new Prisma.Decimal(0),
+            currentOutstanding: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0).sub(input.amount),
+            lastPaymentDate: input.direction === "CREDIT" ? input.adjustmentDate : null
+          }
+        });
+        nextBalance = createdSummary.currentOutstanding;
+      }
+
+      const ledger = await tx.vendorLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          vendorId: input.vendorId,
+          createdBy: input.createdBy,
+          referenceId: payment.id,
+          referenceType: "ADJUSTMENT",
+          entryType: "ADJUSTMENT",
+          debit: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0),
+          credit: input.direction === "CREDIT" ? input.amount : new Prisma.Decimal(0),
+          balanceAfter: nextBalance,
+          notes: input.notes
+        }
+      });
+
+      return { ledger, reused: false };
+    });
+  }
+
+  getLastBalance(tenantId: string, vendorId: string) {
+    return prisma.vendorLedger.findFirst({
+      where: { tenantId, vendorId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { balanceAfter: true }
+    });
+  }
+}

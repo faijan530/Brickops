@@ -23,6 +23,26 @@ enum OnboardingNextStep {
   COMPLETED
 }
 
+enum VendorLedgerEntryType {
+  PURCHASE
+  PAYMENT
+  ADJUSTMENT
+}
+
+enum VendorPaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+}
+
+enum InventoryReferenceType {
+  PURCHASE
+  ADJUSTMENT
+  PRODUCTION
+  PAYMENT
+}
+
 model Tenant {
   id                String            @id @default(uuid()) @db.Uuid
   businessName      String
@@ -44,6 +64,9 @@ model Tenant {
   expenseCategories ExpenseCategory[]
   customers         Customer[]
   vendors           Vendor[]
+  vendorLedger      VendorLedger[]
+  vendorPayments    VendorPayment[]
+  vendorSummaries   VendorAccountSummary[]
 
   @@index([createdAt])
 }
@@ -65,6 +88,7 @@ model User {
   sessions     Session[]
   memberships  UserPlant[]
   auditLogs    AuditLog[]
+  vendorPayments VendorPayment[] @relation("VendorPaymentPaidByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -256,11 +280,74 @@ model Vendor {
   updatedAt DateTime     @updatedAt
   deletedAt DateTime?
   tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  district  String?
+  state     String?
+  notes     String?
+  ledgerEntries VendorLedger[]
+  payments VendorPayment[]
+  accountSummary VendorAccountSummary?
 
   @@unique([tenantId, mobile])
   @@unique([tenantId, gstin])
   @@index([tenantId, name])
   @@index([tenantId, status])
+}
+
+model VendorLedger {
+  id            String              @id @default(uuid()) @db.Uuid
+  tenantId      String              @db.Uuid
+  vendorId      String              @db.Uuid
+  createdBy     String              @db.Uuid
+  referenceType InventoryReferenceType
+  referenceId   String?             @db.Uuid
+  entryType     VendorLedgerEntryType
+  debit         Decimal             @db.Decimal(14, 2) @default(0)
+  credit        Decimal             @db.Decimal(14, 2) @default(0)
+  balanceAfter  Decimal             @db.Decimal(14, 2)
+  notes         String?
+  createdAt     DateTime            @default(now())
+  tenant        Tenant              @relation(fields: [tenantId], references: [id])
+  vendor        Vendor              @relation(fields: [vendorId], references: [id])
+
+  @@index([tenantId, vendorId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model VendorPayment {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @db.Uuid
+  vendorId       String              @db.Uuid
+  paymentMethod  VendorPaymentMethod
+  amount         Decimal             @db.Decimal(14, 2)
+  paidByUserId   String              @db.Uuid
+  paymentDate    DateTime
+  idempotencyKey String?
+  notes          String?
+  createdAt      DateTime            @default(now())
+  tenant         Tenant              @relation(fields: [tenantId], references: [id])
+  vendor         Vendor              @relation(fields: [vendorId], references: [id])
+  paidByUser     User                @relation("VendorPaymentPaidByUser", fields: [paidByUserId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, vendorId, paymentDate])
+  @@index([tenantId, createdAt])
+}
+
+model VendorAccountSummary {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @db.Uuid
+  vendorId           String    @unique @db.Uuid
+  totalPurchase      Decimal   @db.Decimal(14, 2) @default(0)
+  totalPaid          Decimal   @db.Decimal(14, 2) @default(0)
+  currentOutstanding Decimal   @db.Decimal(14, 2) @default(0)
+  lastPaymentDate    DateTime?
+  lastPurchaseDate   DateTime?
+  updatedAt          DateTime  @updatedAt
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+  vendor             Vendor    @relation(fields: [vendorId], references: [id])
+
+  @@index([tenantId, currentOutstanding])
+  @@index([tenantId, updatedAt])
 }
 
 model AuditLog {

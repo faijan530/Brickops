@@ -8,6 +8,7 @@
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:check": "prisma validate && prisma migrate status",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test:unit": "tsx --test tests/unit/index.test.ts",
     "test:integration": "tsx --test tests/integration/index.test.ts",

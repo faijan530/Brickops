@@ -1,0 +1,440 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useParams } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { ErrorState, RetryState } from "@/components/feedback";
+import { CardSkeleton } from "@/components/ui/loading";
+import { getErrorMessage } from "@/utils/error";
+import { VendorPaymentMethod } from "@/modules/vendor/api";
+import {
+  useCreateVendorAdjustment,
+  useCreateVendorPayment,
+  useUpdateVendor,
+  useVendorDetails,
+  useVendorLedger,
+  useVendorPaymentQueueSync,
+  useVendorPayments,
+  useVendorSummary
+} from "@/modules/vendor/hooks";
+import { useVendorStore } from "@/modules/vendor/store";
+
+const EMPTY_LEDGER_ROWS: Array<{
+  id: string;
+  vendorId: string;
+  referenceId?: string | null;
+  referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
+  entryType: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
+  debit: string;
+  credit: string;
+  balanceAfter: string;
+  notes?: string | null;
+  createdAt: string;
+}> = [];
+
+const emptyToNull = (value?: string) => {
+  const normalized = value?.trim();
+  return normalized ? normalized : null;
+};
+
+type EditFormValues = { name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; notes?: string; status: "ACTIVE" | "INACTIVE" };
+type PaymentFormValues = { amount: number; paymentMethod: VendorPaymentMethod; paymentDate: string; notes?: string };
+type AdjustmentFormValues = { direction: "DEBIT" | "CREDIT"; amount: number; adjustmentDate: string; notes?: string };
+
+export default function VendorAccountPage() {
+  useVendorPaymentQueueSync();
+  const params = useParams<{ id: string }>();
+  const vendorId = params?.id;
+
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(20);
+  const [entryType, setEntryType] = useState<"ALL" | "PAYMENT" | "ADJUSTMENT">("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  const details = useVendorDetails(vendorId);
+  const summary = useVendorSummary(vendorId);
+  const ledger = useVendorLedger(vendorId, {
+    page,
+    pageSize,
+    entryType: entryType === "ALL" ? undefined : entryType,
+    dateFrom: dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`).toISOString() : undefined,
+    dateTo: dateTo ? new Date(`${dateTo}T23:59:59.999Z`).toISOString() : undefined
+  });
+  const payments = useVendorPayments(vendorId);
+
+  const updateVendor = useUpdateVendor();
+  const createPayment = useCreateVendorPayment();
+  const createAdjustment = useCreateVendorAdjustment();
+  const enqueuePayment = useVendorStore((s) => s.enqueuePayment);
+  const ledgerByVendor = useVendorStore((s) => s.ledgerByVendor);
+  const setVendorLedgerCache = useVendorStore((s) => s.setVendorLedgerCache);
+  const cachedLedgerRows = useMemo(() => (vendorId ? ledgerByVendor[vendorId] ?? EMPTY_LEDGER_ROWS : EMPTY_LEDGER_ROWS), [ledgerByVendor, vendorId]);
+
+  const [showPayment, setShowPayment] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [showAdjustment, setShowAdjustment] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10) } });
+  const adjustmentForm = useForm<AdjustmentFormValues>({ defaultValues: { direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10) } });
+  const editForm = useForm<EditFormValues>({ defaultValues: { name: "", status: "ACTIVE" } });
+
+  useEffect(() => {
+    if (!details.data) return;
+    editForm.reset({
+      name: details.data.name,
+      mobile: details.data.mobile ?? undefined,
+      gstin: details.data.gstin ?? undefined,
+      address: details.data.address ?? undefined,
+      district: details.data.district ?? undefined,
+      state: details.data.state ?? undefined,
+      notes: details.data.notes ?? undefined,
+      status: details.data.status
+    });
+  }, [details.data, editForm]);
+
+  useEffect(() => {
+    if (!vendorId || !ledger.data?.rows) return;
+    setVendorLedgerCache(vendorId, ledger.data.rows);
+  }, [vendorId, ledger.data?.rows, setVendorLedgerCache]);
+
+  const ledgerRows = ledger.data?.rows ?? (ledger.error ? cachedLedgerRows : []);
+  const isCachedLedgerFallback = Boolean(ledger.error && cachedLedgerRows.length);
+  const purchaseRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PURCHASE" || (row.entryType === "ADJUSTMENT" && Number(row.debit) > 0)), [ledgerRows]);
+  const paymentRows = useMemo(() => {
+    const paymentById = new Map((payments.data ?? []).map((row) => [row.id, row]));
+    return ledgerRows
+      .filter((row) => row.entryType === "PAYMENT" || (row.entryType === "ADJUSTMENT" && Number(row.credit) > 0))
+      .map((row) => ({ row, payment: row.referenceId ? paymentById.get(row.referenceId) : undefined }));
+  }, [ledgerRows, payments.data]);
+
+  const totalPurchases = Number(summary.data?.totalPurchase ?? 0);
+  const totalPaid = Number(summary.data?.totalPaid ?? 0);
+  const currentBalance = Number(summary.data?.currentOutstanding ?? 0);
+  const canGoPrev = page > 1;
+  const canGoNext = Boolean(ledger.data && page * pageSize < ledger.data.total);
+
+  const submitPayment = paymentForm.handleSubmit(async (values) => {
+    if (!vendorId) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    const payload = {
+      vendorId,
+      amount: Number(values.amount),
+      paymentMethod: values.paymentMethod,
+      paymentDate: new Date(`${values.paymentDate}T00:00:00.000Z`).toISOString(),
+      notes: values.notes
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      enqueuePayment(payload);
+      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "" });
+      setShowPayment(false);
+      setSuccessMessage("Offline detected. Payment queued and will auto-sync.");
+      return;
+    }
+    try {
+      await createPayment.mutateAsync(payload);
+      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "" });
+      setShowPayment(false);
+      setSuccessMessage("Payment recorded successfully.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to record payment."));
+    }
+  });
+
+  const submitAdjustment = adjustmentForm.handleSubmit(async (values) => {
+    if (!vendorId) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      await createAdjustment.mutateAsync({
+        vendorId,
+        direction: values.direction,
+        amount: Number(values.amount),
+        adjustmentDate: new Date(`${values.adjustmentDate}T00:00:00.000Z`).toISOString(),
+        notes: values.notes
+      });
+      adjustmentForm.reset({ direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10), notes: "" });
+      setShowAdjustment(false);
+      setSuccessMessage("Adjustment recorded successfully.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to create adjustment."));
+    }
+  });
+
+  const submitEdit = editForm.handleSubmit(async (values) => {
+    if (!vendorId) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      await updateVendor.mutateAsync({
+        id: vendorId,
+        payload: {
+          name: values.name.trim(),
+          mobile: emptyToNull(values.mobile),
+          gstin: emptyToNull(values.gstin)?.toUpperCase() ?? null,
+          address: emptyToNull(values.address),
+          district: emptyToNull(values.district),
+          state: emptyToNull(values.state),
+          notes: emptyToNull(values.notes),
+          status: values.status
+        }
+      });
+      setShowEdit(false);
+      setSuccessMessage("Vendor updated successfully.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to update vendor."));
+    }
+  });
+
+  if (!vendorId || details.isLoading || summary.isLoading || ledger.isLoading) {
+    return (
+      <div className="space-y-4">
+        <CardSkeleton />
+        <CardSkeleton />
+        <div className="grid gap-4 lg:grid-cols-2"><CardSkeleton /><CardSkeleton /></div>
+      </div>
+    );
+  }
+  if (details.error || !details.data) return <RetryState message="Unable to load vendor account." onRetry={() => void details.refetch()} />;
+
+  return (
+    <div className="space-y-4 pb-20 md:pb-4">
+      <div>
+        <Link className="onboard-btn-secondary inline-flex items-center gap-2" href="/dashboard/vendors">
+          <span aria-hidden>&larr;</span>
+          <span>Back to Vendors</span>
+        </Link>
+      </div>
+
+      {errorMessage ? <ErrorState message={errorMessage} /> : null}
+      {successMessage ? <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{successMessage}</p> : null}
+      {isCachedLedgerFallback ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Showing cached ledger entries due to API failure/offline mode.</p> : null}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-3xl font-semibold text-slate-900">{details.data.name}</h1>
+              <span className={details.data.status === "ACTIVE" ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700" : "rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700"}>{details.data.status}</span>
+            </div>
+            <p className="mt-1 text-sm text-slate-600">{details.data.mobile ?? "-"} | {details.data.gstin ?? "-"}</p>
+            <p className="text-sm text-slate-600">{details.data.address ?? "-"}</p>
+            <p className="text-xs text-slate-500">Vendor Code: {details.data.id.slice(0, 8).toUpperCase()}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className="onboard-btn-secondary" onClick={() => window.print()} type="button">Print / Export</button>
+            <button className="onboard-btn-secondary" onClick={() => setShowEdit(true)} type="button">Edit Vendor</button>
+            <button className="onboard-btn-secondary" onClick={() => setShowAdjustment(true)} type="button">Add Adjustment</button>
+            <button className="onboard-btn-primary" onClick={() => setShowPayment(true)} type="button">Record Payment</button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <AccountCard label="Total Purchase" tone="debit" value={formatCurrency(totalPurchases)} />
+          <AccountCard label="Total Paid" tone="credit" value={formatCurrency(totalPaid)} />
+          <AccountCard label="Current Balance" tone={currentBalance > 0 ? "debit" : "credit"} value={formatCurrency(currentBalance)} />
+          <AccountCard label="Last Payment" tone="neutral" value={summary.data?.lastPaymentDate ? new Date(summary.data.lastPaymentDate).toLocaleDateString() : "-"} />
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="grid gap-2 md:grid-cols-4">
+          <select value={entryType} onChange={(e) => { setEntryType(e.target.value as "ALL" | "PAYMENT" | "ADJUSTMENT"); setPage(1); }}>
+            <option value="ALL">All Types</option>
+            <option value="PAYMENT">Payment</option>
+            <option value="ADJUSTMENT">Adjustment</option>
+          </select>
+          <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} />
+          <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} />
+          <button className="onboard-btn-secondary" onClick={() => { setEntryType("ALL"); setDateFrom(""); setDateTo(""); setPage(1); }} type="button">Clear Filters</button>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="border-b border-slate-200 bg-slate-50 p-4">
+            <h3 className="text-lg font-semibold text-slate-900">Purchase Record</h3>
+            <p className="text-sm text-slate-600">Debit entries and purchase invoices</p>
+          </div>
+          <div className="hidden md:block">
+            <div className="grid grid-cols-4 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
+              <span>Date</span><span>Bill / Invoice</span><span>Description</span><span className="text-right">Amount</span>
+            </div>
+            {purchaseRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No purchase entries found.</p> : null}
+            {purchaseRows.map((row) => (
+              <div key={row.id} className="grid grid-cols-4 gap-2 border-b border-slate-100 px-4 py-2 text-sm">
+                <span>{new Date(row.createdAt).toLocaleDateString()}</span>
+                <span>{row.id.slice(0, 8).toUpperCase()}</span>
+                <span>{row.notes ?? "Purchase"}</span>
+                <span className="text-right font-semibold text-rose-600">{formatCurrency(Number(row.debit))}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2 p-3 md:hidden">
+            {purchaseRows.length === 0 ? <p className="text-sm text-slate-500">No purchase entries found.</p> : null}
+            {purchaseRows.map((row) => (
+              <article key={row.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">Date</p>
+                    <p className="text-sm font-medium text-slate-900">{new Date(row.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  <p className="text-sm font-semibold text-rose-600">{formatCurrency(Number(row.debit))}</p>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Bill / Invoice</p>
+                <p className="break-all text-sm text-slate-800">{row.id.slice(0, 8).toUpperCase()}</p>
+                <p className="mt-2 text-xs text-slate-500">Description</p>
+                <p className="break-words text-sm text-slate-800">{row.notes ?? "Purchase"}</p>
+              </article>
+            ))}
+          </div>
+          <div className="flex items-center justify-between bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900"><span>Total Purchases</span><span className="text-rose-600">{formatCurrency(totalPurchases)}</span></div>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="border-b border-slate-200 bg-slate-50 p-4">
+            <h3 className="text-lg font-semibold text-slate-900">Payment Done by Plant Owner</h3>
+            <p className="text-sm text-slate-600">Credit entries and payment records</p>
+          </div>
+          <div className="hidden md:block">
+            <div className="grid grid-cols-6 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
+              <span>Date</span><span>Payment No.</span><span>Mode</span><span className="text-right">Amount</span><span>Recorded By</span><span>Remarks</span>
+            </div>
+            {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
+            {paymentRows.map(({ row, payment }) => (
+              <div key={row.id} className="grid grid-cols-6 gap-2 border-b border-slate-100 px-4 py-2 text-sm">
+                <span>{new Date(payment?.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
+                <span>{(payment?.id ?? row.id).slice(0, 8).toUpperCase()}</span>
+                <span>{payment?.paymentMethod ?? "-"}</span>
+                <span className="text-right font-semibold text-emerald-600">{formatCurrency(Number(row.credit))}</span>
+                <span>{payment?.paidByUser?.fullName ?? "-"}</span>
+                <span>{payment?.notes ?? row.notes ?? "-"}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2 p-3 md:hidden">
+            {paymentRows.length === 0 ? <p className="text-sm text-slate-500">No payment entries found.</p> : null}
+            {paymentRows.map(({ row, payment }) => (
+              <article key={row.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">Date</p>
+                    <p className="text-sm font-medium text-slate-900">{new Date(payment?.paymentDate ?? row.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  <p className="text-sm font-semibold text-emerald-600">{formatCurrency(Number(row.credit))}</p>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-xs text-slate-500">Payment No.</p>
+                    <p className="break-all text-sm text-slate-900">{(payment?.id ?? row.id).slice(0, 8).toUpperCase()}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Mode</p>
+                    <p className="break-words text-sm text-slate-900">{payment?.paymentMethod ?? "-"}</p>
+                  </div>
+                </div>
+                <div className="mt-2">
+                  <p className="text-xs text-slate-500">Recorded By</p>
+                  <p className="break-words text-sm text-slate-900">{payment?.paidByUser?.fullName ?? "-"}</p>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Remarks</p>
+                <p className="break-words text-sm text-slate-900">{payment?.notes ?? row.notes ?? "-"}</p>
+              </article>
+            ))}
+          </div>
+          <div className="flex items-center justify-between bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900"><span>Total Payments</span><span className="text-emerald-600">{formatCurrency(totalPaid)}</span></div>
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:opacity-50" disabled={!canGoPrev} onClick={() => setPage((p) => Math.max(1, p - 1))} type="button">Previous</button>
+        <span className="text-sm text-slate-600">Page {ledger.data?.page ?? page}</span>
+        <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:opacity-50" disabled={!canGoNext} onClick={() => setPage((p) => p + 1)} type="button">Next</button>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur md:hidden">
+        <div className="flex gap-2">
+          <button className="onboard-btn-secondary flex-1" onClick={() => setShowAdjustment(true)} type="button">Add Adjustment</button>
+          <button className="onboard-btn-primary flex-1" onClick={() => setShowPayment(true)} type="button">Record Payment</button>
+        </div>
+      </div>
+
+      <Modal isOpen={showPayment} title="Record Payment" onClose={() => setShowPayment(false)}>
+        <form className="space-y-2" onSubmit={submitPayment}>
+          <input type="number" step="0.01" placeholder="Amount" {...paymentForm.register("amount", { valueAsNumber: true, min: 0.01, required: true })} />
+          <select {...paymentForm.register("paymentMethod", { required: true })}>
+            <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
+          </select>
+          <input type="date" {...paymentForm.register("paymentDate", { required: true })} />
+          <textarea placeholder="Remarks" {...paymentForm.register("notes")} />
+          <button className="onboard-btn-primary w-full" disabled={createPayment.isPending} type="submit">{createPayment.isPending ? "Saving..." : "Save Payment"}</button>
+        </form>
+      </Modal>
+
+      <Modal isOpen={showAdjustment} title="Add Adjustment" onClose={() => setShowAdjustment(false)}>
+        <form className="space-y-2" onSubmit={submitAdjustment}>
+          <select {...adjustmentForm.register("direction", { required: true })}>
+            <option value="DEBIT">Debit (Increase Outstanding)</option>
+            <option value="CREDIT">Credit (Reduce Outstanding)</option>
+          </select>
+          <input type="number" step="0.01" placeholder="Amount" {...adjustmentForm.register("amount", { valueAsNumber: true, min: 0.01, required: true })} />
+          <input type="date" {...adjustmentForm.register("adjustmentDate", { required: true })} />
+          <textarea placeholder="Reason / Notes" {...adjustmentForm.register("notes")} />
+          <button className="onboard-btn-primary w-full" disabled={createAdjustment.isPending} type="submit">{createAdjustment.isPending ? "Saving..." : "Save Adjustment"}</button>
+        </form>
+      </Modal>
+
+      <Modal isOpen={showEdit} title="Edit Vendor" onClose={() => setShowEdit(false)}>
+        <form className="grid gap-2 md:grid-cols-2" onSubmit={submitEdit}>
+          <input placeholder="Vendor name" {...editForm.register("name", { required: "Vendor name is required", minLength: { value: 2, message: "Minimum 2 characters required" } })} />
+          <input placeholder="Mobile" {...editForm.register("mobile", { pattern: { value: /^[6-9]\d{9}$/, message: "Enter a valid 10-digit mobile" } })} />
+          <input placeholder="GSTIN" {...editForm.register("gstin", { pattern: { value: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[A-Z0-9]{3}$/, message: "Enter a valid GSTIN" } })} />
+          <input placeholder="Address" {...editForm.register("address")} />
+          <input placeholder="District" {...editForm.register("district")} />
+          <input placeholder="State" {...editForm.register("state")} />
+          <select {...editForm.register("status")}><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select>
+          <textarea className="md:col-span-2" placeholder="Notes" {...editForm.register("notes")} />
+          <p className="md:col-span-2 text-xs text-rose-600">{editForm.formState.errors.name?.message || editForm.formState.errors.mobile?.message || editForm.formState.errors.gstin?.message || ""}</p>
+          <button className="onboard-btn-primary md:col-span-2" disabled={updateVendor.isPending} type="submit">{updateVendor.isPending ? "Saving..." : "Save Changes"}</button>
+        </form>
+      </Modal>
+
+      {payments.error ? <ErrorState message="Unable to load payment history." /> : null}
+      {ledger.error && !isCachedLedgerFallback ? <ErrorState message="Unable to load ledger entries." /> : null}
+    </div>
+  );
+}
+
+function Modal({ isOpen, title, onClose, children }: { isOpen: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4" role="dialog">
+      <section className="max-h-[92vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-4 shadow-2xl">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-xl font-semibold text-slate-900">{title}</h3>
+          <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm" onClick={onClose} type="button">Close</button>
+        </div>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function AccountCard({ label, value, tone }: { label: string; value: string; tone: "debit" | "credit" | "neutral" }) {
+  const cls = tone === "debit" ? "text-rose-600" : tone === "credit" ? "text-emerald-600" : "text-slate-900";
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <p className="text-sm text-slate-600">{label}</p>
+      <p className={`mt-1 text-2xl font-semibold ${cls}`}>{value}</p>
+    </div>
+  );
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
