@@ -1,0 +1,358 @@
+﻿import test from "node:test";
+import assert from "node:assert/strict";
+import { prisma } from "../../src/core/prisma/client";
+import { registerTenant, createVendor } from "../helpers/vendor-test.utils";
+
+async function setupMaterialContext(tenantId: string, userId: string) {
+  const plant = await prisma.plant.create({
+    data: {
+      tenantId,
+      name: `Plant ${Date.now()}-${Math.random()}`,
+      address: "A",
+      state: "MP",
+      district: "Rewa",
+      status: "ACTIVE"
+    }
+  });
+
+  const unit = await prisma.unit.create({
+    data: { tenantId, name: `Bag ${Date.now()}`, code: `BG${Math.floor(Math.random() * 9999)}`, status: "ACTIVE" }
+  });
+
+  const material = await prisma.materialType.create({
+    data: { tenantId, name: `Cement ${Date.now()}`, unitId: unit.id, status: "ACTIVE" }
+  });
+
+  await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
+
+  return { plant, unit, material };
+}
+
+test("integration: material purchase full-paid updates stock, ledgers, and summary balances", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  const payload = {
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 10,
+    rate: 100,
+    transportCost: 50,
+    paymentStatus: "PAID",
+    paidAmount: 1050,
+    paymentMethod: "CASH",
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `mp-full-${Date.now()}`
+  };
+
+  const res = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(payload);
+  assert.equal(res.status, 201);
+
+  const purchase = await prisma.materialPurchase.findFirstOrThrow({ where: { tenantId, id: res.body.data.id } });
+  assert.equal(String(purchase.materialAmount), "1000");
+  assert.equal(String(purchase.totalAmount), "1050");
+  assert.equal(String(purchase.dueAmount), "0");
+
+  const stock = await prisma.materialStock.findUniqueOrThrow({ where: { tenantId_plantId_materialId: { tenantId, plantId: plant.id, materialId: material.id } } });
+  assert.equal(String(stock.currentQuantity), "10");
+
+  const stockLedger = await prisma.materialStockLedger.findMany({ where: { tenantId, plantId: plant.id, materialId: material.id }, orderBy: { createdAt: "asc" } });
+  assert.ok(stockLedger.length >= 1);
+  assert.equal(stockLedger[0].ledgerType, "PURCHASE_IN");
+
+  const ledger = await prisma.vendorLedger.findMany({ where: { tenantId, vendorId }, orderBy: [{ createdAt: "asc" }] });
+  assert.equal(ledger.length, 2);
+  assert.equal(ledger[0].entryType, "PURCHASE");
+  assert.equal(String(ledger[0].balanceAfter), "1050");
+  assert.equal(ledger[1].entryType, "PAYMENT");
+  assert.equal(String(ledger[1].balanceAfter), "0");
+
+  const summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(String(summary.totalPurchase), "1050");
+  assert.equal(String(summary.totalPaid), "1050");
+  assert.equal(String(summary.currentOutstanding), "0");
+
+  const purchaseDetails = await request.get(`/api/v1/material-purchases/${res.body.data.id}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(purchaseDetails.status, 200);
+  assert.equal(purchaseDetails.body.data.paymentMethod, "CASH");
+  assert.ok(purchaseDetails.body.data.createdByUser?.id);
+});
+
+test("integration: material purchase partial and due status semantics are enforced", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor 2 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  const partial = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 5,
+    rate: 100,
+    paymentStatus: "PARTIAL",
+    paidAmount: 100,
+    paymentMethod: "UPI",
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `mp-partial-${Date.now()}`
+  });
+  assert.equal(partial.status, 201);
+
+  const due = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 2,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `mp-due-${Date.now()}`
+  });
+  assert.equal(due.status, 201);
+
+  const invalidDue = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 1,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 1,
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `mp-due-invalid-${Date.now()}`
+  });
+  assert.equal(invalidDue.status, 422);
+
+  const invalidDueWithPaymentFields = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 1,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    paymentDate: new Date().toISOString(),
+    paymentNotes: "should-fail",
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `mp-due-invalid-meta-${Date.now()}`
+  });
+  assert.equal(invalidDueWithPaymentFields.status, 422);
+});
+
+test("integration: material purchase idempotency and plant authorization", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor 3 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+
+  const allowed = await prisma.plant.create({ data: { tenantId, name: `Allowed ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  const denied = await prisma.plant.create({ data: { tenantId, name: `Denied ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  await prisma.userPlant.create({ data: { tenantId, userId, plantId: allowed.id, isActive: true } });
+
+  const unit = await prisma.unit.create({ data: { tenantId, name: `Ton ${Date.now()}`, code: `TN${Math.floor(Math.random() * 9999)}`, status: "ACTIVE" } });
+  const material = await prisma.materialType.create({ data: { tenantId, name: `Sand ${Date.now()}`, unitId: unit.id, status: "ACTIVE" } });
+
+  const key = `mp-idem-${Date.now()}`;
+  const body = { plantId: allowed.id, vendorId, materialId: material.id, quantity: 1, rate: 100, paymentStatus: "DUE", paidAmount: 0, purchaseDate: new Date().toISOString(), idempotencyKey: key };
+  const first = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(body);
+  const second = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(body);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 200);
+
+  const persisted = await prisma.materialPurchase.findMany({ where: { tenantId, idempotencyKey: key } });
+  assert.equal(persisted.length, 1);
+
+  const unauthorized = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({ ...body, idempotencyKey: `${key}-x`, plantId: denied.id });
+  assert.equal(unauthorized.status, 403);
+});
+
+test("integration: material purchase requires idempotency key", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor 5 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  const noKey = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 1,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    purchaseDate: new Date().toISOString()
+  });
+  assert.equal(noKey.status, 422);
+});
+
+test("integration: material purchase list/get respect plant membership", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor 6 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+
+  const allowed = await prisma.plant.create({ data: { tenantId, name: `Allowed L ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  const denied = await prisma.plant.create({ data: { tenantId, name: `Denied L ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  await prisma.userPlant.create({ data: { tenantId, userId, plantId: allowed.id, isActive: true } });
+
+  const unit = await prisma.unit.create({ data: { tenantId, name: `Unit L ${Date.now()}`, code: `UL${Math.floor(Math.random() * 9999)}`, status: "ACTIVE" } });
+  const material = await prisma.materialType.create({ data: { tenantId, name: `Material L ${Date.now()}`, unitId: unit.id, status: "ACTIVE" } });
+
+  const deniedPurchase = await prisma.materialPurchase.create({
+    data: {
+      tenantId,
+      plantId: denied.id,
+      vendorId,
+      materialId: material.id,
+      unitId: unit.id,
+      quantity: 1,
+      rate: 100,
+      materialAmount: 100,
+      transportCost: 0,
+      totalAmount: 100,
+      paymentStatus: "DUE",
+      paidAmount: 0,
+      dueAmount: 100,
+      purchaseDate: new Date(),
+      createdBy: userId,
+      idempotencyKey: `seed-denied-${Date.now()}`
+    }
+  });
+
+  const listDeniedPlant = await request.get(`/api/v1/material-purchases?plantId=${denied.id}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(listDeniedPlant.status, 403);
+
+  const listAll = await request.get("/api/v1/material-purchases?page=1&pageSize=50").set("Authorization", `Bearer ${token}`);
+  assert.equal(listAll.status, 200);
+  assert.ok(listAll.body.data.every((row: { plantId: string }) => row.plantId === allowed.id));
+
+  const getDeniedPurchase = await request.get(`/api/v1/material-purchases/${deniedPurchase.id}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(getDeniedPurchase.status, 403);
+});
+
+
+test("integration: concurrent material purchases keep stock and outstanding consistent", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor 4 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  const calls = Array.from({ length: 5 }).map((_, i) =>
+    request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+      plantId: plant.id,
+      vendorId,
+      materialId: material.id,
+      quantity: 1,
+      rate: 100,
+      paymentStatus: "DUE",
+      paidAmount: 0,
+      purchaseDate: new Date().toISOString(),
+      idempotencyKey: `mp-con-${Date.now()}-${i}`
+    })
+  );
+
+  const responses = await Promise.all(calls);
+  responses.forEach((r) => assert.equal(r.status, 201));
+
+  const stock = await prisma.materialStock.findUniqueOrThrow({ where: { tenantId_plantId_materialId: { tenantId, plantId: plant.id, materialId: material.id } } });
+  assert.equal(String(stock.currentQuantity), "5");
+
+  const summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(String(summary.currentOutstanding), "500");
+});
+
+test("integration: invalid DUE metadata leaves financial records unchanged", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor 7 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  const before = {
+    purchases: await prisma.materialPurchase.count({ where: { tenantId } }),
+    stockLedger: await prisma.materialStockLedger.count({ where: { tenantId } }),
+    vendorLedger: await prisma.vendorLedger.count({ where: { tenantId, vendorId } }),
+    vendorPayments: await prisma.vendorPayment.count({ where: { tenantId, vendorId } })
+  };
+
+  const invalid = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 2,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    paymentDate: new Date().toISOString(),
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `mp-rollback-${Date.now()}`
+  });
+  assert.equal(invalid.status, 422);
+
+  const after = {
+    purchases: await prisma.materialPurchase.count({ where: { tenantId } }),
+    stockLedger: await prisma.materialStockLedger.count({ where: { tenantId } }),
+    vendorLedger: await prisma.vendorLedger.count({ where: { tenantId, vendorId } }),
+    vendorPayments: await prisma.vendorPayment.count({ where: { tenantId, vendorId } })
+  };
+
+  assert.deepEqual(after, before);
+});
+
+test("integration: replayed PAID purchase is idempotent and does not duplicate payable or ledger", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor Replay ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  const key = `mp-replay-paid-${Date.now()}`;
+  const payload = {
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 3,
+    rate: 100,
+    paymentStatus: "PAID",
+    paidAmount: 300,
+    paymentMethod: "UPI",
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: key
+  };
+
+  const first = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(payload);
+  const replay = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(payload);
+  assert.equal(first.status, 201);
+  assert.equal(replay.status, 200);
+
+  const purchases = await prisma.materialPurchase.findMany({ where: { tenantId, idempotencyKey: key } });
+  assert.equal(purchases.length, 1);
+
+  const ledgers = await prisma.vendorLedger.findMany({
+    where: {
+      tenantId,
+      vendorId,
+      OR: [{ referenceId: purchases[0].id, referenceType: "PURCHASE" }]
+    }
+  });
+  assert.equal(ledgers.filter((row) => row.referenceType === "PURCHASE").length, 1);
+
+  const payment = await prisma.vendorPayment.findFirst({ where: { tenantId, vendorId, idempotencyKey: `${key}:pay` } });
+  assert.ok(payment);
+  const paymentLedgers = await prisma.vendorLedger.findMany({ where: { tenantId, vendorId, referenceId: payment!.id, referenceType: "PAYMENT" } });
+  assert.equal(paymentLedgers.length, 1);
+
+  const summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(String(summary.totalPurchase), "300");
+  assert.equal(String(summary.totalPaid), "300");
+  assert.equal(String(summary.currentOutstanding), "0");
+});

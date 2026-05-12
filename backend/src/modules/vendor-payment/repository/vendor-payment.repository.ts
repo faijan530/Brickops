@@ -9,7 +9,7 @@ export class VendorPaymentRepository {
   list(tenantId: string, page = 1, pageSize = 50, vendorId?: string) {
     return prisma.vendorPayment.findMany({
       where: { tenantId, ...(vendorId ? { vendorId } : {}) },
-      include: { vendor: true, paidByUser: { select: { id: true, fullName: true } } },
+      include: { vendor: true, paidByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } } },
       orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize
@@ -25,6 +25,7 @@ export class VendorPaymentRepository {
     paidByUserId: string;
     notes?: string;
     idempotencyKey?: string;
+    ipAddress?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       if (input.idempotencyKey) {
@@ -85,6 +86,30 @@ export class VendorPaymentRepository {
           credit: input.amount,
           balanceAfter: nextBalance,
           notes: input.notes
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.paidByUserId,
+          action: "VENDOR_PAYMENT_CREATED",
+          entityType: "vendor_payment",
+          entityId: payment.id,
+          newValue: payment as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.paidByUserId,
+          action: "VENDOR_LEDGER_UPDATED",
+          entityType: "vendor",
+          entityId: input.vendorId,
+          newValue: { referenceId: payment.id, referenceType: "VENDOR_PAYMENT" } as never,
+          ipAddress: input.ipAddress
         }
       });
 

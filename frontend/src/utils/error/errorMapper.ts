@@ -19,6 +19,18 @@ type BackendErrorResponse = {
 
 const DEFAULT_MESSAGE = "Something went wrong. Please try again.";
 
+const mapValidationMessage = (message?: string): string => {
+  if (!message) return "Please check the form fields and try again.";
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid enum value") && lower.includes("cash") && lower.includes("upi")) {
+    return "Please select a valid payment method for Paid/Partial purchases.";
+  }
+  if (lower.includes("number must be less than or equal to 100")) {
+    return "Requested page size is too large. Please retry.";
+  }
+  return "Please check the form fields and try again.";
+};
+
 export const errorMapper = (error: unknown): AppClientError => {
   if (typeof error === "object" && error !== null && "userMessage" in error) {
     const typed = error as Partial<AppClientError>;
@@ -80,6 +92,17 @@ export const errorMapper = (error: unknown): AppClientError => {
         statusCode,
         message: errorData?.message ?? backendPayload.message ?? "Forbidden",
         userMessage: "You do not have permission to perform this action.",
+        field: errorData?.field
+      };
+    }
+
+    if (statusCode === 422 || code === ERROR_CODES.validation) {
+      const rawMessage = errorData?.message ?? backendPayload.message;
+      return {
+        code,
+        statusCode,
+        message: rawMessage ?? "Validation failed",
+        userMessage: errorData?.userMessage ?? mapValidationMessage(rawMessage),
         field: errorData?.field
       };
     }

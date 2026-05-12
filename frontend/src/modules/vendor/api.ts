@@ -40,6 +40,13 @@ export interface VendorLedgerDto {
   debit: string;
   credit: string;
   balanceAfter: string;
+  paymentMethod?: VendorPaymentMethod;
+  paymentDate?: string;
+  paidByUser?: {
+    id: string;
+    fullName: string;
+    role?: string;
+  } | null;
   notes?: string | null;
   createdAt: string;
 }
@@ -60,6 +67,9 @@ export interface VendorPaymentDto {
   paidByUser?: {
     id: string;
     fullName: string;
+    role?: {
+      name: string;
+    } | null;
   } | null;
   createdAt: string;
 }

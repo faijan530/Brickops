@@ -25,10 +25,16 @@ vi.mock("@/modules/vendor/hooks", () => ({
   useVendorDetails: vi.fn(),
   useVendorSummary: vi.fn(),
   useVendorLedger: vi.fn(),
-  useVendorPayments: vi.fn(),
   useUpdateVendor: vi.fn(),
   useCreateVendorPayment: vi.fn(),
   useCreateVendorAdjustment: vi.fn()
+}));
+vi.mock("@/store/auth.store", () => ({
+  useAuthStore: vi.fn((selector: any) =>
+    selector({
+      user: { id: "u-1", fullName: "Cashier One", role: { name: "Cashier" } }
+    })
+  )
 }));
 
 const hooks = vi.mocked(vendorHooks);
@@ -68,6 +74,9 @@ describe("Vendor account payment flow", () => {
             debit: "0",
             credit: "1500",
             balanceAfter: "-1500",
+            paymentMethod: "UPI",
+            paymentDate: "2026-05-10T00:00:00.000Z",
+            paidByUser: { id: "u-1", fullName: "Cashier One", role: "Cashier" },
             notes: "Via UPI",
             createdAt: "2026-05-10T00:00:00.000Z"
           }
@@ -76,21 +85,6 @@ describe("Vendor account payment flow", () => {
         page: 1,
         pageSize: 20
       }
-    } as any);
-    hooks.useVendorPayments.mockReturnValue({
-      error: null,
-      data: [
-        {
-          id: "payment-1",
-          vendorId: "vendor-1",
-          amount: "1500",
-          paymentMethod: "UPI",
-          paymentDate: "2026-05-10T00:00:00.000Z",
-          notes: "Via UPI",
-          paidByUser: { id: "u-1", fullName: "Cashier One" },
-          createdAt: "2026-05-10T00:00:00.000Z"
-        }
-      ]
     } as any);
     hooks.useUpdateVendor.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
     hooks.useCreateVendorAdjustment.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
@@ -118,6 +112,6 @@ describe("Vendor account payment flow", () => {
 
   it("shows recorded by in payment history", () => {
     render(<VendorAccountPage />);
-    expect(screen.getAllByText("Cashier One").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Cashier One (Cashier)").length).toBeGreaterThan(0);
   });
 });

@@ -32,16 +32,21 @@ const keys = {
 const queryOptions = { staleTime: 20_000, refetchOnWindowFocus: false, refetchOnReconnect: true, retry: 1 } as const;
 
 export const processVendorPaymentQueue = async (input: {
-  queue: Array<{ localId: string; vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string }>;
+  queue: Array<{ localId: string; vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; queuedByUserId?: string; state?: "pending" | "syncing" | "failed" }>;
   isOnline: boolean;
   isMutationPending: boolean;
+  currentUserId?: string;
   createPayment: (payload: { vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; idempotencyKey: string }) => Promise<unknown>;
   dequeue: (localId: string) => void;
+  updateState: (localId: string, state: "pending" | "syncing" | "failed", error?: string | null) => void;
 }) => {
   if (!input.isOnline || input.isMutationPending || !input.queue.length) return;
 
   for (const item of input.queue) {
+    if (item.queuedByUserId && input.currentUserId && item.queuedByUserId !== input.currentUserId) continue;
+    if (item.state === "syncing") continue;
     try {
+      input.updateState(item.localId, "syncing");
       await input.createPayment({
         vendorId: item.vendorId,
         amount: item.amount,
@@ -52,6 +57,7 @@ export const processVendorPaymentQueue = async (input: {
       });
       input.dequeue(item.localId);
     } catch {
+      input.updateState(item.localId, "failed", "Payment replay failed. Please retry.");
       break;
     }
   }
@@ -143,9 +149,17 @@ export const useVendorSync = () => {
 };
 
 export const useVendorPaymentQueueSync = () => {
+  const initializeScope = useVendorStore((s) => s.initializeScope);
   const queue = useVendorStore((s) => s.queue);
   const dequeue = useVendorStore((s) => s.dequeuePayment);
+  const updateState = useVendorStore((s) => s.updatePaymentState);
   const createPayment = useCreateVendorPayment();
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const tenantId = useAuthStore((s) => s.user?.tenantId);
+
+  useEffect(() => {
+    initializeScope(tenantId, currentUserId);
+  }, [initializeScope, tenantId, currentUserId]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -155,8 +169,10 @@ export const useVendorPaymentQueueSync = () => {
         queue,
         isOnline: navigator.onLine,
         isMutationPending: createPayment.isPending,
+        currentUserId,
         createPayment: createPayment.mutateAsync,
-        dequeue
+        dequeue,
+        updateState
       });
     };
 
@@ -164,5 +180,5 @@ export const useVendorPaymentQueueSync = () => {
     void processQueue();
     window.addEventListener("online", handler);
     return () => window.removeEventListener("online", handler);
-  }, [queue, dequeue, createPayment]);
+  }, [queue, dequeue, createPayment, currentUserId, updateState]);
 };

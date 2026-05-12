@@ -70,6 +70,16 @@ test("integration: payment creates ledger and updates summary with idempotency",
   const actions = logs.map((l) => l.action);
   assert.ok(actions.includes("VENDOR_PAYMENT_CREATED"));
   assert.ok(actions.includes("VENDOR_LEDGER_UPDATED"));
+
+  const ledgerApi = await request.get(`/api/v1/vendor-ledger/${vendorId}?entryType=PAYMENT&page=1&pageSize=20`).set("Authorization", `Bearer ${token}`);
+  assert.equal(ledgerApi.status, 200);
+  assert.ok(ledgerApi.body.data.rows.length >= 1);
+  const paymentRow = ledgerApi.body.data.rows.find((row: { referenceType?: string }) => row.referenceType === "PAYMENT");
+  assert.ok(paymentRow);
+  assert.equal(paymentRow.paymentMethod, "UPI");
+  assert.equal(paymentRow.notes, "first payment");
+  assert.equal(paymentRow.paidByUser?.id, userId);
+  assert.ok(typeof paymentRow.paidByUser?.fullName === "string");
 });
 
 test("integration: transaction rollback when payment insert fails", async () => {

@@ -8,6 +8,7 @@ import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
 import { useCreateVendor, useDisableVendor, useVendorDashboard, useVendorList, useUpdateVendor, useVendorSync, useVendorPaymentQueueSync } from "@/modules/vendor/hooks";
 import { useVendorStore } from "@/modules/vendor/store";
+import { useAuthStore } from "@/store/auth.store";
 
 const emptyToUndefined = (value?: string) => {
   const normalized = value?.trim();
@@ -53,6 +54,18 @@ export default function VendorsPage() {
   const cachedVendors = useVendorStore((s) => s.vendors);
   const cachedSummaries = useVendorStore((s) => s.summaries);
   const queueSize = useVendorStore((s) => s.queue.length);
+  const queue = useVendorStore((s) => s.queue);
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const updatePaymentState = useVendorStore((s) => s.updatePaymentState);
+
+  const queueStats = useMemo(() => {
+    const mine = queue.filter((q) => !q.queuedByUserId || q.queuedByUserId === currentUserId);
+    return {
+      pending: mine.filter((q) => (q.state ?? "pending") === "pending").length,
+      syncing: mine.filter((q) => q.state === "syncing").length,
+      failed: mine.filter((q) => q.state === "failed").length
+    };
+  }, [queue, currentUserId]);
 
   const createForm = useForm<VendorFormValues>({ defaultValues: { name: "" } });
   const editForm = useForm<VendorFormValues>({ defaultValues: { name: "", status: "ACTIVE" } });
@@ -180,6 +193,29 @@ export default function VendorsPage() {
 
       {isFallbackMode ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Using cached vendor data due to API failure.</p> : null}
       {!dashboard.data && cachedSummaries.length > 0 ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Using cached financial summary due to API failure.</p> : null}
+      {queueSize > 0 ? (
+        <p className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-800">
+          Vendor payment queue: pending {queueStats.pending}, syncing {queueStats.syncing}, failed {queueStats.failed}.
+        </p>
+      ) : null}
+      {queueStats.failed > 0 ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <div className="flex items-center justify-between gap-2">
+            <span>{queueStats.failed} payment(s) failed to sync.</span>
+            <button
+              className="rounded-lg border border-rose-300 px-2 py-1 text-xs font-semibold"
+              type="button"
+              onClick={() => {
+                queue.forEach((item) => {
+                  if (item.state === "failed") updatePaymentState(item.localId, "pending", null);
+                });
+              }}
+            >
+              Retry Failed
+            </button>
+          </div>
+        </div>
+      ) : null}
       {formSuccess ? <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{formSuccess}</p> : null}
       {formError ? <ErrorState message={formError} /> : null}
       {actionError ? <ErrorState message={actionError} /> : null}

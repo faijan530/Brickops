@@ -1,7 +1,6 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import { VendorDto, VendorLedgerDto, VendorPaymentMethod, VendorSummaryDto } from "./api";
 
 export interface QueuedVendorPayment {
@@ -11,65 +10,125 @@ export interface QueuedVendorPayment {
   paymentMethod: VendorPaymentMethod;
   paymentDate: string;
   notes?: string;
+  queuedByUserId?: string;
+  queuedByUserName?: string;
   queuedAt: string;
+  state?: "pending" | "syncing" | "failed";
+  lastError?: string | null;
 }
 
-type VendorStoreState = {
+type PersistedVendorState = {
   vendors: VendorDto[];
   summaries: VendorSummaryDto[];
   ledgerByVendor: Record<string, VendorLedgerDto[]>;
   queue: QueuedVendorPayment[];
+};
+
+type VendorStoreState = PersistedVendorState & {
+  scopeKey: string | null;
+  initializeScope: (tenantId?: string, userId?: string) => void;
   setCache: (vendors: VendorDto[], summaries: VendorSummaryDto[]) => void;
   setVendorLedgerCache: (vendorId: string, rows: VendorLedgerDto[]) => void;
   enqueuePayment: (item: Omit<QueuedVendorPayment, "localId" | "queuedAt">) => string;
   dequeuePayment: (localId: string) => void;
+  updatePaymentState: (localId: string, state: "pending" | "syncing" | "failed", error?: string | null) => void;
 };
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+const storagePrefix = "brickops-vendor-cache-v2";
+const emptyState: PersistedVendorState = { vendors: [], summaries: [], ledgerByVendor: {}, queue: [] };
 
-export const useVendorStore = create<VendorStoreState>()(
-  persist(
-    (set) => ({
-      vendors: [],
-      summaries: [],
-      ledgerByVendor: {},
-      queue: [],
-      setCache: (vendors, summaries) => set({ vendors, summaries }),
-      setVendorLedgerCache: (vendorId, rows) =>
-        set((state) => {
-          const current = state.ledgerByVendor[vendorId] ?? [];
-          const sameLength = current.length === rows.length;
-          const unchanged =
-            sameLength &&
-            current.every((item, index) => {
-              const next = rows[index];
-              return (
-                item?.id === next?.id &&
-                item?.createdAt === next?.createdAt &&
-                item?.debit === next?.debit &&
-                item?.credit === next?.credit &&
-                item?.balanceAfter === next?.balanceAfter
-              );
-            });
+const keyFor = (scopeKey: string) => `${storagePrefix}:${scopeKey}`;
 
-          if (unchanged) return state;
+const hydrate = (scopeKey: string): PersistedVendorState => {
+  if (typeof window === "undefined") return { ...emptyState };
+  try {
+    const raw = localStorage.getItem(keyFor(scopeKey));
+    if (!raw) return { ...emptyState };
+    const parsed = JSON.parse(raw) as Partial<PersistedVendorState>;
+    return {
+      vendors: parsed.vendors ?? [],
+      summaries: parsed.summaries ?? [],
+      ledgerByVendor: parsed.ledgerByVendor ?? {},
+      queue: parsed.queue ?? []
+    };
+  } catch {
+    return { ...emptyState };
+  }
+};
 
-          return {
-            ledgerByVendor: {
-              ...state.ledgerByVendor,
-              [vendorId]: rows
-            }
-          };
-        }),
-      enqueuePayment: (item) => {
-        const localId = uid();
-        set((state) => ({
-          queue: [...state.queue, { ...item, localId, queuedAt: new Date().toISOString() }]
-        }));
-        return localId;
-      },
-      dequeuePayment: (localId) => set((state) => ({ queue: state.queue.filter((q) => q.localId !== localId) }))
+const persist = (scopeKey: string | null, state: PersistedVendorState) => {
+  if (typeof window === "undefined" || !scopeKey) return;
+  localStorage.setItem(keyFor(scopeKey), JSON.stringify(state));
+};
+
+const pickPersist = (state: VendorStoreState): PersistedVendorState => ({
+  vendors: state.vendors,
+  summaries: state.summaries,
+  ledgerByVendor: state.ledgerByVendor,
+  queue: state.queue
+});
+
+export const useVendorStore = create<VendorStoreState>((set, get) => ({
+  scopeKey: null,
+  ...emptyState,
+  initializeScope: (tenantId, userId) => {
+    const scopeKey = tenantId && userId ? `${tenantId}:${userId}` : null;
+    if (!scopeKey) {
+      set({ scopeKey: null, ...emptyState });
+      return;
+    }
+    set({ scopeKey, ...hydrate(scopeKey) });
+  },
+  setCache: (vendors, summaries) => {
+    const scopeKey = get().scopeKey;
+    set({ vendors, summaries });
+    persist(scopeKey, { ...pickPersist(get()), vendors, summaries });
+  },
+  setVendorLedgerCache: (vendorId, rows) =>
+    set((state) => {
+      const current = state.ledgerByVendor[vendorId] ?? [];
+      const sameLength = current.length === rows.length;
+      const unchanged =
+        sameLength &&
+        current.every((item, index) => {
+          const next = rows[index];
+          return (
+            item?.id === next?.id &&
+            item?.createdAt === next?.createdAt &&
+            item?.debit === next?.debit &&
+            item?.credit === next?.credit &&
+            item?.balanceAfter === next?.balanceAfter
+          );
+        });
+
+      if (unchanged) return state;
+      const patch = {
+        ledgerByVendor: {
+          ...state.ledgerByVendor,
+          [vendorId]: rows
+        }
+      };
+      persist(state.scopeKey, { ...pickPersist({ ...state, ...patch } as VendorStoreState) });
+      return patch;
     }),
-    { name: "brickops-vendor-cache-v1" }
-  )
-);
+  enqueuePayment: (item) => {
+    const localId = uid();
+    const nextItem: QueuedVendorPayment = { ...item, localId, queuedAt: new Date().toISOString(), state: "pending", lastError: null };
+    const next = [...get().queue, nextItem];
+    set({ queue: next });
+    persist(get().scopeKey, { ...pickPersist(get()), queue: next });
+    return localId;
+  },
+  dequeuePayment: (localId) => {
+    const next = get().queue.filter((q) => q.localId !== localId);
+    set({ queue: next });
+    persist(get().scopeKey, { ...pickPersist(get()), queue: next });
+  },
+  updatePaymentState: (localId, state, error) => {
+    const next = get().queue.map((item) => (item.localId === localId ? { ...item, state, lastError: error ?? null } : item));
+    set({ queue: next });
+    persist(get().scopeKey, { ...pickPersist(get()), queue: next });
+  }
+}));
+

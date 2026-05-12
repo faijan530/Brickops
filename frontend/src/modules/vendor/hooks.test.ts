@@ -4,6 +4,7 @@ describe("processVendorPaymentQueue", () => {
   it("dequeues items after successful reconnect sync", async () => {
     const createPayment = vi.fn().mockResolvedValue({});
     const dequeue = vi.fn();
+    const updateState = vi.fn();
 
     await processVendorPaymentQueue({
       queue: [
@@ -13,7 +14,8 @@ describe("processVendorPaymentQueue", () => {
       isOnline: true,
       isMutationPending: false,
       createPayment,
-      dequeue
+      dequeue,
+      updateState
     });
 
     expect(createPayment).toHaveBeenCalledTimes(2);
@@ -35,6 +37,7 @@ describe("processVendorPaymentQueue", () => {
       .mockResolvedValueOnce({})
       .mockRejectedValueOnce(new Error("network"));
     const dequeue = vi.fn();
+    const updateState = vi.fn();
 
     await processVendorPaymentQueue({
       queue: [
@@ -44,7 +47,8 @@ describe("processVendorPaymentQueue", () => {
       isOnline: true,
       isMutationPending: false,
       createPayment,
-      dequeue
+      dequeue,
+      updateState
     });
 
     expect(dequeue).toHaveBeenCalledTimes(1);
@@ -54,12 +58,14 @@ describe("processVendorPaymentQueue", () => {
   it("does not process queue when offline", async () => {
     const createPayment = vi.fn();
     const dequeue = vi.fn();
+    const updateState = vi.fn();
     await processVendorPaymentQueue({
       queue: [{ localId: "l1", vendorId: "v1", amount: 100, paymentMethod: "CASH", paymentDate: "2026-05-11T00:00:00.000Z" }],
       isOnline: false,
       isMutationPending: false,
       createPayment,
-      dequeue
+      dequeue,
+      updateState
     });
     expect(createPayment).not.toHaveBeenCalled();
     expect(dequeue).not.toHaveBeenCalled();
@@ -67,6 +73,7 @@ describe("processVendorPaymentQueue", () => {
 
   it("retries failed item on next replay without skipping order", async () => {
     const dequeue = vi.fn();
+    const updateState = vi.fn();
     const createPaymentFirst = vi.fn().mockRejectedValueOnce(new Error("temporary failure"));
 
     await processVendorPaymentQueue({
@@ -77,7 +84,8 @@ describe("processVendorPaymentQueue", () => {
       isOnline: true,
       isMutationPending: false,
       createPayment: createPaymentFirst,
-      dequeue
+      dequeue,
+      updateState
     });
 
     expect(dequeue).not.toHaveBeenCalled();
@@ -91,11 +99,40 @@ describe("processVendorPaymentQueue", () => {
       isOnline: true,
       isMutationPending: false,
       createPayment: createPaymentSecond,
-      dequeue
+      dequeue,
+      updateState
     });
 
     expect(createPaymentSecond).toHaveBeenCalledTimes(2);
     expect(dequeue).toHaveBeenCalledWith("l1");
     expect(dequeue).toHaveBeenCalledWith("l2");
+  });
+
+  it("preserves actor identity by skipping replay for different logged-in user", async () => {
+    const dequeue = vi.fn();
+    const createPayment = vi.fn();
+    const updateState = vi.fn();
+
+    await processVendorPaymentQueue({
+      queue: [
+        {
+          localId: "l1",
+          vendorId: "v1",
+          amount: 100,
+          paymentMethod: "CASH",
+          paymentDate: "2026-05-11T00:00:00.000Z",
+          queuedByUserId: "user-a"
+        }
+      ],
+      isOnline: true,
+      isMutationPending: false,
+      currentUserId: "user-b",
+      createPayment,
+      dequeue,
+      updateState
+    });
+
+    expect(createPayment).not.toHaveBeenCalled();
+    expect(dequeue).not.toHaveBeenCalled();
   });
 });

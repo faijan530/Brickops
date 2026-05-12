@@ -41,7 +41,50 @@ export class VendorLedgerRepository {
       prisma.vendorLedger.count({ where })
     ]);
 
-    return { rows, total, page, pageSize };
+    const paymentReferenceIds = rows
+      .filter((row) => row.referenceType === "PAYMENT" && row.referenceId)
+      .map((row) => row.referenceId as string);
+
+    const paymentMeta = paymentReferenceIds.length
+      ? await prisma.vendorPayment.findMany({
+          where: { tenantId, id: { in: paymentReferenceIds } },
+          select: {
+            id: true,
+            paymentMethod: true,
+            paymentDate: true,
+            notes: true,
+            paidByUser: {
+              select: {
+                id: true,
+                fullName: true,
+                role: { select: { name: true } }
+              }
+            }
+          }
+        })
+      : [];
+
+    const paymentMap = new Map(paymentMeta.map((row) => [row.id, row]));
+    const enrichedRows = rows.map((row) => {
+      if (row.referenceType !== "PAYMENT" || !row.referenceId) return row;
+      const payment = paymentMap.get(row.referenceId);
+      if (!payment) return row;
+      return {
+        ...row,
+        paymentMethod: payment.paymentMethod,
+        paymentDate: payment.paymentDate,
+        notes: payment.notes ?? row.notes,
+        paidByUser: payment.paidByUser
+          ? {
+              id: payment.paidByUser.id,
+              fullName: payment.paidByUser.fullName,
+              role: payment.paidByUser.role?.name
+            }
+          : null
+      };
+    });
+
+    return { rows: enrichedRows, total, page, pageSize };
   }
 
   createAdjustmentWithSummary(input: {

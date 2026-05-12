@@ -6,6 +6,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { DashboardShell } from "@/components/dashboard/layout";
 import { DashboardSkeleton } from "@/components/ui/loading";
 import { useLogout, useOnboardingStatus, usePlants } from "@/modules/auth/hooks";
+import { useInventoryOfflineSync } from "@/modules/inventory/hooks";
 import { useAuthStore } from "@/store/auth.store";
 import { PlantDto } from "@/types/api";
 
@@ -27,7 +28,8 @@ const titleMap: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Dashboard", subtitle: "Welcome to your operational workspace" },
   "/dashboard/customers": { title: "Customers", subtitle: "Manage buyers, billing details and outstanding records." },
   "/dashboard/vendors": { title: "Vendors", subtitle: "Manage supplier records, contacts and GST details." },
-  "/dashboard/masters": { title: "Configuration & Masters", subtitle: "Manage foundational system settings and operational defaults." }
+  "/dashboard/masters": { title: "Configuration & Masters", subtitle: "Manage foundational system settings and operational defaults." },
+  "/dashboard/material-purchases": { title: "Material Purchases", subtitle: "Track and manage raw material purchases" }
 };
 
 export function useDashboardLayoutContext() {
@@ -37,6 +39,7 @@ export function useDashboardLayoutContext() {
 }
 
 export function DashboardAppLayout({ children }: { children: ReactNode }) {
+  useInventoryOfflineSync();
   const pathname = usePathname();
   const router = useRouter();
   const { data: plants, isLoading: plantsLoading } = usePlants();

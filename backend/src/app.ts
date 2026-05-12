@@ -26,6 +26,12 @@ import { vendorPaymentRoutes } from "./modules/vendor-payment/routes/vendor-paym
 import { vendorSummaryRoutes } from "./modules/vendor-summary/routes/vendor-summary.routes";
 import { vendorSyncRoutes } from "./modules/vendor-sync/routes/vendor-sync.routes";
 import { masterSyncRoutes } from "./modules/master-sync/routes/master-sync.routes";
+import { materialPurchaseRoutes } from "./modules/material-purchase/routes/material-purchase.routes";
+import { materialStockRoutes } from "./modules/material-stock/routes/material-stock.routes";
+import { materialLedgerRoutes } from "./modules/material-ledger/routes/material-ledger.routes";
+import { materialAdjustmentRoutes } from "./modules/material-adjustment/routes/material-adjustment.routes";
+import { lowStockRoutes } from "./modules/low-stock/routes/low-stock.routes";
+import { inventorySyncRoutes } from "./modules/inventory-sync/routes/inventory-sync.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
@@ -74,6 +80,12 @@ app.use("/api/v1/vendor-payments", vendorPaymentRoutes);
 app.use("/api/v1/vendor-summary", vendorSummaryRoutes);
 app.use("/api/v1/vendor-sync", vendorSyncRoutes);
 app.use("/api/v1/master-sync", masterSyncRoutes);
+app.use("/api/v1/material-purchases", materialPurchaseRoutes);
+app.use("/api/v1/material-stock", materialStockRoutes);
+app.use("/api/v1/material-ledger", materialLedgerRoutes);
+app.use("/api/v1/material-adjustments", materialAdjustmentRoutes);
+app.use("/api/v1/low-stock-alerts", lowStockRoutes);
+app.use("/api/v1/inventory-sync", inventorySyncRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

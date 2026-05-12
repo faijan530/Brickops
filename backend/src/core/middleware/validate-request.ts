@@ -2,13 +2,24 @@ import { NextFunction, Request, Response } from "express";
 import { ZodSchema } from "zod";
 import { ValidationError } from "../exceptions/validation-error";
 
+const mapIssueToUserMessage = (issue?: { message?: string; path?: Array<string | number> }) => {
+  const message = issue?.message?.trim();
+  if (!message) return "Please check the highlighted fields and try again.";
+  if (message.toLowerCase() === "required") {
+    const rawField = issue?.path?.join(".") ?? "field";
+    const fieldName = rawField.split(".").pop()?.replace(/([A-Z])/g, " $1").toLowerCase() ?? "field";
+    return `Please provide ${fieldName}.`;
+  }
+  return message;
+};
+
 export const validateRequest =
   (schema: ZodSchema) =>
   (req: Request, _res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse({ body: req.body, params: req.params, query: req.query });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      throw new ValidationError(issue?.message ?? "Validation failed", issue?.path?.join("."));
+      throw new ValidationError(issue?.message ?? "Validation failed", issue?.path?.join("."), mapIssueToUserMessage(issue));
     }
 
     req.body = parsed.data.body;

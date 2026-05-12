@@ -2,6 +2,7 @@ import { useVendorStore } from "./store";
 
 describe("vendor store queue", () => {
   beforeEach(() => {
+    useVendorStore.getState().initializeScope("tenant-a", "user-a");
     useVendorStore.setState({ vendors: [], summaries: [], ledgerByVendor: {}, queue: [] });
   });
 

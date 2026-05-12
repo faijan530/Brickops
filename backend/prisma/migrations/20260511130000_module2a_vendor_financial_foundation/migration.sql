@@ -36,10 +36,16 @@ CREATE TABLE IF NOT EXISTS "VendorLedger" (
 ALTER TABLE "VendorLedger" ADD COLUMN IF NOT EXISTS "entryType" "VendorLedgerEntryType";
 ALTER TABLE "VendorLedger" ADD COLUMN IF NOT EXISTS "debit" DECIMAL(14,2) NOT NULL DEFAULT 0;
 ALTER TABLE "VendorLedger" ADD COLUMN IF NOT EXISTS "credit" DECIMAL(14,2) NOT NULL DEFAULT 0;
-UPDATE "VendorLedger"
-SET "debit" = COALESCE("debitAmount", 0),
-    "credit" = COALESCE("creditAmount", 0)
-WHERE ("debit" = 0 AND "credit" = 0);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorLedger' AND column_name='debitAmount')
+     OR EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorLedger' AND column_name='creditAmount') THEN
+    UPDATE "VendorLedger"
+    SET "debit" = COALESCE("debit", "debitAmount", 0),
+        "credit" = COALESCE("credit", "creditAmount", 0)
+    WHERE ("debit" = 0 AND "credit" = 0);
+  END IF;
+END $$;
 UPDATE "VendorLedger"
 SET "entryType" = CASE
   WHEN COALESCE("debit", 0) > 0 THEN 'PURCHASE'::"VendorLedgerEntryType"
@@ -64,7 +70,12 @@ CREATE TABLE IF NOT EXISTS "VendorPayment" (
 );
 
 ALTER TABLE "VendorPayment" ADD COLUMN IF NOT EXISTS "paymentDate" TIMESTAMP(3);
-UPDATE "VendorPayment" SET "paymentDate" = COALESCE("paymentDate", "paidAt");
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorPayment' AND column_name='paidAt') THEN
+    UPDATE "VendorPayment" SET "paymentDate" = COALESCE("paymentDate", "paidAt");
+  END IF;
+END $$;
 ALTER TABLE "VendorPayment" ALTER COLUMN "paymentDate" SET NOT NULL;
 
 -- CreateTable
@@ -84,7 +95,12 @@ CREATE TABLE IF NOT EXISTS "VendorAccountSummary" (
 ALTER TABLE "VendorAccountSummary" ADD COLUMN IF NOT EXISTS "currentOutstanding" DECIMAL(14,2) NOT NULL DEFAULT 0;
 ALTER TABLE "VendorAccountSummary" ADD COLUMN IF NOT EXISTS "lastPaymentDate" TIMESTAMP(3);
 ALTER TABLE "VendorAccountSummary" ADD COLUMN IF NOT EXISTS "lastPurchaseDate" TIMESTAMP(3);
-UPDATE "VendorAccountSummary" SET "currentOutstanding" = COALESCE("pendingBalance", 0) WHERE "currentOutstanding" = 0;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorAccountSummary' AND column_name='pendingBalance') THEN
+    UPDATE "VendorAccountSummary" SET "currentOutstanding" = COALESCE("pendingBalance", 0) WHERE "currentOutstanding" = 0;
+  END IF;
+END $$;
 
 -- CreateIndex
 CREATE INDEX IF NOT EXISTS "VendorLedger_tenantId_vendorId_createdAt_idx" ON "VendorLedger"("tenantId", "vendorId", "createdAt");

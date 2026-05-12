@@ -8,6 +8,7 @@ import { ErrorState, RetryState } from "@/components/feedback";
 import { CardSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
 import { VendorPaymentMethod } from "@/modules/vendor/api";
+import { useAuthStore } from "@/store/auth.store";
 import {
   useCreateVendorAdjustment,
   useCreateVendorPayment,
@@ -15,7 +16,6 @@ import {
   useVendorDetails,
   useVendorLedger,
   useVendorPaymentQueueSync,
-  useVendorPayments,
   useVendorSummary
 } from "@/modules/vendor/hooks";
 import { useVendorStore } from "@/modules/vendor/store";
@@ -30,6 +30,13 @@ const EMPTY_LEDGER_ROWS: Array<{
   credit: string;
   balanceAfter: string;
   notes?: string | null;
+  paymentMethod?: VendorPaymentMethod;
+  paymentDate?: string;
+  paidByUser?: {
+    id: string;
+    fullName: string;
+    role?: string;
+  } | null;
   createdAt: string;
 }> = [];
 
@@ -62,7 +69,7 @@ export default function VendorAccountPage() {
     dateFrom: dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`).toISOString() : undefined,
     dateTo: dateTo ? new Date(`${dateTo}T23:59:59.999Z`).toISOString() : undefined
   });
-  const payments = useVendorPayments(vendorId);
+  const currentUser = useAuthStore((s) => s.user);
 
   const updateVendor = useUpdateVendor();
   const createPayment = useCreateVendorPayment();
@@ -104,12 +111,7 @@ export default function VendorAccountPage() {
   const ledgerRows = ledger.data?.rows ?? (ledger.error ? cachedLedgerRows : []);
   const isCachedLedgerFallback = Boolean(ledger.error && cachedLedgerRows.length);
   const purchaseRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PURCHASE" || (row.entryType === "ADJUSTMENT" && Number(row.debit) > 0)), [ledgerRows]);
-  const paymentRows = useMemo(() => {
-    const paymentById = new Map((payments.data ?? []).map((row) => [row.id, row]));
-    return ledgerRows
-      .filter((row) => row.entryType === "PAYMENT" || (row.entryType === "ADJUSTMENT" && Number(row.credit) > 0))
-      .map((row) => ({ row, payment: row.referenceId ? paymentById.get(row.referenceId) : undefined }));
-  }, [ledgerRows, payments.data]);
+  const paymentRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PAYMENT" || (row.entryType === "ADJUSTMENT" && Number(row.credit) > 0)), [ledgerRows]);
 
   const totalPurchases = Number(summary.data?.totalPurchase ?? 0);
   const totalPaid = Number(summary.data?.totalPaid ?? 0);
@@ -130,7 +132,11 @@ export default function VendorAccountPage() {
     };
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      enqueuePayment(payload);
+      enqueuePayment({
+        ...payload,
+        queuedByUserId: currentUser?.id,
+        queuedByUserName: currentUser?.fullName
+      });
       paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "" });
       setShowPayment(false);
       setSuccessMessage("Offline detected. Payment queued and will auto-sync.");
@@ -306,44 +312,44 @@ export default function VendorAccountPage() {
               <span>Date</span><span>Payment No.</span><span>Mode</span><span className="text-right">Amount</span><span>Recorded By</span><span>Remarks</span>
             </div>
             {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
-            {paymentRows.map(({ row, payment }) => (
+            {paymentRows.map((row) => (
               <div key={row.id} className="grid grid-cols-6 gap-2 border-b border-slate-100 px-4 py-2 text-sm">
-                <span>{new Date(payment?.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
-                <span>{(payment?.id ?? row.id).slice(0, 8).toUpperCase()}</span>
-                <span>{payment?.paymentMethod ?? "-"}</span>
+                <span>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
+                <span>{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</span>
+                <span>{row.paymentMethod ?? "-"}</span>
                 <span className="text-right font-semibold text-emerald-600">{formatCurrency(Number(row.credit))}</span>
-                <span>{payment?.paidByUser?.fullName ?? "-"}</span>
-                <span>{payment?.notes ?? row.notes ?? "-"}</span>
+                <span>{formatRecordedBy(row.paidByUser)}</span>
+                <span>{row.notes ?? "-"}</span>
               </div>
             ))}
           </div>
           <div className="space-y-2 p-3 md:hidden">
             {paymentRows.length === 0 ? <p className="text-sm text-slate-500">No payment entries found.</p> : null}
-            {paymentRows.map(({ row, payment }) => (
+            {paymentRows.map((row) => (
               <article key={row.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs text-slate-500">Date</p>
-                    <p className="text-sm font-medium text-slate-900">{new Date(payment?.paymentDate ?? row.createdAt).toLocaleDateString()}</p>
+                    <p className="text-sm font-medium text-slate-900">{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</p>
                   </div>
                   <p className="text-sm font-semibold text-emerald-600">{formatCurrency(Number(row.credit))}</p>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <div>
                     <p className="text-xs text-slate-500">Payment No.</p>
-                    <p className="break-all text-sm text-slate-900">{(payment?.id ?? row.id).slice(0, 8).toUpperCase()}</p>
+                    <p className="break-all text-sm text-slate-900">{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</p>
                   </div>
                   <div>
                     <p className="text-xs text-slate-500">Mode</p>
-                    <p className="break-words text-sm text-slate-900">{payment?.paymentMethod ?? "-"}</p>
+                    <p className="break-words text-sm text-slate-900">{row.paymentMethod ?? "-"}</p>
                   </div>
                 </div>
                 <div className="mt-2">
                   <p className="text-xs text-slate-500">Recorded By</p>
-                  <p className="break-words text-sm text-slate-900">{payment?.paidByUser?.fullName ?? "-"}</p>
+                  <p className="break-words text-sm text-slate-900">{formatRecordedBy(row.paidByUser)}</p>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Remarks</p>
-                <p className="break-words text-sm text-slate-900">{payment?.notes ?? row.notes ?? "-"}</p>
+                <p className="break-words text-sm text-slate-900">{row.notes ?? "-"}</p>
               </article>
             ))}
           </div>
@@ -404,10 +410,15 @@ export default function VendorAccountPage() {
         </form>
       </Modal>
 
-      {payments.error ? <ErrorState message="Unable to load payment history." /> : null}
-      {ledger.error && !isCachedLedgerFallback ? <ErrorState message="Unable to load ledger entries." /> : null}
+      {ledger.error && !isCachedLedgerFallback ? <ErrorState message={getErrorMessage(ledger.error, "Unable to load ledger entries.")} /> : null}
     </div>
   );
+}
+
+function formatRecordedBy(user?: { id: string; fullName: string; role?: string } | null) {
+  if (!user?.fullName) return "-";
+  if (!user.role) return user.fullName;
+  return `${user.fullName} (${user.role})`;
 }
 
 function Modal({ isOpen, title, onClose, children }: { isOpen: boolean; title: string; onClose: () => void; children: ReactNode }) {

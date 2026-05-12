@@ -1,0 +1,779 @@
+"use client";
+
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import {
+  AlertTriangle,
+  Calendar,
+  ChevronDown,
+  CheckCircle2,
+  Clock3,
+  Download,
+  Eye,
+  IndianRupee,
+  Loader2,
+  MoreVertical,
+  Package,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Wallet
+} from "lucide-react";
+import { ErrorState } from "@/components/feedback";
+import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
+import { usePlants } from "@/modules/auth/hooks";
+import { PaymentMethod } from "@/modules/inventory/api";
+import { useCreatePurchase, usePurchases } from "@/modules/inventory/hooks";
+import { useInventoryStore } from "@/modules/inventory/store";
+import { useMaterials, useVendors } from "@/modules/master-data/hooks";
+import { useMasterCacheStore } from "@/modules/master-data/store";
+import { getErrorMessage } from "@/utils/error";
+
+type PaymentStatus = "PAID" | "PARTIAL" | "DUE";
+
+type PurchaseRow = {
+  id: string;
+  purchaseDate: string;
+  createdAt?: string;
+  vendor?: { id: string; name: string };
+  material?: { id: string; name: string; unit?: { code?: string; name?: string } };
+  plant?: { id: string; name: string };
+  quantity: string | number;
+  totalAmount: string | number;
+  paidAmount: string | number;
+  dueAmount: string | number;
+  paymentStatus: PaymentStatus;
+  paymentMethod?: PaymentMethod;
+  paymentDate?: string | null;
+  paymentNotes?: string | null;
+  invoiceNumber?: string | null;
+  notes?: string | null;
+  createdByUser?: { id: string; fullName: string };
+};
+
+type PurchaseFormValues = {
+  plantId: string;
+  vendorId: string;
+  materialId: string;
+  quantity: number;
+  rate: number;
+  transportCost: number;
+  invoiceNumber?: string;
+  purchaseDate: string;
+  notes?: string;
+  paymentStatus: PaymentStatus;
+  paidAmount: number;
+  paymentMethod?: PaymentMethod | "";
+  paymentNotes?: string;
+};
+
+const paymentMethods: PaymentMethod[] = ["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"];
+
+const toNumber = (value: unknown) => Number(value ?? 0);
+
+const toISOForInput = (value?: string) => {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return new Date().toISOString().slice(0, 16);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+};
+
+function calculateAmounts(quantity: number, rate: number, transportCost: number) {
+  const materialAmount = (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(rate) ? rate : 0);
+  const transport = Number.isFinite(transportCost) ? transportCost : 0;
+  const total = materialAmount + transport;
+  return { materialAmount, transportAmount: transport, totalAmount: total };
+}
+
+function derivePaidAmount(status: PaymentStatus, paidAmount: number, totalAmount: number) {
+  if (status === "PAID") return totalAmount;
+  if (status === "DUE") return 0;
+  return Number.isFinite(paidAmount) ? paidAmount : 0;
+}
+
+function validatePaymentState(status: PaymentStatus, paidAmount: number, totalAmount: number, paymentMethod?: string) {
+  if (status === "PAID") {
+    if (Math.abs(paidAmount - totalAmount) > 0.0001) return "For PAID purchases, paid amount must equal total amount.";
+    if (!paymentMethod) return "Payment method is required for PAID purchases.";
+  }
+  if (status === "PARTIAL") {
+    if (!(paidAmount > 0 && paidAmount < totalAmount)) return "For PARTIAL purchases, paid amount must be greater than 0 and less than total.";
+    if (!paymentMethod) return "Payment method is required for PARTIAL purchases.";
+  }
+  if (status === "DUE" && paidAmount !== 0) return "For DUE purchases, paid amount must be 0.";
+  return null;
+}
+
+export default function MaterialPurchasesPage() {
+  const [openNewPurchase, setOpenNewPurchase] = useState(false);
+  const [selectedPurchase, setSelectedPurchase] = useState<PurchaseRow | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<PurchaseRow | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | PaymentStatus>("ALL");
+  const [vendorFilter, setVendorFilter] = useState<string>("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [openDateRange, setOpenDateRange] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  const purchasesQuery = usePurchases({ page, pageSize });
+  const createPurchase = useCreatePurchase();
+  const plantsQuery = usePlants();
+  const vendorsQuery = useVendors();
+  const materialsQuery = useMaterials();
+
+  const queuedPurchases = useInventoryStore((s) => s.purchaseQueue);
+  const enqueuePurchase = useInventoryStore((s) => s.enqueuePurchase);
+  const cachedMaster = useMasterCacheStore((s) => s.snapshot);
+
+  const purchaseRows = (purchasesQuery.data ?? []) as PurchaseRow[];
+  const plants = plantsQuery.data ?? [];
+  const vendors = vendorsQuery.data ?? cachedMaster?.vendors ?? [];
+  const materials = materialsQuery.data ?? cachedMaster?.materials ?? [];
+  const mastersLoading = plantsQuery.isLoading || vendorsQuery.isLoading || materialsQuery.isLoading;
+  const mastersUnavailable = !mastersLoading && (!plants.length || !vendors.length || !materials.length);
+
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return purchaseRows.filter((row) => {
+      if (statusFilter !== "ALL" && row.paymentStatus !== statusFilter) return false;
+      if (vendorFilter !== "ALL" && row.vendor?.id !== vendorFilter) return false;
+
+      const rowDate = new Date(row.purchaseDate);
+      if (dateFrom) {
+        const from = new Date(`${dateFrom}T00:00:00`);
+        if (rowDate < from) return false;
+      }
+      if (dateTo) {
+        const to = new Date(`${dateTo}T23:59:59`);
+        if (rowDate > to) return false;
+      }
+
+      if (!q) return true;
+      return [row.vendor?.name ?? "", row.material?.name ?? "", row.invoiceNumber ?? "", row.plant?.name ?? ""].some((value) =>
+        value.toLowerCase().includes(q)
+      );
+    });
+  }, [purchaseRows, statusFilter, vendorFilter, dateFrom, dateTo, search]);
+
+  const kpis = useMemo(() => {
+    const today = new Date();
+    const isToday = (date: string) => {
+      const d = new Date(date);
+      return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+    };
+
+    const todayPurchases = filteredRows.filter((row) => isToday(row.purchaseDate));
+    return {
+      todayAmount: todayPurchases.reduce((sum, row) => sum + toNumber(row.totalAmount), 0),
+      todayCount: todayPurchases.length,
+      pendingDues: filteredRows.reduce((sum, row) => sum + toNumber(row.dueAmount), 0),
+      partialCount: filteredRows.filter((row) => row.paymentStatus === "PARTIAL").length,
+      offlineQueue: queuedPurchases.length
+    };
+  }, [filteredRows, queuedPurchases.length]);
+
+  const canGoPrev = page > 1;
+  const canGoNext = purchaseRows.length === pageSize;
+
+  const exportRows = () => {
+    const headers = ["Date", "Vendor", "Material", "Quantity", "Unit", "Total", "Paid", "Due", "Status", "Invoice", "Plant"];
+    const lines = filteredRows.map((row) => [
+      formatDate(row.purchaseDate),
+      row.vendor?.name ?? "-",
+      row.material?.name ?? "-",
+      String(row.quantity),
+      row.material?.unit?.code ?? row.material?.unit?.name ?? "-",
+      toNumber(row.totalAmount).toFixed(2),
+      toNumber(row.paidAmount).toFixed(2),
+      toNumber(row.dueAmount).toFixed(2),
+      row.paymentStatus,
+      row.invoiceNumber ?? "",
+      row.plant?.name ?? "-"
+    ]);
+    const csv = [headers, ...lines].map((line) => line.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `material-purchases-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const onDeleteClick = (row: PurchaseRow) => setConfirmDelete(row);
+  const onConfirmDelete = () => {
+    setConfirmDelete(null);
+    setActionNotice("Delete is not available yet. Purchase records remain safe and unchanged.");
+  };
+  const onEditClick = (row: PurchaseRow) => {
+    setActionNotice("Edit is not available yet for purchases. Use payment and ledger workflows for corrective entries.");
+    setSelectedPurchase(row);
+  };
+
+  return (
+    <div className="space-y-5 pb-16 md:pb-4">
+      {actionNotice ? (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+          {actionNotice}
+        </div>
+      ) : null}
+      {purchasesQuery.error ? <ErrorState message={getErrorMessage(purchasesQuery.error, "Unable to load purchase history.")} /> : null}
+
+      {mastersLoading ? (
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </section>
+      ) : (
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <KpiCard icon={<IndianRupee className="h-5 w-5 text-blue-600" />} label="Today's Purchases" value={formatCurrency(kpis.todayAmount)} note={`${kpis.todayCount} purchases`} />
+          <KpiCard icon={<Wallet className="h-5 w-5 text-emerald-600" />} label="Pending Vendor Dues" value={formatCurrency(kpis.pendingDues)} note="Outstanding amount" />
+          <KpiCard icon={<Clock3 className="h-5 w-5 text-amber-600" />} label="Partial Payments" value={String(kpis.partialCount)} note="Need follow-up" />
+          <KpiCard icon={<RefreshCw className="h-5 w-5 text-violet-600" />} label="Offline Queue" value={String(kpis.offlineQueue)} note={kpis.offlineQueue > 0 ? "Pending sync" : "All synced"} />
+        </section>
+      )}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="space-y-3 border-b border-slate-200 p-4">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_200px_220px_170px_120px_150px]">
+            <label className="relative">
+              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input className="w-full pl-9" placeholder="Search by vendor, material, invoice..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <div className="relative">
+              <button
+                className="inline-flex h-12 w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 text-base font-normal text-slate-900"
+                onClick={() => setOpenDateRange((v) => !v)}
+                type="button"
+              >
+                <span className="inline-flex items-center gap-2 font-normal">
+                  <Calendar className="h-4 w-4 text-slate-500" />
+                  Date Range
+                </span>
+                <ChevronDown className="h-4 w-4 text-slate-500" />
+              </button>
+              {openDateRange ? (
+                <div className="absolute left-0 top-12 z-20 w-[280px] rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                  <label className="mb-2 block text-xs font-medium text-slate-500">From</label>
+                  <input className="mb-3 w-full" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                  <label className="mb-2 block text-xs font-medium text-slate-500">To</label>
+                  <input className="w-full" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                      onClick={() => {
+                        setDateFrom("");
+                        setDateTo("");
+                      }}
+                      type="button"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+            <select className="h-12 w-full px-4" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "ALL" | PaymentStatus)}>
+              <option value="ALL">All Payment Status</option>
+              <option value="PAID">Paid</option>
+              <option value="PARTIAL">Partial</option>
+              <option value="DUE">Due</option>
+            </select>
+            <select className="h-12 w-full px-4" value={vendorFilter} onChange={(e) => setVendorFilter(e.target.value)}>
+              <option value="ALL">All Vendors</option>
+              {vendors.map((vendor) => (
+                <option key={vendor.id} value={vendor.id}>
+                  {vendor.name}
+                </option>
+              ))}
+            </select>
+            <button className="onboard-btn-secondary inline-flex h-12 w-full items-center justify-center gap-2 px-4 whitespace-nowrap" onClick={exportRows} type="button">
+              <Download className="h-4 w-4" /> Export
+            </button>
+            <button className="onboard-btn-primary inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap" onClick={() => setOpenNewPurchase(true)} type="button">
+              <Plus className="h-4 w-4" /> New Purchase
+            </button>
+          </div>
+
+          {mastersUnavailable ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Plant, vendor, or material master data is unavailable. Sync and retry.</div>
+          ) : null}
+          {queuedPurchases.length > 0 ? (
+            <div className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-800">
+              {queuedPurchases.length} purchase(s) queued offline. They will sync automatically when internet is available.
+            </div>
+          ) : null}
+        </div>
+
+        {purchasesQuery.isLoading ? (
+          <div className="p-4">
+            <TableSkeleton rows={8} columns={10} />
+          </div>
+        ) : null}
+
+        {!purchasesQuery.isLoading && filteredRows.length === 0 ? (
+          <div className="p-10 text-center">
+            <Package className="mx-auto h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-base font-semibold text-slate-900">No purchases found</p>
+            <p className="mt-1 text-sm text-slate-500">Try adjusting filters or create a new purchase.</p>
+          </div>
+        ) : null}
+
+        {!purchasesQuery.isLoading && filteredRows.length > 0 ? (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-full table-fixed text-sm">
+                <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  <tr>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Vendor</th>
+                    <th className="px-4 py-3">Material</th>
+                    <th className="px-4 py-3 text-right">Qty</th>
+                    <th className="px-4 py-3">Unit</th>
+                    <th className="px-4 py-3 text-right">Total Amount</th>
+                    <th className="px-4 py-3 text-right">Paid</th>
+                    <th className="px-4 py-3 text-right">Due</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Payment Info</th>
+                    <th className="px-4 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRows.map((row) => (
+                    <tr key={row.id} className="border-t border-slate-100">
+                      <td className="px-4 py-3 align-top">
+                        <p className="font-medium text-slate-900">{formatDate(row.purchaseDate)}</p>
+                        <p className="text-xs text-slate-500">{formatTime(row.purchaseDate)}</p>
+                      </td>
+                      <td className="px-4 py-3 align-top">
+                        <p className="font-medium text-slate-900">{row.vendor?.name ?? "-"}</p>
+                      </td>
+                      <td className="px-4 py-3 align-top">
+                        <p className="font-medium text-slate-900">{row.material?.name ?? "-"}</p>
+                        <p className="text-xs text-slate-500">Invoice: {row.invoiceNumber || "-"}</p>
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium text-slate-900">{formatQuantity(row.quantity)}</td>
+                      <td className="px-4 py-3">{row.material?.unit?.code ?? row.material?.unit?.name ?? "-"}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatCurrency(toNumber(row.totalAmount))}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-emerald-600">{formatCurrency(toNumber(row.paidAmount))}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-rose-600">{formatCurrency(toNumber(row.dueAmount))}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={row.paymentStatus} />
+                      </td>
+                      <td className="px-4 py-3 align-top">
+                        <p className="text-xs font-medium text-slate-900">{row.paymentMethod ?? "-"}</p>
+                        <p className="text-xs text-slate-500">{row.paymentDate ? `${formatDate(row.paymentDate)} ${formatTime(row.paymentDate)}` : "-"}</p>
+                        <p className="text-xs text-slate-500">By: {row.createdByUser?.fullName ?? "-"}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <button aria-label="View details" className="rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-slate-50" onClick={() => setSelectedPurchase(row)} type="button">
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button aria-label="Edit purchase" className="rounded-lg border border-slate-300 p-2 text-slate-700 hover:bg-slate-50" onClick={() => onEditClick(row)} title="Edit feature will be available soon" type="button">
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
+                          <button aria-label="Delete purchase" className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50" onClick={() => onDeleteClick(row)} title="Delete feature will be available soon" type="button">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="space-y-3 p-3 md:hidden">
+              {filteredRows.map((row) => (
+                <article key={row.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-900">{row.vendor?.name ?? "-"}</p>
+                      <p className="text-xs text-slate-500">
+                        {row.material?.name ?? "-"} • {formatQuantity(row.quantity)} {row.material?.unit?.code ?? ""}
+                      </p>
+                    </div>
+                    <StatusBadge status={row.paymentStatus} />
+                  </div>
+                  <p className="mt-3 text-lg font-semibold text-slate-900">{formatCurrency(toNumber(row.totalAmount))}</p>
+                  <div className="mt-2 flex items-center gap-3 text-sm">
+                    <span className="font-medium text-emerald-600">Paid: {formatCurrency(toNumber(row.paidAmount))}</span>
+                    <span className="font-medium text-rose-600">Due: {formatCurrency(toNumber(row.dueAmount))}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {formatDate(row.purchaseDate)} • {row.invoiceNumber || "No invoice"}
+                  </p>
+                  <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                    <p className="text-[11px] text-slate-500">Recorded By</p>
+                    <p className="text-xs font-medium text-slate-900">{row.createdByUser?.fullName ?? "-"}</p>
+                    <p className="mt-1 text-[11px] text-slate-500">Payment</p>
+                    <p className="text-xs text-slate-900">{row.paymentMethod ?? "-"}</p>
+                    <p className="text-[11px] text-slate-500">{row.paymentDate ? `${formatDate(row.paymentDate)} ${formatTime(row.paymentDate)}` : "-"}</p>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={() => setSelectedPurchase(row)} type="button">
+                      View
+                    </button>
+                    <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={() => onEditClick(row)} type="button">
+                      Edit
+                    </button>
+                    <button className="rounded-xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-600" onClick={() => onDeleteClick(row)} type="button">
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-4">
+              <p className="text-sm text-slate-600">Showing page {page} with {filteredRows.length} row(s)</p>
+              <div className="flex items-center gap-2">
+                <select className="h-10" value={pageSize} onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}>
+                  {[10, 20, 50].map((size) => (
+                    <option key={size} value={size}>
+                      {size} / page
+                    </option>
+                  ))}
+                </select>
+                <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:opacity-50" disabled={!canGoPrev} onClick={() => setPage((p) => Math.max(1, p - 1))} type="button">
+                  Previous
+                </button>
+                <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:opacity-50" disabled={!canGoNext} onClick={() => setPage((p) => p + 1)} type="button">
+                  Next
+                </button>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </section>
+
+      <PurchaseModal
+        isOpen={openNewPurchase}
+        onClose={() => setOpenNewPurchase(false)}
+        onCreate={createPurchase.mutateAsync}
+        isSaving={createPurchase.isPending}
+        plants={plants}
+        vendors={vendors}
+        materials={materials}
+        enqueuePurchase={enqueuePurchase}
+      />
+      <PurchaseDetailsDrawer purchase={selectedPurchase} onClose={() => setSelectedPurchase(null)} />
+      <DeleteConfirmModal purchase={confirmDelete} onCancel={() => setConfirmDelete(null)} onConfirm={onConfirmDelete} />
+
+      <button className="onboard-btn-primary fixed bottom-20 right-4 z-20 inline-flex items-center gap-2 md:hidden" onClick={() => setOpenNewPurchase(true)} type="button">
+        <Plus className="h-4 w-4" /> New Purchase
+      </button>
+    </div>
+  );
+}
+
+function PurchaseModal({
+  isOpen,
+  onClose,
+  onCreate,
+  isSaving,
+  plants,
+  vendors,
+  materials,
+  enqueuePurchase
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onCreate: ReturnType<typeof useCreatePurchase>["mutateAsync"];
+  isSaving: boolean;
+  plants: Array<{ id: string; name: string }>;
+  vendors: Array<{ id: string; name: string }>;
+  materials: Array<{ id: string; name: string; unit?: { code?: string } }>;
+  enqueuePurchase: (payload: Record<string, unknown>) => string;
+}) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<PurchaseFormValues>({
+    defaultValues: {
+      plantId: plants[0]?.id ?? "",
+      vendorId: "",
+      materialId: "",
+      quantity: 0,
+      rate: 0,
+      transportCost: 0,
+      purchaseDate: toISOForInput(),
+      paymentStatus: "DUE",
+      paidAmount: 0,
+      paymentMethod: "",
+      invoiceNumber: "",
+      notes: "",
+      paymentNotes: ""
+    }
+  });
+
+  const values = form.watch();
+  useEffect(() => {
+    if (values.paymentStatus !== "DUE") return;
+    form.setValue("paidAmount", 0, { shouldDirty: true, shouldValidate: true });
+    form.setValue("paymentMethod", "", { shouldDirty: true, shouldValidate: true });
+    form.setValue("paymentNotes", "", { shouldDirty: true, shouldValidate: true });
+  }, [form, values.paymentStatus]);
+  const amounts = calculateAmounts(Number(values.quantity), Number(values.rate), Number(values.transportCost));
+  const effectivePaid = derivePaidAmount(values.paymentStatus, Number(values.paidAmount), amounts.totalAmount);
+  const dueAmount = Math.max(amounts.totalAmount - effectivePaid, 0);
+
+  const save = form.handleSubmit(async (input) => {
+    setFormError(null);
+    const paidAmount = derivePaidAmount(input.paymentStatus, Number(input.paidAmount), amounts.totalAmount);
+    const validationError = validatePaymentState(input.paymentStatus, paidAmount, amounts.totalAmount, input.paymentMethod || undefined);
+    if (validationError) {
+      setFormError(validationError);
+      return;
+    }
+
+    const payload = {
+      plantId: input.plantId,
+      vendorId: input.vendorId,
+      materialId: input.materialId,
+      quantity: Number(input.quantity),
+      rate: Number(input.rate),
+      transportCost: Number(input.transportCost || 0),
+      paymentStatus: input.paymentStatus,
+      paidAmount,
+      idempotencyKey: crypto.randomUUID(),
+      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentMethod: input.paymentMethod as PaymentMethod } : {}),
+      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentDate: new Date(input.purchaseDate).toISOString() } : {}),
+      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentNotes: input.paymentNotes?.trim() || undefined } : {}),
+      invoiceNumber: input.invoiceNumber?.trim() || undefined,
+      purchaseDate: new Date(input.purchaseDate).toISOString(),
+      notes: input.notes?.trim() || undefined
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      enqueuePurchase(payload);
+      onClose();
+      return;
+    }
+
+    try {
+      await onCreate(payload);
+      onClose();
+      form.reset({
+        plantId: plants[0]?.id ?? "",
+        vendorId: "",
+        materialId: "",
+        quantity: 0,
+        rate: 0,
+        transportCost: 0,
+        purchaseDate: toISOForInput(),
+        paymentStatus: "DUE",
+        paidAmount: 0,
+        paymentMethod: "",
+        invoiceNumber: "",
+        notes: "",
+        paymentNotes: ""
+      });
+    } catch (error) {
+      setFormError(getErrorMessage(error, "Unable to create material purchase."));
+    }
+  });
+
+  if (!isOpen) return null;
+
+  return (
+    <div aria-modal="true" className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/40 p-3 md:items-center md:p-4" role="dialog">
+      <section className="max-h-[92vh] w-full max-w-2xl overflow-auto overflow-x-hidden rounded-2xl bg-white p-4 shadow-2xl md:w-full">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-xl font-semibold text-slate-900">New Material Purchase</h3>
+          <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={onClose} type="button">Close</button>
+        </div>
+
+        {formError ? <ErrorState message={formError} /> : null}
+
+        <form className="grid gap-2 md:grid-cols-2" onSubmit={save}>
+          <select className="max-w-full truncate" {...form.register("plantId", { required: "Plant is required" })}>
+            <option value="">Select Plant</option>
+            {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
+          </select>
+          <select className="max-w-full truncate" {...form.register("vendorId", { required: "Vendor is required" })}>
+            <option value="">Select Vendor</option>
+            {vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+          </select>
+          <select className="max-w-full truncate" {...form.register("materialId", { required: "Material is required" })}>
+            <option value="">Select Material</option>
+            {materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
+          </select>
+          <input placeholder="Quantity" step="0.001" type="number" {...form.register("quantity", { valueAsNumber: true, required: "Quantity is required", min: { value: 0.001, message: "Quantity should be greater than 0" } })} />
+          <input placeholder="Rate" step="0.01" type="number" {...form.register("rate", { valueAsNumber: true, required: "Rate is required", min: { value: 0, message: "Rate cannot be negative" } })} />
+          <input placeholder="Transport Cost" step="0.01" type="number" {...form.register("transportCost", { valueAsNumber: true, min: { value: 0, message: "Transport cost cannot be negative" } })} />
+          <input placeholder="Invoice Number" {...form.register("invoiceNumber")} />
+          <input type="datetime-local" {...form.register("purchaseDate", { required: "Purchase date is required" })} />
+          <select className="max-w-full truncate" {...form.register("paymentStatus", { required: true })}>
+            <option value="PAID">Paid</option>
+            <option value="PARTIAL">Partial</option>
+            <option value="DUE">Due</option>
+          </select>
+          {values.paymentStatus === "PARTIAL" ? (
+            <input
+              key="paid-amount-editable"
+              placeholder="Paid Amount"
+              step="0.01"
+              type="number"
+              {...form.register("paidAmount", { valueAsNumber: true, min: { value: 0, message: "Paid amount cannot be negative" } })}
+            />
+          ) : (
+            <input key="paid-amount-readonly" disabled value={effectivePaid.toFixed(2)} />
+          )}
+          {(values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL") ? (
+            <select className="max-w-full truncate" key="payment-method-select" {...form.register("paymentMethod", { required: "Payment method is required" })}>
+              <option value="">Select Payment Method</option>
+              {paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
+            </select>
+          ) : (
+            <input key="payment-method-readonly" disabled value="Payment method not required for DUE" />
+          )}
+          <textarea className="md:col-span-2" placeholder="Notes" {...form.register("notes")} />
+          <textarea className="md:col-span-2" placeholder="Payment notes" {...form.register("paymentNotes")} />
+
+          <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-xs text-slate-500">Material Amount: <span className="font-semibold text-slate-900">{formatCurrency(amounts.materialAmount)}</span></p>
+            <p className="mt-1 text-xs text-slate-500">Transport: <span className="font-semibold text-slate-900">{formatCurrency(amounts.transportAmount)}</span></p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">Total: {formatCurrency(amounts.totalAmount)}</p>
+            <p className="mt-1 text-xs text-emerald-600">Paid: {formatCurrency(effectivePaid)}</p>
+            <p className="mt-1 text-xs text-rose-600">Due: {formatCurrency(dueAmount)}</p>
+          </div>
+
+          <p className="md:col-span-2 text-xs text-rose-600">{form.formState.errors.plantId?.message || form.formState.errors.vendorId?.message || form.formState.errors.materialId?.message || form.formState.errors.quantity?.message || form.formState.errors.rate?.message || form.formState.errors.purchaseDate?.message || form.formState.errors.paymentMethod?.message || ""}</p>
+
+          <div className="md:col-span-2 flex justify-end gap-2">
+            <button className="onboard-btn-secondary" onClick={onClose} type="button">Cancel</button>
+            <button className="onboard-btn-primary inline-flex items-center gap-2" disabled={isSaving} type="submit">
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {isSaving ? "Saving..." : "Save Purchase"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function PurchaseDetailsDrawer({ purchase, onClose }: { purchase: PurchaseRow | null; onClose: () => void }) {
+  if (!purchase) return null;
+  return (
+    <div aria-modal="true" className="fixed inset-0 z-40 flex justify-end bg-slate-950/40" role="dialog">
+      <section className="h-full w-full max-w-md overflow-auto bg-white p-4 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-slate-900">Purchase Details</h3>
+          <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={onClose} type="button">Close</button>
+        </div>
+        <div className="space-y-3 text-sm">
+          <DetailRow label="Vendor" value={purchase.vendor?.name ?? "-"} />
+          <DetailRow label="Material" value={purchase.material?.name ?? "-"} />
+          <DetailRow label="Plant" value={purchase.plant?.name ?? "-"} />
+          <DetailRow label="Quantity" value={`${formatQuantity(purchase.quantity)} ${purchase.material?.unit?.code ?? ""}`.trim()} />
+          <DetailRow label="Invoice" value={purchase.invoiceNumber || "-"} />
+          <DetailRow label="Purchase Date" value={`${formatDate(purchase.purchaseDate)} ${formatTime(purchase.purchaseDate)}`} />
+          <DetailRow label="Total" value={formatCurrency(toNumber(purchase.totalAmount))} />
+          <DetailRow label="Paid" tone="success" value={formatCurrency(toNumber(purchase.paidAmount))} />
+          <DetailRow label="Due" tone="danger" value={formatCurrency(toNumber(purchase.dueAmount))} />
+          <DetailRow label="Status" value={purchase.paymentStatus} />
+          <DetailRow label="Payment Method" value={purchase.paymentMethod ?? "-"} />
+          <DetailRow label="Payment Timestamp" value={purchase.paymentDate ? `${formatDate(purchase.paymentDate)} ${formatTime(purchase.paymentDate)}` : "-"} />
+          <DetailRow label="Recorded By" value={purchase.createdByUser?.fullName ?? "-"} />
+          <DetailRow label="Created By" value={purchase.createdByUser?.fullName ?? "-"} />
+          <DetailRow label="Created At" value={purchase.createdAt ? `${formatDate(purchase.createdAt)} ${formatTime(purchase.createdAt)}` : "-"} />
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-xs font-medium text-slate-500">Payment Notes</p>
+            <p className="mt-1 text-sm text-slate-700">{purchase.paymentNotes || "No payment notes"}</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-xs font-medium text-slate-500">Notes</p>
+            <p className="mt-1 text-sm text-slate-700">{purchase.notes || "No notes"}</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function DeleteConfirmModal({ purchase, onCancel, onConfirm }: { purchase: PurchaseRow | null; onCancel: () => void; onConfirm: () => void }) {
+  if (!purchase) return null;
+  return (
+    <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog">
+      <section className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl">
+        <div className="flex items-start gap-3">
+          <div className="rounded-full bg-rose-100 p-2 text-rose-600"><AlertTriangle className="h-5 w-5" /></div>
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Delete purchase record?</h3>
+            <p className="mt-1 text-sm text-slate-600">This action can affect inventory and vendor balances. Delete support is currently restricted until backend flow is enabled.</p>
+          </div>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <p><span className="font-semibold">Vendor:</span> {purchase.vendor?.name ?? "-"}</p>
+          <p><span className="font-semibold">Material:</span> {purchase.material?.name ?? "-"}</p>
+          <p><span className="font-semibold">Total:</span> {formatCurrency(toNumber(purchase.totalAmount))}</p>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="onboard-btn-secondary" onClick={onCancel} type="button">Cancel</button>
+          <button className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white" onClick={onConfirm} type="button">Delete</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function KpiCard({ icon, label, value, note }: { icon: ReactNode; label: string; value: string; note: string }) {
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <div className="rounded-full bg-slate-100 p-3">{icon}</div>
+        <div>
+          <p className="text-sm text-slate-600">{label}</p>
+          <p className="text-2xl font-semibold text-slate-900">{value}</p>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">{note}</p>
+    </article>
+  );
+}
+
+function DetailRow({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "success" | "danger" }) {
+  const className = tone === "success" ? "text-emerald-600" : tone === "danger" ? "text-rose-600" : "text-slate-900";
+  return (
+    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2">
+      <span className="text-xs font-medium text-slate-500">{label}</span>
+      <span className={`text-sm font-semibold ${className}`}>{value}</span>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: PaymentStatus }) {
+  const cls = status === "PAID" ? "bg-emerald-100 text-emerald-700" : status === "PARTIAL" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700";
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{status}</span>;
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
+}
+
+function formatTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
+}
+
+function formatQuantity(value: string | number) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value ?? "-");
+  return num.toFixed(3);
+}

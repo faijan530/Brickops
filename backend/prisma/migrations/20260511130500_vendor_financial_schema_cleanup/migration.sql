@@ -19,13 +19,19 @@ ALTER TABLE "VendorAccountSummary" ADD COLUMN IF NOT EXISTS "lastPaymentDate" TI
 ALTER TABLE "VendorAccountSummary" ADD COLUMN IF NOT EXISTS "lastPurchaseDate" TIMESTAMP(3);
 
 -- Backfill canonical columns from legacy data
-UPDATE "VendorLedger"
-SET "debit" = COALESCE("debit", "debitAmount", 0),
-    "credit" = COALESCE("credit", "creditAmount", 0)
-WHERE EXISTS (
-  SELECT 1 FROM information_schema.columns
-  WHERE table_name='VendorLedger' AND column_name='debitAmount'
-);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorLedger' AND column_name='debitAmount') THEN
+    UPDATE "VendorLedger"
+    SET "debit" = COALESCE("debit", 0) + COALESCE("debitAmount", 0)
+    WHERE "debit" = 0;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorLedger' AND column_name='creditAmount') THEN
+    UPDATE "VendorLedger"
+    SET "credit" = COALESCE("credit", 0) + COALESCE("creditAmount", 0)
+    WHERE "credit" = 0;
+  END IF;
+END $$;
 
 UPDATE "VendorLedger"
 SET "entryType" = CASE
@@ -35,8 +41,20 @@ SET "entryType" = CASE
 END
 WHERE "entryType" IS NULL;
 
-UPDATE "VendorPayment" SET "paymentDate" = COALESCE("paymentDate", "paidAt", "createdAt");
-UPDATE "VendorAccountSummary" SET "currentOutstanding" = COALESCE("currentOutstanding", "pendingBalance", 0);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorPayment' AND column_name='paidAt') THEN
+    UPDATE "VendorPayment" SET "paymentDate" = COALESCE("paymentDate", "paidAt", "createdAt");
+  ELSE
+    UPDATE "VendorPayment" SET "paymentDate" = COALESCE("paymentDate", "createdAt");
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='VendorAccountSummary' AND column_name='pendingBalance') THEN
+    UPDATE "VendorAccountSummary" SET "currentOutstanding" = COALESCE("currentOutstanding", "pendingBalance", 0);
+  ELSE
+    UPDATE "VendorAccountSummary" SET "currentOutstanding" = COALESCE("currentOutstanding", 0);
+  END IF;
+END $$;
 
 -- Make canonical fields non-null where required
 ALTER TABLE "VendorPayment" ALTER COLUMN "paymentDate" SET NOT NULL;
