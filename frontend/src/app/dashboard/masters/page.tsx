@@ -18,7 +18,11 @@ import {
   useMaterials,
   useMasterSyncVersion,
   useSyncMasters,
-  useUnits
+  useUnits,
+  useUpdateBrick,
+  useUpdateExpenseCategory,
+  useUpdateMaterial,
+  useUpdateUnit
 } from "@/modules/master-data/hooks";
 import { getErrorMessage } from "@/utils/error";
 
@@ -133,17 +137,24 @@ function BricksPanel({ title, description, search, setSearch }: { title: string;
   const { data, error, refetch } = useBricks();
   const create = useCreateBrick();
   const remove = useDeleteBrick();
-  const [form, setForm] = useState({ name: "", sizeLabel: "", description: "" });
+  const update = useUpdateBrick();
+  const [form, setForm] = useState({ id: "", name: "", sizeLabel: "", description: "" });
+  const [isEditing, setIsEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => `${row.name} ${row.sizeLabel}`.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
     try {
-      await create.mutateAsync({ name: form.name, sizeLabel: form.sizeLabel, description: form.description || undefined });
-      setForm({ name: "", sizeLabel: "", description: "" });
+      if (isEditing) {
+        await update.mutateAsync({ id: form.id, payload: { name: form.name, sizeLabel: form.sizeLabel, description: form.description || undefined } });
+        setIsEditing(false);
+      } else {
+        await create.mutateAsync({ name: form.name, sizeLabel: form.sizeLabel, description: form.description || undefined });
+      }
+      setForm({ id: "", name: "", sizeLabel: "", description: "" });
     } catch (submitError) {
-      setFormError(getErrorMessage(submitError, "Unable to add brick size."));
+      setFormError(getErrorMessage(submitError, isEditing ? "Unable to update brick size." : "Unable to add brick size."));
     }
   };
   if (error) return <RetryState message={getErrorMessage(error, "Unable to load brick sizes.")} onRetry={() => void refetch()} />;
@@ -152,16 +163,22 @@ function BricksPanel({ title, description, search, setSearch }: { title: string;
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
       {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
-      <form className="mb-4 grid gap-2 md:grid-cols-4" onSubmit={submit}>
+      <form className="mb-4 grid gap-2 md:grid-cols-5" onSubmit={submit}>
         <input placeholder="Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <input placeholder="Size Label" required value={form.sizeLabel} onChange={(e) => setForm((p) => ({ ...p, sizeLabel: e.target.value }))} />
         <input placeholder="Description" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
-        <button className="onboard-btn-primary" disabled={create.isPending} type="submit">{create.isPending ? "Adding..." : "Add Brick Size"}</button>
+        <div className="md:col-span-2 flex gap-2">
+          <button className="onboard-btn-primary flex-1" disabled={create.isPending || update.isPending} type="submit">{create.isPending || update.isPending ? "Saving..." : isEditing ? "Update Size" : "Add Brick Size"}</button>
+          {isEditing && (
+            <button className="rounded-xl border border-slate-300 px-3 flex-1 text-sm font-semibold text-slate-700" type="button" onClick={() => { setIsEditing(false); setForm({ id: "", name: "", sizeLabel: "", description: "" }); setFormError(null); }}>Cancel</button>
+          )}
+        </div>
       </form>
       <SimpleTable rows={filtered.map((row) => ({
         key: row.id,
         cells: [row.name, row.sizeLabel, row.description ?? "-", row.status],
-        onDelete: () => remove.mutate(row.id)
+        onDelete: () => remove.mutate(row.id),
+        onEdit: () => { setIsEditing(true); setForm({ id: row.id, name: row.name, sizeLabel: row.sizeLabel, description: row.description ?? "" }); setFormError(null); }
       }))} columns={["Name", "Size Label", "Description", "Status"]} emptyTitle="No brick sizes added yet" />
     </>
   );
@@ -171,17 +188,24 @@ function UnitsPanel({ title, description, search, setSearch }: { title: string; 
   const { data, error, refetch } = useUnits();
   const create = useCreateUnit();
   const remove = useDeleteUnit();
-  const [form, setForm] = useState({ name: "", code: "" });
+  const update = useUpdateUnit();
+  const [form, setForm] = useState({ id: "", name: "", code: "" });
+  const [isEditing, setIsEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => `${row.name} ${row.code}`.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
     try {
-      await create.mutateAsync({ name: form.name, code: form.code.toUpperCase() });
-      setForm({ name: "", code: "" });
+      if (isEditing) {
+        await update.mutateAsync({ id: form.id, payload: { name: form.name, code: form.code.toUpperCase() } });
+        setIsEditing(false);
+      } else {
+        await create.mutateAsync({ name: form.name, code: form.code.toUpperCase() });
+      }
+      setForm({ id: "", name: "", code: "" });
     } catch (submitError) {
-      setFormError(getErrorMessage(submitError, "Unable to add unit."));
+      setFormError(getErrorMessage(submitError, isEditing ? "Unable to update unit." : "Unable to add unit."));
     }
   };
   if (error) return <RetryState message={getErrorMessage(error, "Unable to load units.")} onRetry={() => void refetch()} />;
@@ -189,12 +213,17 @@ function UnitsPanel({ title, description, search, setSearch }: { title: string; 
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
       {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
-      <form className="mb-4 grid gap-2 md:grid-cols-3" onSubmit={submit}>
+      <form className="mb-4 grid gap-2 md:grid-cols-4" onSubmit={submit}>
         <input placeholder="Unit Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <input placeholder="Code" required value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))} />
-        <button className="onboard-btn-primary" disabled={create.isPending} type="submit">{create.isPending ? "Adding..." : "Add Unit"}</button>
+        <div className="md:col-span-2 flex gap-2">
+          <button className="onboard-btn-primary flex-1" disabled={create.isPending || update.isPending} type="submit">{create.isPending || update.isPending ? "Saving..." : isEditing ? "Update Unit" : "Add Unit"}</button>
+          {isEditing && (
+            <button className="rounded-xl border border-slate-300 px-3 flex-1 text-sm font-semibold text-slate-700" type="button" onClick={() => { setIsEditing(false); setForm({ id: "", name: "", code: "" }); setFormError(null); }}>Cancel</button>
+          )}
+        </div>
       </form>
-      <SimpleTable rows={filtered.map((row) => ({ key: row.id, cells: [row.name, row.code, row.status], onDelete: () => remove.mutate(row.id) }))} columns={["Name", "Code", "Status"]} emptyTitle="No units added yet" />
+      <SimpleTable rows={filtered.map((row) => ({ key: row.id, cells: [row.name, row.code, row.status], onDelete: () => remove.mutate(row.id), onEdit: () => { setIsEditing(true); setForm({ id: row.id, name: row.name, code: row.code }); setFormError(null); } }))} columns={["Name", "Code", "Status"]} emptyTitle="No units added yet" />
     </>
   );
 }
@@ -204,17 +233,24 @@ function MaterialsPanel({ title, description, search, setSearch }: { title: stri
   const units = useUnits();
   const create = useCreateMaterial();
   const remove = useDeleteMaterial();
-  const [form, setForm] = useState({ name: "", unitId: "", description: "" });
+  const update = useUpdateMaterial();
+  const [form, setForm] = useState({ id: "", name: "", unitId: "", description: "" });
+  const [isEditing, setIsEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => `${row.name} ${row.unit?.name ?? ""}`.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
     try {
-      await create.mutateAsync({ name: form.name, unitId: form.unitId, description: form.description || undefined });
-      setForm({ name: "", unitId: "", description: "" });
+      if (isEditing) {
+        await update.mutateAsync({ id: form.id, payload: { name: form.name, unitId: form.unitId, description: form.description || undefined } });
+        setIsEditing(false);
+      } else {
+        await create.mutateAsync({ name: form.name, unitId: form.unitId, description: form.description || undefined });
+      }
+      setForm({ id: "", name: "", unitId: "", description: "" });
     } catch (submitError) {
-      setFormError(getErrorMessage(submitError, "Unable to add material."));
+      setFormError(getErrorMessage(submitError, isEditing ? "Unable to update material." : "Unable to add material."));
     }
   };
   if (error) return <RetryState message={getErrorMessage(error, "Unable to load materials.")} onRetry={() => void refetch()} />;
@@ -222,16 +258,21 @@ function MaterialsPanel({ title, description, search, setSearch }: { title: stri
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
       {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
-      <form className="mb-4 grid gap-2 md:grid-cols-4" onSubmit={submit}>
+      <form className="mb-4 grid gap-2 md:grid-cols-5" onSubmit={submit}>
         <input placeholder="Material Name" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <select required value={form.unitId} onChange={(e) => setForm((p) => ({ ...p, unitId: e.target.value }))}>
           <option value="">Select Unit</option>
           {units.data?.map((unit) => <option value={unit.id} key={unit.id}>{unit.name} ({unit.code})</option>)}
         </select>
         <input placeholder="Description" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
-        <button className="onboard-btn-primary" disabled={create.isPending} type="submit">{create.isPending ? "Adding..." : "Add Material"}</button>
+        <div className="md:col-span-2 flex gap-2">
+          <button className="onboard-btn-primary flex-1" disabled={create.isPending || update.isPending} type="submit">{create.isPending || update.isPending ? "Saving..." : isEditing ? "Update Material" : "Add Material"}</button>
+          {isEditing && (
+            <button className="rounded-xl border border-slate-300 px-3 flex-1 text-sm font-semibold text-slate-700" type="button" onClick={() => { setIsEditing(false); setForm({ id: "", name: "", unitId: "", description: "" }); setFormError(null); }}>Cancel</button>
+          )}
+        </div>
       </form>
-      <SimpleTable rows={filtered.map((row) => ({ key: row.id, cells: [row.name, row.unit?.code ?? "-", row.description ?? "-", row.status], onDelete: () => remove.mutate(row.id) }))} columns={["Material", "Unit", "Description", "Status"]} emptyTitle="No materials added yet" />
+      <SimpleTable rows={filtered.map((row) => ({ key: row.id, cells: [row.name, row.unit?.code ?? "-", row.description ?? "-", row.status], onDelete: () => remove.mutate(row.id), onEdit: () => { setIsEditing(true); setForm({ id: row.id, name: row.name, unitId: row.unitId ?? "", description: row.description ?? "" }); setFormError(null); } }))} columns={["Material", "Unit", "Description", "Status"]} emptyTitle="No materials added yet" />
     </>
   );
 }
@@ -240,17 +281,24 @@ function ExpensePanel({ title, description, search, setSearch }: { title: string
   const { data, error, refetch } = useExpenseCategories();
   const create = useCreateExpenseCategory();
   const remove = useDeleteExpenseCategory();
-  const [form, setForm] = useState({ name: "", description: "" });
+  const update = useUpdateExpenseCategory();
+  const [form, setForm] = useState({ id: "", name: "", description: "" });
+  const [isEditing, setIsEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const filtered = useMemo(() => (data ?? []).filter((row) => row.name.toLowerCase().includes(search.toLowerCase())), [data, search]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
     try {
-      await create.mutateAsync({ name: form.name, description: form.description || undefined });
-      setForm({ name: "", description: "" });
+      if (isEditing) {
+        await update.mutateAsync({ id: form.id, payload: { name: form.name, description: form.description || undefined } });
+        setIsEditing(false);
+      } else {
+        await create.mutateAsync({ name: form.name, description: form.description || undefined });
+      }
+      setForm({ id: "", name: "", description: "" });
     } catch (submitError) {
-      setFormError(getErrorMessage(submitError, "Unable to add expense category."));
+      setFormError(getErrorMessage(submitError, isEditing ? "Unable to update expense category." : "Unable to add expense category."));
     }
   };
   if (error) return <RetryState message={getErrorMessage(error, "Unable to load expense categories.")} onRetry={() => void refetch()} />;
@@ -258,12 +306,17 @@ function ExpensePanel({ title, description, search, setSearch }: { title: string
     <>
       <HeaderBlock title={title} description={description} search={search} setSearch={setSearch} />
       {formError ? <div className="mb-4"><ErrorState message={formError} /></div> : null}
-      <form className="mb-4 grid gap-2 md:grid-cols-3" onSubmit={submit}>
+      <form className="mb-4 grid gap-2 md:grid-cols-4" onSubmit={submit}>
         <input placeholder="Expense Category" required value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
         <input placeholder="Description" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
-        <button className="onboard-btn-primary" disabled={create.isPending} type="submit">{create.isPending ? "Adding..." : "Add Category"}</button>
+        <div className="md:col-span-2 flex gap-2">
+          <button className="onboard-btn-primary flex-1" disabled={create.isPending || update.isPending} type="submit">{create.isPending || update.isPending ? "Saving..." : isEditing ? "Update Category" : "Add Category"}</button>
+          {isEditing && (
+            <button className="rounded-xl border border-slate-300 px-3 flex-1 text-sm font-semibold text-slate-700" type="button" onClick={() => { setIsEditing(false); setForm({ id: "", name: "", description: "" }); setFormError(null); }}>Cancel</button>
+          )}
+        </div>
       </form>
-      <SimpleTable rows={filtered.map((row) => ({ key: row.id, cells: [row.name, row.description ?? "-", row.status], onDelete: () => remove.mutate(row.id) }))} columns={["Category", "Description", "Status"]} emptyTitle="No expense categories added yet" />
+      <SimpleTable rows={filtered.map((row) => ({ key: row.id, cells: [row.name, row.description ?? "-", row.status], onDelete: () => remove.mutate(row.id), onEdit: () => { setIsEditing(true); setForm({ id: row.id, name: row.name, description: row.description ?? "" }); setFormError(null); } }))} columns={["Category", "Description", "Status"]} emptyTitle="No expense categories added yet" />
     </>
   );
 }
@@ -274,7 +327,7 @@ function SimpleTable({
   emptyTitle
 }: {
   columns: string[];
-  rows: Array<{ key: string; cells: string[]; onDelete: () => void }>;
+  rows: Array<{ key: string; cells: string[]; onDelete: () => void; onEdit?: () => void }>;
   emptyTitle: string;
 }) {
   const gridColumns = `${`repeat(${columns.length},minmax(0,1fr))`} auto`;
@@ -290,7 +343,10 @@ function SimpleTable({
       {rows.map((row) => (
         <div key={row.key} className="grid gap-2 border-b border-slate-100 px-4 py-3 text-sm" style={{ gridTemplateColumns: gridColumns }}>
           {row.cells.map((cell, i) => <span key={`${row.key}-${i}`}>{cell}</span>)}
-          <button className="rounded-lg border border-slate-300 px-2 py-1 text-xs" onClick={row.onDelete}>Disable</button>
+          <div className="flex gap-2">
+            {row.onEdit && <button className="rounded-lg border border-slate-300 px-2 py-1 text-xs" onClick={row.onEdit}>Edit</button>}
+            <button className="rounded-lg border border-slate-300 px-2 py-1 text-xs" onClick={row.onDelete}>Disable</button>
+          </div>
         </div>
       ))}
     </div>
