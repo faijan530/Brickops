@@ -71,11 +71,17 @@ export class OnboardingRepository {
         }
       }
 
-      const kgUnit = await tx.unit.findFirst({ where: { tenantId: input.tenantId, name: "KG", deletedAt: null } });
+      const tonUnit = await tx.unit.findFirst({ where: { tenantId: input.tenantId, name: "Ton", deletedAt: null } });
+      const bagUnit = await tx.unit.findFirst({ where: { tenantId: input.tenantId, name: "Bag", deletedAt: null } });
 
-      if (input.useDefaultMaterialTypes && kgUnit) {
-        for (const name of ["Cement", "Fly Ash", "Sand", "Bheksi"]) {
-          await tx.materialType.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name } }, create: { tenantId: input.tenantId, name, unitId: kgUnit.id }, update: { unitId: kgUnit.id } });
+      if (input.useDefaultMaterialTypes) {
+        if (tonUnit) {
+          for (const name of ["Fly Ash", "Sand", "Bheksi"]) {
+            await tx.materialType.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name } }, create: { tenantId: input.tenantId, name, unitId: tonUnit.id }, update: { unitId: tonUnit.id } });
+          }
+        }
+        if (bagUnit) {
+          await tx.materialType.upsert({ where: { tenantId_name: { tenantId: input.tenantId, name: "Cement" } }, create: { tenantId: input.tenantId, name: "Cement", unitId: bagUnit.id }, update: { unitId: bagUnit.id } });
         }
       }
 

@@ -88,6 +88,12 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
     }
   }, [activePlant, activePlantId, setActivePlantId]);
 
+  useEffect(() => {
+    if (hydrated && !user) {
+      router.replace("/login");
+    }
+  }, [hydrated, user, router]);
+
   if (!hydrated || plantsLoading || onboardingLoading || !user) {
     return <DashboardSkeleton title="Preparing dashboard workspace..." />;
   }
