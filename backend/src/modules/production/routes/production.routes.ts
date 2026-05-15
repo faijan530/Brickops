@@ -1,0 +1,33 @@
+import { Router } from "express";
+import { ProductionController } from "../controller/production.controller";
+import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
+import { requireRoles } from "../../rbac/middleware/role.middleware";
+import { asyncHandler } from "../../../shared/utils/async-handler";
+import { validateRequest } from "../../../core/middleware/validate-request";
+import { createProductionSchema } from "../validator/production.validator";
+
+const router = Router();
+const controller = new ProductionController();
+
+router.use(jwtAuthMiddleware);
+
+router.post(
+  "/",
+  requireRoles("Owner", "Manager", "Supervisor"),
+  validateRequest(createProductionSchema),
+  asyncHandler(controller.create)
+);
+
+router.get(
+  "/",
+  requireRoles("Owner", "Manager", "Supervisor"),
+  asyncHandler(controller.list)
+);
+
+router.get(
+  "/:id",
+  requireRoles("Owner", "Manager", "Supervisor"),
+  asyncHandler(controller.findById)
+);
+
+export { router as productionRoutes };

@@ -1,4 +1,4 @@
-﻿import { Request, Response } from "express";
+import { Request, Response } from "express";
 import { successResponse } from "../../../shared/utils/api-response";
 import { MaterialStockService } from "../service/material-stock.service";
 export class MaterialStockController {
@@ -25,7 +25,7 @@ export class MaterialStockController {
     const row = await this.service.updateThreshold({
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
-      stockId: req.params.id,
+      stockId: req.params.id as string,
       lowStockThreshold: Number(req.body.lowStockThreshold),
       ipAddress: req.ip
     });

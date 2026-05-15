@@ -13,6 +13,7 @@ import {
   RegisterPayload
 } from "./api";
 import { useAuthStore } from "@/store/auth.store";
+import { useProductionStore } from "@/modules/production/store";
 
 export const useRegisterBusiness = () => {
   const setAuth = useAuthStore((state) => state.setAuth);
@@ -56,13 +57,17 @@ export const useLogin = () => {
 
 export const useLogout = () => {
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const clearAllQueues = useProductionStore((state) => state.clearAllQueues);
   const sessionId = useAuthStore((state) => state.sessionId);
 
   return useMutation({
     mutationFn: async () => {
       if (sessionId) await logoutAuth(sessionId);
     },
-    onSettled: () => clearAuth()
+    onSettled: () => {
+      clearAuth();
+      clearAllQueues();
+    }
   });
 };
 

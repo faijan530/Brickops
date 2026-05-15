@@ -32,6 +32,12 @@ import { materialLedgerRoutes } from "./modules/material-ledger/routes/material-
 import { materialAdjustmentRoutes } from "./modules/material-adjustment/routes/material-adjustment.routes";
 import { lowStockRoutes } from "./modules/low-stock/routes/low-stock.routes";
 import { inventorySyncRoutes } from "./modules/inventory-sync/routes/inventory-sync.routes";
+import { productionRoutes } from "./modules/production/routes/production.routes";
+import { finishedStockRoutes } from "./modules/finished-stock/routes/finished-stock.routes";
+import { productionLedgerRoutes } from "./modules/production-ledger/routes/production-ledger.routes";
+import { labourRoutes } from "./modules/labour/routes/labour.routes";
+import { damageEntryRoutes } from "./modules/damage-entry/routes/damage-entry.routes";
+import { productionDashboardRoutes } from "./modules/production-dashboard/routes/production-dashboard.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
@@ -86,6 +92,12 @@ app.use("/api/v1/material-ledger", materialLedgerRoutes);
 app.use("/api/v1/material-adjustments", materialAdjustmentRoutes);
 app.use("/api/v1/low-stock-alerts", lowStockRoutes);
 app.use("/api/v1/inventory-sync", inventorySyncRoutes);
+app.use("/api/v1/productions", productionRoutes);
+app.use("/api/v1/finished-stock", finishedStockRoutes);
+app.use("/api/v1/production-ledger", productionLedgerRoutes);
+app.use("/api/v1/labour-entries", labourRoutes);
+app.use("/api/v1/damaged-bricks", damageEntryRoutes);
+app.use("/api/v1/production-dashboard", productionDashboardRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

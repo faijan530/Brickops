@@ -61,59 +61,88 @@ enum MaterialAdjustmentType {
   DECREMENT
 }
 
+enum ProductionLedgerType {
+  PRODUCTION_IN
+  DAMAGE_OUT
+  ADJUSTMENT
+}
+
+enum ProductionReferenceType {
+  PRODUCTION
+  DAMAGE
+  ADJUSTMENT
+}
+
+enum FinishedGoodsAdjustmentType {
+  INCREMENT
+  DECREMENT
+}
+
 model Tenant {
-  id                String            @id @default(uuid()) @db.Uuid
-  businessName      String
-  businessType      String?
-  gstin             String?           @unique
-  status            EntityStatus      @default(ACTIVE)
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  deletedAt         DateTime?
-  users             User[]
-  plants            Plant[]
-  roles             Role[]
-  auditLogs         AuditLog[]
-  sessions          Session[]
-  onboardingStatus  OnboardingStatus?
-  brickSizes        BrickSize[]
-  units             Unit[]
-  materialTypes     MaterialType[]
-  expenseCategories ExpenseCategory[]
-  customers         Customer[]
-  vendors           Vendor[]
-  vendorLedger      VendorLedger[]
-  vendorPayments    VendorPayment[]
-  vendorSummaries   VendorAccountSummary[]
-  materialPurchases MaterialPurchase[]
-  materialStocks    MaterialStock[]
-  materialStockLedger MaterialStockLedger[]
-  materialAdjustments MaterialAdjustment[]
+  id                             String                          @id @default(uuid()) @db.Uuid
+  businessName                   String
+  businessType                   String?
+  gstin                          String?                         @unique
+  status                         EntityStatus                    @default(ACTIVE)
+  createdAt                      DateTime                        @default(now())
+  updatedAt                      DateTime                        @updatedAt
+  deletedAt                      DateTime?
+  users                          User[]
+  plants                         Plant[]
+  roles                          Role[]
+  auditLogs                      AuditLog[]
+  sessions                       Session[]
+  onboardingStatus               OnboardingStatus?
+  brickSizes                     BrickSize[]
+  units                          Unit[]
+  materialTypes                  MaterialType[]
+  expenseCategories              ExpenseCategory[]
+  customers                      Customer[]
+  vendors                        Vendor[]
+  vendorLedger                   VendorLedger[]
+  vendorPayments                 VendorPayment[]
+  vendorSummaries                VendorAccountSummary[]
+  materialPurchases              MaterialPurchase[]
+  materialStocks                 MaterialStock[]
+  materialStockLedger            MaterialStockLedger[]
+  materialAdjustments            MaterialAdjustment[]
+  productions                    Production[]
+  finishedGoodsStocks            FinishedGoodsStock[]
+  productionLedgers              ProductionLedger[]
+  labourEntries                  LabourEntry[]
+  damagedBricks                  DamagedBrick[]
+  finishedGoodsAdjustments       FinishedGoodsAdjustment[]
+  productionMaterialConsumptions ProductionMaterialConsumption[]
 
   @@index([createdAt])
 }
 
 model User {
-  id           String       @id @default(uuid()) @db.Uuid
-  tenantId     String       @db.Uuid
-  fullName     String
-  email        String?      @unique
-  mobile       String       @unique
-  passwordHash String
-  roleId       String       @db.Uuid
-  status       EntityStatus @default(ACTIVE)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  deletedAt    DateTime?
-  tenant       Tenant       @relation(fields: [tenantId], references: [id])
-  role         Role         @relation(fields: [roleId], references: [id])
-  sessions     Session[]
-  memberships  UserPlant[]
-  auditLogs    AuditLog[]
-  vendorPayments VendorPayment[] @relation("VendorPaymentPaidByUser")
-  materialPurchases MaterialPurchase[] @relation("MaterialPurchaseCreatedByUser")
+  id                         String                @id @default(uuid()) @db.Uuid
+  tenantId                   String                @db.Uuid
+  fullName                   String
+  email                      String?               @unique
+  mobile                     String                @unique
+  passwordHash               String
+  roleId                     String                @db.Uuid
+  status                     EntityStatus          @default(ACTIVE)
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+  deletedAt                  DateTime?
+  tenant                     Tenant                @relation(fields: [tenantId], references: [id])
+  role                       Role                  @relation(fields: [roleId], references: [id])
+  sessions                   Session[]
+  memberships                UserPlant[]
+  auditLogs                  AuditLog[]
+  vendorPayments             VendorPayment[]       @relation("VendorPaymentPaidByUser")
+  materialPurchases          MaterialPurchase[]    @relation("MaterialPurchaseCreatedByUser")
   materialStockLedgerEntries MaterialStockLedger[] @relation("MaterialStockLedgerCreatedByUser")
-  materialAdjustments MaterialAdjustment[] @relation("MaterialAdjustmentCreatedByUser")
+  materialAdjustments        MaterialAdjustment[]  @relation("MaterialAdjustmentCreatedByUser")
+  productionsCreated         Production[]          @relation("ProductionCreatedByUser")
+  productionLedgersCreated   ProductionLedger[]    @relation("ProductionLedgerCreatedByUser")
+  labourEntriesCreated       LabourEntry[]         @relation("LabourEntryCreatedByUser")
+  damagedBricksCreated       DamagedBrick[]        @relation("DamagedBrickCreatedByUser")
+  finishedGoodsAdjustmentsCreated FinishedGoodsAdjustment[] @relation("FinishedGoodsAdjustmentCreatedByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -135,25 +164,31 @@ model Role {
 }
 
 model Plant {
-  id          String       @id @default(uuid()) @db.Uuid
-  tenantId    String       @db.Uuid
-  name        String
-  address     String
-  state       String
-  district    String
-  mobile      String?
-  isDefault   Boolean      @default(false)
-  status      EntityStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  deletedAt   DateTime?
-  tenant      Tenant       @relation(fields: [tenantId], references: [id])
-  memberships UserPlant[]
-  sessions    Session[]
-  materialPurchases MaterialPurchase[]
-  materialStocks MaterialStock[]
+  id                  String                @id @default(uuid()) @db.Uuid
+  tenantId            String                @db.Uuid
+  name                String
+  address             String
+  state               String
+  district            String
+  mobile              String?
+  isDefault           Boolean               @default(false)
+  status              EntityStatus          @default(ACTIVE)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  deletedAt           DateTime?
+  tenant              Tenant                @relation(fields: [tenantId], references: [id])
+  memberships         UserPlant[]
+  sessions            Session[]
+  materialPurchases   MaterialPurchase[]
+  materialStocks      MaterialStock[]
   materialStockLedger MaterialStockLedger[]
   materialAdjustments MaterialAdjustment[]
+  productions         Production[]
+  finishedGoodsStocks FinishedGoodsStock[]
+  productionLedgers   ProductionLedger[]
+  labourEntries       LabourEntry[]
+  damagedBricks       DamagedBrick[]
+  finishedGoodsAdjustments FinishedGoodsAdjustment[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -211,35 +246,41 @@ model OnboardingStatus {
 }
 
 model BrickSize {
-  id          String       @id @default(uuid()) @db.Uuid
-  tenantId    String       @db.Uuid
-  name        String
-  sizeLabel   String
-  description String?
-  status      EntityStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  deletedAt   DateTime?
-  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  id                  String               @id @default(uuid()) @db.Uuid
+  tenantId            String               @db.Uuid
+  name                String
+  sizeLabel           String
+  description         String?
+  status              EntityStatus         @default(ACTIVE)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  deletedAt           DateTime?
+  tenant              Tenant               @relation(fields: [tenantId], references: [id])
+  productions         Production[]
+  finishedGoodsStocks FinishedGoodsStock[]
+  productionLedgers   ProductionLedger[]
+  damagedBricks       DamagedBrick[]
+  finishedGoodsAdjustments FinishedGoodsAdjustment[]
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
 }
 
 model Unit {
-  id        String       @id @default(uuid()) @db.Uuid
-  tenantId  String       @db.Uuid
-  name      String
-  code      String
-  status    EntityStatus @default(ACTIVE)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  deletedAt DateTime?
-  tenant    Tenant       @relation(fields: [tenantId], references: [id])
-  materials MaterialType[]
-  materialPurchases MaterialPurchase[]
-  materialStocks MaterialStock[]
-  materialAdjustments MaterialAdjustment[]
+  id                     String                          @id @default(uuid()) @db.Uuid
+  tenantId               String                          @db.Uuid
+  name                   String
+  code                   String
+  status                 EntityStatus                    @default(ACTIVE)
+  createdAt              DateTime                        @default(now())
+  updatedAt              DateTime                        @updatedAt
+  deletedAt              DateTime?
+  tenant                 Tenant                          @relation(fields: [tenantId], references: [id])
+  materials              MaterialType[]
+  materialPurchases      MaterialPurchase[]
+  materialStocks         MaterialStock[]
+  materialAdjustments    MaterialAdjustment[]
+  productionConsumptions ProductionMaterialConsumption[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, code])
@@ -247,21 +288,22 @@ model Unit {
 }
 
 model MaterialType {
-  id          String       @id @default(uuid()) @db.Uuid
-  tenantId    String       @db.Uuid
-  name        String
-  unitId      String       @db.Uuid
-  description String?
-  status      EntityStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  deletedAt   DateTime?
-  tenant      Tenant       @relation(fields: [tenantId], references: [id])
-  unit        Unit         @relation(fields: [unitId], references: [id])
-  purchases   MaterialPurchase[]
-  stocks      MaterialStock[]
-  stockLedger MaterialStockLedger[]
-  adjustments MaterialAdjustment[]
+  id                     String                          @id @default(uuid()) @db.Uuid
+  tenantId               String                          @db.Uuid
+  name                   String
+  unitId                 String                          @db.Uuid
+  description            String?
+  status                 EntityStatus                    @default(ACTIVE)
+  createdAt              DateTime                        @default(now())
+  updatedAt              DateTime                        @updatedAt
+  deletedAt              DateTime?
+  tenant                 Tenant                          @relation(fields: [tenantId], references: [id])
+  unit                   Unit                            @relation(fields: [unitId], references: [id])
+  purchases              MaterialPurchase[]
+  stocks                 MaterialStock[]
+  stockLedger            MaterialStockLedger[]
+  adjustments            MaterialAdjustment[]
+  productionConsumptions ProductionMaterialConsumption[]
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
@@ -305,23 +347,23 @@ model Customer {
 }
 
 model Vendor {
-  id        String       @id @default(uuid()) @db.Uuid
-  tenantId  String       @db.Uuid
-  name      String
-  mobile    String?
-  gstin     String?
-  address   String?
-  status    EntityStatus @default(ACTIVE)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  deletedAt DateTime?
-  tenant    Tenant       @relation(fields: [tenantId], references: [id])
-  district  String?
-  state     String?
-  notes     String?
-  ledgerEntries VendorLedger[]
-  payments VendorPayment[]
-  accountSummary VendorAccountSummary?
+  id                String                @id @default(uuid()) @db.Uuid
+  tenantId          String                @db.Uuid
+  name              String
+  mobile            String?
+  gstin             String?
+  address           String?
+  status            EntityStatus          @default(ACTIVE)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  deletedAt         DateTime?
+  tenant            Tenant                @relation(fields: [tenantId], references: [id])
+  district          String?
+  state             String?
+  notes             String?
+  ledgerEntries     VendorLedger[]
+  payments          VendorPayment[]
+  accountSummary    VendorAccountSummary?
   materialPurchases MaterialPurchase[]
 
   @@unique([tenantId, mobile])
@@ -331,20 +373,20 @@ model Vendor {
 }
 
 model VendorLedger {
-  id            String              @id @default(uuid()) @db.Uuid
-  tenantId      String              @db.Uuid
-  vendorId      String              @db.Uuid
-  createdBy     String              @db.Uuid
+  id            String                 @id @default(uuid()) @db.Uuid
+  tenantId      String                 @db.Uuid
+  vendorId      String                 @db.Uuid
+  createdBy     String                 @db.Uuid
   referenceType InventoryReferenceType
-  referenceId   String?             @db.Uuid
+  referenceId   String?                @db.Uuid
   entryType     VendorLedgerEntryType
-  debit         Decimal             @db.Decimal(14, 2) @default(0)
-  credit        Decimal             @db.Decimal(14, 2) @default(0)
-  balanceAfter  Decimal             @db.Decimal(14, 2)
+  debit         Decimal                @default(0) @db.Decimal(14, 2)
+  credit        Decimal                @default(0) @db.Decimal(14, 2)
+  balanceAfter  Decimal                @db.Decimal(14, 2)
   notes         String?
-  createdAt     DateTime            @default(now())
-  tenant        Tenant              @relation(fields: [tenantId], references: [id])
-  vendor        Vendor              @relation(fields: [vendorId], references: [id])
+  createdAt     DateTime               @default(now())
+  tenant        Tenant                 @relation(fields: [tenantId], references: [id])
+  vendor        Vendor                 @relation(fields: [vendorId], references: [id])
 
   @@index([tenantId, vendorId, createdAt])
   @@index([tenantId, createdAt])
@@ -374,9 +416,9 @@ model VendorAccountSummary {
   id                 String    @id @default(uuid()) @db.Uuid
   tenantId           String    @db.Uuid
   vendorId           String    @unique @db.Uuid
-  totalPurchase      Decimal   @db.Decimal(14, 2) @default(0)
-  totalPaid          Decimal   @db.Decimal(14, 2) @default(0)
-  currentOutstanding Decimal   @db.Decimal(14, 2) @default(0)
+  totalPurchase      Decimal   @default(0) @db.Decimal(14, 2)
+  totalPaid          Decimal   @default(0) @db.Decimal(14, 2)
+  currentOutstanding Decimal   @default(0) @db.Decimal(14, 2)
   lastPaymentDate    DateTime?
   lastPurchaseDate   DateTime?
   updatedAt          DateTime  @updatedAt
@@ -388,20 +430,20 @@ model VendorAccountSummary {
 }
 
 model MaterialPurchase {
-  id             String                      @id @default(uuid()) @db.Uuid
-  tenantId       String                      @db.Uuid
-  plantId        String                      @db.Uuid
-  vendorId       String                      @db.Uuid
-  materialId     String                      @db.Uuid
-  unitId         String                      @db.Uuid
-  quantity       Decimal                     @db.Decimal(14, 3)
-  rate           Decimal                     @db.Decimal(14, 2)
-  materialAmount Decimal                     @db.Decimal(14, 2)
-  transportCost  Decimal                     @db.Decimal(14, 2) @default(0)
-  totalAmount    Decimal                     @db.Decimal(14, 2)
+  id             String                        @id @default(uuid()) @db.Uuid
+  tenantId       String                        @db.Uuid
+  plantId        String                        @db.Uuid
+  vendorId       String                        @db.Uuid
+  materialId     String                        @db.Uuid
+  unitId         String                        @db.Uuid
+  quantity       Decimal                       @db.Decimal(14, 3)
+  rate           Decimal                       @db.Decimal(14, 2)
+  materialAmount Decimal                       @db.Decimal(14, 2)
+  transportCost  Decimal                       @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal                       @db.Decimal(14, 2)
   paymentStatus  MaterialPurchasePaymentStatus
-  paidAmount     Decimal                     @db.Decimal(14, 2) @default(0)
-  dueAmount      Decimal                     @db.Decimal(14, 2) @default(0)
+  paidAmount     Decimal                       @default(0) @db.Decimal(14, 2)
+  dueAmount      Decimal                       @default(0) @db.Decimal(14, 2)
   paymentMethod  VendorPaymentMethod?
   paymentDate    DateTime?
   paymentNotes   String?
@@ -409,15 +451,15 @@ model MaterialPurchase {
   purchaseDate   DateTime
   notes          String?
   idempotencyKey String?
-  createdBy      String                      @db.Uuid
-  createdAt      DateTime                    @default(now())
-  updatedAt      DateTime                    @updatedAt
-  tenant         Tenant                      @relation(fields: [tenantId], references: [id])
-  plant          Plant                       @relation(fields: [plantId], references: [id])
-  vendor         Vendor                      @relation(fields: [vendorId], references: [id])
-  material       MaterialType                @relation(fields: [materialId], references: [id])
-  unit           Unit                        @relation(fields: [unitId], references: [id])
-  createdByUser  User                        @relation("MaterialPurchaseCreatedByUser", fields: [createdBy], references: [id])
+  createdBy      String                        @db.Uuid
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
+  tenant         Tenant                        @relation(fields: [tenantId], references: [id])
+  plant          Plant                         @relation(fields: [plantId], references: [id])
+  vendor         Vendor                        @relation(fields: [vendorId], references: [id])
+  material       MaterialType                  @relation(fields: [materialId], references: [id])
+  unit           Unit                          @relation(fields: [unitId], references: [id])
+  createdByUser  User                          @relation("MaterialPurchaseCreatedByUser", fields: [createdBy], references: [id])
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, purchaseDate])
@@ -431,8 +473,8 @@ model MaterialStock {
   plantId           String       @db.Uuid
   materialId        String       @db.Uuid
   unitId            String       @db.Uuid
-  currentQuantity   Decimal      @db.Decimal(14, 3) @default(0)
-  lowStockThreshold Decimal      @db.Decimal(14, 3) @default(0)
+  currentQuantity   Decimal      @default(0) @db.Decimal(14, 3)
+  lowStockThreshold Decimal      @default(0) @db.Decimal(14, 3)
   updatedAt         DateTime     @updatedAt
   tenant            Tenant       @relation(fields: [tenantId], references: [id])
   plant             Plant        @relation(fields: [plantId], references: [id])
@@ -507,4 +549,155 @@ model AuditLog {
   @@index([userId])
   @@index([action])
   @@index([createdAt])
+}
+
+model Production {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @db.Uuid
+  plantId          String   @db.Uuid
+  brickSizeId      String   @db.Uuid
+  productionDate   DateTime
+  shift            String?
+  quantityProduced Decimal  @db.Decimal(14, 0)
+  notes            String?
+  idempotencyKey   String?
+  createdBy        String   @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant               Tenant                          @relation(fields: [tenantId], references: [id])
+  plant                Plant                           @relation(fields: [plantId], references: [id])
+  brickSize            BrickSize                       @relation(fields: [brickSizeId], references: [id])
+  createdByUser        User                            @relation("ProductionCreatedByUser", fields: [createdBy], references: [id])
+  materialConsumptions ProductionMaterialConsumption[]
+  labourEntries        LabourEntry[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, productionDate])
+}
+
+model ProductionMaterialConsumption {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @db.Uuid
+  productionId     String   @db.Uuid
+  materialId       String   @db.Uuid
+  unitId           String   @db.Uuid
+  quantityConsumed Decimal  @db.Decimal(14, 3)
+  createdAt        DateTime @default(now())
+
+  tenant     Tenant       @relation(fields: [tenantId], references: [id])
+  production Production   @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  material   MaterialType @relation(fields: [materialId], references: [id])
+  unit       Unit         @relation(fields: [unitId], references: [id])
+
+  @@unique([productionId, materialId])
+  @@index([tenantId, productionId])
+}
+
+model FinishedGoodsStock {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @db.Uuid
+  plantId           String   @db.Uuid
+  brickSizeId       String   @db.Uuid
+  availableQuantity Decimal  @default(0) @db.Decimal(14, 0)
+  damagedQuantity   Decimal  @default(0) @db.Decimal(14, 0)
+  updatedAt         DateTime @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  plant     Plant     @relation(fields: [plantId], references: [id])
+  brickSize BrickSize @relation(fields: [brickSizeId], references: [id])
+
+  @@unique([tenantId, plantId, brickSizeId])
+  @@index([tenantId, plantId, availableQuantity])
+}
+
+model ProductionLedger {
+  id            String                  @id @default(uuid()) @db.Uuid
+  tenantId      String                  @db.Uuid
+  plantId       String                  @db.Uuid
+  brickSizeId   String                  @db.Uuid
+  ledgerType    ProductionLedgerType
+  referenceType ProductionReferenceType
+  referenceId   String?                 @db.Uuid
+  quantity      Decimal                 @db.Decimal(14, 0)
+  balanceAfter  Decimal                 @db.Decimal(14, 0)
+  notes         String?
+  createdBy     String                  @db.Uuid
+  createdAt     DateTime                @default(now())
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  plant         Plant     @relation(fields: [plantId], references: [id])
+  brickSize     BrickSize @relation(fields: [brickSizeId], references: [id])
+  createdByUser User      @relation("ProductionLedgerCreatedByUser", fields: [createdBy], references: [id])
+
+  @@index([tenantId, plantId, brickSizeId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model LabourEntry {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @db.Uuid
+  plantId         String   @db.Uuid
+  productionId    String?  @db.Uuid
+  contractorName  String?
+  labourGroupName String
+  workerCount     Int      @default(1)
+  workDate        DateTime
+  wageAmount      Decimal  @db.Decimal(14, 2)
+  notes           String?
+  idempotencyKey  String?
+  createdBy       String   @db.Uuid
+  createdAt       DateTime @default(now())
+
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  plant         Plant  @relation(fields: [plantId], references: [id])
+  production    Production? @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  createdByUser User   @relation("LabourEntryCreatedByUser", fields: [createdBy], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, workDate])
+  @@index([tenantId, productionId])
+}
+
+model DamagedBrick {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  plantId        String   @db.Uuid
+  brickSizeId    String   @db.Uuid
+  quantity       Decimal  @db.Decimal(14, 0)
+  reason         String
+  notes          String?
+  idempotencyKey String?
+  createdBy      String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  plant         Plant     @relation(fields: [plantId], references: [id])
+  brickSize     BrickSize @relation(fields: [brickSizeId], references: [id])
+  createdByUser User      @relation("DamagedBrickCreatedByUser", fields: [createdBy], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, createdAt])
+}
+
+model FinishedGoodsAdjustment {
+  id             String                     @id @default(uuid()) @db.Uuid
+  tenantId       String                     @db.Uuid
+  plantId        String                     @db.Uuid
+  brickSizeId    String                     @db.Uuid
+  adjustmentType FinishedGoodsAdjustmentType
+  quantity       Decimal                    @db.Decimal(14, 0)
+  reason         String
+  notes          String?
+  idempotencyKey String?
+  createdBy      String                     @db.Uuid
+  createdAt      DateTime                   @default(now())
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  plant         Plant     @relation(fields: [plantId], references: [id])
+  brickSize     BrickSize @relation(fields: [brickSizeId], references: [id])
+  createdByUser User      @relation("FinishedGoodsAdjustmentCreatedByUser", fields: [createdBy], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, createdAt])
 }

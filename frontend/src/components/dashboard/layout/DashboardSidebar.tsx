@@ -57,7 +57,7 @@ const groups: NavGroup[] = [
     label: "Operations",
     icon: Factory,
     items: [
-      { id: "production", label: "Production", disabled: true, icon: Factory },
+      { id: "production", label: "Production", href: "/dashboard/production", icon: Factory },
       { id: "inventory", label: "Inventory", href: "/dashboard/inventory", icon: Boxes },
       { id: "material-purchases", label: "Material Purchases", href: "/dashboard/material-purchases", icon: Receipt },
       { id: "material-ledger", label: "Material Ledger", href: "/dashboard/material-ledger", icon: BadgeIndianRupee },
