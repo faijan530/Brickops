@@ -5,3 +5,6 @@ import "./vendor-payment.service.test";
 import "./vendor-ledger.service.test";
 import "./vendor.validators.test";
 import "./material-purchase.service.test";
+import "./production-recipe.validator.test";
+import "./decimal-policy.test";
+import "./production.override.validator.test";

@@ -37,12 +37,18 @@ export class ProductionService {
     shift?: string;
     quantityProduced: number;
     notes?: string;
+    recipeId?: string;
+    recipeName?: string;
+    recipeVersion?: number;
     idempotencyKey: string;
     ipAddress?: string;
     materialConsumptions: Array<{
       materialId: string;
       unitId: string;
       quantityConsumed: number;
+      calculatedQuantity?: number;
+      isOverridden?: boolean;
+      overrideReason?: string;
     }>;
   }) {
     if (!input.materialConsumptions.length) {
@@ -63,6 +69,12 @@ export class ProductionService {
     if (input.materialConsumptions.some((row) => !row.unitId)) {
       throw new AppError("Unit is required for each material consumption entry", 400, "PRODUCTION_UNIT_REQUIRED");
     }
+    for (const row of input.materialConsumptions) {
+      const overridden = typeof row.calculatedQuantity === "number" ? row.calculatedQuantity !== row.quantityConsumed : !!row.isOverridden;
+      if (overridden && row.overrideReason && row.overrideReason.trim().length < 3) {
+        throw new AppError("Override reason must be at least 3 characters", 400, "PRODUCTION_OVERRIDE_REASON_INVALID");
+      }
+    }
 
     const [plant, brickSize] = await Promise.all([
       prisma.plant.findFirst({ where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null } }),
@@ -71,6 +83,18 @@ export class ProductionService {
 
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     if (!brickSize) throw new AppError("Brick size not found", 404, "BRICK_SIZE_NOT_FOUND");
+    if (input.recipeId) {
+      const recipe = await prisma.productionRecipe.findFirst({
+        where: { tenantId: input.tenantId, id: input.recipeId, brickSizeId: input.brickSizeId, isActive: true, deletedAt: null },
+        select: { id: true, name: true, version: true }
+      });
+      if (!recipe) throw new AppError("Recipe not found for selected brick size", 404, "PRODUCTION_RECIPE_NOT_FOUND");
+      if (typeof input.recipeVersion === "number" && input.recipeVersion !== recipe.version) {
+        throw new AppError("Recipe has changed since calculation. Recalculate before saving.", 409, "PRODUCTION_RECIPE_VERSION_CONFLICT");
+      }
+      input.recipeName = input.recipeName ?? recipe.name;
+      input.recipeVersion = input.recipeVersion ?? recipe.version;
+    }
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "PRODUCTION_IDEMPOTENCY_REQUIRED");
     if (new Date(input.productionDate).getTime() > Date.now()) {
       throw new AppError("Production date cannot be in the future", 400, "PRODUCTION_DATE_FUTURE");
@@ -108,13 +132,24 @@ export class ProductionService {
         shift: input.shift,
         quantityProduced: new Prisma.Decimal(input.quantityProduced),
         notes: input.notes,
+        recipeId: input.recipeId,
+        recipeName: input.recipeName,
+        recipeVersion: input.recipeVersion,
         idempotencyKey: input.idempotencyKey,
         createdBy: input.userId,
         ipAddress: input.ipAddress,
         materialConsumptions: input.materialConsumptions.map(mc => ({
+          ...(typeof mc.calculatedQuantity === "number" && mc.calculatedQuantity !== mc.quantityConsumed
+            ? { overrideActorId: input.userId, overrideTimestamp: new Date() }
+            : mc.isOverridden
+              ? { overrideActorId: input.userId, overrideTimestamp: new Date() }
+              : {}),
           materialId: mc.materialId,
           unitId: mc.unitId,
-          quantityConsumed: new Prisma.Decimal(mc.quantityConsumed)
+          quantityConsumed: new Prisma.Decimal(mc.quantityConsumed),
+          calculatedQuantity: typeof mc.calculatedQuantity === "number" ? new Prisma.Decimal(mc.calculatedQuantity) : undefined,
+          isOverridden: typeof mc.isOverridden === "boolean" ? mc.isOverridden : (typeof mc.calculatedQuantity === "number" ? mc.calculatedQuantity !== mc.quantityConsumed : false),
+          overrideReason: mc.overrideReason?.trim() || undefined
         }))
       });
     } catch (error: any) {
@@ -126,5 +161,32 @@ export class ProductionService {
       }
       throw error;
     }
+  }
+
+  async previewCost(input: {
+    tenantId: string;
+    materialConsumptions: Array<{
+      materialId: string;
+      quantityConsumed: number;
+      calculatedQuantity?: number;
+      isOverridden?: boolean;
+      overrideReason?: string;
+    }>;
+    quantityProduced: number;
+  }) {
+    if (!input.materialConsumptions.length) {
+      throw new AppError("At least one material consumption entry is required", 400, "PRODUCTION_CONSUMPTION_REQUIRED");
+    }
+    return this.repo.previewCost({
+      tenantId: input.tenantId,
+      quantityProduced: new Prisma.Decimal(input.quantityProduced),
+      materialConsumptions: input.materialConsumptions.map((mc) => ({
+        materialId: mc.materialId,
+        quantityConsumed: new Prisma.Decimal(mc.quantityConsumed),
+        calculatedQuantity: typeof mc.calculatedQuantity === "number" ? new Prisma.Decimal(mc.calculatedQuantity) : undefined,
+        isOverridden: mc.isOverridden,
+        overrideReason: mc.overrideReason?.trim() || undefined
+      }))
+    });
   }
 }

@@ -3,7 +3,10 @@ import { z } from "zod";
 const materialConsumptionSchema = z.object({
   materialId: z.string().uuid(),
   unitId: z.string().uuid(),
-  quantityConsumed: z.number().positive("Consumed quantity must be greater than zero")
+  quantityConsumed: z.coerce.number().positive("Consumed quantity must be greater than zero"),
+  calculatedQuantity: z.coerce.number().positive("Calculated quantity must be greater than zero").optional(),
+  isOverridden: z.boolean().optional(),
+  overrideReason: z.string().trim().min(3, "Override reason must be at least 3 characters").max(300).optional()
 });
 
 export const createProductionSchema = z.object({
@@ -12,7 +15,10 @@ export const createProductionSchema = z.object({
     brickSizeId: z.string().uuid(),
     productionDate: z.string().datetime(),
     shift: z.string().optional(),
-    quantityProduced: z.number().positive(),
+    quantityProduced: z.coerce.number().positive(),
+    recipeId: z.string().uuid().optional(),
+    recipeName: z.string().optional(),
+    recipeVersion: z.coerce.number().int().positive().optional(),
     notes: z.string().optional(),
     idempotencyKey: z.string().min(1),
     materialConsumptions: z.array(materialConsumptionSchema).min(1, "At least one material consumption entry is required")
@@ -45,4 +51,23 @@ export const createProductionSchema = z.object({
       seenMaterialIds.add(row.materialId);
     }
   });
+});
+
+export const productionCostPreviewSchema = z.object({
+  body: z.object({
+    quantityProduced: z.coerce.number().positive(),
+    materialConsumptions: z
+      .array(
+        z.object({
+          materialId: z.string().uuid(),
+          quantityConsumed: z.coerce.number().positive(),
+          calculatedQuantity: z.coerce.number().positive().optional(),
+          isOverridden: z.boolean().optional(),
+          overrideReason: z.string().trim().max(300).optional()
+        })
+      )
+      .min(1)
+  }),
+  params: z.object({}),
+  query: z.object({})
 });

@@ -38,6 +38,8 @@ import { productionLedgerRoutes } from "./modules/production-ledger/routes/produ
 import { labourRoutes } from "./modules/labour/routes/labour.routes";
 import { damageEntryRoutes } from "./modules/damage-entry/routes/damage-entry.routes";
 import { productionDashboardRoutes } from "./modules/production-dashboard/routes/production-dashboard.routes";
+import { productionRecipeRoutes } from "./modules/production-recipe/routes/production-recipe.routes";
+import { autoConsumptionRoutes } from "./modules/auto-consumption/routes/auto-consumption.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
@@ -98,6 +100,8 @@ app.use("/api/v1/production-ledger", productionLedgerRoutes);
 app.use("/api/v1/labour-entries", labourRoutes);
 app.use("/api/v1/damaged-bricks", damageEntryRoutes);
 app.use("/api/v1/production-dashboard", productionDashboardRoutes);
+app.use("/api/v1/production-recipes", productionRecipeRoutes);
+app.use("/api/v1/auto-consumption", autoConsumptionRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

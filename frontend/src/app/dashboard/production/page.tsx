@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -39,10 +39,12 @@ export default function ProductionDashboardPage() {
 
   const links = [
     { title: "Daily Production", href: "/dashboard/production/entry", icon: Factory },
+    { title: "Production History", href: "/dashboard/production/history", icon: ClipboardList },
     { title: "Finished Goods", href: "/dashboard/production/finished-stock", icon: Boxes },
     { title: "Production Ledger", href: "/dashboard/production/ledger", icon: ClipboardList },
     { title: "Labour & Tracking", href: "/dashboard/production/labour", icon: Users },
-    { title: "Damage Entry", href: "/dashboard/production/damage", icon: ShieldAlert }
+    { title: "Damage Entry", href: "/dashboard/production/damage", icon: ShieldAlert },
+    { title: "Recipe Management", href: "/dashboard/production/recipes", icon: ClipboardList }
   ];
 
   return (
@@ -116,7 +118,7 @@ export default function ProductionDashboardPage() {
                 {data.labourCostSummary.plantWise.length === 0 ? <p className="text-sm text-slate-500">No labour entries in selected period.</p> : data.labourCostSummary.plantWise.map((row) => (
                   <div key={row.plantId} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
                     <p className="font-semibold text-slate-900">{row.plantName}</p>
-                    <p className="text-slate-700">Workers: {row.workerCount} � Entries: {row.entryCount}</p>
+                    <p className="text-slate-700">Workers: {row.workerCount} • Entries: {row.entryCount}</p>
                     <p className="text-slate-700">Wage: {Number(row.wageAmount).toLocaleString()}</p>
                   </div>
                 ))}
@@ -156,3 +158,4 @@ function KpiCard({ label, value, tone }: { label: string; value: string; tone: "
     </article>
   );
 }
+

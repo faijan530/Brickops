@@ -9,6 +9,7 @@ export const productionKeys = {
   all: ["production"] as const,
   productions: () => [...productionKeys.all, "productions"] as const,
   productionList: (filters: Record<string, any>) => [...productionKeys.productions(), { filters }] as const,
+  productionDetail: (id: string) => [...productionKeys.productions(), "detail", id] as const,
   finishedStock: () => [...productionKeys.all, "finishedStock"] as const,
   finishedStockList: (filters: Record<string, any>) => [...productionKeys.finishedStock(), { filters }] as const,
   ledger: () => [...productionKeys.all, "ledger"] as const,
@@ -17,12 +18,22 @@ export const productionKeys = {
   labourList: (filters: Record<string, any>) => [...productionKeys.labour(), { filters }] as const,
   dashboard: () => [...productionKeys.all, "dashboard"] as const,
   dashboardSummary: (filters: Record<string, any>) => [...productionKeys.dashboard(), { filters }] as const,
+  recipes: () => [...productionKeys.all, "recipes"] as const,
+  recipeList: (filters: Record<string, any>) => [...productionKeys.recipes(), { filters }] as const,
 };
 
 export function useProductions(filters: { page?: number; pageSize?: number; plantId?: string }) {
   return useQuery({
     queryKey: productionKeys.productionList(filters),
     queryFn: () => productionApi.listProductions(filters),
+  });
+}
+
+export function useProductionDetail(id?: string) {
+  return useQuery({
+    queryKey: id ? productionKeys.productionDetail(id) : [...productionKeys.productions(), "detail", "none"],
+    enabled: !!id,
+    queryFn: () => productionApi.getProductionById(id as string),
   });
 }
 
@@ -111,6 +122,50 @@ export function useProductionDashboardSummary(filters: { plantId?: string; fromD
   const data = query.data ?? (query.isError ? productionDashboardCache ?? undefined : undefined);
   const isCachedFallback = query.isError && !!productionDashboardCache;
   return { ...query, data, isCachedFallback, lastProductionDashboardSyncAt };
+}
+
+export function useProductionRecipes(filters: { brickSizeId?: string }) {
+  return useQuery({
+    queryKey: productionKeys.recipeList(filters),
+    queryFn: async () => {
+      const data = await productionApi.listProductionRecipes(filters);
+      return Array.isArray(data) ? data : data.items;
+    },
+  });
+}
+
+export function useProductionRecipeManagementList(filters: {
+  page: number;
+  pageSize: number;
+  search?: string;
+  brickSizeId?: string;
+  isDefault?: boolean;
+  isActive?: boolean;
+}) {
+  return useQuery({
+    queryKey: productionKeys.recipeList(filters),
+    queryFn: async () => {
+      const data = await productionApi.listProductionRecipes(filters);
+      if (Array.isArray(data)) {
+        return {
+          items: data,
+          page: 1,
+          pageSize: data.length,
+          total: data.length,
+          totalPages: 1
+        };
+      }
+      return data;
+    }
+  });
+}
+
+export function useProductionRecipeDetail(recipeId?: string) {
+  return useQuery({
+    queryKey: [...productionKeys.recipes(), "detail", recipeId],
+    enabled: !!recipeId,
+    queryFn: () => productionApi.getProductionRecipeById(recipeId as string)
+  });
 }
 
 export function useProductionOfflineSync() {

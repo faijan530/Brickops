@@ -34,6 +34,7 @@ describe("ProductionDashboardPage", () => {
     expect(screen.getByText(/today production/i)).toBeInTheDocument();
     expect(screen.getByText("120")).toBeInTheDocument();
     expect(screen.getByText(/plant-wise production/i)).toBeInTheDocument();
+    expect(screen.getByText(/production history/i)).toBeInTheDocument();
   });
 
   it("shows offline cached fallback banner", () => {

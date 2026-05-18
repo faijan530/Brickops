@@ -20,13 +20,19 @@ export const productionSchema = z.object({
     }, "Production date cannot be in the future"),
   shift: z.string().optional(),
   quantityProduced: z.coerce.number().positive("Quantity must be positive"),
+  recipeId: z.string().optional(),
+  recipeName: z.string().optional(),
+  recipeVersion: z.number().optional(),
   notes: z.string().optional(),
   materialConsumptions: z
     .array(
       z.object({
         materialId: z.string().min(1, "Material is required"),
         unitId: z.string().min(1, "Unit is required"),
-        quantityConsumed: z.coerce.number().positive("Quantity must be positive")
+        quantityConsumed: z.coerce.number().positive("Quantity must be positive"),
+        calculatedQuantity: z.coerce.number().positive().optional(),
+        isOverridden: z.boolean().optional(),
+        overrideReason: z.string().trim().max(300).optional()
       })
     )
     .min(1, "At least one material consumption entry is required")

@@ -2,7 +2,6 @@ import { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 import { successResponse } from "../../../shared/utils/api-response";
 import { ProductionService } from "../service/production.service";
-import { createProductionSchema } from "../validator/production.validator";
 
 export class ProductionController {
   private readonly service = new ProductionService();
@@ -30,5 +29,13 @@ export class ProductionController {
       ...input
     });
     successResponse(res, result.reused ? "Production already synced" : "Production created", result.production, result.reused ? 200 : StatusCodes.CREATED);
+  };
+
+  previewCost = async (req: Request, res: Response) => {
+    const result = await this.service.previewCost({
+      tenantId: req.auth!.tenantId,
+      ...req.body
+    });
+    successResponse(res, "Production cost preview fetched", result);
   };
 }

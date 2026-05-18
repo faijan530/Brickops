@@ -113,6 +113,10 @@ model Tenant {
   damagedBricks                  DamagedBrick[]
   finishedGoodsAdjustments       FinishedGoodsAdjustment[]
   productionMaterialConsumptions ProductionMaterialConsumption[]
+  productionRecipes              ProductionRecipe[]
+  productionRecipeMaterials      ProductionRecipeMaterial[]
+  productionCostSnapshots        ProductionCostSnapshot[]
+  productionRecipeIdempotency    ProductionRecipeIdempotency[]
 
   @@index([createdAt])
 }
@@ -139,6 +143,7 @@ model User {
   materialStockLedgerEntries MaterialStockLedger[] @relation("MaterialStockLedgerCreatedByUser")
   materialAdjustments        MaterialAdjustment[]  @relation("MaterialAdjustmentCreatedByUser")
   productionsCreated         Production[]          @relation("ProductionCreatedByUser")
+  overriddenConsumptions    ProductionMaterialConsumption[] @relation("ProductionConsumptionOverrideActor")
   productionLedgersCreated   ProductionLedger[]    @relation("ProductionLedgerCreatedByUser")
   labourEntriesCreated       LabourEntry[]         @relation("LabourEntryCreatedByUser")
   damagedBricksCreated       DamagedBrick[]        @relation("DamagedBrickCreatedByUser")
@@ -261,6 +266,7 @@ model BrickSize {
   productionLedgers   ProductionLedger[]
   damagedBricks       DamagedBrick[]
   finishedGoodsAdjustments FinishedGoodsAdjustment[]
+  productionRecipes        ProductionRecipe[]
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
@@ -281,6 +287,7 @@ model Unit {
   materialStocks         MaterialStock[]
   materialAdjustments    MaterialAdjustment[]
   productionConsumptions ProductionMaterialConsumption[]
+  recipeMaterials       ProductionRecipeMaterial[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, code])
@@ -304,6 +311,7 @@ model MaterialType {
   stockLedger            MaterialStockLedger[]
   adjustments            MaterialAdjustment[]
   productionConsumptions ProductionMaterialConsumption[]
+  recipeMaterials        ProductionRecipeMaterial[]
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
@@ -561,6 +569,9 @@ model Production {
   quantityProduced Decimal  @db.Decimal(14, 0)
   notes            String?
   idempotencyKey   String?
+  recipeId         String?  @db.Uuid
+  recipeName       String?
+  recipeVersion    Int?
   createdBy        String   @db.Uuid
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -571,6 +582,8 @@ model Production {
   createdByUser        User                            @relation("ProductionCreatedByUser", fields: [createdBy], references: [id])
   materialConsumptions ProductionMaterialConsumption[]
   labourEntries        LabourEntry[]
+  recipe              ProductionRecipe?              @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  costSnapshot        ProductionCostSnapshot?
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, productionDate])
@@ -583,15 +596,95 @@ model ProductionMaterialConsumption {
   materialId       String   @db.Uuid
   unitId           String   @db.Uuid
   quantityConsumed Decimal  @db.Decimal(14, 3)
+  calculatedQuantity Decimal? @db.Decimal(14, 3)
+  isOverridden     Boolean  @default(false)
+  overrideReason   String?
+  overrideActorId  String?  @db.Uuid
+  overrideTimestamp DateTime?
   createdAt        DateTime @default(now())
 
   tenant     Tenant       @relation(fields: [tenantId], references: [id])
   production Production   @relation(fields: [productionId], references: [id], onDelete: Cascade)
   material   MaterialType @relation(fields: [materialId], references: [id])
   unit       Unit         @relation(fields: [unitId], references: [id])
+  overrideActor User?     @relation("ProductionConsumptionOverrideActor", fields: [overrideActorId], references: [id])
 
   @@unique([productionId, materialId])
   @@index([tenantId, productionId])
+}
+
+model ProductionRecipe {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  brickSizeId String   @db.Uuid
+  name        String
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  version     Int      @default(1)
+  createdBy   String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  tenant      Tenant                     @relation(fields: [tenantId], references: [id])
+  brickSize   BrickSize                  @relation(fields: [brickSizeId], references: [id])
+  materials   ProductionRecipeMaterial[]
+  productions Production[]
+  idempotencyRecords ProductionRecipeIdempotency[]
+
+  @@index([tenantId, brickSizeId, isActive])
+  @@index([tenantId, isDefault])
+}
+
+model ProductionRecipeIdempotency {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  recipeId       String?  @db.Uuid
+  idempotencyKey String
+  operation      String
+  requestHash    String
+  createdBy      String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  recipe ProductionRecipe? @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+}
+
+model ProductionRecipeMaterial {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tenantId           String   @db.Uuid
+  recipeId           String   @db.Uuid
+  materialId         String   @db.Uuid
+  unitId             String   @db.Uuid
+  consumptionPerUnit Decimal  @db.Decimal(14, 6)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  recipe   ProductionRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  material MaterialType     @relation(fields: [materialId], references: [id])
+  unit     Unit             @relation(fields: [unitId], references: [id])
+
+  @@unique([recipeId, materialId])
+  @@index([tenantId, recipeId])
+}
+
+model ProductionCostSnapshot {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @db.Uuid
+  productionId      String   @unique @db.Uuid
+  totalMaterialCost Decimal  @db.Decimal(14, 2)
+  costPerBrick      Decimal  @db.Decimal(14, 4)
+  materialBreakdown Json?
+  createdAt         DateTime @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  production Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }
 
 model FinishedGoodsStock {

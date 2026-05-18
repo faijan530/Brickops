@@ -129,7 +129,7 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
     if (!scopeKey) return "";
     const [tenantId, userId] = scopeKey.split(":");
     const localId = crypto.randomUUID();
-    const next = [
+    const next: PendingPurchase[] = [
       ...get().purchaseQueue,
       {
         localId,
@@ -161,7 +161,7 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
     if (!scopeKey) return "";
     const [tenantId, userId] = scopeKey.split(":");
     const localId = crypto.randomUUID();
-    const next = [
+    const next: PendingAdjustment[] = [
       ...get().adjustmentQueue,
       {
         localId,
@@ -275,4 +275,3 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
     persistScoped(scopeKey, { ...selectPersisted(get()), ...patch });
   }
 }));
-

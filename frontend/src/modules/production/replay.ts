@@ -38,7 +38,13 @@ export async function replayQueue<T extends QueueItem>(input: {
 }
 
 export const productionReplayApi = {
-  production: (item: ProductionEntryPayload) => productionApi.createProduction(item.data),
-  labour: (item: LabourEntryPayload) => productionApi.createLabourEntry(item.data),
-  damage: (item: DamageEntryPayload) => productionApi.createDamageEntry(item.data)
+  production: async (item: ProductionEntryPayload): Promise<void> => {
+    await productionApi.createProduction(item.data);
+  },
+  labour: async (item: LabourEntryPayload): Promise<void> => {
+    await productionApi.createLabourEntry(item.data);
+  },
+  damage: async (item: DamageEntryPayload): Promise<void> => {
+    await productionApi.createDamageEntry(item.data);
+  }
 };

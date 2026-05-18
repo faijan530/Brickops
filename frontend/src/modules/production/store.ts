@@ -28,8 +28,11 @@ export type ProductionEntryPayload = {
     shift?: string;
     quantityProduced: number;
     notes?: string;
+    recipeId?: string;
+    recipeName?: string;
+    recipeVersion?: number;
     idempotencyKey: string;
-    materialConsumptions: Array<{ materialId: string; unitId: string; quantityConsumed: number }>;
+    materialConsumptions: Array<{ materialId: string; unitId: string; quantityConsumed: number; calculatedQuantity?: number; isOverridden?: boolean; overrideReason?: string }>;
   };
 };
 
@@ -58,7 +61,7 @@ export type DamageEntryPayload = {
     plantId: string;
     brickSizeId: string;
     quantity: number;
-    reason: string;
+    reason: "DRYING_DAMAGE" | "RAIN_DAMAGE" | "PRODUCTION_DEFECT" | "TRANSPORT_DAMAGE" | "OTHER";
     notes?: string;
     idempotencyKey: string;
   };

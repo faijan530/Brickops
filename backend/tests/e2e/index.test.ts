@@ -6,3 +6,4 @@ import "./inventory.feature4-5.flow.test";
 import "./production.feature1.flow.test";
 import "./finished-stock.feature3.flow.test";
 import "./production-ledger-labour.feature4-5.flow.test";
+import "./production-recipe.feature1.flow.test";

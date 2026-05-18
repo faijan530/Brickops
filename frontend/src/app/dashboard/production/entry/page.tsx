@@ -1,15 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePlants } from "@/modules/auth/hooks";
 import { useBricks, useMaterials, useUnits } from "@/modules/master-data/hooks";
+import { productionApi } from "@/modules/production/api";
+import { useProductionRecipes } from "@/modules/production/hooks";
 import { useProductionStore } from "@/modules/production/store";
 import { productionSchema, type ProductionFormValues } from "@/modules/production/validation";
+import { calculateFromRecipe } from "@/modules/production/calculation";
+import { getErrorMessage } from "@/utils/error";
 
 export default function ProductionEntryPage() {
   const router = useRouter();
@@ -17,6 +21,18 @@ export default function ProductionEntryPage() {
   const brickSizesQuery = useBricks();
   const materialsQuery = useMaterials();
   const unitsQuery = useUnits();
+  const [isAutoCalculating, setIsAutoCalculating] = useState(false);
+  const [autoCalcError, setAutoCalcError] = useState<string | null>(null);
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>("");
+  const [offlineCalcUsed, setOfflineCalcUsed] = useState(false);
+  const [staleRecipeWarning, setStaleRecipeWarning] = useState<string | null>(null);
+  const [costPreview, setCostPreview] = useState<{
+    totalMaterialCost: string;
+    costPerBrick: string;
+    materialBreakdown: Array<{ materialId: string; quantityConsumed: string; unitRate: string; lineCost: string; isOverridden?: boolean }>;
+  } | null>(null);
+  const [costPreviewError, setCostPreviewError] = useState<string | null>(null);
+  const [isCostPreviewLoading, setIsCostPreviewLoading] = useState(false);
 
   const queueProduction = useProductionStore((s) => s.queueProduction);
   const [isSaving, setIsSaving] = useState(false);
@@ -42,17 +58,46 @@ export default function ProductionEntryPage() {
   });
 
   const selectedPlantId = watch("plantId");
+  const selectedBrickSizeId = watch("brickSizeId");
+  const quantityProduced = watch("quantityProduced");
+  const selectedFormRecipeId = watch("recipeId");
+  const selectedFormRecipeVersion = watch("recipeVersion");
+  const recipeQuery = useProductionRecipes({ brickSizeId: selectedBrickSizeId || undefined });
   const activePlants = plantsQuery.data ?? [];
   const activeBrickSizes = (brickSizesQuery.data ?? []).filter((b: any) => b.status === "ACTIVE");
   const activeMaterials = (materialsQuery.data ?? []).filter((m: any) => m.status === "ACTIVE");
   const activeUnits = (unitsQuery.data ?? []).filter((u: any) => u.status === "ACTIVE");
+  const activeRecipes = useMemo(() => (recipeQuery.data ?? []).filter((r) => r.isActive), [recipeQuery.data]);
+  const currentConsumptions = watch("materialConsumptions");
+  const hasOverrides = useMemo(
+    () =>
+      (currentConsumptions ?? []).some(
+        (row) => typeof row.calculatedQuantity === "number" && row.quantityConsumed !== row.calculatedQuantity
+      ),
+    [currentConsumptions]
+  );
 
   const onSubmit = async (data: ProductionFormValues) => {
     if (isSaving) return;
+    if (staleRecipeWarning && navigator.onLine) {
+      setAutoCalcError("Recipe version changed. Please recalculate before saving.");
+      return;
+    }
     setIsSaving(true);
     try {
       queueProduction({
         ...data,
+        recipeId: data.recipeId || undefined,
+        recipeName: data.recipeName || undefined,
+        recipeVersion: data.recipeVersion || undefined,
+        materialConsumptions: data.materialConsumptions.map((row) => ({
+          ...row,
+          isOverridden: typeof row.calculatedQuantity === "number" ? row.quantityConsumed !== row.calculatedQuantity : !!row.isOverridden,
+          overrideReason:
+            typeof row.calculatedQuantity === "number" && row.quantityConsumed !== row.calculatedQuantity
+              ? row.overrideReason?.trim() || undefined
+              : undefined
+        })),
         productionDate: new Date(data.productionDate).toISOString()
       });
       alert("Production entry saved and queued for sync.");
@@ -61,6 +106,141 @@ export default function ProductionEntryPage() {
       setIsSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (!selectedFormRecipeId || !selectedFormRecipeVersion) {
+      setStaleRecipeWarning(null);
+      return;
+    }
+    const current = activeRecipes.find((r) => r.id === selectedFormRecipeId);
+    if (current && current.version !== selectedFormRecipeVersion) {
+      setStaleRecipeWarning("Recipe was updated after this form loaded. Recalculate to use latest version before save.");
+    } else {
+      setStaleRecipeWarning(null);
+    }
+  }, [activeRecipes, selectedFormRecipeId, selectedFormRecipeVersion]);
+
+  useEffect(() => {
+    const rows = currentConsumptions ?? [];
+    if (!quantityProduced || quantityProduced <= 0 || rows.length === 0) {
+      setCostPreview(null);
+      setCostPreviewError(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setIsCostPreviewLoading(true);
+        setCostPreviewError(null);
+        const res = await productionApi.previewProductionCost({
+          quantityProduced,
+          materialConsumptions: rows.map((row) => ({
+            materialId: row.materialId,
+            quantityConsumed: row.quantityConsumed,
+            calculatedQuantity: row.calculatedQuantity,
+            isOverridden: typeof row.calculatedQuantity === "number" ? row.quantityConsumed !== row.calculatedQuantity : !!row.isOverridden,
+            overrideReason: row.overrideReason
+          }))
+        });
+        setCostPreview(res);
+      } catch {
+        setCostPreview(null);
+        setCostPreviewError("Cost preview unavailable");
+      } finally {
+        setIsCostPreviewLoading(false);
+      }
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [quantityProduced, currentConsumptions]);
+
+  useEffect(() => {
+    if (!selectedBrickSizeId || !quantityProduced || quantityProduced <= 0) return;
+    const selected = selectedRecipeId || activeRecipes.find((r) => r.isDefault)?.id;
+    if (!selected) return;
+
+    const run = async () => {
+      setIsAutoCalculating(true);
+      setAutoCalcError(null);
+      try {
+        const previousByMaterial = new Map(
+          (watch("materialConsumptions") ?? []).map((row) => [row.materialId, row])
+        );
+        const result = await productionApi.calculateAutoConsumption({
+          brickSizeId: selectedBrickSizeId,
+          quantityProduced,
+          recipeId: selected
+        });
+        setOfflineCalcUsed(false);
+
+        setValue("recipeId", result.recipe.id, { shouldDirty: true });
+        setValue("recipeName", result.recipe.name, { shouldDirty: true });
+        setValue("recipeVersion", result.recipe.version, { shouldDirty: true });
+        setValue(
+          "materialConsumptions",
+          result.materialConsumptions.map((row) => ({
+            materialId: row.materialId,
+            unitId: row.unitId,
+            quantityConsumed:
+              previousByMaterial.get(row.materialId)?.isOverridden ||
+              (typeof previousByMaterial.get(row.materialId)?.calculatedQuantity === "number" &&
+                previousByMaterial.get(row.materialId)!.quantityConsumed !== previousByMaterial.get(row.materialId)!.calculatedQuantity)
+                ? Number(previousByMaterial.get(row.materialId)!.quantityConsumed)
+                : Number(row.calculatedQuantity),
+            calculatedQuantity: Number(row.calculatedQuantity),
+            overrideReason: previousByMaterial.get(row.materialId)?.overrideReason,
+            isOverridden:
+              previousByMaterial.get(row.materialId)?.isOverridden ||
+              (typeof previousByMaterial.get(row.materialId)?.calculatedQuantity === "number" &&
+                previousByMaterial.get(row.materialId)!.quantityConsumed !== previousByMaterial.get(row.materialId)!.calculatedQuantity) ||
+              false
+          })),
+          { shouldDirty: true, shouldValidate: true }
+        );
+        setStaleRecipeWarning(null);
+      } catch (error: any) {
+        const fallbackRecipe = activeRecipes.find((r) => r.id === selected) ?? activeRecipes.find((r) => r.isDefault);
+        if (!navigator.onLine && fallbackRecipe) {
+          const previousByMaterial = new Map(
+            (watch("materialConsumptions") ?? []).map((row) => [row.materialId, row])
+          );
+          const fallback = calculateFromRecipe(fallbackRecipe, quantityProduced);
+          setValue("recipeId", fallbackRecipe.id, { shouldDirty: true });
+          setValue("recipeName", fallbackRecipe.name, { shouldDirty: true });
+          setValue("recipeVersion", fallbackRecipe.version, { shouldDirty: true });
+          setValue(
+            "materialConsumptions",
+            fallback.map((row) => ({
+              materialId: row.materialId,
+              unitId: row.unitId,
+              quantityConsumed:
+                previousByMaterial.get(row.materialId)?.isOverridden ||
+                (typeof previousByMaterial.get(row.materialId)?.calculatedQuantity === "number" &&
+                  previousByMaterial.get(row.materialId)!.quantityConsumed !== previousByMaterial.get(row.materialId)!.calculatedQuantity)
+                  ? Number(previousByMaterial.get(row.materialId)!.quantityConsumed)
+                  : Number(row.calculatedQuantity),
+              calculatedQuantity: Number(row.calculatedQuantity),
+              overrideReason: previousByMaterial.get(row.materialId)?.overrideReason,
+              isOverridden:
+                previousByMaterial.get(row.materialId)?.isOverridden ||
+                (typeof previousByMaterial.get(row.materialId)?.calculatedQuantity === "number" &&
+                  previousByMaterial.get(row.materialId)!.quantityConsumed !== previousByMaterial.get(row.materialId)!.calculatedQuantity) ||
+                false
+            })),
+            { shouldDirty: true, shouldValidate: true }
+          );
+          setOfflineCalcUsed(true);
+          setAutoCalcError("Offline mode: calculated from cached recipe. Backend will validate on sync.");
+        } else {
+          setAutoCalcError(error?.response?.data?.message ?? "Auto calculation failed");
+        }
+      } finally {
+        setIsAutoCalculating(false);
+      }
+    };
+
+    void run();
+  }, [selectedBrickSizeId, quantityProduced, selectedRecipeId, activeRecipes, setValue]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-20 md:pb-6">
@@ -151,6 +331,34 @@ export default function ProductionEntryPage() {
         </div>
 
         <hr className="border-slate-100" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Recipe *</span>
+            <select
+              value={selectedRecipeId}
+              onChange={(e) => setSelectedRecipeId(e.target.value)}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+            >
+              <option value="">Use Default Recipe</option>
+              {activeRecipes.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}{r.isDefault ? " (Default)" : ""}</option>
+              ))}
+            </select>
+            {autoCalcError && <p className="mt-1 text-xs text-red-500">{autoCalcError}</p>}
+          </label>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            <p>{isAutoCalculating ? "Calculating material consumption..." : "Material rows are auto-calculated from recipe and remain editable for supervisor overrides."}</p>
+            {offlineCalcUsed ? <p className="mt-1 text-amber-700">Using offline cached calculation.</p> : null}
+            {hasOverrides ? <p className="mt-1 text-[#9A3412]">Manual overrides are preserved on recalculation.</p> : null}
+          </div>
+        </div>
+        {staleRecipeWarning ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {staleRecipeWarning}
+            <button type="button" onClick={() => setSelectedRecipeId((v) => v)} className="ml-2 underline">Recalculate</button>
+          </div>
+        ) : null}
+        <hr className="border-slate-100" />
 
         <div>
           <div className="flex items-center justify-between">
@@ -217,12 +425,102 @@ export default function ProductionEntryPage() {
                     />
                   </label>
                 </div>
+                {typeof watch(`materialConsumptions.${index}.calculatedQuantity` as const) === "number" ? (
+                  <div
+                    className={`mt-3 rounded-lg border px-3 py-2 text-xs ${
+                      watch(`materialConsumptions.${index}.quantityConsumed` as const) !== watch(`materialConsumptions.${index}.calculatedQuantity` as const)
+                        ? "border-amber-200 bg-amber-50 text-amber-900"
+                        : "border-slate-200 bg-white text-slate-700"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">
+                        {watch(`materialConsumptions.${index}.quantityConsumed` as const) !== watch(`materialConsumptions.${index}.calculatedQuantity` as const)
+                          ? "Overridden"
+                          : "Auto calculated"}
+                      </span>
+                      <span>
+                        Calculated: {watch(`materialConsumptions.${index}.calculatedQuantity` as const)} → Final: {watch(`materialConsumptions.${index}.quantityConsumed` as const)}
+                      </span>
+                    </div>
+                    {watch(`materialConsumptions.${index}.quantityConsumed` as const) !== watch(`materialConsumptions.${index}.calculatedQuantity` as const) ? (
+                      <label className="mt-2 block">
+                        <span className="text-xs font-medium text-slate-700">Override reason</span>
+                        <input
+                          type="text"
+                          {...register(`materialConsumptions.${index}.overrideReason` as const)}
+                          placeholder="e.g. Moisture variance in fly ash lot"
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-xs"
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ))}
             {fields.length === 0 && (
               <p className="text-center text-sm text-slate-500 italic py-4">No materials consumed.</p>
             )}
           </div>
+          {hasOverrides ? (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  setValue(
+                    "materialConsumptions",
+                    (watch("materialConsumptions") ?? []).map((row) => ({
+                      ...row,
+                      quantityConsumed: typeof row.calculatedQuantity === "number" ? row.calculatedQuantity : row.quantityConsumed,
+                      isOverridden: false
+                    })),
+                    { shouldDirty: true, shouldValidate: true }
+                  )
+                }
+                className="rounded-lg border border-slate-300 px-3 py-1 text-xs"
+              >
+                Reset Overrides
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Estimated Production Cost</h3>
+            <span className="text-xs text-slate-500">{isCostPreviewLoading ? "Calculating..." : "Preview only"}</span>
+          </div>
+          {costPreviewError ? <p className="mt-2 text-xs text-amber-700">{costPreviewError}</p> : null}
+          {costPreview ? (
+            <>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-xs text-slate-600">Total Material Cost</p>
+                  <p className="text-lg font-semibold text-slate-900">{Number(costPreview.totalMaterialCost).toFixed(2)}</p>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-xs text-slate-600">Cost Per Brick</p>
+                  <p className="text-lg font-semibold text-slate-900">{Number(costPreview.costPerBrick).toFixed(4)}</p>
+                </div>
+              </div>
+              <div className="mt-3 space-y-2">
+                {costPreview.materialBreakdown.map((row) => {
+                  const materialName = activeMaterials.find((m) => m.id === row.materialId)?.name ?? row.materialId;
+                  return (
+                    <div key={row.materialId} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                      <div>
+                        <p className="font-medium text-slate-900">{materialName}</p>
+                        <p className="text-slate-600">Qty {row.quantityConsumed} × Rate {row.unitRate}</p>
+                      </div>
+                      <p className="font-semibold text-slate-900">{row.lineCost}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-slate-500">Enter quantity and material rows to preview estimated cost.</p>
+          )}
         </div>
 
         <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">

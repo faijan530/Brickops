@@ -100,3 +100,34 @@ test("e2e: successful replay cleanup leaves no duplicate side effects across rep
   assert.equal(await prisma.materialStockLedger.count({ where: { tenantId, referenceId: productionId, ledgerType: "PRODUCTION_OUT" } }), 1);
   assert.equal(await prisma.productionLedger.count({ where: { tenantId, referenceId: productionId, ledgerType: "PRODUCTION_IN" } }), 1);
 });
+
+test("e2e: manual override metadata persists and is visible in production detail", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, unit, material, brick } = await seed(tenantId, userId);
+
+  const created = await request.post("/api/v1/productions").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    brickSizeId: brick.id,
+    productionDate: new Date().toISOString(),
+    quantityProduced: 100,
+    idempotencyKey: `e2e-ovr-${Date.now()}`,
+    materialConsumptions: [
+      {
+        materialId: material.id,
+        unitId: unit.id,
+        calculatedQuantity: 10,
+        quantityConsumed: 12,
+        isOverridden: true,
+        overrideReason: "Moisture variance"
+      }
+    ]
+  });
+  assert.equal(created.status, 201);
+
+  const detail = await request.get(`/api/v1/productions/${created.body.data.id}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.body.data.materialConsumptions[0].isOverridden, true);
+  assert.equal(detail.body.data.materialConsumptions[0].overrideReason, "Moisture variance");
+  assert.equal(detail.body.data.materialConsumptions[0].overrideActorId, userId);
+  assert.ok(detail.body.data.materialConsumptions[0].overrideTimestamp);
+});

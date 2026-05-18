@@ -1,5 +1,6 @@
 import { Prisma, ProductionLedgerType, ProductionReferenceType } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { roundCostMoney, roundCostPerBrick } from "../../../shared/utils/decimal-policy";
 
 export class ProductionRepository {
   listUserPlants(tenantId: string, userId: string) {
@@ -21,10 +22,13 @@ export class ProductionRepository {
         plant: true,
         brickSize: true,
         createdByUser: { select: { id: true, fullName: true } },
+        recipe: true,
+        costSnapshot: true,
         materialConsumptions: {
           include: {
             material: { include: { unit: true } },
-            unit: true
+            unit: true,
+            overrideActor: { select: { id: true, fullName: true } }
           }
         }
       },
@@ -41,10 +45,13 @@ export class ProductionRepository {
         plant: true,
         brickSize: true,
         createdByUser: { select: { id: true, fullName: true } },
+        recipe: true,
+        costSnapshot: true,
         materialConsumptions: {
           include: {
             material: { include: { unit: true } },
-            unit: true
+            unit: true,
+            overrideActor: { select: { id: true, fullName: true } }
           }
         }
       }
@@ -59,6 +66,9 @@ export class ProductionRepository {
     shift?: string;
     quantityProduced: Prisma.Decimal;
     notes?: string;
+    recipeId?: string;
+    recipeName?: string;
+    recipeVersion?: number;
     idempotencyKey: string;
     createdBy: string;
     ipAddress?: string;
@@ -66,6 +76,11 @@ export class ProductionRepository {
       materialId: string;
       unitId: string;
       quantityConsumed: Prisma.Decimal;
+      calculatedQuantity?: Prisma.Decimal;
+      isOverridden?: boolean;
+      overrideReason?: string;
+      overrideActorId?: string;
+      overrideTimestamp?: Date;
     }>;
   }) {
     return prisma.$transaction(async (tx) => {
@@ -84,7 +99,12 @@ export class ProductionRepository {
               tenantId: input.tenantId,
               materialId: mc.materialId,
               unitId: mc.unitId,
-              quantityConsumed: mc.quantityConsumed
+              quantityConsumed: mc.quantityConsumed,
+              calculatedQuantity: mc.calculatedQuantity,
+              isOverridden: mc.isOverridden ?? false,
+              overrideReason: mc.overrideReason,
+              overrideActorId: mc.overrideActorId,
+              overrideTimestamp: mc.overrideTimestamp
             }))
           }
         }
@@ -164,6 +184,48 @@ export class ProductionRepository {
       });
 
       // 5. Audit Log
+      const latestRates = await tx.materialPurchase.findMany({
+        where: {
+          tenantId: input.tenantId,
+          materialId: { in: materialConsumptions.map((mc) => mc.materialId) }
+        },
+        orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }]
+      });
+      const latestRateByMaterial = new Map<string, Prisma.Decimal>();
+      for (const row of latestRates) {
+        if (!latestRateByMaterial.has(row.materialId)) latestRateByMaterial.set(row.materialId, row.rate);
+      }
+
+      const materialBreakdown = materialConsumptions.map((mc) => {
+        const rate = latestRateByMaterial.get(mc.materialId) ?? new Prisma.Decimal(0);
+        const lineCost = rate.mul(mc.quantityConsumed);
+        return {
+          materialId: mc.materialId,
+          quantityConsumed: mc.quantityConsumed.toString(),
+          unitRate: rate.toString(),
+          lineCost: roundCostMoney(lineCost).toString(),
+          calculatedQuantity: mc.calculatedQuantity?.toString() ?? null,
+          isOverridden: mc.isOverridden ?? false,
+          overrideReason: mc.overrideReason ?? null,
+          overrideActorId: mc.overrideActorId ?? null,
+          overrideTimestamp: mc.overrideTimestamp?.toISOString() ?? null
+        };
+      });
+      const totalMaterialCostRaw = materialBreakdown.reduce((acc, row) => acc.add(new Prisma.Decimal(row.lineCost)), new Prisma.Decimal(0));
+      const totalMaterialCost = roundCostMoney(totalMaterialCostRaw);
+      const costPerBrickRaw = input.quantityProduced.gt(0) ? totalMaterialCost.div(input.quantityProduced) : new Prisma.Decimal(0);
+      const costPerBrick = roundCostPerBrick(costPerBrickRaw);
+
+      await tx.productionCostSnapshot.create({
+        data: {
+          tenantId: input.tenantId,
+          productionId: production.id,
+          totalMaterialCost,
+          costPerBrick,
+          materialBreakdown: materialBreakdown as never
+        }
+      });
+
       await tx.auditLog.create({
         data: {
           tenantId: input.tenantId,
@@ -171,12 +233,69 @@ export class ProductionRepository {
           action: "PRODUCTION_CREATED",
           entityType: "production",
           entityId: production.id,
-          newValue: production as never,
+          newValue: {
+            ...production,
+            recipeId: input.recipeId ?? null,
+            recipeName: input.recipeName ?? null,
+            recipeVersion: input.recipeVersion ?? null,
+            materialConsumptions: materialBreakdown
+          } as never,
           ipAddress
         }
       });
 
       return { production, reused: false };
     });
+  }
+
+  async previewCost(input: {
+    tenantId: string;
+    quantityProduced: Prisma.Decimal;
+    materialConsumptions: Array<{
+      materialId: string;
+      quantityConsumed: Prisma.Decimal;
+      calculatedQuantity?: Prisma.Decimal;
+      isOverridden?: boolean;
+      overrideReason?: string;
+    }>;
+  }) {
+    const latestRates = await prisma.materialPurchase.findMany({
+      where: {
+        tenantId: input.tenantId,
+        materialId: { in: input.materialConsumptions.map((mc) => mc.materialId) }
+      },
+      orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }]
+    });
+    const latestRateByMaterial = new Map<string, Prisma.Decimal>();
+    for (const row of latestRates) {
+      if (!latestRateByMaterial.has(row.materialId)) latestRateByMaterial.set(row.materialId, row.rate);
+    }
+
+    const materialBreakdown = input.materialConsumptions.map((mc) => {
+      const rate = latestRateByMaterial.get(mc.materialId) ?? new Prisma.Decimal(0);
+      const lineCost = roundCostMoney(rate.mul(mc.quantityConsumed));
+      return {
+        materialId: mc.materialId,
+        quantityConsumed: mc.quantityConsumed.toString(),
+        unitRate: rate.toString(),
+        lineCost: lineCost.toString(),
+        calculatedQuantity: mc.calculatedQuantity?.toString() ?? null,
+        isOverridden: mc.isOverridden ?? false,
+        overrideReason: mc.overrideReason ?? null
+      };
+    });
+
+    const totalMaterialCost = roundCostMoney(
+      materialBreakdown.reduce((acc, row) => acc.add(new Prisma.Decimal(row.lineCost)), new Prisma.Decimal(0))
+    );
+    const costPerBrick = roundCostPerBrick(
+      input.quantityProduced.gt(0) ? totalMaterialCost.div(input.quantityProduced) : new Prisma.Decimal(0)
+    );
+
+    return {
+      totalMaterialCost: totalMaterialCost.toString(),
+      costPerBrick: costPerBrick.toString(),
+      materialBreakdown
+    };
   }
 }

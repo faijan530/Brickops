@@ -10,6 +10,10 @@ export interface ProductionDto {
   quantityProduced: string;
   notes: string | null;
   idempotencyKey: string;
+  recipeId?: string | null;
+  recipeName?: string | null;
+  recipeVersion?: number | null;
+  costSnapshot?: ProductionCostSnapshotDto | null;
   createdAt: string;
   updatedAt: string;
   plant?: { id: string; name: string };
@@ -23,8 +27,59 @@ export interface ProductionMaterialConsumptionDto {
   materialId: string;
   unitId: string;
   quantityConsumed: string;
+  calculatedQuantity?: string | null;
+  isOverridden?: boolean;
+  overrideReason?: string | null;
+  overrideActorId?: string | null;
+  overrideTimestamp?: string | null;
+  overrideActor?: { id: string; fullName: string } | null;
   material?: { id: string; name: string };
   unit?: { id: string; name: string; code: string };
+}
+
+export interface ProductionCostSnapshotDto {
+  id: string;
+  totalMaterialCost: string;
+  costPerBrick: string;
+  materialBreakdown?: Array<{
+    materialId: string;
+    quantityConsumed: string;
+    unitRate: string;
+    lineCost: string;
+    calculatedQuantity?: string | null;
+    isOverridden?: boolean;
+    overrideReason?: string | null;
+    overrideActorId?: string | null;
+    overrideTimestamp?: string | null;
+  }>;
+}
+
+export interface ProductionRecipeDto {
+  id: string;
+  name: string;
+  brickSizeId: string;
+  isDefault: boolean;
+  isActive: boolean;
+  version: number;
+  createdAt?: string;
+  updatedAt?: string;
+  brickSize?: { id: string; name: string; sizeLabel: string };
+  materials: Array<{
+    id: string;
+    materialId: string;
+    unitId: string;
+    consumptionPerUnit: string;
+    material?: { id: string; name: string; unit?: { id: string; code: string; name: string } };
+    unit?: { id: string; code: string; name: string };
+  }>;
+}
+
+export interface ProductionRecipeListDto {
+  items: ProductionRecipeDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 }
 
 export interface FinishedGoodsStockDto {
@@ -121,8 +176,11 @@ export const productionApi = {
     shift?: string;
     quantityProduced: number;
     notes?: string;
+    recipeId?: string;
+    recipeName?: string;
+    recipeVersion?: number;
     idempotencyKey: string;
-    materialConsumptions: Array<{ materialId: string; unitId: string; quantityConsumed: number }>;
+    materialConsumptions: Array<{ materialId: string; unitId: string; quantityConsumed: number; calculatedQuantity?: number; isOverridden?: boolean; overrideReason?: string }>;
   }): Promise<{ data: ProductionDto; reused?: boolean }> => {
     const res = await api.post<ApiResponse<ProductionDto>>("/productions", data);
     return res.data;
@@ -130,6 +188,11 @@ export const productionApi = {
 
   listProductions: async (params?: { page?: number; pageSize?: number; plantId?: string }): Promise<ProductionDto[]> => {
     const res = await api.get<ApiResponse<ProductionDto[]>>("/productions", { params });
+    return res.data.data;
+  },
+
+  getProductionById: async (id: string): Promise<ProductionDto> => {
+    const res = await api.get<ApiResponse<ProductionDto>>(`/productions/${id}`);
     return res.data.data;
   },
 
@@ -206,4 +269,88 @@ export const productionApi = {
     const res = await api.get<ApiResponse<ProductionDashboardSummaryDto>>("/production-dashboard/summary", { params });
     return res.data.data;
   },
+
+  listProductionRecipes: async (params?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    brickSizeId?: string;
+    isDefault?: boolean;
+    isActive?: boolean;
+  }): Promise<ProductionRecipeDto[] | ProductionRecipeListDto> => {
+    const res = await api.get<ApiResponse<ProductionRecipeDto[] | ProductionRecipeListDto>>("/production-recipes", { params });
+    return res.data.data;
+  },
+
+  getProductionRecipeById: async (id: string): Promise<ProductionRecipeDto> => {
+    const res = await api.get<ApiResponse<ProductionRecipeDto>>(`/production-recipes/${id}`);
+    return res.data.data;
+  },
+
+  createProductionRecipe: async (data: {
+    name: string;
+    brickSizeId: string;
+    isDefault: boolean;
+    isActive: boolean;
+    idempotencyKey?: string;
+    materials: Array<{ materialId: string; unitId: string; consumptionPerUnit: number }>;
+  }): Promise<ProductionRecipeDto> => {
+    const res = await api.post<ApiResponse<ProductionRecipeDto>>("/production-recipes", data);
+    return res.data.data;
+  },
+
+  updateProductionRecipe: async (
+    id: string,
+    data: {
+      name?: string;
+      isDefault?: boolean;
+      isActive?: boolean;
+      version?: number;
+      idempotencyKey?: string;
+      materials?: Array<{ materialId: string; unitId: string; consumptionPerUnit: number }>;
+    }
+  ): Promise<ProductionRecipeDto> => {
+    const res = await api.patch<ApiResponse<ProductionRecipeDto>>(`/production-recipes/${id}`, data);
+    return res.data.data;
+  },
+
+  calculateAutoConsumption: async (data: {
+    brickSizeId: string;
+    quantityProduced: number;
+    recipeId?: string;
+  }): Promise<{
+    recipe: { id: string; name: string; brickSizeId: string; version: number; isDefault: boolean };
+    quantityProduced: string;
+    materialConsumptions: Array<{
+      materialId: string;
+      materialName: string;
+      unitId: string;
+      unitCode: string;
+      consumptionPerUnit: string;
+      calculatedQuantity: string;
+    }>;
+  }> => {
+    const res = await api.post<ApiResponse<any>>("/auto-consumption/calculate", data);
+    return res.data.data;
+  },
+
+  previewProductionCost: async (data: {
+    quantityProduced: number;
+    materialConsumptions: Array<{ materialId: string; quantityConsumed: number; calculatedQuantity?: number; isOverridden?: boolean; overrideReason?: string }>;
+  }): Promise<{
+    totalMaterialCost: string;
+    costPerBrick: string;
+    materialBreakdown: Array<{
+      materialId: string;
+      quantityConsumed: string;
+      unitRate: string;
+      lineCost: string;
+      calculatedQuantity?: string | null;
+      isOverridden?: boolean;
+      overrideReason?: string | null;
+    }>;
+  }> => {
+    const res = await api.post<ApiResponse<any>>("/productions/cost-preview", data);
+    return res.data.data;
+  }
 };
