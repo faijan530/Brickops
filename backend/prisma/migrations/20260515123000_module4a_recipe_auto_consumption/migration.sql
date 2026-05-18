@@ -1,15 +1,22 @@
--- Module 4A: Production Recipe & Auto Consumption Engine
+-- Module 4A: Production Recipe & Auto Consumption Engine (shadow-safe)
 
-ALTER TABLE "Production"
-ADD COLUMN "recipeId" UUID,
-ADD COLUMN "recipeName" TEXT,
-ADD COLUMN "recipeVersion" INTEGER;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Production') THEN
+    ALTER TABLE "Production"
+      ADD COLUMN IF NOT EXISTS "recipeId" UUID,
+      ADD COLUMN IF NOT EXISTS "recipeName" TEXT,
+      ADD COLUMN IF NOT EXISTS "recipeVersion" INTEGER;
+  END IF;
 
-ALTER TABLE "ProductionMaterialConsumption"
-ADD COLUMN "calculatedQuantity" DECIMAL(14,3),
-ADD COLUMN "isOverridden" BOOLEAN NOT NULL DEFAULT false;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'ProductionMaterialConsumption') THEN
+    ALTER TABLE "ProductionMaterialConsumption"
+      ADD COLUMN IF NOT EXISTS "calculatedQuantity" DECIMAL(14,3),
+      ADD COLUMN IF NOT EXISTS "isOverridden" BOOLEAN NOT NULL DEFAULT false;
+  END IF;
+END $$;
 
-CREATE TABLE "ProductionRecipe" (
+CREATE TABLE IF NOT EXISTS "ProductionRecipe" (
   "id" UUID NOT NULL,
   "tenantId" UUID NOT NULL,
   "brickSizeId" UUID NOT NULL,
@@ -24,7 +31,7 @@ CREATE TABLE "ProductionRecipe" (
   CONSTRAINT "ProductionRecipe_pkey" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "ProductionRecipeMaterial" (
+CREATE TABLE IF NOT EXISTS "ProductionRecipeMaterial" (
   "id" UUID NOT NULL,
   "tenantId" UUID NOT NULL,
   "recipeId" UUID NOT NULL,
@@ -36,7 +43,7 @@ CREATE TABLE "ProductionRecipeMaterial" (
   CONSTRAINT "ProductionRecipeMaterial_pkey" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "ProductionCostSnapshot" (
+CREATE TABLE IF NOT EXISTS "ProductionCostSnapshot" (
   "id" UUID NOT NULL,
   "tenantId" UUID NOT NULL,
   "productionId" UUID NOT NULL,
@@ -47,54 +54,77 @@ CREATE TABLE "ProductionCostSnapshot" (
   CONSTRAINT "ProductionCostSnapshot_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "ProductionRecipeMaterial_recipeId_materialId_key" ON "ProductionRecipeMaterial"("recipeId", "materialId");
-CREATE UNIQUE INDEX "ProductionCostSnapshot_productionId_key" ON "ProductionCostSnapshot"("productionId");
-CREATE INDEX "ProductionRecipe_tenantId_brickSizeId_isActive_idx" ON "ProductionRecipe"("tenantId", "brickSizeId", "isActive");
-CREATE INDEX "ProductionRecipe_tenantId_isDefault_idx" ON "ProductionRecipe"("tenantId", "isDefault");
-CREATE INDEX "ProductionRecipeMaterial_tenantId_recipeId_idx" ON "ProductionRecipeMaterial"("tenantId", "recipeId");
-CREATE INDEX "ProductionCostSnapshot_tenantId_createdAt_idx" ON "ProductionCostSnapshot"("tenantId", "createdAt");
+CREATE UNIQUE INDEX IF NOT EXISTS "ProductionRecipeMaterial_recipeId_materialId_key" ON "ProductionRecipeMaterial"("recipeId", "materialId");
+CREATE UNIQUE INDEX IF NOT EXISTS "ProductionCostSnapshot_productionId_key" ON "ProductionCostSnapshot"("productionId");
+CREATE INDEX IF NOT EXISTS "ProductionRecipe_tenantId_brickSizeId_isActive_idx" ON "ProductionRecipe"("tenantId", "brickSizeId", "isActive");
+CREATE INDEX IF NOT EXISTS "ProductionRecipe_tenantId_isDefault_idx" ON "ProductionRecipe"("tenantId", "isDefault");
+CREATE INDEX IF NOT EXISTS "ProductionRecipeMaterial_tenantId_recipeId_idx" ON "ProductionRecipeMaterial"("tenantId", "recipeId");
+CREATE INDEX IF NOT EXISTS "ProductionCostSnapshot_tenantId_createdAt_idx" ON "ProductionCostSnapshot"("tenantId", "createdAt");
 
-ALTER TABLE "Production"
-ADD CONSTRAINT "Production_recipeId_fkey"
-FOREIGN KEY ("recipeId") REFERENCES "ProductionRecipe"("id")
-ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Production')
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'Production_recipeId_fkey') THEN
+    ALTER TABLE "Production"
+      ADD CONSTRAINT "Production_recipeId_fkey"
+      FOREIGN KEY ("recipeId") REFERENCES "ProductionRecipe"("id")
+      ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionRecipe"
-ADD CONSTRAINT "ProductionRecipe_tenantId_fkey"
-FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id")
-ON DELETE RESTRICT ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionRecipe_tenantId_fkey') THEN
+    ALTER TABLE "ProductionRecipe"
+      ADD CONSTRAINT "ProductionRecipe_tenantId_fkey"
+      FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id")
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionRecipe"
-ADD CONSTRAINT "ProductionRecipe_brickSizeId_fkey"
-FOREIGN KEY ("brickSizeId") REFERENCES "BrickSize"("id")
-ON DELETE RESTRICT ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionRecipe_brickSizeId_fkey') THEN
+    ALTER TABLE "ProductionRecipe"
+      ADD CONSTRAINT "ProductionRecipe_brickSizeId_fkey"
+      FOREIGN KEY ("brickSizeId") REFERENCES "BrickSize"("id")
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionRecipeMaterial"
-ADD CONSTRAINT "ProductionRecipeMaterial_tenantId_fkey"
-FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id")
-ON DELETE RESTRICT ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionRecipeMaterial_tenantId_fkey') THEN
+    ALTER TABLE "ProductionRecipeMaterial"
+      ADD CONSTRAINT "ProductionRecipeMaterial_tenantId_fkey"
+      FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id")
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionRecipeMaterial"
-ADD CONSTRAINT "ProductionRecipeMaterial_recipeId_fkey"
-FOREIGN KEY ("recipeId") REFERENCES "ProductionRecipe"("id")
-ON DELETE CASCADE ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionRecipeMaterial_recipeId_fkey') THEN
+    ALTER TABLE "ProductionRecipeMaterial"
+      ADD CONSTRAINT "ProductionRecipeMaterial_recipeId_fkey"
+      FOREIGN KEY ("recipeId") REFERENCES "ProductionRecipe"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionRecipeMaterial"
-ADD CONSTRAINT "ProductionRecipeMaterial_materialId_fkey"
-FOREIGN KEY ("materialId") REFERENCES "MaterialType"("id")
-ON DELETE RESTRICT ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionRecipeMaterial_materialId_fkey') THEN
+    ALTER TABLE "ProductionRecipeMaterial"
+      ADD CONSTRAINT "ProductionRecipeMaterial_materialId_fkey"
+      FOREIGN KEY ("materialId") REFERENCES "MaterialType"("id")
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionRecipeMaterial"
-ADD CONSTRAINT "ProductionRecipeMaterial_unitId_fkey"
-FOREIGN KEY ("unitId") REFERENCES "Unit"("id")
-ON DELETE RESTRICT ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionRecipeMaterial_unitId_fkey') THEN
+    ALTER TABLE "ProductionRecipeMaterial"
+      ADD CONSTRAINT "ProductionRecipeMaterial_unitId_fkey"
+      FOREIGN KEY ("unitId") REFERENCES "Unit"("id")
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionCostSnapshot"
-ADD CONSTRAINT "ProductionCostSnapshot_tenantId_fkey"
-FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id")
-ON DELETE RESTRICT ON UPDATE CASCADE;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionCostSnapshot_tenantId_fkey') THEN
+    ALTER TABLE "ProductionCostSnapshot"
+      ADD CONSTRAINT "ProductionCostSnapshot_tenantId_fkey"
+      FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id")
+      ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
 
-ALTER TABLE "ProductionCostSnapshot"
-ADD CONSTRAINT "ProductionCostSnapshot_productionId_fkey"
-FOREIGN KEY ("productionId") REFERENCES "Production"("id")
-ON DELETE CASCADE ON UPDATE CASCADE;
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Production')
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ProductionCostSnapshot_productionId_fkey') THEN
+    ALTER TABLE "ProductionCostSnapshot"
+      ADD CONSTRAINT "ProductionCostSnapshot_productionId_fkey"
+      FOREIGN KEY ("productionId") REFERENCES "Production"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END $$;

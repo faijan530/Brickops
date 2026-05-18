@@ -1,0 +1,200 @@
+import { apiClient } from "@/services/api/client";
+import { ApiResponse } from "@/types/api";
+
+export type CustomerPaymentMethod = "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+
+export interface CustomerDto {
+  id: string;
+  name: string;
+  mobile?: string | null;
+  gstin?: string | null;
+  address?: string | null;
+  district?: string | null;
+  state?: string | null;
+  deliveryNotes?: string | null;
+  transportNotes?: string | null;
+  creditLimit?: string | null;
+  notes?: string | null;
+  status: "ACTIVE" | "INACTIVE";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerSummaryDto {
+  id: string;
+  customerId: string;
+  totalSales: string;
+  totalReceived: string;
+  currentOutstanding: string;
+  lastPaymentDate?: string | null;
+  lastSaleDate?: string | null;
+  updatedAt: string;
+}
+
+export interface CustomerLedgerDto {
+  id: string;
+  customerId: string;
+  referenceId?: string | null;
+  referenceType?: "SALE" | "ADJUSTMENT" | "PAYMENT";
+  entryType: "SALE" | "PAYMENT" | "ADJUSTMENT";
+  debit: string;
+  credit: string;
+  balanceAfter: string;
+  paymentMethod?: CustomerPaymentMethod;
+  paymentDate?: string;
+  actor?: { id: string; fullName: string; role?: string | null } | null;
+  receivedByUser?: { id: string; fullName: string; role?: string | null } | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface CustomerPaymentDto {
+  id: string;
+  customerId: string;
+  amount: string;
+  paymentMethod: CustomerPaymentMethod;
+  paymentDate: string;
+  receivedByUser?: { id: string; fullName: string; role?: { name: string } | null } | null;
+  customer?: { id: string; name: string; mobile?: string | null } | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface CustomerDashboardDto {
+  totalSales: string;
+  totalReceived: string;
+  totalOutstanding: string;
+  outstandingCustomers: number;
+  overdueCustomers: number;
+  agingBuckets: {
+    bucket0to30: number;
+    bucket31to60: number;
+    bucket61to90: number;
+    bucket90Plus: number;
+  };
+  topOutstandingCustomers: Array<{
+    id: string;
+    customerId: string;
+    currentOutstanding: string;
+    lastSaleDate?: string | null;
+    customer: { id: string; name: string; district?: string | null; state?: string | null };
+  }>;
+  latestPayments: Array<{ id: string; amount: string; paymentDate: string; customer: { id: string; name: string } }>;
+  recentSettlements: Array<{ id: string; amount: string; paymentDate: string; customer: { id: string; name: string } }>;
+}
+
+export interface CustomerOutstandingDto extends CustomerSummaryDto {
+  customer: CustomerDto;
+}
+
+export interface CustomerStatementDto {
+  customer: CustomerDto;
+  summary: CustomerSummaryDto | null;
+  statement: {
+    openingBalance: number;
+    closingBalance: number;
+    totals: { debit: number; credit: number; net: number };
+    dateFrom: string | null;
+    dateTo: string | null;
+  };
+  ledger: {
+    rows: CustomerLedgerDto[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+}
+
+export const getCustomerSummary = async (customerId: string) =>
+  (await apiClient.get<ApiResponse<CustomerSummaryDto | null>>(`/customer-summary/${customerId}`)).data.data;
+
+export const getCustomerLedger = async (customerId: string, params?: {
+  page?: number;
+  pageSize?: number;
+  entryType?: "SALE" | "PAYMENT" | "ADJUSTMENT";
+  referenceType?: "SALE" | "PAYMENT" | "ADJUSTMENT";
+  referenceId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  search?: string;
+}) =>
+  (await apiClient.get<ApiResponse<{ rows: CustomerLedgerDto[]; total: number; page: number; pageSize: number }>>(`/customer-ledger/${customerId}`, { params })).data.data;
+export const getCustomerLedgerDetail = async (customerId: string, ledgerId: string) =>
+  (await apiClient.get<ApiResponse<CustomerLedgerDto>>(`/customer-ledger/${customerId}/${ledgerId}`)).data.data;
+
+export const createCustomerPayment = async (payload: {
+  customerId: string;
+  amount: number;
+  paymentMethod: CustomerPaymentMethod;
+  paymentDate: string;
+  notes?: string;
+  idempotencyKey?: string;
+}) => (await apiClient.post<ApiResponse<CustomerPaymentDto>>("/customer-payments", payload)).data.data;
+
+export const listCustomerPayments = async (params?: {
+  customerId?: string;
+  paymentMethod?: CustomerPaymentMethod;
+  dateFrom?: string;
+  dateTo?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}) =>
+  (await apiClient.get<ApiResponse<{ rows: CustomerPaymentDto[]; total: number; page: number; pageSize: number }>>("/customer-payments", { params })).data.data;
+
+export const createCustomerSale = async (payload: {
+  customerId: string;
+  totalAmount: number;
+  receivedAmount: number;
+  saleDate: string;
+  paymentMethod?: CustomerPaymentMethod;
+  notes?: string;
+  idempotencyKey: string;
+}) => (await apiClient.post<ApiResponse<{ saleLedger: CustomerLedgerDto; payment: CustomerPaymentDto | null }>>("/customer-ledger/sales", payload)).data.data;
+
+export const getCustomerSyncSnapshot = async () =>
+  (
+    await apiClient.get<
+      ApiResponse<{
+        customers: Array<{ id: string; name: string; mobile?: string | null; gstin?: string | null; district?: string | null; status: "ACTIVE" | "INACTIVE" }>;
+        summaries: Array<{ customerId: string; currentOutstanding: string; lastPaymentDate?: string | null; lastSaleDate?: string | null; updatedAt: string }>;
+        recentPayments: Array<{ id: string; customerId: string; amount: string; paymentMethod: CustomerPaymentMethod; paymentDate: string; notes?: string | null; createdAt: string }>;
+        generatedAt: string;
+      }>
+    >("/customer-sync")
+  ).data.data;
+
+export const getCustomerFinancialDashboard = async () =>
+  (await apiClient.get<ApiResponse<CustomerDashboardDto>>("/customer-summary/dashboard")).data.data;
+
+export const listCustomerOutstanding = async (params?: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  state?: string;
+  district?: string;
+  minOutstanding?: number;
+  maxOutstanding?: number;
+  overdueOnly?: boolean;
+  overdueDays?: number;
+  dateFrom?: string;
+  dateTo?: string;
+}) =>
+  (
+    await apiClient.get<ApiResponse<{ rows: CustomerOutstandingDto[]; total: number; page: number; pageSize: number }>>("/customer-summary", {
+      params
+    })
+  ).data.data;
+
+export const getCustomerStatement = async (
+  customerId: string,
+  params?: { dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }
+) => (await apiClient.get<ApiResponse<CustomerStatementDto>>(`/customer-statements/${customerId}`, { params })).data.data;
+
+export const downloadCustomerStatementPdf = async (customerId: string, params?: { dateFrom?: string; dateTo?: string }) => {
+  const response = await apiClient.get(`/customer-statements/${customerId}/pdf`, {
+    params,
+    responseType: "blob"
+  });
+  return response.data as Blob;
+};

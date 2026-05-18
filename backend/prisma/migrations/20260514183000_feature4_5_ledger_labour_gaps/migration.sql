@@ -1,20 +1,25 @@
-ALTER TABLE "LabourEntry"
-  ADD COLUMN IF NOT EXISTS "productionId" UUID,
-  ADD COLUMN IF NOT EXISTS "contractorName" TEXT,
-  ADD COLUMN IF NOT EXISTS "workerCount" INTEGER NOT NULL DEFAULT 1;
-
-CREATE INDEX IF NOT EXISTS "LabourEntry_tenantId_productionId_idx"
-  ON "LabourEntry"("tenantId", "productionId");
-
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'LabourEntry_productionId_fkey'
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'LabourEntry'
   ) THEN
     ALTER TABLE "LabourEntry"
-      ADD CONSTRAINT "LabourEntry_productionId_fkey"
-      FOREIGN KEY ("productionId") REFERENCES "Production"("id")
-      ON DELETE SET NULL ON UPDATE CASCADE;
+      ADD COLUMN IF NOT EXISTS "productionId" UUID,
+      ADD COLUMN IF NOT EXISTS "contractorName" TEXT,
+      ADD COLUMN IF NOT EXISTS "workerCount" INTEGER NOT NULL DEFAULT 1;
+
+    CREATE INDEX IF NOT EXISTS "LabourEntry_tenantId_productionId_idx"
+      ON "LabourEntry"("tenantId", "productionId");
+
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint WHERE conname = 'LabourEntry_productionId_fkey'
+    ) THEN
+      ALTER TABLE "LabourEntry"
+        ADD CONSTRAINT "LabourEntry_productionId_fkey"
+        FOREIGN KEY ("productionId") REFERENCES "Production"("id")
+        ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
   END IF;
 END $$;
 

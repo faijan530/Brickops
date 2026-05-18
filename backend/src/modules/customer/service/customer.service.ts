@@ -1,7 +1,8 @@
 import { AppError } from "../../../core/exceptions/app-error";
-import { AuditRepository } from "../../audit/repository/audit.repository";
+import { prisma } from "../../../core/prisma/client";
 import { CustomerRepository } from "../repository/customer.repository";
 import { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
 
 const duplicateFieldFromPrisma = (error: unknown): string | null => {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -16,34 +17,104 @@ const duplicateFieldFromPrisma = (error: unknown): string | null => {
 
 export class CustomerService {
   private readonly repo = new CustomerRepository();
-  private readonly auditRepository = new AuditRepository();
+  private hash(value: unknown) {
+    return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  }
 
-  async create(input: { tenantId: string; userId: string; name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; ipAddress?: string }) {
+  async create(input: { tenantId: string; userId: string; name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; deliveryNotes?: string; transportNotes?: string; creditLimit?: number; notes?: string; idempotencyKey?: string; ipAddress?: string }) {
     try {
-      const row = await this.repo.create(input.tenantId, { name: input.name, mobile: input.mobile, gstin: input.gstin, address: input.address, district: input.district, state: input.state });
-      await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: "MASTER_CREATED", entityType: "customer", entityId: row.id, newValue: row, ipAddress: input.ipAddress });
-      return row;
+      return await prisma.$transaction(async (tx) => {
+        const requestHash = this.hash({
+          name: input.name,
+          mobile: input.mobile,
+          gstin: input.gstin,
+          address: input.address,
+          district: input.district,
+          state: input.state,
+          deliveryNotes: input.deliveryNotes,
+          transportNotes: input.transportNotes,
+          creditLimit: input.creditLimit,
+          notes: input.notes
+        });
+
+        if (input.idempotencyKey) {
+          const existingIdem = await tx.customerProfileIdempotency.findFirst({
+            where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey, operation: "CREATE" }
+          });
+          if (existingIdem?.customerId) {
+            const existingCustomer = await tx.customer.findFirst({ where: { tenantId: input.tenantId, id: existingIdem.customerId, deletedAt: null } });
+            if (existingCustomer) return existingCustomer;
+          }
+        }
+
+        const row = await tx.customer.create({ data: { tenantId: input.tenantId, name: input.name, mobile: input.mobile, gstin: input.gstin, address: input.address, district: input.district, state: input.state, deliveryNotes: input.deliveryNotes, transportNotes: input.transportNotes, creditLimit: typeof input.creditLimit === "number" ? new Prisma.Decimal(input.creditLimit) : undefined, notes: input.notes } });
+        await tx.auditLog.create({ data: { tenantId: input.tenantId, userId: input.userId, action: "MASTER_CREATED", entityType: "customer", entityId: row.id, newValue: row as never, ipAddress: input.ipAddress } });
+        if (input.idempotencyKey) {
+          await tx.customerProfileIdempotency.create({
+            data: {
+              tenantId: input.tenantId,
+              customerId: row.id,
+              idempotencyKey: input.idempotencyKey,
+              operation: "CREATE",
+              requestHash,
+              createdBy: input.userId
+            }
+          });
+        }
+        return row;
+      });
     } catch (error) {
       const duplicateField = duplicateFieldFromPrisma(error);
       if (duplicateField === "mobile") throw new AppError("Customer mobile number already exists", 409, "CUSTOMER_DUPLICATE_MOBILE");
       if (duplicateField === "gstin") throw new AppError("Customer GSTIN already exists", 409, "CUSTOMER_DUPLICATE_GSTIN");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && Array.isArray(error.meta?.target) && error.meta.target.includes("name")) {
+        throw new AppError("Customer name already exists", 409, "CUSTOMER_DUPLICATE_NAME");
+      }
       throw error;
     }
   }
 
-  list(tenantId: string) { return this.repo.list(tenantId); }
+  async getById(tenantId: string, id: string) {
+    const row = await this.repo.findById(tenantId, id);
+    if (!row) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
+    return row;
+  }
 
-  async update(input: { tenantId: string; userId: string; id: string; updates: Partial<{ name: string; mobile: string | null; gstin: string | null; address: string | null; district: string | null; state: string | null; status: "ACTIVE" | "INACTIVE" }>; ipAddress?: string }) {
+  list(tenantId: string, filters: { search?: string; status?: "ACTIVE" | "INACTIVE" | "ALL" }, page?: number, pageSize?: number) { return this.repo.list(tenantId, filters, page, pageSize); }
+
+  async update(input: { tenantId: string; userId: string; id: string; updates: Partial<{ name: string; mobile: string | null; gstin: string | null; address: string | null; district: string | null; state: string | null; deliveryNotes: string | null; transportNotes: string | null; creditLimit: number | null; notes: string | null; status: "ACTIVE" | "INACTIVE"; idempotencyKey?: string }>; ipAddress?: string }) {
     const old = await this.repo.findById(input.tenantId, input.id);
     if (!old) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
     try {
-      const result = await this.repo.update(input.tenantId, input.id, input.updates);
-      if (!result.count) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-      await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: input.updates.status === "INACTIVE" ? "MASTER_DISABLED" : "MASTER_UPDATED", entityType: "customer", entityId: input.id, oldValue: old, newValue: input.updates, ipAddress: input.ipAddress });
+      await prisma.$transaction(async (tx) => {
+        const idemKey = input.updates.idempotencyKey;
+        const updatePayload = { ...input.updates };
+        delete updatePayload.idempotencyKey;
+        const requestHash = this.hash(updatePayload);
+
+        if (idemKey) {
+          const existingIdem = await tx.customerProfileIdempotency.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: idemKey, operation: "UPDATE", customerId: input.id } });
+          if (existingIdem && existingIdem.requestHash === requestHash) return;
+        }
+
+        const updates = { ...updatePayload } as Partial<{ name: string; mobile: string | null; gstin: string | null; address: string | null; district: string | null; state: string | null; deliveryNotes: string | null; transportNotes: string | null; creditLimit: Prisma.Decimal | null; notes: string | null; status: "ACTIVE" | "INACTIVE" }>;
+        if (typeof updatePayload.creditLimit === "number") updates.creditLimit = new Prisma.Decimal(updatePayload.creditLimit);
+        const result = await tx.customer.updateMany({ where: { tenantId: input.tenantId, id: input.id, deletedAt: null }, data: updates });
+        if (!result.count) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
+
+        await tx.auditLog.create({ data: { tenantId: input.tenantId, userId: input.userId, action: updatePayload.status === "INACTIVE" ? "MASTER_DISABLED" : "MASTER_UPDATED", entityType: "customer", entityId: input.id, oldValue: old as never, newValue: updatePayload as never, ipAddress: input.ipAddress } });
+
+        if (idemKey) {
+          await tx.customerProfileIdempotency.create({ data: { tenantId: input.tenantId, customerId: input.id, idempotencyKey: idemKey, operation: "UPDATE", requestHash, createdBy: input.userId } });
+        }
+      });
     } catch (error) {
       const duplicateField = duplicateFieldFromPrisma(error);
       if (duplicateField === "mobile") throw new AppError("Customer mobile number already exists", 409, "CUSTOMER_DUPLICATE_MOBILE");
       if (duplicateField === "gstin") throw new AppError("Customer GSTIN already exists", 409, "CUSTOMER_DUPLICATE_GSTIN");
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && Array.isArray(error.meta?.target) && error.meta.target.includes("name")) {
+        throw new AppError("Customer name already exists", 409, "CUSTOMER_DUPLICATE_NAME");
+      }
       throw error;
     }
   }
@@ -51,8 +122,10 @@ export class CustomerService {
   async remove(input: { tenantId: string; userId: string; id: string; ipAddress?: string }) {
     const old = await this.repo.findById(input.tenantId, input.id);
     if (!old) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-    const result = await this.repo.softDelete(input.tenantId, input.id);
-    if (!result.count) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-    await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: "MASTER_DELETED", entityType: "customer", entityId: input.id, oldValue: old, ipAddress: input.ipAddress });
+    await prisma.$transaction(async (tx) => {
+      const result = await tx.customer.updateMany({ where: { tenantId: input.tenantId, id: input.id, deletedAt: null }, data: { status: "INACTIVE" } });
+      if (!result.count) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
+      await tx.auditLog.create({ data: { tenantId: input.tenantId, userId: input.userId, action: "MASTER_DISABLED", entityType: "customer", entityId: input.id, oldValue: old as never, ipAddress: input.ipAddress } });
+    });
   }
 }

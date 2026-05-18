@@ -36,6 +36,25 @@ enum VendorPaymentMethod {
   CHEQUE
 }
 
+enum CustomerLedgerEntryType {
+  SALE
+  PAYMENT
+  ADJUSTMENT
+}
+
+enum CustomerPaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+}
+
+enum CustomerReferenceType {
+  SALE
+  ADJUSTMENT
+  PAYMENT
+}
+
 enum InventoryReferenceType {
   PURCHASE
   ADJUSTMENT
@@ -102,6 +121,9 @@ model Tenant {
   vendorLedger                   VendorLedger[]
   vendorPayments                 VendorPayment[]
   vendorSummaries                VendorAccountSummary[]
+  customerLedger                 CustomerLedger[]
+  customerPayments               CustomerPayment[]
+  customerSummaries              CustomerAccountSummary[]
   materialPurchases              MaterialPurchase[]
   materialStocks                 MaterialStock[]
   materialStockLedger            MaterialStockLedger[]
@@ -117,6 +139,8 @@ model Tenant {
   productionRecipeMaterials      ProductionRecipeMaterial[]
   productionCostSnapshots        ProductionCostSnapshot[]
   productionRecipeIdempotency    ProductionRecipeIdempotency[]
+  customerProfileIdempotency     CustomerProfileIdempotency[]
+  customerSaleIdempotency        CustomerSaleIdempotency[]
 
   @@index([createdAt])
 }
@@ -148,6 +172,8 @@ model User {
   labourEntriesCreated       LabourEntry[]         @relation("LabourEntryCreatedByUser")
   damagedBricksCreated       DamagedBrick[]        @relation("DamagedBrickCreatedByUser")
   finishedGoodsAdjustmentsCreated FinishedGoodsAdjustment[] @relation("FinishedGoodsAdjustmentCreatedByUser")
+  customerPaymentsReceived       CustomerPayment[]          @relation("CustomerPaymentReceivedByUser")
+  customerLedgersCreated         CustomerLedger[]           @relation("CustomerLedgerCreatedByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -342,16 +368,117 @@ model Customer {
   address   String?
   district  String?
   state     String?
+  deliveryNotes String?
+  transportNotes String?
+  creditLimit Decimal? @db.Decimal(14, 2)
+  notes String?
   status    EntityStatus @default(ACTIVE)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
   deletedAt DateTime?
   tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  ledgerEntries CustomerLedger[]
+  payments CustomerPayment[]
+  accountSummary CustomerAccountSummary?
+  profileIdempotencyRecords CustomerProfileIdempotency[]
+  saleIdempotencyRecords CustomerSaleIdempotency[]
 
+  @@unique([tenantId, name])
   @@unique([tenantId, mobile])
   @@unique([tenantId, gstin])
   @@index([tenantId, name])
   @@index([tenantId, status])
+}
+
+model CustomerLedger {
+  id            String                  @id @default(uuid()) @db.Uuid
+  tenantId      String                  @db.Uuid
+  customerId    String                  @db.Uuid
+  createdBy     String                  @db.Uuid
+  referenceType CustomerReferenceType
+  referenceId   String?                 @db.Uuid
+  entryType     CustomerLedgerEntryType
+  debit         Decimal                 @default(0) @db.Decimal(14, 2)
+  credit        Decimal                 @default(0) @db.Decimal(14, 2)
+  balanceAfter  Decimal                 @db.Decimal(14, 2)
+  notes         String?
+  createdAt     DateTime                @default(now())
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id])
+  customer      Customer                @relation(fields: [customerId], references: [id])
+  createdByUser User                    @relation("CustomerLedgerCreatedByUser", fields: [createdBy], references: [id])
+
+  @@index([tenantId, customerId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model CustomerPayment {
+  id               String                @id @default(uuid()) @db.Uuid
+  tenantId         String                @db.Uuid
+  customerId       String                @db.Uuid
+  paymentMethod    CustomerPaymentMethod
+  amount           Decimal               @db.Decimal(14, 2)
+  receivedByUserId String                @db.Uuid
+  paymentDate      DateTime
+  idempotencyKey   String?
+  notes            String?
+  createdAt        DateTime              @default(now())
+  tenant           Tenant                @relation(fields: [tenantId], references: [id])
+  customer         Customer              @relation(fields: [customerId], references: [id])
+  receivedByUser   User                  @relation("CustomerPaymentReceivedByUser", fields: [receivedByUserId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, customerId, paymentDate])
+  @@index([tenantId, createdAt])
+}
+
+model CustomerAccountSummary {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @db.Uuid
+  customerId         String    @unique @db.Uuid
+  totalSales         Decimal   @default(0) @db.Decimal(14, 2)
+  totalReceived      Decimal   @default(0) @db.Decimal(14, 2)
+  currentOutstanding Decimal   @default(0) @db.Decimal(14, 2)
+  lastPaymentDate    DateTime?
+  lastSaleDate       DateTime?
+  updatedAt          DateTime  @updatedAt
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+  customer           Customer  @relation(fields: [customerId], references: [id])
+
+  @@index([tenantId, currentOutstanding])
+  @@index([tenantId, updatedAt])
+}
+
+model CustomerProfileIdempotency {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  customerId     String?  @db.Uuid
+  idempotencyKey String
+  operation      String
+  requestHash    String
+  createdBy      String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+}
+
+model CustomerSaleIdempotency {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  customerId     String   @db.Uuid
+  idempotencyKey String
+  requestHash    String
+  createdBy      String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, customerId, createdAt])
 }
 
 model Vendor {

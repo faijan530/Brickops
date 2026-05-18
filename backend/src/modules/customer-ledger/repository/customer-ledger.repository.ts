@@ -1,0 +1,367 @@
+import { prisma } from "../../../core/prisma/client";
+import { Prisma } from "@prisma/client";
+
+export class CustomerLedgerRepository {
+  private isUuid(value: string) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  }
+
+  async listByCustomer(
+    tenantId: string,
+    customerId: string,
+    filters: {
+      entryType?: "SALE" | "PAYMENT" | "ADJUSTMENT";
+      referenceType?: "SALE" | "ADJUSTMENT" | "PAYMENT";
+      referenceId?: string;
+      dateFrom?: Date;
+      dateTo?: Date;
+      search?: string;
+    },
+    page = 1,
+    pageSize = 50
+  ) {
+    const search = filters.search?.trim();
+    const where: Prisma.CustomerLedgerWhereInput = {
+      tenantId,
+      customerId,
+      ...(filters.entryType ? { entryType: filters.entryType } : {}),
+      ...(filters.referenceType ? { referenceType: filters.referenceType } : {}),
+      ...(filters.referenceId ? { referenceId: filters.referenceId } : {}),
+      ...(filters.dateFrom || filters.dateTo
+        ? {
+            createdAt: {
+              ...(filters.dateFrom ? { gte: filters.dateFrom } : {}),
+              ...(filters.dateTo ? { lte: filters.dateTo } : {})
+            }
+          }
+        : {})
+      ,
+      ...(search
+        ? {
+            OR: [
+              { notes: { contains: search, mode: "insensitive" } },
+              ...(this.isUuid(search) ? [{ referenceId: { equals: search } }] : []),
+              { createdByUser: { fullName: { contains: search, mode: "insensitive" } } }
+            ]
+          }
+        : {})
+    };
+
+    const [rows, total] = await Promise.all([
+      prisma.customerLedger.findMany({
+        where,
+        include: {
+          createdByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } }
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
+      prisma.customerLedger.count({ where })
+    ]);
+
+    const paymentReferenceIds = rows.filter((row) => row.referenceType === "PAYMENT" && row.referenceId).map((row) => row.referenceId as string);
+
+    const paymentMeta = paymentReferenceIds.length
+      ? await prisma.customerPayment.findMany({
+          where: { tenantId, id: { in: paymentReferenceIds } },
+          select: {
+            id: true,
+            paymentMethod: true,
+            paymentDate: true,
+            notes: true,
+            receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } }
+          }
+        })
+      : [];
+
+    const paymentMap = new Map(paymentMeta.map((row) => [row.id, row]));
+    const enrichedRows = rows.map((row) => {
+      if (row.referenceType !== "PAYMENT" || !row.referenceId) return row;
+      const payment = paymentMap.get(row.referenceId);
+      if (!payment) return row;
+      return {
+        ...row,
+        paymentMethod: payment.paymentMethod,
+        paymentDate: payment.paymentDate,
+        notes: payment.notes ?? row.notes,
+        actor: row.createdByUser
+          ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null }
+          : null,
+        receivedByUser: payment.receivedByUser
+          ? { id: payment.receivedByUser.id, fullName: payment.receivedByUser.fullName, role: payment.receivedByUser.role?.name }
+          : null
+      };
+    });
+
+    const normalizedRows = enrichedRows.map((row) => ({
+      ...row,
+      actor: "actor" in row
+        ? row.actor
+        : row.createdByUser
+        ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null }
+        : null
+    }));
+
+    return { rows: normalizedRows, total, page, pageSize };
+  }
+
+  async findById(tenantId: string, customerId: string, ledgerId: string) {
+    const row = await prisma.customerLedger.findFirst({
+      where: { tenantId, customerId, id: ledgerId },
+      include: { createdByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } } }
+    });
+    if (!row) return null;
+
+    if (row.referenceType === "PAYMENT" && row.referenceId) {
+      const payment = await prisma.customerPayment.findFirst({
+        where: { tenantId, id: row.referenceId },
+        include: { receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } } }
+      });
+      return {
+        ...row,
+        paymentMethod: payment?.paymentMethod,
+        paymentDate: payment?.paymentDate,
+        actor: row.createdByUser ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null } : null,
+        receivedByUser: payment?.receivedByUser
+          ? { id: payment.receivedByUser.id, fullName: payment.receivedByUser.fullName, role: payment.receivedByUser.role?.name ?? null }
+          : null
+      };
+    }
+
+    return {
+      ...row,
+      actor: row.createdByUser ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null } : null
+    };
+  }
+
+  createAdjustmentWithSummary(input: {
+    tenantId: string;
+    customerId: string;
+    createdBy: string;
+    amount: Prisma.Decimal;
+    direction: "DEBIT" | "CREDIT";
+    adjustmentDate: Date;
+    notes?: string;
+    idempotencyKey?: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      if (input.idempotencyKey) {
+        const existingPayment = await tx.customerPayment.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
+        if (existingPayment) {
+          const existingLedger = await tx.customerLedger.findFirst({ where: { tenantId: input.tenantId, referenceId: existingPayment.id, referenceType: "ADJUSTMENT" } });
+          if (existingLedger) return { ledger: existingLedger, reused: true };
+        }
+      }
+
+      const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+
+      const payment = await tx.customerPayment.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          amount: input.amount,
+          paymentMethod: "CASH",
+          paymentDate: input.adjustmentDate,
+          receivedByUserId: input.createdBy,
+          notes: input.notes,
+          idempotencyKey: input.idempotencyKey
+        }
+      });
+
+      let nextBalance: Prisma.Decimal;
+      if (existingSummary) {
+        await tx.customerAccountSummary.update({
+          where: { id: existingSummary.id },
+          data:
+            input.direction === "DEBIT"
+              ? { totalSales: { increment: input.amount }, currentOutstanding: { increment: input.amount }, lastSaleDate: input.adjustmentDate }
+              : { totalReceived: { increment: input.amount }, currentOutstanding: { decrement: input.amount }, lastPaymentDate: input.adjustmentDate }
+        });
+        const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+        nextBalance = updatedSummary.currentOutstanding;
+      } else {
+        const createdSummary = await tx.customerAccountSummary.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: input.customerId,
+            totalSales: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0),
+            totalReceived: input.direction === "CREDIT" ? input.amount : new Prisma.Decimal(0),
+            currentOutstanding: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0).sub(input.amount),
+            lastSaleDate: input.direction === "DEBIT" ? input.adjustmentDate : null,
+            lastPaymentDate: input.direction === "CREDIT" ? input.adjustmentDate : null
+          }
+        });
+        nextBalance = createdSummary.currentOutstanding;
+      }
+
+      const ledger = await tx.customerLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          createdBy: input.createdBy,
+          referenceId: payment.id,
+          referenceType: "ADJUSTMENT",
+          entryType: "ADJUSTMENT",
+          debit: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0),
+          credit: input.direction === "CREDIT" ? input.amount : new Prisma.Decimal(0),
+          balanceAfter: nextBalance,
+          notes: input.notes
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.createdBy,
+          action: "CUSTOMER_LEDGER_UPDATED",
+          entityType: "customer",
+          entityId: input.customerId,
+          newValue: { referenceId: ledger.referenceId, referenceType: "ADJUSTMENT", entryType: "ADJUSTMENT", direction: input.direction } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.createdBy,
+          action: "CUSTOMER_SUMMARY_UPDATED",
+          entityType: "customer",
+          entityId: input.customerId,
+          newValue: { referenceType: "ADJUSTMENT", referenceId: ledger.referenceId } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { ledger, reused: false };
+    });
+  }
+
+  createSaleWithSettlement(input: {
+    tenantId: string;
+    customerId: string;
+    createdBy: string;
+    saleDate: Date;
+    totalAmount: Prisma.Decimal;
+    receivedAmount: Prisma.Decimal;
+    paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+    notes?: string;
+    idempotencyKey: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const requestHash = `${input.customerId}:${input.totalAmount.toString()}:${input.receivedAmount.toString()}:${input.saleDate.toISOString()}:${input.paymentMethod ?? "CASH"}:${input.notes ?? ""}`;
+      const existingKey = await tx.customerSaleIdempotency.findFirst({
+        where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }
+      });
+      const existingSaleLedger = existingKey
+        ? await tx.customerLedger.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              customerId: input.customerId,
+              referenceType: "SALE",
+              notes: { startsWith: `[sale_idem:${input.idempotencyKey}]` }
+            }
+          })
+        : null;
+      if (existingSaleLedger) return { saleLedger: existingSaleLedger, reused: true };
+
+      await tx.customerSaleIdempotency.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          idempotencyKey: input.idempotencyKey,
+          requestHash,
+          createdBy: input.createdBy
+        }
+      });
+
+      const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+
+      const summaryAfterSale = existingSummary
+        ? await tx.customerAccountSummary.update({ where: { id: existingSummary.id }, data: { totalSales: { increment: input.totalAmount }, currentOutstanding: { increment: input.totalAmount }, lastSaleDate: input.saleDate } })
+        : await tx.customerAccountSummary.create({ data: { tenantId: input.tenantId, customerId: input.customerId, totalSales: input.totalAmount, currentOutstanding: input.totalAmount, lastSaleDate: input.saleDate } });
+
+      const saleLedger = await tx.customerLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          createdBy: input.createdBy,
+          referenceType: "SALE",
+          referenceId: null,
+          entryType: "SALE",
+          debit: input.totalAmount,
+          credit: new Prisma.Decimal(0),
+          balanceAfter: summaryAfterSale.currentOutstanding,
+          notes: input.notes ? `[sale_idem:${input.idempotencyKey}] ${input.notes}` : `[sale_idem:${input.idempotencyKey}]`
+        }
+      });
+
+      let payment = null;
+      if (input.receivedAmount.greaterThan(0)) {
+        payment = await tx.customerPayment.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: input.customerId,
+            amount: input.receivedAmount,
+            paymentMethod: input.paymentMethod ?? "CASH",
+            paymentDate: input.saleDate,
+            receivedByUserId: input.createdBy,
+            notes: input.notes,
+            idempotencyKey: `${input.idempotencyKey}:pay`
+          }
+        });
+
+        const summaryAfterPayment = await tx.customerAccountSummary.update({
+          where: { id: summaryAfterSale.id },
+          data: {
+            totalReceived: { increment: input.receivedAmount },
+            currentOutstanding: { decrement: input.receivedAmount },
+            lastPaymentDate: input.saleDate
+          }
+        });
+
+        await tx.customerLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: input.customerId,
+            createdBy: input.createdBy,
+            referenceType: "PAYMENT",
+            referenceId: payment.id,
+            entryType: "PAYMENT",
+            debit: new Prisma.Decimal(0),
+            credit: input.receivedAmount,
+            balanceAfter: summaryAfterPayment.currentOutstanding,
+            notes: input.notes
+          }
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.createdBy,
+          action: "CUSTOMER_LEDGER_UPDATED",
+          entityType: "customer",
+          entityId: input.customerId,
+          newValue: { referenceId: saleLedger.referenceId, referenceType: "SALE", entryType: "SALE" } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.createdBy,
+          action: "CUSTOMER_SUMMARY_UPDATED",
+          entityType: "customer",
+          entityId: input.customerId,
+          newValue: { referenceType: "SALE", referenceId: saleLedger.id } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { saleLedger, payment, reused: false };
+    });
+  }
+}

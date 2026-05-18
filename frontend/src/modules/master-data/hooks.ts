@@ -22,6 +22,7 @@ import {
   listMaterials,
   listUnits,
   listVendors,
+  getCustomerById,
   updateBrick,
   updateCustomer,
   updateExpenseCategory,
@@ -78,7 +79,15 @@ export const useBricks = () => useMasterQuery(keys.bricks, listBricks);
 export const useUnits = () => useMasterQuery(keys.units, listUnits);
 export const useMaterials = () => useMasterQuery(keys.materials, listMaterials);
 export const useExpenseCategories = () => useMasterQuery(keys.expenses, listExpenseCategories);
-export const useCustomers = () => useMasterQuery(keys.customers, listCustomers);
+export const useCustomers = (params?: { search?: string; status?: "ACTIVE" | "INACTIVE" | "ALL"; page?: number; pageSize?: number }) =>
+  useMasterQuery([...keys.customers, JSON.stringify(params ?? {})], () => listCustomers(params));
+export const useCustomerById = (id?: string) =>
+  useQuery({
+    queryKey: id ? [...keys.customers, "detail", id] : [...keys.customers, "detail", "none"],
+    queryFn: () => getCustomerById(id!),
+    enabled: Boolean(id),
+    ...queryOptions
+  });
 export const useVendors = () => useMasterQuery(keys.vendors, listVendors);
 
 export const useMasterSyncVersion = () => useQuery({

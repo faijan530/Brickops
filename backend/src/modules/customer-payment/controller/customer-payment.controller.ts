@@ -1,0 +1,47 @@
+import { Request, Response } from "express";
+import { StatusCodes } from "http-status-codes";
+import { successResponse } from "../../../shared/utils/api-response";
+import { CustomerPaymentService } from "../service/customer-payment.service";
+
+export class CustomerPaymentController {
+  private readonly service = new CustomerPaymentService();
+
+  private toNumber = (value: unknown): number | undefined => {
+    if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+    if (typeof value === "string") {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : undefined;
+    }
+    return undefined;
+  };
+
+  create = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.create({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      customerId: req.body.customerId,
+      amount: req.body.amount,
+      paymentMethod: req.body.paymentMethod,
+      paymentDate: req.body.paymentDate,
+      notes: req.body.notes,
+      idempotencyKey: req.body.idempotencyKey,
+      ipAddress: req.ip
+    });
+
+    successResponse(res, result.reused ? "Customer payment already synced" : "Customer payment created", result.payment, result.reused ? 200 : StatusCodes.CREATED);
+  };
+
+  list = async (req: Request, res: Response): Promise<void> => {
+    const data = await this.service.list({
+      tenantId: req.auth!.tenantId,
+      page: this.toNumber(req.query.page),
+      pageSize: this.toNumber(req.query.pageSize),
+      customerId: typeof req.query.customerId === "string" ? req.query.customerId : undefined,
+      paymentMethod: typeof req.query.paymentMethod === "string" ? (req.query.paymentMethod as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE") : undefined,
+      dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined,
+      dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : undefined,
+      search: typeof req.query.search === "string" ? req.query.search : undefined
+    });
+    successResponse(res, "Customer payments fetched", data);
+  };
+}

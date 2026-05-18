@@ -22,9 +22,11 @@ export const createExpenseCategory = async (payload: { name: string; description
 export const updateExpenseCategory = async (id: string, payload: Partial<{ name: string; description: string | null; status: "ACTIVE" | "INACTIVE" }>) => (await apiClient.patch<ApiResponse<unknown>>(`/expense-categories/${id}`, payload)).data.data;
 export const deleteExpenseCategory = async (id: string) => (await apiClient.delete<ApiResponse<unknown>>(`/expense-categories/${id}`)).data.data;
 
-export const listCustomers = async () => (await apiClient.get<ApiResponse<CustomerDto[]>>("/customers")).data.data;
-export const createCustomer = async (payload: { name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string }) => (await apiClient.post<ApiResponse<CustomerDto>>("/customers", payload)).data.data;
-export const updateCustomer = async (id: string, payload: Partial<{ name: string; mobile: string | null; gstin: string | null; address: string | null; district: string | null; state: string | null; status: "ACTIVE" | "INACTIVE" }>) => (await apiClient.patch<ApiResponse<unknown>>(`/customers/${id}`, payload)).data.data;
+export const listCustomers = async (params?: { search?: string; status?: "ACTIVE" | "INACTIVE" | "ALL"; page?: number; pageSize?: number }) =>
+  (await apiClient.get<ApiResponse<CustomerDto[]>>("/customers", { params })).data.data;
+export const getCustomerById = async (id: string) => (await apiClient.get<ApiResponse<CustomerDto>>(`/customers/${id}`)).data.data;
+export const createCustomer = async (payload: { name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; deliveryNotes?: string; transportNotes?: string; creditLimit?: number; notes?: string; idempotencyKey?: string }) => (await apiClient.post<ApiResponse<CustomerDto>>("/customers", payload)).data.data;
+export const updateCustomer = async (id: string, payload: Partial<{ name: string; mobile: string | null; gstin: string | null; address: string | null; district: string | null; state: string | null; deliveryNotes: string | null; transportNotes: string | null; creditLimit: number | null; notes: string | null; status: "ACTIVE" | "INACTIVE"; idempotencyKey?: string }>) => (await apiClient.patch<ApiResponse<unknown>>(`/customers/${id}`, payload)).data.data;
 export const deleteCustomer = async (id: string) => (await apiClient.delete<ApiResponse<unknown>>(`/customers/${id}`)).data.data;
 
 export const listVendors = async () => (await apiClient.get<ApiResponse<VendorDto[]>>("/vendors")).data.data;
