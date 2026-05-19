@@ -1,7 +1,13 @@
 import { Prisma, CustomerLedgerEntryType, CustomerPaymentMethod } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
 
 export class CustomerPaymentRepository {
+  private linkedSaleIdFromNotes(value?: string | null) {
+    if (!value) return null;
+    const match = value.match(/sale\s+([0-9a-f-]{36})/i);
+    return match?.[1] ?? null;
+  }
   findCustomer(tenantId: string, customerId: string) {
     return prisma.customer.findFirst({ where: { tenantId, id: customerId, deletedAt: null, status: "ACTIVE" } });
   }
@@ -48,7 +54,12 @@ export class CustomerPaymentRepository {
       prisma.customerPayment.count({ where })
     ]);
 
-    return { rows, total, page, pageSize };
+    return {
+      rows: rows.map((row) => ({ ...row, linkedSaleId: this.linkedSaleIdFromNotes(row.notes) })),
+      total,
+      page,
+      pageSize
+    };
   }
 
   createPaymentWithLedgerAndSummary(input: {
@@ -94,6 +105,7 @@ export class CustomerPaymentRepository {
           }
         });
         const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+        assertOutstandingConsistent(updatedSummary);
         nextBalance = updatedSummary.currentOutstanding;
       } else {
         const createdSummary = await tx.customerAccountSummary.create({
@@ -106,6 +118,7 @@ export class CustomerPaymentRepository {
             lastPaymentDate: input.paymentDate
           }
         });
+        assertOutstandingConsistent(createdSummary);
         nextBalance = createdSummary.currentOutstanding;
       }
 

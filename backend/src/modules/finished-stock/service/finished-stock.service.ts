@@ -28,4 +28,24 @@ export class FinishedStockService {
     const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
     return this.repo.getSummary({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scopedPlantIds });
   }
+
+  async availability(input: { tenantId: string; userId: string; plantId: string; brickSizeIds: string[] }) {
+    const userPlants = await this.listUserPlants(input.tenantId, input.userId);
+    this.ensurePlantAccess(userPlants, input.plantId);
+    const rows = await this.repo.listAvailability({
+      tenantId: input.tenantId,
+      plantId: input.plantId,
+      brickSizeIds: Array.from(new Set(input.brickSizeIds))
+    });
+    const byBrickSizeId = new Map(rows.map((row) => [row.brickSizeId, row]));
+    return input.brickSizeIds.map((brickSizeId) => {
+      const row = byBrickSizeId.get(brickSizeId);
+      return {
+        brickSizeId,
+        availableQuantity: row?.availableQuantity ?? 0,
+        damagedQuantity: row?.damagedQuantity ?? 0,
+        updatedAt: row?.updatedAt ?? null
+      };
+    });
+  }
 }

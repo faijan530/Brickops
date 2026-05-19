@@ -20,6 +20,7 @@ const EMPTY_LEDGER_CACHE: Array<{
   balanceAfter: string;
   referenceType?: "SALE" | "ADJUSTMENT" | "PAYMENT";
   referenceId?: string | null;
+  linkedSaleId?: string | null;
   actor?: { id: string; fullName: string; role?: string | null } | null;
   notes?: string | null;
   createdAt: string;
@@ -91,7 +92,7 @@ export default function CustomerDetailPage() {
     const serverRows = ((ledger.data as { rows?: typeof ledgerCached } | undefined)?.rows) ?? [];
     return serverRows.length ? serverRows : ledgerCached;
   }, [ledger.data, ledgerCached]);
-  const paymentRows = (((payments.data as { rows?: Array<{ id: string; paymentDate: string; paymentMethod: string; amount: string; notes?: string | null; receivedByUser?: { fullName?: string; role?: { name?: string } | null } | null }> } | undefined)?.rows) ?? []);
+  const paymentRows = (((payments.data as { rows?: Array<{ id: string; paymentDate: string; paymentMethod: string; amount: string; notes?: string | null; linkedSaleId?: string | null; receivedByUser?: { fullName?: string; role?: { name?: string } | null } | null }> } | undefined)?.rows) ?? []);
 
   const queueStats = useMemo(() => ({
     pending: paymentQueue.filter((q) => q.state === "pending" || !q.state).length,
@@ -345,13 +346,14 @@ export default function CustomerDetailPage() {
           </div>
         </div>
         {(rows.length === 0) ? <div className="p-4 text-sm text-slate-500">No ledger entries found.</div> : rows.map((row) => (
-          <div key={row.id} className="grid grid-cols-6 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
+          <div key={row.id} className="grid grid-cols-7 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
             <span>{new Date(row.createdAt).toLocaleDateString()}</span>
             <span>{row.entryType}</span>
             <span>{row.debit}</span>
             <span>{row.credit}</span>
             <span>{row.balanceAfter}</span>
             <span className="truncate">{row.actor?.fullName ?? "-"}</span>
+            <span className="truncate">{row.linkedSaleId ?? "-"}</span>
           </div>
         ))}
         <div className="flex items-center justify-end gap-2 p-3">
@@ -375,13 +377,14 @@ export default function CustomerDetailPage() {
           </div>
         </div>
         {(paymentRows.length === 0) ? <div className="p-4 text-sm text-slate-500">No payments found.</div> : paymentRows.map((row) => (
-          <div key={row.id} className="grid grid-cols-6 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
+          <div key={row.id} className="grid grid-cols-7 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
             <span>{new Date(row.paymentDate).toLocaleDateString()}</span>
             <span>{row.paymentMethod}</span>
             <span>{row.amount}</span>
             <span className="truncate">{row.receivedByUser?.fullName ?? "-"}</span>
             <span>{row.receivedByUser?.role?.name ?? "-"}</span>
             <span className="truncate">{row.notes ?? "-"}</span>
+            <span className="truncate">{row.linkedSaleId ?? "-"}</span>
           </div>
         ))}
         <div className="flex items-center justify-end gap-2 p-3">

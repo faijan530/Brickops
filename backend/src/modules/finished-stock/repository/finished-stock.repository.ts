@@ -54,4 +54,20 @@ export class FinishedStockRepository {
       }
     });
   }
+
+  listAvailability(input: { tenantId: string; plantId: string; brickSizeIds: string[] }) {
+    return prisma.finishedGoodsStock.findMany({
+      where: {
+        tenantId: input.tenantId,
+        plantId: input.plantId,
+        brickSizeId: { in: input.brickSizeIds }
+      },
+      select: {
+        brickSizeId: true,
+        availableQuantity: true,
+        damagedQuantity: true,
+        updatedAt: true
+      }
+    });
+  }
 }

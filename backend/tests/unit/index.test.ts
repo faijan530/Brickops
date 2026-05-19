@@ -11,3 +11,7 @@ import "./material-purchase.service.test";
 import "./production-recipe.validator.test";
 import "./decimal-policy.test";
 import "./production.override.validator.test";
+import "./sales-calculation.test";
+import "./sales-stock.test";
+import "./customer-reconciliation.test";
+import "./dispatch-delivery.validator.test";

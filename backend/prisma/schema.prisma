@@ -84,17 +84,55 @@ enum ProductionLedgerType {
   PRODUCTION_IN
   DAMAGE_OUT
   ADJUSTMENT
+  SALE_OUT
 }
 
 enum ProductionReferenceType {
   PRODUCTION
   DAMAGE
   ADJUSTMENT
+  SALE
 }
 
 enum FinishedGoodsAdjustmentType {
   INCREMENT
   DECREMENT
+}
+
+enum SalesStatus {
+  DRAFT
+  CONFIRMED
+  DISPATCHED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+enum SalesPaymentStatus {
+  PAID
+  PARTIAL
+  DUE
+}
+
+enum DispatchStatus {
+  PENDING
+  LOADING
+  IN_TRANSIT
+  DELIVERED
+}
+
+enum SalesLedgerType {
+  SALE_CREATED
+  STOCK_DEDUCTED
+  DISPATCH_CREATED
+  DELIVERY_CONFIRMED
+  INVOICE_GENERATED
+  STATUS_CHANGED
+}
+
+enum InvoiceType {
+  GST
+  NON_GST
 }
 
 model Tenant {
@@ -141,6 +179,11 @@ model Tenant {
   productionRecipeIdempotency    ProductionRecipeIdempotency[]
   customerProfileIdempotency     CustomerProfileIdempotency[]
   customerSaleIdempotency        CustomerSaleIdempotency[]
+  sales                          Sale[]
+  saleItems                      SaleItem[]
+  saleDispatches                 Dispatch[]
+  saleDeliveries                 Delivery[]
+  saleLedgers                    SalesLedger[]
 
   @@index([createdAt])
 }
@@ -174,6 +217,10 @@ model User {
   finishedGoodsAdjustmentsCreated FinishedGoodsAdjustment[] @relation("FinishedGoodsAdjustmentCreatedByUser")
   customerPaymentsReceived       CustomerPayment[]          @relation("CustomerPaymentReceivedByUser")
   customerLedgersCreated         CustomerLedger[]           @relation("CustomerLedgerCreatedByUser")
+  salesCreated                   Sale[]                     @relation("SaleCreatedByUser")
+  dispatchesCreated              Dispatch[]                 @relation("DispatchCreatedByUser")
+  deliveriesConfirmed            Delivery[]                 @relation("DeliveryConfirmedByUser")
+  salesLedgersCreated            SalesLedger[]              @relation("SalesLedgerCreatedByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -220,6 +267,8 @@ model Plant {
   labourEntries       LabourEntry[]
   damagedBricks       DamagedBrick[]
   finishedGoodsAdjustments FinishedGoodsAdjustment[]
+  sales                   Sale[]
+  dispatches              Dispatch[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -293,6 +342,7 @@ model BrickSize {
   damagedBricks       DamagedBrick[]
   finishedGoodsAdjustments FinishedGoodsAdjustment[]
   productionRecipes        ProductionRecipe[]
+  saleItems               SaleItem[]
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
@@ -382,6 +432,7 @@ model Customer {
   accountSummary CustomerAccountSummary?
   profileIdempotencyRecords CustomerProfileIdempotency[]
   saleIdempotencyRecords CustomerSaleIdempotency[]
+  sales Sale[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, mobile])
@@ -920,4 +971,125 @@ model FinishedGoodsAdjustment {
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, createdAt])
+}
+
+model Sale {
+  id             String             @id @default(uuid()) @db.Uuid
+  tenantId       String             @db.Uuid
+  plantId        String             @db.Uuid
+  customerId     String             @db.Uuid
+  salesStatus    SalesStatus        @default(DRAFT)
+  paymentStatus  SalesPaymentStatus
+  invoiceType    InvoiceType        @default(GST)
+  invoiceNumber  String?
+  salesDate      DateTime
+  deliveryDate   DateTime?
+  subtotalAmount Decimal            @db.Decimal(14, 2)
+  gstAmount      Decimal            @default(0) @db.Decimal(14, 2)
+  paidAmount     Decimal            @default(0) @db.Decimal(14, 2)
+  dueAmount      Decimal            @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal            @db.Decimal(14, 2)
+  notes          String?
+  idempotencyKey String?
+  createdBy      String             @db.Uuid
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  plant         Plant     @relation(fields: [plantId], references: [id])
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  createdByUser User      @relation("SaleCreatedByUser", fields: [createdBy], references: [id])
+  items         SaleItem[]
+  dispatches    Dispatch[]
+  ledgers       SalesLedger[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, plantId, salesDate])
+  @@index([tenantId, customerId, salesDate])
+}
+
+model SaleItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  saleId      String   @db.Uuid
+  brickSizeId String   @db.Uuid
+  quantity    Decimal  @db.Decimal(14, 0)
+  rate        Decimal  @db.Decimal(14, 2)
+  amount      Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  sale      Sale      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  brickSize BrickSize @relation(fields: [brickSizeId], references: [id])
+
+  @@index([tenantId, saleId])
+  @@index([tenantId, brickSizeId, createdAt])
+}
+
+model Dispatch {
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String         @db.Uuid
+  saleId         String         @db.Uuid
+  plantId        String         @db.Uuid
+  vehicleNumber  String
+  driverName     String
+  driverPhone    String?
+  dispatchStatus DispatchStatus @default(PENDING)
+  dispatchDate   DateTime
+  loadingNotes   String?
+  idempotencyKey String?
+  createdBy      String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  tenant        Tenant     @relation(fields: [tenantId], references: [id])
+  sale          Sale       @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  plant         Plant      @relation(fields: [plantId], references: [id])
+  createdByUser User       @relation("DispatchCreatedByUser", fields: [createdBy], references: [id])
+  deliveries    Delivery[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, dispatchDate, dispatchStatus])
+  @@index([tenantId, saleId])
+}
+
+model Delivery {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @db.Uuid
+  dispatchId       String   @db.Uuid
+  deliveryOtp      String?
+  deliveryPhotoUrl String?
+  deliveredBy      String   @db.Uuid
+  deliveredAt      DateTime
+  idempotencyKey   String?
+  createdAt        DateTime @default(now())
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  dispatch        Dispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  deliveredByUser User     @relation("DeliveryConfirmedByUser", fields: [deliveredBy], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, dispatchId])
+  @@index([tenantId, deliveredAt])
+}
+
+
+model SalesLedger {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String          @db.Uuid
+  saleId        String          @db.Uuid
+  ledgerType    SalesLedgerType
+  referenceType String
+  referenceId   String?         @db.Uuid
+  notes         String?
+  createdBy     String          @db.Uuid
+  createdAt     DateTime        @default(now())
+
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  sale          Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  createdByUser User   @relation("SalesLedgerCreatedByUser", fields: [createdBy], references: [id])
+
+  @@index([tenantId, saleId, createdAt])
+  @@index([tenantId, createdAt])
 }

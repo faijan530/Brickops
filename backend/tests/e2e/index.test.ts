@@ -9,3 +9,6 @@ import "./production.feature1.flow.test";
 import "./finished-stock.feature3.flow.test";
 import "./production-ledger-labour.feature4-5.flow.test";
 import "./production-recipe.feature1.flow.test";
+import "./sales-dispatch-billing.feature5.flow.test";
+import "./sales-financial-integrity.feature3-4.flow.test";
+import "./dispatch-delivery-mobile-offline.feature6.flow.test";

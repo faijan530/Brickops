@@ -10,3 +10,5 @@ import "./production.integration.test";
 import "./finished-stock.integration.test";
 import "./production-ledger.integration.test";
 import "./production-dashboard-damage.feature6-7.integration.test";
+import "./sales.integration.test";
+import "./dispatch-delivery.integration.test";

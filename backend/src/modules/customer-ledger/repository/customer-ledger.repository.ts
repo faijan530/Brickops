@@ -1,7 +1,13 @@
 import { prisma } from "../../../core/prisma/client";
 import { Prisma } from "@prisma/client";
+import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
 
 export class CustomerLedgerRepository {
+  private linkedSaleIdFromNotes(value?: string | null) {
+    if (!value) return null;
+    const match = value.match(/sale\s+([0-9a-f-]{36})/i);
+    return match?.[1] ?? null;
+  }
   private isUuid(value: string) {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
@@ -96,6 +102,10 @@ export class CustomerLedgerRepository {
 
     const normalizedRows = enrichedRows.map((row) => ({
       ...row,
+      linkedSaleId:
+        row.referenceType === "SALE"
+          ? row.referenceId ?? this.linkedSaleIdFromNotes(row.notes)
+          : this.linkedSaleIdFromNotes(row.notes),
       actor: "actor" in row
         ? row.actor
         : row.createdByUser
@@ -120,6 +130,7 @@ export class CustomerLedgerRepository {
       });
       return {
         ...row,
+        linkedSaleId: this.linkedSaleIdFromNotes(payment?.notes ?? row.notes),
         paymentMethod: payment?.paymentMethod,
         paymentDate: payment?.paymentDate,
         actor: row.createdByUser ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null } : null,
@@ -131,6 +142,7 @@ export class CustomerLedgerRepository {
 
     return {
       ...row,
+      linkedSaleId: row.referenceType === "SALE" ? row.referenceId ?? this.linkedSaleIdFromNotes(row.notes) : this.linkedSaleIdFromNotes(row.notes),
       actor: row.createdByUser ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null } : null
     };
   }
@@ -180,6 +192,7 @@ export class CustomerLedgerRepository {
               : { totalReceived: { increment: input.amount }, currentOutstanding: { decrement: input.amount }, lastPaymentDate: input.adjustmentDate }
         });
         const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+        assertOutstandingConsistent(updatedSummary);
         nextBalance = updatedSummary.currentOutstanding;
       } else {
         const createdSummary = await tx.customerAccountSummary.create({
@@ -193,6 +206,7 @@ export class CustomerLedgerRepository {
             lastPaymentDate: input.direction === "CREDIT" ? input.adjustmentDate : null
           }
         });
+        assertOutstandingConsistent(createdSummary);
         nextBalance = createdSummary.currentOutstanding;
       }
 
@@ -282,6 +296,7 @@ export class CustomerLedgerRepository {
       const summaryAfterSale = existingSummary
         ? await tx.customerAccountSummary.update({ where: { id: existingSummary.id }, data: { totalSales: { increment: input.totalAmount }, currentOutstanding: { increment: input.totalAmount }, lastSaleDate: input.saleDate } })
         : await tx.customerAccountSummary.create({ data: { tenantId: input.tenantId, customerId: input.customerId, totalSales: input.totalAmount, currentOutstanding: input.totalAmount, lastSaleDate: input.saleDate } });
+      assertOutstandingConsistent(summaryAfterSale);
 
       const saleLedger = await tx.customerLedger.create({
         data: {
@@ -321,6 +336,7 @@ export class CustomerLedgerRepository {
             lastPaymentDate: input.saleDate
           }
         });
+        assertOutstandingConsistent(summaryAfterPayment);
 
         await tx.customerLedger.create({
           data: {

@@ -21,4 +21,19 @@ export class FinishedStockController {
     const summary = await this.service.getSummary({ tenantId: req.auth!.tenantId, userId: req.auth!.userId, plantId });
     successResponse(res, "Finished stock summary fetched", summary);
   };
+
+  getAvailability = async (req: Request, res: Response) => {
+    const plantId = String(req.query.plantId);
+    const brickSizeIds = String(req.query.brickSizeIds)
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    const rows = await this.service.availability({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      plantId,
+      brickSizeIds
+    });
+    successResponse(res, "Finished stock availability fetched", rows);
+  };
 }

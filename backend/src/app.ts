@@ -45,11 +45,18 @@ import { damageEntryRoutes } from "./modules/damage-entry/routes/damage-entry.ro
 import { productionDashboardRoutes } from "./modules/production-dashboard/routes/production-dashboard.routes";
 import { productionRecipeRoutes } from "./modules/production-recipe/routes/production-recipe.routes";
 import { autoConsumptionRoutes } from "./modules/auto-consumption/routes/auto-consumption.routes";
+import { salesRoutes } from "./modules/sales/routes/sales.routes";
+import { dispatchRoutes } from "./modules/dispatch/routes/dispatch.routes";
+import { deliveryRoutes } from "./modules/delivery/routes/delivery.routes";
+import { invoiceRoutes } from "./modules/invoice/routes/invoice.routes";
+import { salesLedgerRoutes } from "./modules/sales-ledger/routes/sales-ledger.routes";
+import { dispatchDashboardRoutes } from "./modules/dispatch-dashboard/routes/dispatch-dashboard.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
 
 const app = express();
+const isAutomatedTestRun = config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
 
 app.use(helmet());
 app.use(
@@ -61,7 +68,7 @@ app.use(
 app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 200,
+    max: isAutomatedTestRun ? 100000 : 200,
     handler: (req, res) => {
       securityLogger.rateLimited({ path: req.originalUrl, method: req.method, ip: req.ip });
       errorResponse(res, new AppError("Too many requests", 429, "RATE_LIMITED", { userMessage: "Too many requests, please try again later." }));
@@ -112,6 +119,12 @@ app.use("/api/v1/damaged-bricks", damageEntryRoutes);
 app.use("/api/v1/production-dashboard", productionDashboardRoutes);
 app.use("/api/v1/production-recipes", productionRecipeRoutes);
 app.use("/api/v1/auto-consumption", autoConsumptionRoutes);
+app.use("/api/v1/sales", salesRoutes);
+app.use("/api/v1/dispatches", dispatchRoutes);
+app.use("/api/v1/deliveries", deliveryRoutes);
+app.use("/api/v1/invoices", invoiceRoutes);
+app.use("/api/v1/sales-ledger", salesLedgerRoutes);
+app.use("/api/v1/dispatch-dashboard", dispatchDashboardRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

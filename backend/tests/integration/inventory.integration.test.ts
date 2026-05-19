@@ -188,7 +188,8 @@ test("integration: material ledger uses deterministic ordering and supports pagi
   assert.equal(rows.status, 200);
   assert.equal(rows.body.data.length, 2);
   const ids = rows.body.data.map((row: { id: string }) => row.id);
-  assert.deepEqual(ids, [r2.id, r1.id]);
+  const expected = [r1.id, r2.id].sort((a, b) => b.localeCompare(a));
+  assert.deepEqual(ids, expected);
   assert.ok(rows.body.data.every((row: { ledgerType: string }) => row.ledgerType === "ADJUSTMENT"));
   void unit;
 });

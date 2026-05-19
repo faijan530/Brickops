@@ -20,3 +20,16 @@ export const summaryFinishedStockSchema = z.object({
   })
 });
 
+export const availabilityFinishedStockSchema = z.object({
+  body: z.object({}),
+  params: z.object({}),
+  query: z.object({
+    plantId: z.string().uuid(),
+    brickSizeIds: z
+      .string()
+      .min(1)
+      .transform((value) => value.split(",").map((id) => id.trim()).filter(Boolean))
+      .refine((ids) => ids.length > 0 && ids.length <= 200, "brickSizeIds must contain 1-200 ids")
+      .refine((ids) => ids.every((id) => z.string().uuid().safeParse(id).success), "brickSizeIds must be valid UUIDs")
+  })
+});

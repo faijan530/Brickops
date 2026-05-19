@@ -230,3 +230,147 @@ test("integration: customer statement returns deterministic opening/closing bala
   assert.equal(pdf.status, 200);
   assert.match(pdf.headers["content-type"] as string, /application\/pdf/);
 });
+
+test("integration: /sales confirm and /customer-ledger/sales keep deterministic customer financial consistency", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const customerRes = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Cross Module ${Date.now()}` });
+  const customerId = customerRes.body.data.id as string;
+  const plant = await prisma.plant.create({ data: { tenantId, name: `Cross Plant ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  await prisma.userPlant.create({ data: { tenantId, userId: user.id, plantId: plant.id, isActive: true } });
+  const brick = await prisma.brickSize.create({ data: { tenantId, name: `Cross Brick ${Date.now()}`, sizeLabel: "4x8", status: "ACTIVE" } });
+  await prisma.finishedGoodsStock.create({ data: { tenantId, plantId: plant.id, brickSizeId: brick.id, availableQuantity: 100 } });
+
+  const fromSalesModule = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `cross-sales-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 20,
+    items: [{ brickSizeId: brick.id, quantity: 10, rate: 10 }]
+  });
+  assert.equal(fromSalesModule.status, 201);
+
+  const fromLedgerModule = await request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    totalAmount: 100,
+    receivedAmount: 20,
+    paymentMethod: "CASH",
+    saleDate: new Date().toISOString(),
+    idempotencyKey: `cross-ledger-${Date.now()}`
+  });
+  assert.equal(fromLedgerModule.status, 201);
+
+  const summary = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  assert.equal(String(summary.totalSales), "200");
+  assert.equal(String(summary.totalReceived), "40");
+  assert.equal(String(summary.currentOutstanding), "160");
+
+  const saleLedgerRows = await prisma.customerLedger.findMany({ where: { tenantId, customerId, entryType: "SALE" } });
+  const paymentLedgerRows = await prisma.customerLedger.findMany({ where: { tenantId, customerId, entryType: "PAYMENT" } });
+  assert.equal(saleLedgerRows.length, 2);
+  assert.equal(paymentLedgerRows.length, 2);
+});
+
+test("integration: concurrent mixed financial operations remain deterministic and duplicate-safe", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const customer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Stress ${Date.now()}` });
+  const customerId = customer.body.data.id as string;
+  const seed = await request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    totalAmount: 10,
+    receivedAmount: 0,
+    saleDate: new Date().toISOString(),
+    idempotencyKey: `stress-seed-${Date.now()}`
+  });
+  assert.equal(seed.status, 201);
+
+  const saleOps = Array.from({ length: 8 }).map((_, idx) =>
+    request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+      customerId,
+      totalAmount: 100,
+      receivedAmount: idx % 2 === 0 ? 25 : 0,
+      paymentMethod: "UPI",
+      saleDate: new Date().toISOString(),
+      idempotencyKey: `stress-sale-${idx}-${Date.now()}`
+    })
+  );
+  const paymentOps = Array.from({ length: 8 }).map((_, idx) =>
+    request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+      customerId,
+      amount: 10,
+      paymentMethod: "CASH",
+      paymentDate: new Date().toISOString(),
+      idempotencyKey: `stress-pay-${idx}-${Date.now()}`
+    })
+  );
+  const replayKey = `stress-replay-${Date.now()}`;
+  const replayPair = [
+    request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+      customerId,
+      totalAmount: 60,
+      receivedAmount: 10,
+      paymentMethod: "CASH",
+      saleDate: new Date().toISOString(),
+      idempotencyKey: replayKey
+    }),
+    request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+      customerId,
+      totalAmount: 60,
+      receivedAmount: 10,
+      paymentMethod: "CASH",
+      saleDate: new Date().toISOString(),
+      idempotencyKey: replayKey
+    })
+  ];
+
+  const responses = await Promise.all([...saleOps, ...paymentOps, ...replayPair]);
+  for (const response of responses) assert.ok([200, 201].includes(response.status));
+
+  const summary = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  const debitCredit = await prisma.customerLedger.aggregate({ where: { tenantId, customerId }, _sum: { debit: true, credit: true } });
+  const expectedOutstanding = Number(debitCredit._sum.debit ?? 0) - Number(debitCredit._sum.credit ?? 0);
+  assert.equal(Number(summary.currentOutstanding), expectedOutstanding);
+  assert.equal(Number(summary.totalSales), Number(debitCredit._sum.debit ?? 0));
+  assert.equal(Number(summary.totalReceived), Number(debitCredit._sum.credit ?? 0));
+});
+
+test("integration: financial transaction rollback prevents partial ledger/summary writes", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const customer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Rollback Fin ${Date.now()}` });
+  const customerId = customer.body.data.id as string;
+  const idemKey = `rollback-fin-${Date.now()}`;
+  await prisma.customerPayment.create({
+    data: {
+      tenantId,
+      customerId,
+      paymentMethod: "CASH",
+      amount: 1,
+      paymentDate: new Date(),
+      receivedByUserId: user.id,
+      idempotencyKey: `${idemKey}:pay`
+    }
+  });
+
+  const beforeSummary = await prisma.customerAccountSummary.findFirst({ where: { tenantId, customerId } });
+  const beforeLedgerCount = await prisma.customerLedger.count({ where: { tenantId, customerId } });
+
+  const failed = await request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    totalAmount: 100,
+    receivedAmount: 10,
+    paymentMethod: "CASH",
+    saleDate: new Date().toISOString(),
+    idempotencyKey: idemKey
+  });
+  assert.ok(failed.status >= 400);
+
+  const afterSummary = await prisma.customerAccountSummary.findFirst({ where: { tenantId, customerId } });
+  const afterLedgerCount = await prisma.customerLedger.count({ where: { tenantId, customerId } });
+  assert.equal(afterLedgerCount, beforeLedgerCount);
+  assert.equal(Number(afterSummary?.currentOutstanding ?? 0), Number(beforeSummary?.currentOutstanding ?? 0));
+  assert.equal(Number(afterSummary?.totalSales ?? 0), Number(beforeSummary?.totalSales ?? 0));
+  assert.equal(Number(afterSummary?.totalReceived ?? 0), Number(beforeSummary?.totalReceived ?? 0));
+});

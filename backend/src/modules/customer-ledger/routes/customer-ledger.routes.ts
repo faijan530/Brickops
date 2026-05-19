@@ -9,8 +9,8 @@ import { createCustomerAdjustmentSchema, createCustomerSaleSchema, getCustomerLe
 const router = Router();
 const controller = new CustomerLedgerController();
 
-router.get("/:customerId", jwtAuthMiddleware, validateRequest(listCustomerLedgerSchema), asyncHandler(controller.listByCustomer));
-router.get("/:customerId/:ledgerId", jwtAuthMiddleware, validateRequest(getCustomerLedgerDetailSchema), asyncHandler(controller.getById));
+router.get("/:customerId", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(listCustomerLedgerSchema), asyncHandler(controller.listByCustomer));
+router.get("/:customerId/:ledgerId", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(getCustomerLedgerDetailSchema), asyncHandler(controller.getById));
 router.post("/adjustments", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(createCustomerAdjustmentSchema), asyncHandler(controller.createAdjustment));
 router.post("/sales", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(createCustomerSaleSchema), asyncHandler(controller.createSale));
 

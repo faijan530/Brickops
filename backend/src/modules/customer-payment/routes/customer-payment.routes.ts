@@ -10,6 +10,6 @@ const router = Router();
 const controller = new CustomerPaymentController();
 
 router.post("/", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(createCustomerPaymentSchema), asyncHandler(controller.create));
-router.get("/", jwtAuthMiddleware, validateRequest(listCustomerPaymentsSchema), asyncHandler(controller.list));
+router.get("/", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(listCustomerPaymentsSchema), asyncHandler(controller.list));
 
 export { router as customerPaymentRoutes };

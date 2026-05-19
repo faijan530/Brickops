@@ -2,7 +2,8 @@ import { ActionCard } from "../cards/ActionCard";
 
 const actions = [
   { title: "Add Production", description: "Record a new production batch", accent: "orange" as const, disabled: true },
-  { title: "Create Dispatch", description: "Create a new dispatch entry", accent: "blue" as const, disabled: true },
+  { title: "Create Dispatch", description: "Create a new dispatch entry", accent: "blue" as const, href: "/dashboard/dispatches" },
+  { title: "Deliveries", description: "Confirm and track deliveries", accent: "teal" as const, href: "/dashboard/deliveries" },
   { title: "Manage Inventory", description: "View and update inventory stock", accent: "green" as const, disabled: true },
   { title: "Open Masters", description: "Manage masters and settings", accent: "purple" as const, href: "/dashboard/masters" },
   { title: "Manage Plants", description: "Add or manage your plants", accent: "amber" as const, disabled: true },

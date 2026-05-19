@@ -42,6 +42,7 @@ export interface CustomerLedgerDto {
   balanceAfter: string;
   paymentMethod?: CustomerPaymentMethod;
   paymentDate?: string;
+  linkedSaleId?: string | null;
   actor?: { id: string; fullName: string; role?: string | null } | null;
   receivedByUser?: { id: string; fullName: string; role?: string | null } | null;
   notes?: string | null;
@@ -57,6 +58,7 @@ export interface CustomerPaymentDto {
   receivedByUser?: { id: string; fullName: string; role?: { name: string } | null } | null;
   customer?: { id: string; name: string; mobile?: string | null } | null;
   notes?: string | null;
+  linkedSaleId?: string | null;
   createdAt: string;
 }
 

@@ -9,9 +9,9 @@ import { getCustomerSummarySchema, listCustomerOutstandingSchema, reconcileCusto
 const router = Router();
 const controller = new CustomerSummaryController();
 
-router.get("/dashboard", jwtAuthMiddleware, asyncHandler(controller.getDashboard));
+router.get("/dashboard", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), asyncHandler(controller.getDashboard));
 router.get("/reconcile/:customerId", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(reconcileCustomerSummarySchema), asyncHandler(controller.reconcile));
-router.get("/", jwtAuthMiddleware, validateRequest(listCustomerOutstandingSchema), asyncHandler(controller.listOutstanding));
-router.get("/:customerId", jwtAuthMiddleware, validateRequest(getCustomerSummarySchema), asyncHandler(controller.getByCustomer));
+router.get("/", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(listCustomerOutstandingSchema), asyncHandler(controller.listOutstanding));
+router.get("/:customerId", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(getCustomerSummarySchema), asyncHandler(controller.getByCustomer));
 
 export { router as customerSummaryRoutes };

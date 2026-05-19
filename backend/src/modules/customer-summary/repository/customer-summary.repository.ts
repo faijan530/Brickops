@@ -1,5 +1,6 @@
 import { prisma } from "../../../core/prisma/client";
 import { Prisma } from "@prisma/client";
+import { computeOutstandingFromTotals, isOutstandingConsistent } from "../service/reconciliation";
 
 export class CustomerSummaryRepository {
   getByCustomer(tenantId: string, customerId: string) {
@@ -142,7 +143,7 @@ export class CustomerSummaryRepository {
 
     const ledgerTotalSales = ledgerAgg._sum.debit ?? 0;
     const ledgerTotalReceived = ledgerAgg._sum.credit ?? 0;
-    const ledgerOutstanding = Number(ledgerTotalSales) - Number(ledgerTotalReceived);
+    const ledgerOutstanding = computeOutstandingFromTotals({ totalSales: ledgerTotalSales, totalReceived: ledgerTotalReceived });
 
     return {
       summary,
@@ -151,6 +152,19 @@ export class CustomerSummaryRepository {
         totalReceived: ledgerTotalReceived,
         currentOutstanding: ledgerOutstanding
       },
+      integrity: summary
+        ? {
+            expectedOutstandingFromSummaryTotals: computeOutstandingFromTotals({
+              totalSales: summary.totalSales,
+              totalReceived: summary.totalReceived
+            }),
+            summaryOutstandingConsistent: isOutstandingConsistent({
+              totalSales: summary.totalSales,
+              totalReceived: summary.totalReceived,
+              currentOutstanding: summary.currentOutstanding
+            })
+          }
+        : null,
       isConsistent: summary
         ? Number(summary.totalSales) === Number(ledgerTotalSales) &&
           Number(summary.totalReceived) === Number(ledgerTotalReceived) &&
