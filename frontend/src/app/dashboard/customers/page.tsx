@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
@@ -261,7 +261,7 @@ export default function CustomersPage() {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-2xl font-semibold text-[#0F172A]">Add Customer</h3>
-                <p className="text-sm text-slate-600">Create a buyer record for billing and dispatch workflows.</p>
+                <p className="text-sm text-slate-600">Create a buyer record for billing and sales workflows.</p>
               </div>
               <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" onClick={() => setOpenForm(false)} type="button">Close</button>
             </div>
@@ -295,3 +295,4 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
     </div>
   );
 }
+

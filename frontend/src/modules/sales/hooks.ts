@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DeliveryListParams, DispatchListParams, salesApi, SalesListParams } from "./api";
+import { InvoiceListParams, salesApi, SalesLedgerListParams, SalesListParams } from "./api";
 import { useAuthStore } from "@/store/auth.store";
 import { useEffect } from "react";
 import { useSalesStore } from "./store";
@@ -9,143 +9,78 @@ import { useSalesStore } from "./store";
 const keys = {
   sales: (params?: SalesListParams) => ["sales", JSON.stringify(params ?? {})] as const,
   sale: (saleId?: string) => ["sales", "detail", saleId ?? "none"] as const,
-  dispatches: (params?: DispatchListParams) => ["dispatches", JSON.stringify(params ?? {})] as const,
-  dispatch: (dispatchId?: string) => ["dispatches", "detail", dispatchId ?? "none"] as const,
-  deliveries: (params?: DeliveryListParams) => ["deliveries", JSON.stringify(params ?? {})] as const,
-  delivery: (deliveryId?: string) => ["deliveries", "detail", deliveryId ?? "none"] as const,
-  dispatchDashboard: ["dispatch-dashboard"] as const
+  invoice: (saleId?: string) => ["invoice", saleId ?? "none"] as const,
+  invoices: (params?: InvoiceListParams) => ["invoices", JSON.stringify(params ?? {})] as const,
+  salesLedger: (saleId?: string, params?: SalesLedgerListParams) => ["sales-ledger", saleId ?? "none", JSON.stringify(params ?? {})] as const
 };
 
-const baseQueryOptions = {
-  staleTime: 30_000,
-  refetchOnWindowFocus: false,
-  refetchOnReconnect: true,
-  retry: 1
-} as const;
+const baseQueryOptions = { staleTime: 30_000, refetchOnWindowFocus: false, refetchOnReconnect: true, retry: 1 } as const;
 
 export function useSalesList(params?: SalesListParams) {
   const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.sales(params),
-    queryFn: () => salesApi.listSales(params),
-    enabled: Boolean(token),
-    ...baseQueryOptions
-  });
+  return useQuery({ queryKey: keys.sales(params), queryFn: () => salesApi.listSales(params), enabled: Boolean(token), ...baseQueryOptions });
 }
 
 export function useSaleById(saleId?: string) {
   const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.sale(saleId),
-    queryFn: () => salesApi.getSale(saleId!),
+  return useQuery({ queryKey: keys.sale(saleId), queryFn: () => salesApi.getSale(saleId!), enabled: Boolean(token && saleId), ...baseQueryOptions });
+}
+
+export function useInvoiceBySaleId(saleId?: string) {
+  const token = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
+  const setInvoiceCache = useSalesStore((s) => s.setInvoiceCache);
+  const scopeSaleKey = user && saleId ? `${user.tenantId}:${user.id}:${saleId}` : undefined;
+  const query = useQuery({
+    queryKey: keys.invoice(saleId),
+    queryFn: () => salesApi.getInvoice(saleId!),
     enabled: Boolean(token && saleId),
     ...baseQueryOptions
   });
+  useEffect(() => {
+    if (query.data && scopeSaleKey) setInvoiceCache(scopeSaleKey, query.data);
+  }, [query.data, scopeSaleKey, setInvoiceCache]);
+  return query;
 }
 
-export function useDispatchDashboard() {
+export function useInvoiceList(params?: InvoiceListParams) {
   const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.dispatchDashboard,
-    queryFn: () => salesApi.getDispatchDashboard(),
-    enabled: Boolean(token),
-    ...baseQueryOptions
-  });
+  return useQuery({ queryKey: keys.invoices(params), queryFn: () => salesApi.listInvoices(params), enabled: Boolean(token), ...baseQueryOptions });
 }
 
-export function useDispatchList(params?: DispatchListParams) {
+export function useSalesLedgerBySaleId(saleId?: string, params?: SalesLedgerListParams) {
   const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.dispatches(params),
-    queryFn: () => salesApi.listDispatches(params),
-    enabled: Boolean(token),
+  const user = useAuthStore((s) => s.user);
+  const setLedgerCache = useSalesStore((s) => s.setLedgerCache);
+  const scopeSaleKey = user && saleId ? `${user.tenantId}:${user.id}:${saleId}` : undefined;
+  const query = useQuery({
+    queryKey: keys.salesLedger(saleId, params),
+    queryFn: () => salesApi.getSalesLedger(saleId!, params),
+    enabled: Boolean(token && saleId),
     ...baseQueryOptions
   });
-}
-
-export function useDispatchById(dispatchId?: string) {
-  const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.dispatch(dispatchId),
-    queryFn: () => salesApi.getDispatch(dispatchId!),
-    enabled: Boolean(token && dispatchId),
-    ...baseQueryOptions
-  });
-}
-
-export function useDeliveryList(params?: DeliveryListParams) {
-  const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.deliveries(params),
-    queryFn: () => salesApi.listDeliveries(params),
-    enabled: Boolean(token),
-    ...baseQueryOptions
-  });
-}
-
-export function useDeliveryById(deliveryId?: string) {
-  const token = useAuthStore((s) => s.accessToken);
-  return useQuery({
-    queryKey: keys.delivery(deliveryId),
-    queryFn: () => salesApi.getDelivery(deliveryId!),
-    enabled: Boolean(token && deliveryId),
-    ...baseQueryOptions
-  });
+  useEffect(() => {
+    if (query.data?.rows && scopeSaleKey) setLedgerCache(scopeSaleKey, query.data.rows);
+  }, [query.data, scopeSaleKey, setLedgerCache]);
+  return query;
 }
 
 export function useCreateSale() {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: salesApi.createSale,
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["sales"] });
-      await qc.invalidateQueries({ queryKey: keys.dispatchDashboard });
-    }
-  });
+  return useMutation({ mutationFn: salesApi.createSale, onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["sales"] }); } });
 }
 
-export function useUpdateSaleStatus() {
+export function useCancelSale() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ saleId, payload }: { saleId: string; payload: Parameters<typeof salesApi.updateSaleStatus>[1] }) => salesApi.updateSaleStatus(saleId, payload),
+    mutationFn: ({ saleId, payload }: { saleId: string; payload: { idempotencyKey: string } }) => salesApi.cancelSale(saleId, payload),
     onSuccess: async (row: any) => {
       await qc.invalidateQueries({ queryKey: ["sales"] });
-      if (row?.id) await qc.invalidateQueries({ queryKey: keys.sale(row.id) });
-      await qc.invalidateQueries({ queryKey: keys.dispatchDashboard });
-    }
-  });
-}
-
-export function useCreateDispatch() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: salesApi.createDispatch,
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["sales"] });
-      await qc.invalidateQueries({ queryKey: keys.dispatchDashboard });
-    }
-  });
-}
-
-export function useUpdateDispatchStatus() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ dispatchId, payload }: { dispatchId: string; payload: Parameters<typeof salesApi.updateDispatchStatus>[1] }) =>
-      salesApi.updateDispatchStatus(dispatchId, payload),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["sales"] });
-      await qc.invalidateQueries({ queryKey: keys.dispatchDashboard });
-    }
-  });
-}
-
-export function useCreateDelivery() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: salesApi.createDelivery,
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["sales"] });
-      await qc.invalidateQueries({ queryKey: keys.dispatchDashboard });
+      if (row?.id) {
+        await qc.invalidateQueries({ queryKey: keys.sale(row.id) });
+        await qc.invalidateQueries({ queryKey: keys.invoice(row.id) });
+        await qc.invalidateQueries({ queryKey: ["sales-ledger", row.id] });
+      }
     }
   });
 }
@@ -173,9 +108,7 @@ export function useSalesReplayWorker() {
   useEffect(() => {
     if (!user) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
-    const pending = queue
-      .filter((row) => row.scopeKey === scopeKey && (row.state === "pending" || row.state === "failed"))
-      .sort((a, b) => a.createdAt - b.createdAt);
+    const pending = queue.filter((row) => row.scopeKey === scopeKey && (row.state === "pending" || row.state === "failed")).sort((a, b) => a.createdAt - b.createdAt);
     if (!pending.length) return;
 
     let cancelled = false;
@@ -185,22 +118,7 @@ export function useSalesReplayWorker() {
         try {
           updateState(item.localId, "syncing");
           if (item.kind === "sale") await salesApi.createSale(item.payload);
-          if (item.kind === "dispatch") await salesApi.createDispatch(item.payload);
-          if (item.kind === "delivery") await salesApi.createDelivery(item.payload);
-          if (item.kind === "sale-status") {
-            await salesApi.updateSaleStatus(String(item.payload.saleId), {
-              salesStatus: item.payload.salesStatus as any,
-              idempotencyKey: String(item.payload.idempotencyKey),
-              expectedStatusVersion: item.payload.expectedStatusVersion as number | undefined
-            });
-          }
-          if (item.kind === "dispatch-status") {
-            await salesApi.updateDispatchStatus(String(item.payload.dispatchId), {
-              dispatchStatus: item.payload.dispatchStatus as any,
-              idempotencyKey: String(item.payload.idempotencyKey),
-              expectedStatusVersion: item.payload.expectedStatusVersion as number | undefined
-            });
-          }
+          if (item.kind === "sale-cancel") await salesApi.cancelSale(String(item.payload.saleId), { idempotencyKey: String(item.payload.idempotencyKey) });
           dequeue(item.localId);
         } catch (error: any) {
           updateState(item.localId, "failed", error?.userMessage ?? error?.message ?? "Sync failed");
@@ -215,8 +133,5 @@ export function useSalesReplayWorker() {
 }
 
 function pendingKey(queue: Array<{ scopeKey: string; localId: string; state: string }>, scopeKey: string) {
-  return queue
-    .filter((row) => row.scopeKey === scopeKey)
-    .map((row) => `${row.localId}:${row.state}`)
-    .join("|");
+  return queue.filter((row) => row.scopeKey === scopeKey).map((row) => `${row.localId}:${row.state}`).join("|");
 }

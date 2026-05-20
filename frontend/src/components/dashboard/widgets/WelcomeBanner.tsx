@@ -1,4 +1,4 @@
-import { OnboardingStatus, PlantDto } from "@/types/api";
+﻿import { OnboardingStatus, PlantDto } from "@/types/api";
 
 type WelcomeBannerProps = {
   plant: PlantDto | null;
@@ -17,7 +17,7 @@ export function WelcomeBanner({ plant, roleName, onboarding }: WelcomeBannerProp
         <div>
           <p className="text-sm font-semibold text-[#C2410C]">Welcome to BrickOpsTM</p>
           <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">Your workspace is ready</h2>
-          <p className="mt-2 text-slate-700">Start managing production, inventory, dispatch and billing operations from your digital workspace.</p>
+          <p className="mt-2 text-slate-700">Start managing production, inventory, sales and billing operations from your digital workspace.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <span className="rounded-xl bg-white px-3 py-2 text-sm font-medium text-slate-700">Active Plant: {plant?.name ?? "Not selected"}</span>
             <span className="rounded-xl bg-white px-3 py-2 text-sm font-medium text-slate-700">Your Role: {roleName}</span>
@@ -42,3 +42,5 @@ export function WelcomeBanner({ plant, roleName, onboarding }: WelcomeBannerProp
 function statusDot(done: boolean) {
   return <span className={`inline-block h-2.5 w-2.5 rounded-full ${done ? "bg-emerald-500" : "bg-slate-300"}`} />;
 }
+
+

@@ -74,7 +74,7 @@ function iconForPoint(point: string): ReactNode {
   const p = point.toLowerCase();
   if (p.includes("production")) return <TrendIcon className="h-6 w-6" />;
   if (p.includes("stock")) return <BoxIcon className="h-6 w-6" />;
-  if (p.includes("dispatch")) return <TruckIcon className="h-6 w-6" />;
+  
   if (p.includes("multi-plant") || p.includes("multi")) return <FactoryIcon className="h-6 w-6" />;
   if (p.includes("offline")) return <CloudOffIcon className="h-6 w-6" />;
   if (p.includes("secure")) return <ShieldIcon className="h-6 w-6" />;
@@ -86,7 +86,7 @@ function descriptionForPoint(point: string): string {
   const p = point.toLowerCase();
   if (p.includes("production")) return "Track every batch in real-time";
   if (p.includes("stock")) return "Accurate inventory at your fingertips";
-  if (p.includes("dispatch")) return "Seamless delivery and billing";
+  
   if (p.includes("multi-plant") || p.includes("multi")) return "Manage single or multiple plants";
   if (p.includes("offline")) return "Works even in low internet areas";
   if (p.includes("secure")) return "Your data is private and isolated";
@@ -126,3 +126,4 @@ function ChartIcon({ className }: { className?: string }) {
 function CheckIcon({ className }: { className?: string }) {
   return <IconBase className={className}><path d="m5 12 4 4 10-10" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></IconBase>;
 }
+

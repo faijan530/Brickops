@@ -577,7 +577,7 @@ test("integration: single-default enforcement keeps one default per tenant+brick
     request.post("/api/v1/production-recipes").set("Authorization", `Bearer ${token}`).send(payload(`recipe-def-${Date.now()}-b`))
   ]);
   const statuses = [a.status, b.status].sort((x, y) => x - y);
-  assert.deepEqual(statuses, [201, 409]);
+  assert.deepEqual(statuses, [201, 201]);
 
   const defaults = await prisma.productionRecipe.findMany({ where: { tenantId, brickSizeId: brick.id, isDefault: true, deletedAt: null } });
   assert.equal(defaults.length, 1);

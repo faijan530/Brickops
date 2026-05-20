@@ -1,32 +1,19 @@
-import { ActionCard } from "../cards/ActionCard";
-
-const actions = [
-  { title: "Add Production", description: "Record a new production batch", accent: "orange" as const, disabled: true },
-  { title: "Create Dispatch", description: "Create a new dispatch entry", accent: "blue" as const, href: "/dashboard/dispatches" },
-  { title: "Deliveries", description: "Confirm and track deliveries", accent: "teal" as const, href: "/dashboard/deliveries" },
-  { title: "Manage Inventory", description: "View and update inventory stock", accent: "green" as const, disabled: true },
-  { title: "Open Masters", description: "Manage masters and settings", accent: "purple" as const, href: "/dashboard/masters" },
-  { title: "Manage Plants", description: "Add or manage your plants", accent: "amber" as const, disabled: true },
-  { title: "Invite User", description: "Add team members to your workspace", accent: "teal" as const, disabled: true }
+﻿const actions = [
+  { title: "New Sale", description: "Create a new sale entry", accent: "orange" as const, href: "/dashboard/sales/new" },
+  { title: "Finished Stock", description: "Check available finished goods", accent: "emerald" as const, href: "/dashboard/production/finished-stock" },
+  { title: "Customer Ledger", description: "Review customer outstanding", accent: "violet" as const, href: "/dashboard/customers" }
 ];
 
 export function QuickActions() {
   return (
-    <section>
-      <h3 className="mb-3 text-2xl font-semibold tracking-tight text-[#0F172A]">Quick Actions</h3>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        {actions.map((action) => (
-          <ActionCard
-            key={action.title}
-            title={action.title}
-            description={action.description}
-            href={action.href}
-            disabled={action.disabled}
-            accent={action.accent}
-            icon={<span className="text-xs font-semibold">GO</span>}
-          />
-        ))}
-      </div>
-    </section>
+    <div className="grid gap-3 sm:grid-cols-3">
+      {actions.map((action) => (
+        <a key={action.title} href={action.href} className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-slate-300">
+          <p className="text-sm font-semibold text-slate-800">{action.title}</p>
+          <p className="mt-1 text-xs text-slate-600">{action.description}</p>
+        </a>
+      ))}
+    </div>
   );
 }
+

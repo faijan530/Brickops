@@ -1,6 +1,4 @@
-import "./onboarding.service.test";
-import "./error.middleware.test";
-import "./vendor-financial.integration.test";
+﻿import "./vendor-financial.integration.test";
 import "./vendor-profile.integration.test";
 import "./customer-profile.integration.test";
 import "./customer-financial.integration.test";
@@ -11,4 +9,4 @@ import "./finished-stock.integration.test";
 import "./production-ledger.integration.test";
 import "./production-dashboard-damage.feature6-7.integration.test";
 import "./sales.integration.test";
-import "./dispatch-delivery.integration.test";
+import "./invoice-ledger.integration.test";

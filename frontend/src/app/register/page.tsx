@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -76,8 +76,8 @@ export default function RegisterPage() {
   return (
     <OnboardingShell
       title="Manage your brick factory digitally"
-      subtitle="A complete solution for production, inventory, dispatch and billing."
-      trustPoints={["Production Tracking", "Stock Management", "Dispatch & Billing", "Multi-Plant Ready", "Offline Support"]}
+      subtitle="A complete solution for production, inventory, sales and billing."
+      trustPoints={["Production Tracking", "Stock Management", "Sales & Billing", "Multi-Plant Ready", "Offline Support"]}
       footerNote="Your data is secure and isolated with enterprise-grade controls."
     >
       <OnboardingStepper current="account" />
@@ -260,3 +260,4 @@ function EyeOffIcon() {
     </svg>
   );
 }
+

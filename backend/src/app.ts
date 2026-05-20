@@ -46,11 +46,8 @@ import { productionDashboardRoutes } from "./modules/production-dashboard/routes
 import { productionRecipeRoutes } from "./modules/production-recipe/routes/production-recipe.routes";
 import { autoConsumptionRoutes } from "./modules/auto-consumption/routes/auto-consumption.routes";
 import { salesRoutes } from "./modules/sales/routes/sales.routes";
-import { dispatchRoutes } from "./modules/dispatch/routes/dispatch.routes";
-import { deliveryRoutes } from "./modules/delivery/routes/delivery.routes";
 import { invoiceRoutes } from "./modules/invoice/routes/invoice.routes";
 import { salesLedgerRoutes } from "./modules/sales-ledger/routes/sales-ledger.routes";
-import { dispatchDashboardRoutes } from "./modules/dispatch-dashboard/routes/dispatch-dashboard.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
@@ -120,11 +117,8 @@ app.use("/api/v1/production-dashboard", productionDashboardRoutes);
 app.use("/api/v1/production-recipes", productionRecipeRoutes);
 app.use("/api/v1/auto-consumption", autoConsumptionRoutes);
 app.use("/api/v1/sales", salesRoutes);
-app.use("/api/v1/dispatches", dispatchRoutes);
-app.use("/api/v1/deliveries", deliveryRoutes);
 app.use("/api/v1/invoices", invoiceRoutes);
 app.use("/api/v1/sales-ledger", salesLedgerRoutes);
-app.use("/api/v1/dispatch-dashboard", dispatchDashboardRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

@@ -1,4 +1,4 @@
-import { OnboardingStatus, PlantDto } from "@/types/api";
+﻿import { OnboardingStatus, PlantDto } from "@/types/api";
 import { StatusCard } from "../cards/StatusCard";
 
 type OperationalStatusProps = {
@@ -34,9 +34,9 @@ export function OperationalStatus({ plant, roleName, onboarding }: OperationalSt
           tone="purple"
         />
         <StatusCard
-          title="Dispatch Module"
+          title="Sales Workflow"
           value={onboarding?.completed ? "Ready" : "Not Setup"}
-          note={onboarding?.completed ? "Core setup completed" : "Setup required to use dispatch"}
+          note={onboarding?.completed ? "Core setup completed" : "Setup required to use sales module"}
           icon={<span className="text-xs font-semibold">DP</span>}
           tone="orange"
         />
@@ -44,3 +44,5 @@ export function OperationalStatus({ plant, roleName, onboarding }: OperationalSt
     </section>
   );
 }
+
+

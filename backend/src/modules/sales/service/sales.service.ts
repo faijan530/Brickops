@@ -17,10 +17,8 @@ export class SalesService {
     plantId: string;
     customerId: string;
     salesDate: string;
-    deliveryDate?: string;
     notes?: string;
     idempotencyKey: string;
-    initialStatus?: SalesStatus;
     invoiceType?: "GST" | "NON_GST";
     receivedAmount?: number;
     items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
@@ -50,10 +48,8 @@ export class SalesService {
         plantId: input.plantId,
         customerId: input.customerId,
         salesDate: new Date(input.salesDate),
-        deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : undefined,
         notes: input.notes,
         idempotencyKey: input.idempotencyKey,
-        initialStatus: input.initialStatus ?? SalesStatus.CONFIRMED,
         invoiceType: input.invoiceType ?? "GST",
         receivedAmount: input.receivedAmount ?? 0,
         items: input.items,
@@ -97,29 +93,19 @@ export class SalesService {
     return sale;
   }
 
-  async updateStatus(input: {
-    tenantId: string;
-    userId: string;
-    saleId: string;
-    nextStatus: SalesStatus;
-    idempotencyKey: string;
-    expectedStatusVersion?: number;
-    ipAddress?: string;
-  }) {
+  async cancel(input: { tenantId: string; userId: string; saleId: string; idempotencyKey: string; ipAddress?: string }) {
     const sale = await this.repo.findById(input.tenantId, input.saleId);
     if (!sale) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
     const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
     this.ensurePlantAccess(userPlants, sale.plantId);
 
     try {
-      const updated = await this.repo.updateStatus({ ...input });
+      const updated = await this.repo.cancel(input);
       if (!updated) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
       return updated;
     } catch (error: any) {
       if (error.message?.startsWith("Invalid status transition")) throw new AppError(error.message, 400, "SALE_STATUS_INVALID_TRANSITION");
-      if (error.message?.includes("Insufficient finished stock")) throw new AppError(error.message, 400, "INSUFFICIENT_FINISHED_STOCK");
       if (error.message?.startsWith("Stale status update")) throw new AppError(error.message, 409, "SALE_STATUS_STALE");
-      if (error.message?.startsWith("Invalid paid amount")) throw new AppError(error.message, 400, "SALE_PAYMENT_INVALID");
       throw error;
     }
   }

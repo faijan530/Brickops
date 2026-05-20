@@ -119,8 +119,15 @@ export class ProductionRecipeService {
       }
 
       if (input.isDefault) {
+        const lockKey = `prod-recipe-default:${input.tenantId}:${input.brickSizeId}`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
         await tx.productionRecipe.updateMany({
-          where: { tenantId: input.tenantId, brickSizeId: input.brickSizeId, isDefault: true, deletedAt: null },
+          where: {
+            tenantId: input.tenantId,
+            brickSizeId: input.brickSizeId,
+            isDefault: true,
+            deletedAt: null
+          },
           data: { isDefault: false }
         });
       }

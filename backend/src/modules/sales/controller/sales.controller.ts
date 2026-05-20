@@ -14,10 +14,8 @@ export class SalesController {
       plantId: req.body.plantId,
       customerId: req.body.customerId,
       salesDate: req.body.salesDate,
-      deliveryDate: req.body.deliveryDate,
       notes: req.body.notes,
       idempotencyKey: req.body.idempotencyKey,
-      initialStatus: req.body.initialStatus,
       invoiceType: req.body.invoiceType,
       receivedAmount: req.body.receivedAmount,
       items: req.body.items,
@@ -48,16 +46,14 @@ export class SalesController {
     successResponse(res, "Sale fetched", row);
   };
 
-  updateStatus = async (req: Request, res: Response): Promise<void> => {
-    const row = await this.service.updateStatus({
+  cancel = async (req: Request, res: Response): Promise<void> => {
+    const row = await this.service.cancel({
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
       saleId: String(req.params.id),
-      nextStatus: req.body.salesStatus,
       idempotencyKey: req.body.idempotencyKey,
-      expectedStatusVersion: req.body.expectedStatusVersion,
       ipAddress: req.ip
     });
-    successResponse(res, "Sale status updated", row);
+    successResponse(res, "Sale cancelled", row);
   };
 }

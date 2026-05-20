@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useFinishedStock } from "@/modules/production/hooks";
@@ -44,7 +44,7 @@ export default function FinishedStockPage() {
               <p className="text-3xl font-semibold text-emerald-900">{totalAvailable.toLocaleString()}</p>
             </div>
           </div>
-          <p className="mt-2 text-xs text-emerald-700">Bricks ready for dispatch</p>
+          <p className="mt-2 text-xs text-emerald-700">Bricks ready for sale</p>
         </article>
         
         <article className="rounded-2xl border border-rose-200 bg-rose-50 p-4 shadow-sm">
@@ -203,3 +203,4 @@ export default function FinishedStockPage() {
     </div>
   );
 }
+

@@ -4,7 +4,7 @@ import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
 
-test("e2e: stock availability + sale confirm + replay keep stock and financial consistency", async () => {
+test("e2e: stock availability + sale completion + replay keep stock and financial consistency", async () => {
   const request = supertest(app);
   const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
   const register = await request.post("/api/v1/auth/register").send({
@@ -62,7 +62,7 @@ test("e2e: stock availability + sale confirm + replay keep stock and financial c
   const saleId = createdSale.body.data.id as string;
   const saleDetail = await request.get(`/api/v1/sales/${saleId}`).set("Authorization", `Bearer ${token}`);
   assert.equal(saleDetail.status, 200);
-  assert.equal(saleDetail.body.data.salesStatus, "CONFIRMED");
+  assert.equal(saleDetail.body.data.salesStatus, "COMPLETED");
 
   const ledger = await request.get(`/api/v1/customer-ledger/${customerId}`).set("Authorization", `Bearer ${token}`);
   assert.equal(ledger.status, 200);
@@ -72,3 +72,4 @@ test("e2e: stock availability + sale confirm + replay keep stock and financial c
   assert.equal(summary.status, 200);
   assert.equal(Number(summary.body.data.currentOutstanding), Number(summary.body.data.totalSales) - Number(summary.body.data.totalReceived));
 });
+

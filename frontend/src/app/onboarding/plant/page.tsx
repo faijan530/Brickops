@@ -59,8 +59,8 @@ export default function OnboardingPlantPage() {
     <AuthGuard>
       <OnboardingShell
         title="Powering brick factories digitally"
-        subtitle="From production to dispatch, manage everything in one place."
-        trustPoints={["Production Tracking", "Stock Management", "Dispatch & Billing", "Multi-Plant Ready", "Offline Support"]}
+        subtitle="From production to sales, manage everything in one place."
+        trustPoints={["Production Tracking", "Stock Management", "Sales & Billing", "Multi-Plant Ready", "Offline Support"]}
         footerNote="Your plant data remains private and securely isolated."
       >
         <div className="relative">
@@ -180,3 +180,4 @@ function MapIcon() { return <span aria-hidden>🗺️</span>; }
 function DistrictIcon() { return <span aria-hidden>🏬</span>; }
 function MobileIcon() { return <span aria-hidden>📱</span>; }
 function ShieldCheckIcon() { return <span aria-hidden>🛡️</span>; }
+

@@ -3,6 +3,7 @@ import { prisma } from "../../../core/prisma/client";
 import { calculateSaleTotals } from "../service/sales-calculation";
 import { aggregateSaleItemQuantities, hasProjectedNegativeStock } from "../service/sales-stock";
 import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
+import { randomUUID } from "node:crypto";
 
 const asMoney = (value: number | Prisma.Decimal) => new Prisma.Decimal(value).toDecimalPlaces(2);
 const asQty = (value: number | Prisma.Decimal) => new Prisma.Decimal(value).toDecimalPlaces(0);
@@ -44,7 +45,7 @@ export class SalesRepository {
       ...(input.plantId ? { plantId: input.plantId } : {}),
       ...(input.plantIds && !input.plantId ? { plantId: { in: input.plantIds } } : {}),
       ...(input.customerId ? { customerId: input.customerId } : {}),
-      ...(input.salesStatus ? { salesStatus: input.salesStatus } : {}),
+      ...(input.salesStatus ? { salesStatus: input.salesStatus } : { salesStatus: { in: [SalesStatus.COMPLETED, SalesStatus.CANCELLED] } }),
       ...(input.invoiceNumber ? { invoiceNumber: { contains: input.invoiceNumber, mode: "insensitive" } } : {}),
       ...(input.salesDateFrom || input.salesDateTo
         ? {
@@ -67,26 +68,15 @@ export class SalesRepository {
     };
 
     const [rows, total] = await prisma.$transaction([
-      prisma.sale.findMany({
-        where,
-        include: { items: true, customer: true, plant: true, dispatches: true },
-        orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }],
-        skip: (page - 1) * pageSize,
-        take: pageSize
-      }),
+      prisma.sale.findMany({ where, include: { items: true, customer: true, plant: true }, orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
       prisma.sale.count({ where })
     ]);
 
-    return {
-      rows,
-      total,
-      page,
-      pageSize
-    };
+    return { rows, total, page, pageSize };
   }
 
   findById(tenantId: string, id: string) {
-    return prisma.sale.findFirst({ where: { tenantId, id }, include: { items: true, customer: true, plant: true, dispatches: true, ledgers: { orderBy: { createdAt: "asc" } } } });
+    return prisma.sale.findFirst({ where: { tenantId, id }, include: { items: true, customer: true, plant: true, ledgers: { orderBy: { createdAt: "asc" } } } });
   }
 
   private paymentStatusFor(total: Prisma.Decimal, paid: Prisma.Decimal): SalesPaymentStatus {
@@ -97,9 +87,22 @@ export class SalesRepository {
 
   private async nextInvoiceNumber(tx: Prisma.TransactionClient, tenantId: string, salesDate: Date) {
     const year = salesDate.getUTCFullYear();
-    const prefix = `INV-${year}-`;
-    const count = await tx.sale.count({ where: { tenantId, invoiceNumber: { startsWith: prefix } } });
-    return `${prefix}${String(count + 1).padStart(4, "0")}`;
+    await tx.$executeRaw`
+      INSERT INTO "InvoiceCounter" ("id", "tenantId", "invoiceYear", "lastSequence", "createdAt", "updatedAt")
+      VALUES (${randomUUID()}::uuid, ${tenantId}::uuid, ${year}, 0, NOW(), NOW())
+      ON CONFLICT ("tenantId", "invoiceYear") DO NOTHING
+    `;
+    const rows = await tx.$queryRaw<Array<{ lastSequence: number }>>`
+      UPDATE "InvoiceCounter"
+      SET "lastSequence" = "lastSequence" + 1,
+          "updatedAt" = NOW()
+      WHERE "tenantId" = ${tenantId}::uuid
+        AND "invoiceYear" = ${year}
+      RETURNING "lastSequence"
+    `;
+    const sequence = rows[0]?.lastSequence;
+    if (!sequence) throw new Error("Failed to allocate invoice sequence");
+    return `INV-${year}-${String(sequence).padStart(6, "0")}`;
   }
 
   async create(input: {
@@ -108,10 +111,8 @@ export class SalesRepository {
     plantId: string;
     customerId: string;
     salesDate: Date;
-    deliveryDate?: Date;
     notes?: string;
     idempotencyKey: string;
-    initialStatus: SalesStatus;
     invoiceType: "GST" | "NON_GST";
     receivedAmount: number;
     items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
@@ -129,16 +130,17 @@ export class SalesRepository {
         receivedAmount: input.receivedAmount
       });
 
+      const invoiceNumber = await this.nextInvoiceNumber(tx, input.tenantId, input.salesDate);
       const sale = await tx.sale.create({
         data: {
           tenantId: input.tenantId,
           plantId: input.plantId,
           customerId: input.customerId,
-          salesStatus: input.initialStatus === SalesStatus.CONFIRMED ? SalesStatus.DRAFT : input.initialStatus,
+          salesStatus: SalesStatus.COMPLETED,
           paymentStatus: this.paymentStatusFor(totalAmount, paidAmount),
           invoiceType: input.invoiceType,
+          invoiceNumber,
           salesDate: input.salesDate,
-          deliveryDate: input.deliveryDate,
           subtotalAmount: subtotal,
           gstAmount,
           totalAmount,
@@ -157,271 +159,246 @@ export class SalesRepository {
             }))
           }
         },
-        include: { items: true }
+        include: { customer: true, items: { include: { brickSize: true } } }
       });
 
-      await tx.salesLedger.create({
-        data: {
-          tenantId: input.tenantId,
-          saleId: sale.id,
-          ledgerType: SalesLedgerType.SALE_CREATED,
-          referenceType: "SALE",
-          referenceId: sale.id,
-          createdBy: input.userId,
-          notes: "Sale created"
-        }
-      });
+      const aggregate = aggregateSaleItemQuantities(sale.items);
+      for (const [brickSizeId, quantity] of aggregate.entries()) {
+        const dec = await tx.finishedGoodsStock.updateMany({
+          where: { tenantId: input.tenantId, plantId: sale.plantId, brickSizeId, availableQuantity: { gte: quantity } },
+          data: { availableQuantity: { decrement: quantity } }
+        });
+        if (dec.count !== 1) throw new Error(`Insufficient finished stock for brick ${brickSizeId}`);
+        const stock = await tx.finishedGoodsStock.findUniqueOrThrow({ where: { tenantId_plantId_brickSizeId: { tenantId: input.tenantId, plantId: sale.plantId, brickSizeId } } });
+        if (hasProjectedNegativeStock(stock.availableQuantity, 0)) throw new Error(`Finished stock invariant violation for brick ${brickSizeId}`);
 
-      if (input.initialStatus === SalesStatus.CONFIRMED) {
-        await this.confirmSaleTx(tx, {
-          saleId: sale.id,
-          tenantId: input.tenantId,
-          userId: input.userId,
-          idempotencyKey: `${input.idempotencyKey}:confirm`,
-          ipAddress: input.ipAddress
+        await tx.productionLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: sale.plantId,
+            brickSizeId,
+            ledgerType: ProductionLedgerType.SALE_OUT,
+            referenceType: ProductionReferenceType.SALE,
+            referenceId: sale.id,
+            quantity,
+            balanceAfter: stock.availableQuantity,
+            notes: `Sale completed ${sale.id}`,
+            createdBy: input.userId
+          }
         });
       }
 
-      await tx.auditLog.create({
-        data: { tenantId: input.tenantId, userId: input.userId, action: "SALE_CREATED", entityType: "sale", entityId: sale.id, newValue: sale as never, ipAddress: input.ipAddress }
-      });
-
-      return { sale, reused: false };
-    });
-  }
-
-  async confirm(tenantId: string, saleId: string, userId: string, ipAddress?: string) {
-    return prisma.$transaction(async (tx) => {
-      const sale = await tx.sale.findFirst({ where: { tenantId, id: saleId }, include: { items: true } });
-      if (!sale) return null;
-      if (sale.salesStatus !== SalesStatus.DRAFT) return { sale, reused: true };
-      await this.confirmSaleTx(tx, {
-        tenantId,
-        saleId,
-        userId,
-        idempotencyKey: `${sale.idempotencyKey ?? sale.id}:confirm`,
-        ipAddress
-      });
-      const updated = await tx.sale.findFirstOrThrow({ where: { tenantId, id: saleId }, include: { items: true, dispatches: true } });
-      return { sale: updated, reused: false };
-    });
-  }
-
-  private async confirmSaleTx(
-    tx: Prisma.TransactionClient,
-    input: { tenantId: string; saleId: string; userId: string; idempotencyKey: string; ipAddress?: string }
-  ) {
-    const preSale = await tx.sale.findFirstOrThrow({ where: { tenantId: input.tenantId, id: input.saleId } });
-    if (preSale.salesStatus !== SalesStatus.DRAFT) return;
-
-    const claim = await tx.sale.updateMany({
-      where: {
-        tenantId: input.tenantId,
-        id: input.saleId,
-        salesStatus: SalesStatus.DRAFT
-      },
-      data: {
-        salesStatus: SalesStatus.CONFIRMED
-      }
-    });
-    if (claim.count !== 1) {
-      throw new Error("Stale status update: sale status changed before confirm");
-    }
-
-    const sale = await tx.sale.findFirstOrThrow({ where: { tenantId: input.tenantId, id: input.saleId }, include: { items: true } });
-
-    const aggregate = aggregateSaleItemQuantities(sale.items);
-
-    for (const [brickSizeId, quantity] of aggregate.entries()) {
-      const dec = await tx.finishedGoodsStock.updateMany({
-        where: { tenantId: input.tenantId, plantId: sale.plantId, brickSizeId, availableQuantity: { gte: quantity } },
-        data: { availableQuantity: { decrement: quantity } }
-      });
-      if (dec.count !== 1) throw new Error(`Insufficient finished stock for brick ${brickSizeId}`);
-      const stock = await tx.finishedGoodsStock.findUniqueOrThrow({ where: { tenantId_plantId_brickSizeId: { tenantId: input.tenantId, plantId: sale.plantId, brickSizeId } } });
-      if (hasProjectedNegativeStock(stock.availableQuantity, 0)) {
-        throw new Error(`Finished stock invariant violation for brick ${brickSizeId}`);
-      }
-      await tx.productionLedger.create({
-        data: {
-          tenantId: input.tenantId,
-          plantId: sale.plantId,
-          brickSizeId,
-          ledgerType: ProductionLedgerType.SALE_OUT,
-          referenceType: ProductionReferenceType.SALE,
-          referenceId: sale.id,
-          quantity,
-          balanceAfter: stock.availableQuantity,
-          notes: `Sale confirmed ${sale.id}`,
-          createdBy: input.userId
-        }
-      });
-    }
-
-    const summary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: sale.customerId } });
-    const summaryAfterSale = summary
-      ? await tx.customerAccountSummary.update({ where: { id: summary.id }, data: { totalSales: { increment: sale.totalAmount }, currentOutstanding: { increment: sale.totalAmount }, lastSaleDate: sale.salesDate } })
-      : await tx.customerAccountSummary.create({ data: { tenantId: input.tenantId, customerId: sale.customerId, totalSales: sale.totalAmount, currentOutstanding: sale.totalAmount, lastSaleDate: sale.salesDate } });
-    assertOutstandingConsistent(summaryAfterSale);
-
-    await tx.customerLedger.create({
-      data: {
-        tenantId: input.tenantId,
-        customerId: sale.customerId,
-        createdBy: input.userId,
-        referenceType: "SALE",
-        referenceId: sale.id,
-        entryType: "SALE",
-        debit: sale.totalAmount,
-        credit: new Prisma.Decimal(0),
-        balanceAfter: summaryAfterSale.currentOutstanding,
-        notes: sale.notes
-      }
-    });
-
-    if (sale.paidAmount.greaterThan(0)) {
-      const payment = await tx.customerPayment.create({
-        data: {
-          tenantId: input.tenantId,
-          customerId: sale.customerId,
-          paymentMethod: "CASH",
-          amount: sale.paidAmount,
-          paymentDate: sale.salesDate,
-          receivedByUserId: input.userId,
-          notes: `Settlement for sale ${sale.id}`,
-          idempotencyKey: `${sale.idempotencyKey ?? sale.id}:sale-pay`
-        }
-      });
-
-      const updatedSummary = await tx.customerAccountSummary.update({
-        where: { id: summaryAfterSale.id },
-        data: { totalReceived: { increment: sale.paidAmount }, currentOutstanding: { decrement: sale.paidAmount }, lastPaymentDate: sale.salesDate }
-      });
-      assertOutstandingConsistent(updatedSummary);
+      const summary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: sale.customerId } });
+      const summaryAfterSale = summary
+        ? await tx.customerAccountSummary.update({ where: { id: summary.id }, data: { totalSales: { increment: sale.totalAmount }, currentOutstanding: { increment: sale.totalAmount }, lastSaleDate: sale.salesDate } })
+        : await tx.customerAccountSummary.create({ data: { tenantId: input.tenantId, customerId: sale.customerId, totalSales: sale.totalAmount, currentOutstanding: sale.totalAmount, lastSaleDate: sale.salesDate } });
+      assertOutstandingConsistent(summaryAfterSale);
 
       await tx.customerLedger.create({
         data: {
           tenantId: input.tenantId,
           customerId: sale.customerId,
           createdBy: input.userId,
-          referenceType: "PAYMENT",
-          referenceId: payment.id,
-          entryType: "PAYMENT",
-          debit: new Prisma.Decimal(0),
-          credit: sale.paidAmount,
-          balanceAfter: updatedSummary.currentOutstanding,
-          notes: `Settlement for sale ${sale.id}`
+          referenceType: "SALE",
+          referenceId: sale.id,
+          entryType: "SALE",
+          debit: sale.totalAmount,
+          credit: new Prisma.Decimal(0),
+          balanceAfter: summaryAfterSale.currentOutstanding,
+          notes: sale.notes
         }
       });
-    }
 
-    const invoiceNumber = sale.invoiceNumber ?? (await this.nextInvoiceNumber(tx, input.tenantId, sale.salesDate));
-    await tx.sale.update({ where: { id: sale.id }, data: { invoiceNumber } });
+      if (sale.paidAmount.greaterThan(0)) {
+        const payment = await tx.customerPayment.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: sale.customerId,
+            paymentMethod: "CASH",
+            amount: sale.paidAmount,
+            paymentDate: sale.salesDate,
+            receivedByUserId: input.userId,
+            notes: `Settlement for sale ${sale.id}`,
+            idempotencyKey: `${sale.idempotencyKey ?? sale.id}:sale-pay`
+          }
+        });
 
-    await tx.salesLedger.createMany({
-      data: [
-        { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.STOCK_DEDUCTED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: "Stock deducted" },
-        { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.INVOICE_GENERATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: invoiceNumber }
-      ]
-    });
+        const updatedSummary = await tx.customerAccountSummary.update({
+          where: { id: summaryAfterSale.id },
+          data: { totalReceived: { increment: sale.paidAmount }, currentOutstanding: { decrement: sale.paidAmount }, lastPaymentDate: sale.salesDate }
+        });
+        assertOutstandingConsistent(updatedSummary);
 
-    await tx.auditLog.create({
-      data: {
-        tenantId: input.tenantId,
-        userId: input.userId,
-        action: "SALE_CONFIRMED",
-        entityType: "sale",
-        entityId: sale.id,
-        newValue: { invoiceNumber, transitionSource: input.idempotencyKey } as never,
-        ipAddress: input.ipAddress
+        await tx.customerLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: sale.customerId,
+            createdBy: input.userId,
+            referenceType: "PAYMENT",
+            referenceId: payment.id,
+            entryType: "PAYMENT",
+            debit: new Prisma.Decimal(0),
+            credit: sale.paidAmount,
+            balanceAfter: updatedSummary.currentOutstanding,
+            notes: `Settlement for sale ${sale.id}`
+          }
+        });
       }
+
+      await tx.salesLedger.createMany({
+        data: [
+          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.SALE_CREATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: "Sale created" },
+          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.STOCK_DEDUCTED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: "Stock deducted" },
+          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.INVOICE_GENERATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: invoiceNumber }
+        ]
+      });
+
+      await tx.invoiceSnapshot.create({
+        data: {
+          tenantId: input.tenantId,
+          saleId: sale.id,
+          plantId: sale.plantId,
+          customerName: sale.customer.name,
+          customerGstin: sale.customer.gstin,
+          customerAddress: sale.customer.address,
+          customerMobile: sale.customer.mobile,
+          invoiceType: sale.invoiceType,
+          invoiceNumber: invoiceNumber,
+          salesDate: sale.salesDate,
+          subtotalAmount: sale.subtotalAmount,
+          gstAmount: sale.gstAmount,
+          totalAmount: sale.totalAmount,
+          paidAmount: sale.paidAmount,
+          dueAmount: sale.dueAmount,
+          items: {
+            create: sale.items.map((row) => ({
+              tenantId: input.tenantId,
+              brickSizeId: row.brickSizeId,
+              itemName: row.brickSize.name,
+              quantity: row.quantity,
+              rate: row.rate,
+              amount: row.amount,
+              gstAmount: new Prisma.Decimal(0)
+            }))
+          }
+        }
+      });
+
+      await tx.auditLog.createMany({
+        data: [
+          { tenantId: input.tenantId, userId: input.userId, action: "SALE_CREATED", entityType: "sale", entityId: sale.id, newValue: sale as never, ipAddress: input.ipAddress },
+          { tenantId: input.tenantId, userId: input.userId, action: "STOCK_DEDUCTED", entityType: "sale", entityId: sale.id, newValue: { saleId: sale.id } as never, ipAddress: input.ipAddress },
+          { tenantId: input.tenantId, userId: input.userId, action: "INVOICE_GENERATED", entityType: "sale", entityId: sale.id, newValue: { invoiceNumber } as never, ipAddress: input.ipAddress }
+        ]
+      });
+
+      return { sale, reused: false };
     });
   }
 
-  async updateStatus(input: {
-    tenantId: string;
-    saleId: string;
-    nextStatus: SalesStatus;
-    userId: string;
-    idempotencyKey: string;
-    expectedStatusVersion?: number;
-    ipAddress?: string;
-  }) {
+  async cancel(input: { tenantId: string; saleId: string; userId: string; idempotencyKey: string; ipAddress?: string }) {
     return prisma.$transaction(async (tx) => {
-      const sale = await tx.sale.findFirst({ where: { tenantId: input.tenantId, id: input.saleId }, include: { dispatches: true } });
+      const sale = await tx.sale.findFirst({ where: { tenantId: input.tenantId, id: input.saleId }, include: { items: true } });
       if (!sale) return null;
 
       const replay = await tx.salesLedger.findFirst({
-        where: { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.STATUS_CHANGED, notes: `idem:${input.idempotencyKey}` }
+        where: { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.SALE_CANCELLED, notes: `cancel-idem:${input.idempotencyKey}` }
       });
       if (replay) {
-        return tx.sale.findFirst({ where: { tenantId: input.tenantId, id: sale.id }, include: { items: true, dispatches: true } });
+        return tx.sale.findFirst({ where: { tenantId: input.tenantId, id: sale.id }, include: { items: true, customer: true, plant: true, ledgers: { orderBy: { createdAt: "asc" } } } });
       }
 
-      const allowed: Record<SalesStatus, SalesStatus[]> = {
-        DRAFT: [SalesStatus.CONFIRMED, SalesStatus.CANCELLED],
-        CONFIRMED: [SalesStatus.DISPATCHED, SalesStatus.CANCELLED],
-        DISPATCHED: [SalesStatus.DELIVERED],
-        DELIVERED: [SalesStatus.COMPLETED],
-        COMPLETED: [],
-        CANCELLED: []
-      };
+      if (sale.salesStatus !== SalesStatus.COMPLETED) throw new Error(`Invalid status transition ${sale.salesStatus} -> ${SalesStatus.CANCELLED}`);
 
-      if (!allowed[sale.salesStatus].includes(input.nextStatus)) {
-        throw new Error(`Invalid status transition ${sale.salesStatus} -> ${input.nextStatus}`);
-      }
+      const updated = await tx.sale.updateMany({ where: { tenantId: input.tenantId, id: sale.id, salesStatus: SalesStatus.COMPLETED }, data: { salesStatus: SalesStatus.CANCELLED } });
+      if (updated.count !== 1) throw new Error("Stale status update: sale status changed before transition");
 
-      if (sale.salesStatus === SalesStatus.DRAFT && input.nextStatus === SalesStatus.CONFIRMED) {
-        await this.confirmSaleTx(tx, {
-          tenantId: input.tenantId,
-          saleId: input.saleId,
-          userId: input.userId,
-          idempotencyKey: input.idempotencyKey,
-          ipAddress: input.ipAddress
-        });
-      } else {
-        const updated = await tx.sale.updateMany({
-          where: {
-            id: sale.id,
+      const aggregate = aggregateSaleItemQuantities(sale.items);
+      for (const [brickSizeId, quantity] of aggregate.entries()) {
+        await tx.finishedGoodsStock.updateMany({ where: { tenantId: input.tenantId, plantId: sale.plantId, brickSizeId }, data: { availableQuantity: { increment: quantity } } });
+        const stock = await tx.finishedGoodsStock.findUniqueOrThrow({ where: { tenantId_plantId_brickSizeId: { tenantId: input.tenantId, plantId: sale.plantId, brickSizeId } } });
+        await tx.productionLedger.create({
+          data: {
             tenantId: input.tenantId,
-            salesStatus: sale.salesStatus
-          },
-          data: { salesStatus: input.nextStatus }
+            plantId: sale.plantId,
+            brickSizeId,
+            ledgerType: ProductionLedgerType.ADJUSTMENT,
+            referenceType: ProductionReferenceType.SALE,
+            referenceId: sale.id,
+            quantity,
+            balanceAfter: stock.availableQuantity,
+            notes: `Sale cancelled stock reversal ${sale.id}`,
+            createdBy: input.userId
+          }
         });
-        if (updated.count !== 1) {
-          throw new Error("Stale status update: sale status changed before transition");
-        }
       }
+
+      const summary = await tx.customerAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, customerId: sale.customerId } });
+      const summaryAfter = await tx.customerAccountSummary.update({
+        where: { id: summary.id },
+        data: {
+          totalSales: { decrement: sale.totalAmount },
+          totalReceived: { decrement: sale.paidAmount },
+          currentOutstanding: { decrement: sale.dueAmount }
+        }
+      });
+      assertOutstandingConsistent(summaryAfter);
+
+      await tx.customerLedger.createMany({
+        data: [
+          {
+            tenantId: input.tenantId,
+            customerId: sale.customerId,
+            createdBy: input.userId,
+            referenceType: "ADJUSTMENT",
+            referenceId: sale.id,
+            entryType: "ADJUSTMENT",
+            debit: new Prisma.Decimal(0),
+            credit: sale.totalAmount,
+            balanceAfter: summaryAfter.currentOutstanding,
+            notes: `Sale cancellation reversal ${sale.id}`
+          },
+          {
+            tenantId: input.tenantId,
+            customerId: sale.customerId,
+            createdBy: input.userId,
+            referenceType: "ADJUSTMENT",
+            referenceId: sale.id,
+            entryType: "ADJUSTMENT",
+            debit: sale.paidAmount,
+            credit: new Prisma.Decimal(0),
+            balanceAfter: summaryAfter.currentOutstanding,
+            notes: `Reverse received payment on cancellation ${sale.id}`
+          }
+        ]
+      });
 
       await tx.salesLedger.create({
         data: {
           tenantId: input.tenantId,
           saleId: sale.id,
-          ledgerType: SalesLedgerType.STATUS_CHANGED,
+          ledgerType: SalesLedgerType.SALE_CANCELLED,
           referenceType: "SALE",
           referenceId: sale.id,
           createdBy: input.userId,
-          notes: `idem:${input.idempotencyKey}`
+          notes: `cancel-idem:${input.idempotencyKey}`
         }
       });
+
       await tx.auditLog.create({
         data: {
           tenantId: input.tenantId,
           userId: input.userId,
-          action: "SALE_STATUS_CHANGED",
+          action: "SALE_CANCELLED",
           entityType: "sale",
           entityId: sale.id,
-          oldValue: { status: sale.salesStatus } as never,
-          newValue: {
-            status: input.nextStatus,
-            transitionSource: "sales.patch.status",
-            idempotencyKey: input.idempotencyKey
-          } as never,
+          oldValue: { status: SalesStatus.COMPLETED } as never,
+          newValue: { status: SalesStatus.CANCELLED, idempotencyKey: input.idempotencyKey } as never,
           ipAddress: input.ipAddress
         }
       });
 
-      return tx.sale.findFirst({ where: { tenantId: input.tenantId, id: sale.id }, include: { items: true, dispatches: true } });
+      return tx.sale.findFirst({ where: { tenantId: input.tenantId, id: sale.id }, include: { items: true, customer: true, plant: true, ledgers: { orderBy: { createdAt: "asc" } } } });
     });
   }
 }

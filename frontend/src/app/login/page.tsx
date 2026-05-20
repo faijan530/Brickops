@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
@@ -58,7 +58,7 @@ export default function LoginPage() {
           features={[
             { title: "Production Monitoring", description: "Track every batch in real-time", icon: <TrendIcon /> },
             { title: "Inventory Control", description: "Accurate stock at your fingertips", icon: <BoxIcon /> },
-            { title: "Dispatch Tracking", description: "Seamless delivery management", icon: <TruckIcon /> },
+            { title: "Sales Tracking", description: "Seamless sales management", icon: <TruckIcon /> },
             { title: "Billing and Ledger", description: "Complete financial control", icon: <LedgerIcon /> },
             { title: "Multi-Plant Access", description: "Manage single or multiple plants", icon: <FactoryIcon /> }
           ]}
@@ -140,3 +140,4 @@ function InputIconBase({ children }: { children: ReactNode }) {
 function MailIcon() { return <InputIconBase><rect height="14" rx="2" stroke="currentColor" strokeWidth="1.8" width="18" x="3" y="5" /><path d="m4 7 8 6 8-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></InputIconBase>; }
 function LockIcon() { return <InputIconBase><rect height="10" rx="2" stroke="currentColor" strokeWidth="1.8" width="14" x="5" y="10" /><path d="M8 10V8a4 4 0 1 1 8 0v2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></InputIconBase>; }
 function GoogleIcon() { return <span className="text-2xl text-[#4285F4]">G</span>; }
+

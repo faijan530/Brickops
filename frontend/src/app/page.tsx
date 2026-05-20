@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ReactNode } from "react";
 import { AuthBrandPanel } from "@/components/auth/AuthBrandPanel";
 import { AuthCard } from "@/components/auth/AuthCard";
@@ -16,7 +16,7 @@ export default function HomePage() {
           features={[
             { title: "Production Tracking", description: "Track every batch in real-time", icon: <TrendIcon /> },
             { title: "Inventory Management", description: "Accurate stock at your fingertips", icon: <BoxIcon /> },
-            { title: "Dispatch & Billing", description: "Seamless delivery and billing", icon: <TruckIcon /> },
+            { title: "Sales & Billing", description: "Seamless sales and billing", icon: <TruckIcon /> },
             { title: "Offline Ready", description: "Works even in low internet", icon: <OfflineIcon /> },
             { title: "Multi-Plant Support", description: "Manage single or multiple plants", icon: <FactoryIcon /> }
           ]}
@@ -26,7 +26,7 @@ export default function HomePage() {
             { label: "Uptime & Reliability", value: "99.9%", icon: <ShieldIcon /> },
             { label: "Customer Support", value: "24/7", icon: <SupportIcon /> }
           ]}
-          subtitle="Production, inventory, dispatch, billing and multi-plant management - in one platform."
+          subtitle="Production, inventory, sales, billing and multi-plant management - in one platform."
           title="Modern ERP for Brick Factory Operations"
         />
       }
@@ -69,3 +69,4 @@ function FactoryIcon() { return <SvgBase><path d="M3 20V9l5 3V9l5 3V6h8v14H3Z" s
 function UsersIcon() { return <SvgBase><path d="M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 1a2.5 2.5 0 1 0 0-5M3 19c1.3-2.7 3.2-4 5-4s3.7 1.3 5 4M14 19c.8-1.7 2-2.5 3.5-2.5S20.2 17.3 21 19" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></SvgBase>; }
 function ShieldIcon() { return <SvgBase><path d="M12 3 5 6v6c0 4.5 2.8 7.4 7 9 4.2-1.6 7-4.5 7-9V6l-7-3Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" /></SvgBase>; }
 function SupportIcon() { return <SvgBase><path d="M4 12a8 8 0 1 1 16 0v4a2 2 0 0 1-2 2h-2v-6h4M4 12v4a2 2 0 0 0 2 2h2v-6H4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></SvgBase>; }
+
