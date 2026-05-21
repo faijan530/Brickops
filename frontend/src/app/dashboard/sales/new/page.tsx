@@ -26,6 +26,8 @@ export default function NewSalePage() {
   const [rate, setRate] = useState("0");
   const [salesDate, setSalesDate] = useState(new Date().toISOString().slice(0, 16));
   const [notes, setNotes] = useState("");
+  const [transportCharge, setTransportCharge] = useState("0");
+  const [transportNotes, setTransportNotes] = useState("");
   const [invoiceType, setInvoiceType] = useState<"GST" | "NON_GST">("GST");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("DUE");
   const [receivedAmount, setReceivedAmount] = useState("0");
@@ -34,13 +36,15 @@ export default function NewSalePage() {
   const calculation = useMemo(() => {
     const qty = Number(quantity) || 0;
     const unitRate = Number(rate) || 0;
-    const subtotal = qty * unitRate;
-    const gstAmount = invoiceType === "GST" ? subtotal * 0.18 : 0;
-    const total = subtotal + gstAmount;
+    const materialTotal = qty * unitRate;
+    const transportation = Math.max(0, Number(transportCharge) || 0);
+    const taxableAmount = materialTotal + transportation;
+    const gstAmount = invoiceType === "GST" ? taxableAmount * 0.18 : 0;
+    const grandTotal = taxableAmount + gstAmount;
     const paid = paymentMode === "DUE" ? 0 : Math.max(0, Number(receivedAmount) || 0);
-    const due = total - paid;
-    return { subtotal, gstAmount, total, paid, due };
-  }, [invoiceType, paymentMode, quantity, rate, receivedAmount]);
+    const due = grandTotal - paid;
+    return { materialTotal, transportation, taxableAmount, gstAmount, grandTotal, paid, due };
+  }, [invoiceType, paymentMode, quantity, rate, receivedAmount, transportCharge]);
 
   const availability = useFinishedStockAvailability(activePlantId || undefined, brickSizeId ? [brickSizeId] : []);
   const availableQty = Number(availability.data?.[0]?.availableQuantity ?? 0);
@@ -53,7 +57,8 @@ export default function NewSalePage() {
     setError(null);
     if (!activePlantId) return setError("Select an active plant before creating a sale.");
     if (!customerId || !brickSizeId) return setError("Customer and brick are required.");
-    if (calculation.paid > calculation.total) return setError("Paid amount cannot exceed total amount.");
+    if (Number(transportCharge || "0") < 0) return setError("Transportation charge cannot be negative.");
+    if (calculation.paid > calculation.grandTotal) return setError("Paid amount cannot exceed grand total amount.");
     if (hasInsufficientStock) return setError(`Insufficient stock. Available ${availableQty}, requested ${requestedQty}.`);
 
     const payload = {
@@ -61,6 +66,8 @@ export default function NewSalePage() {
       customerId,
       salesDate: new Date(salesDate).toISOString(),
       notes: notes || undefined,
+      transportNotes: transportNotes || undefined,
+      transportCharge: Number(transportCharge || "0"),
       idempotencyKey: crypto.randomUUID(),
       invoiceType,
       receivedAmount: paymentMode === "DUE" ? 0 : Number(receivedAmount || "0"),
@@ -94,16 +101,28 @@ export default function NewSalePage() {
           <label className="space-y-1 text-sm"><span>Brick Size</span><select required value={brickSizeId} onChange={(e) => setBrickSizeId(e.target.value)}><option value="">Select brick</option>{(bricks.data ?? []).map((row: any) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
           <label className="space-y-1 text-sm"><span>Quantity</span><input inputMode="numeric" min={1} required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Rate</span><input inputMode="decimal" min={0} required value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+          <label className="space-y-1 text-sm"><span>Transportation Charge (Optional)</span><input inputMode="decimal" min={0} value={transportCharge} onChange={(e) => setTransportCharge(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Sales Date</span><input type="datetime-local" required value={salesDate} onChange={(e) => setSalesDate(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Invoice Type</span><select value={invoiceType} onChange={(e) => setInvoiceType(e.target.value as "GST" | "NON_GST")}><option value="GST">GST</option><option value="NON_GST">NON_GST</option></select></label>
           <label className="space-y-1 text-sm"><span>Payment Mode</span><select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}><option value="PAID">Fully Paid</option><option value="PARTIAL">Partial</option><option value="DUE">Due</option></select></label>
           {paymentMode !== "DUE" ? <label className="space-y-1 text-sm md:col-span-2"><span>Paid Amount</span><input inputMode="decimal" min={0} value={receivedAmount} onChange={(e) => setReceivedAmount(e.target.value)} /></label> : null}
+          <label className="space-y-1 text-sm md:col-span-2"><span>Transportation Notes (Optional)</span><textarea value={transportNotes} onChange={(e) => setTransportNotes(e.target.value)} rows={2} maxLength={1000} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>Notes</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} /></label>
         </div>
 
         {brickSizeId ? <section className={`rounded-xl border p-3 text-sm ${hasInsufficientStock ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}><div className="grid gap-2 md:grid-cols-3"><p>Live Available Stock: <strong>{availability.isLoading ? "Loading..." : availableQty}</strong></p><p>Requested Quantity: <strong>{requestedQty || 0}</strong></p><p>Projected Remaining: <strong>{availability.isLoading ? "-" : projectedRemaining}</strong></p></div>{hasInsufficientStock ? <p className="mt-2 text-xs font-medium">Cannot create sale: requested quantity exceeds available finished stock.</p> : null}</section> : null}
 
-        <section className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"><div className="grid gap-1 md:grid-cols-2"><p>Subtotal: <strong>{calculation.subtotal.toFixed(2)}</strong></p><p>GST: <strong>{calculation.gstAmount.toFixed(2)}</strong></p><p>Total: <strong>{calculation.total.toFixed(2)}</strong></p><p>Due: <strong>{Math.max(0, calculation.due).toFixed(2)}</strong></p></div></section>
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+          <div className="grid gap-1 md:grid-cols-2">
+            <p>Material Total: <strong>{calculation.materialTotal.toFixed(2)}</strong></p>
+            <p>Transportation: <strong>{calculation.transportation.toFixed(2)}</strong></p>
+            <p>Taxable Amount: <strong>{calculation.taxableAmount.toFixed(2)}</strong></p>
+            <p>GST: <strong>{calculation.gstAmount.toFixed(2)}</strong></p>
+            <p>Grand Total: <strong>{calculation.grandTotal.toFixed(2)}</strong></p>
+            <p>Paid: <strong>{calculation.paid.toFixed(2)}</strong></p>
+            <p>Due: <strong>{Math.max(0, calculation.due).toFixed(2)}</strong></p>
+          </div>
+        </section>
 
         <div className="flex justify-end gap-2"><button className="onboard-btn-secondary" type="button" onClick={() => router.push("/dashboard/sales")}>Cancel</button><ButtonLoader className="onboard-btn-primary" type="submit" isLoading={createSale.isPending} loadingText="Creating sale...">Create Sale</ButtonLoader></div>
       </form>

@@ -15,9 +15,11 @@ export class SalesController {
       customerId: req.body.customerId,
       salesDate: req.body.salesDate,
       notes: req.body.notes,
+      transportNotes: req.body.transportNotes,
       idempotencyKey: req.body.idempotencyKey,
       invoiceType: req.body.invoiceType,
       receivedAmount: req.body.receivedAmount,
+      transportCharge: req.body.transportCharge,
       items: req.body.items,
       ipAddress: req.ip
     });

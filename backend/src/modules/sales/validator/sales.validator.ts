@@ -6,9 +6,11 @@ export const createSaleSchema = z.object({
     customerId: z.string().uuid(),
     salesDate: z.string().datetime(),
     notes: z.string().max(1000).optional(),
+    transportNotes: z.string().max(1000).optional(),
     idempotencyKey: z.string().min(8).max(128),
     invoiceType: z.enum(["GST", "NON_GST"]).optional(),
     receivedAmount: z.coerce.number().min(0).optional(),
+    transportCharge: z.coerce.number().min(0).optional(),
     items: z.array(z.object({ brickSizeId: z.string().uuid(), quantity: z.coerce.number().positive(), rate: z.coerce.number().nonnegative() })).min(1)
   }),
   params: z.object({}),

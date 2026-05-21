@@ -83,19 +83,26 @@ export default function SalesPage() {
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-[1.1fr_1fr_0.9fr_0.9fr_0.8fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-          <span>Invoice / Customer</span><span>Date</span><span>Total</span><span>Due</span><span>Status</span><span>Actions</span>
+        <div className="grid grid-cols-[1.1fr_1fr_1fr_0.7fr_0.9fr_0.9fr_0.8fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+          <span>Invoice / Customer</span><span>Date</span><span>Brick Type</span><span>Qty</span><span>Total</span><span>Due</span><span>Status</span><span>Actions</span>
         </div>
-        {sales.data?.rows?.length ? sales.data.rows.map((row: any) => (
-          <div key={row.id} className="grid grid-cols-[1.1fr_1fr_0.9fr_0.9fr_0.8fr_auto] gap-2 border-b border-slate-100 px-4 py-3 text-sm">
+        {sales.data?.rows?.length ? sales.data.rows.map((row: any) => {
+          const items = Array.isArray(row.items) ? row.items : [];
+          const totalQty = items.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0);
+          const firstBrick = items[0]?.brickSize?.name ?? "-";
+          const brickLabel = items.length > 1 ? `${firstBrick} +${items.length - 1}` : firstBrick;
+          return (
+          <div key={row.id} className="grid grid-cols-[1.1fr_1fr_1fr_0.7fr_0.9fr_0.9fr_0.8fr_auto] gap-2 border-b border-slate-100 px-4 py-3 text-sm">
             <div><p className="font-semibold text-slate-800">{row.invoiceNumber || "-"}</p><p className="text-xs text-slate-500">{row.customer?.name ?? "-"}</p></div>
             <span>{new Date(row.salesDate).toLocaleDateString()}</span>
+            <span className="truncate" title={brickLabel}>{brickLabel}</span>
+            <span>{totalQty}</span>
             <span>{row.totalAmount}</span>
             <span>{row.dueAmount}</span>
             <span className="inline-flex h-7 items-center rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-700">{row.salesStatus}</span>
             <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs" href={`/dashboard/sales/${row.id}`}>View</Link>
           </div>
-        )) : <div className="p-4"><EmptyState title="No sales found" description="Create your first sale or adjust filters." /></div>}
+        )}) : <div className="p-4"><EmptyState title="No sales found" description="Create your first sale or adjust filters." /></div>}
       </section>
 
       <div className="flex items-center justify-end gap-2">

@@ -68,7 +68,13 @@ export class SalesRepository {
     };
 
     const [rows, total] = await prisma.$transaction([
-      prisma.sale.findMany({ where, include: { items: true, customer: true, plant: true }, orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+      prisma.sale.findMany({
+        where,
+        include: { items: { include: { brickSize: { select: { name: true } } } }, customer: true, plant: true },
+        orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
       prisma.sale.count({ where })
     ]);
 
@@ -112,9 +118,11 @@ export class SalesRepository {
     customerId: string;
     salesDate: Date;
     notes?: string;
+    transportNotes?: string;
     idempotencyKey: string;
     invoiceType: "GST" | "NON_GST";
     receivedAmount: number;
+    transportCharge: number;
     items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
     ipAddress?: string;
   }) {
@@ -123,9 +131,10 @@ export class SalesRepository {
       if (existing) return { sale: existing, reused: true };
 
       const subtotalBase = input.items.reduce((sum, row) => sum + row.quantity * row.rate, 0);
-      const { subtotal, gstAmount, totalAmount, paidAmount, dueAmount } = calculateSaleTotals({
+      const { subtotal, transportCharge, taxableAmount, gstAmount, totalAmount, paidAmount, dueAmount } = calculateSaleTotals({
         quantity: 1,
         rate: subtotalBase,
+        transportCharge: input.transportCharge,
         invoiceType: input.invoiceType,
         receivedAmount: input.receivedAmount
       });
@@ -142,10 +151,13 @@ export class SalesRepository {
           invoiceNumber,
           salesDate: input.salesDate,
           subtotalAmount: subtotal,
+          transportCharge,
+          taxableAmount,
           gstAmount,
           totalAmount,
           paidAmount,
           dueAmount,
+          transportNotes: input.transportNotes,
           notes: input.notes,
           idempotencyKey: input.idempotencyKey,
           createdBy: input.userId,
@@ -247,9 +259,9 @@ export class SalesRepository {
 
       await tx.salesLedger.createMany({
         data: [
-          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.SALE_CREATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: "Sale created" },
+          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.SALE_CREATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: `Sale created total ${sale.totalAmount.toString()}` },
           { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.STOCK_DEDUCTED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: "Stock deducted" },
-          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.INVOICE_GENERATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: invoiceNumber }
+          { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.INVOICE_GENERATED, referenceType: "SALE", referenceId: sale.id, createdBy: input.userId, notes: `${invoiceNumber} total ${sale.totalAmount.toString()}` }
         ]
       });
 
@@ -266,10 +278,13 @@ export class SalesRepository {
           invoiceNumber: invoiceNumber,
           salesDate: sale.salesDate,
           subtotalAmount: sale.subtotalAmount,
+          transportCharge: sale.transportCharge,
+          taxableAmount: sale.taxableAmount,
           gstAmount: sale.gstAmount,
           totalAmount: sale.totalAmount,
           paidAmount: sale.paidAmount,
           dueAmount: sale.dueAmount,
+          transportNotes: sale.transportNotes,
           items: {
             create: sale.items.map((row) => ({
               tenantId: input.tenantId,

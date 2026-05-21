@@ -91,11 +91,14 @@ export class InvoiceService {
       customerName: invoice.customerName,
       salesDate: invoice.salesDate.toISOString(),
       items: invoice.items.map((row) => ({ name: row.itemName, quantity: row.quantity.toString(), rate: row.rate.toString(), amount: row.amount.toString() })),
-      subtotal: invoice.subtotalAmount.toString(),
+      materialTotal: invoice.subtotalAmount.toString(),
+      transportationCharge: invoice.transportCharge.toString(),
+      taxableAmount: invoice.taxableAmount.toString(),
       gstAmount: invoice.gstAmount.toString(),
-      total: invoice.totalAmount.toString(),
+      grandTotal: invoice.totalAmount.toString(),
       paid: invoice.paidAmount.toString(),
-      due: invoice.dueAmount.toString()
+      due: invoice.dueAmount.toString(),
+      transportationNotes: invoice.transportNotes
     });
   }
 }

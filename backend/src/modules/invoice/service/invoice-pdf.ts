@@ -6,11 +6,14 @@ export function buildInvoicePdf(input: {
   customerName: string;
   salesDate: string;
   items: Array<{ name: string; quantity: string; rate: string; amount: string }>;
-  subtotal: string;
+  materialTotal: string;
+  transportationCharge: string;
+  taxableAmount: string;
   gstAmount: string;
-  total: string;
+  grandTotal: string;
   paid: string;
   due: string;
+  transportationNotes?: string | null;
 }) {
   const lines: string[] = [];
   let y = 810;
@@ -30,10 +33,13 @@ export function buildInvoicePdf(input: {
     if (y < 120) break;
   }
   y -= 6;
-  line(`Subtotal: ${input.subtotal}`);
+  line(`Material Total: ${input.materialTotal}`);
+  line(`Transportation Charge: ${input.transportationCharge}`);
+  line(`Taxable Amount: ${input.taxableAmount}`);
   line(`GST: ${input.gstAmount}`);
-  line(`Total: ${input.total}`);
+  line(`Grand Total: ${input.grandTotal}`);
   line(`Paid: ${input.paid} | Due: ${input.due}`);
+  if (input.transportationNotes) line(`Transportation Notes: ${input.transportationNotes}`);
 
   const content = lines.join("\n");
   const objects: string[] = [];

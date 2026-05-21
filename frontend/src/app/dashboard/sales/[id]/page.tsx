@@ -23,6 +23,16 @@ export default function SaleDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   const row = sale.data;
+  const itemRows = useMemo(() => row?.items ?? [], [row]);
+  const totalQty = useMemo(
+    () => itemRows.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0),
+    [itemRows]
+  );
+  const brickTypeLabel = useMemo(() => {
+    if (!itemRows.length) return "-";
+    const first = itemRows[0]?.brickSize?.name ?? "-";
+    return itemRows.length > 1 ? `${first} +${itemRows.length - 1}` : first;
+  }, [itemRows]);
 
   const doCancel = async () => {
     setError(null);
@@ -53,11 +63,29 @@ export default function SaleDetailPage() {
         <div className="grid gap-2 md:grid-cols-2">
           <p>Status: <strong>{row.salesStatus}</strong></p>
           <p>Payment: <strong>{row.paymentStatus}</strong></p>
+          <p>Brick Type: <strong>{brickTypeLabel}</strong></p>
+          <p>Qty: <strong>{totalQty}</strong></p>
           <p>Total: <strong>{row.totalAmount}</strong></p>
+          <p>Paid: <strong>{row.paidAmount}</strong></p>
           <p>Due: <strong>{row.dueAmount}</strong></p>
+          {Number(row.transportCharge ?? 0) > 0 ? <p>Transportation: <strong>{row.transportCharge}</strong></p> : <p>Transportation: <strong>-</strong></p>}
           <p>Sales Date: <strong>{new Date(row.salesDate).toLocaleString()}</strong></p>
           <p>Invoice: <strong>{row.invoiceNumber || "-"}</strong></p>
         </div>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+          <span>Brick Type</span><span>Qty</span><span>Rate</span><span>Amount</span>
+        </div>
+        {itemRows.length ? itemRows.map((item: any) => (
+          <div key={item.id} className="grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr] gap-2 border-b border-slate-100 px-4 py-3 text-sm">
+            <span>{item.brickSize?.name ?? "-"}</span>
+            <span>{item.quantity}</span>
+            <span>{item.rate}</span>
+            <span>{item.amount}</span>
+          </div>
+        )) : <div className="p-4 text-sm text-slate-500">No sale items available.</div>}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">

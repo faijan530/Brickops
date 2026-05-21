@@ -971,10 +971,13 @@ model Sale {
   invoiceNumber  String?
   salesDate      DateTime
   subtotalAmount Decimal            @db.Decimal(14, 2)
+  transportCharge Decimal           @default(0) @db.Decimal(14, 2)
+  taxableAmount  Decimal            @db.Decimal(14, 2)
   gstAmount      Decimal            @default(0) @db.Decimal(14, 2)
   paidAmount     Decimal            @default(0) @db.Decimal(14, 2)
   dueAmount      Decimal            @default(0) @db.Decimal(14, 2)
   totalAmount    Decimal            @db.Decimal(14, 2)
+  transportNotes String?
   notes          String?
   idempotencyKey String?
   createdBy      String             @db.Uuid
@@ -1022,10 +1025,13 @@ model InvoiceSnapshot {
   invoiceNumber    String
   salesDate        DateTime
   subtotalAmount   Decimal   @db.Decimal(14, 2)
+  transportCharge  Decimal   @default(0) @db.Decimal(14, 2)
+  taxableAmount    Decimal   @db.Decimal(14, 2)
   gstAmount        Decimal   @default(0) @db.Decimal(14, 2)
   totalAmount      Decimal   @db.Decimal(14, 2)
   paidAmount       Decimal   @default(0) @db.Decimal(14, 2)
   dueAmount        Decimal   @default(0) @db.Decimal(14, 2)
+  transportNotes   String?
   createdAt        DateTime  @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id])

@@ -52,6 +52,8 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
     idempotencyKey: `m54-sale-${Date.now()}`,
     invoiceType: "NON_GST",
     receivedAmount: 30,
+    transportCharge: 40,
+    transportNotes: "Manual loading support",
     items: [{ brickSizeId, quantity: 50, rate: 10 }]
   };
   const createdSale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send(salePayload);
@@ -63,6 +65,11 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
   const saleDetail = await request.get(`/api/v1/sales/${saleId}`).set("Authorization", `Bearer ${token}`);
   assert.equal(saleDetail.status, 200);
   assert.equal(saleDetail.body.data.salesStatus, "COMPLETED");
+  assert.equal(Number(saleDetail.body.data.subtotalAmount), 500);
+  assert.equal(Number(saleDetail.body.data.transportCharge), 40);
+  assert.equal(Number(saleDetail.body.data.taxableAmount), 540);
+  assert.equal(Number(saleDetail.body.data.gstAmount), 0);
+  assert.equal(Number(saleDetail.body.data.totalAmount), 540);
 
   const ledger = await request.get(`/api/v1/customer-ledger/${customerId}`).set("Authorization", `Bearer ${token}`);
   assert.equal(ledger.status, 200);
@@ -71,5 +78,11 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
   const summary = await request.get(`/api/v1/customer-summary/${customerId}`).set("Authorization", `Bearer ${token}`);
   assert.equal(summary.status, 200);
   assert.equal(Number(summary.body.data.currentOutstanding), Number(summary.body.data.totalSales) - Number(summary.body.data.totalReceived));
+
+  const invoice = await request.get(`/api/v1/invoices/${saleId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(invoice.status, 200);
+  assert.equal(Number(invoice.body.data.transportCharge), 40);
+  assert.equal(Number(invoice.body.data.taxableAmount), 540);
+  assert.equal(invoice.body.data.transportNotes, "Manual loading support");
 });
 

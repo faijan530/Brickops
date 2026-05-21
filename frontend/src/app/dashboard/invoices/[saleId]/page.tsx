@@ -69,17 +69,20 @@ export default function InvoiceDetailPage() {
             <p>{row.customerAddress || "-"}</p>
           </div>
           <div className="rounded-xl border border-slate-200 p-3">
-            <p>Subtotal: <strong>{row.subtotalAmount}</strong></p>
+            <p>Material Total: <strong>{row.subtotalAmount}</strong></p>
+            <p>Transportation Charge: <strong>{row.transportCharge ?? "0"}</strong></p>
+            <p>Taxable Amount: <strong>{row.taxableAmount ?? row.subtotalAmount}</strong></p>
             <p>GST: <strong>{row.gstAmount}</strong></p>
-            <p>Total: <strong>{row.totalAmount}</strong></p>
+            <p>Grand Total: <strong>{row.totalAmount}</strong></p>
             <p>Paid: <strong>{row.paidAmount}</strong></p>
             <p>Due: <strong>{row.dueAmount}</strong></p>
+            {row.transportNotes ? <p>Transportation Notes: <strong>{row.transportNotes}</strong></p> : null}
           </div>
         </div>
 
         <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
           <div className="grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-            <span>Item</span><span>Qty</span><span>Rate</span><span>Amount</span>
+            <span>Brick Type</span><span>Qty</span><span>Rate</span><span>Amount</span>
           </div>
           {itemRows.length ? itemRows.map((item: any) => (
             <div key={item.id} className="grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr] gap-2 border-b border-slate-100 px-3 py-2 text-sm">

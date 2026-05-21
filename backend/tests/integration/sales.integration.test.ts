@@ -94,3 +94,40 @@ test("integration: cancel sale is replay-safe and reverses stock", async () => {
   const stock = await prisma.finishedGoodsStock.findUniqueOrThrow({ where: { tenantId_plantId_brickSizeId: { tenantId, plantId: plant.id, brickSizeId: brick.id } } });
   assert.equal(String(stock.availableQuantity), "100");
 });
+
+test("integration: sale with transportation persists deterministic totals and immutable snapshot fields", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+
+  const created = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId: customer.id,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `sale-transport-${Date.now()}`,
+    invoiceType: "GST",
+    receivedAmount: 100,
+    transportCharge: 50,
+    transportNotes: "Local unloading by customer request",
+    items: [{ brickSizeId: brick.id, quantity: 10, rate: 20 }]
+  });
+  assert.equal(created.status, 201);
+
+  const saleId = created.body.data.id as string;
+  const sale = await prisma.sale.findUniqueOrThrow({ where: { id: saleId } });
+  assert.equal(String(sale.subtotalAmount), "200");
+  assert.equal(String(sale.transportCharge), "50");
+  assert.equal(String(sale.taxableAmount), "250");
+  assert.equal(String(sale.gstAmount), "45");
+  assert.equal(String(sale.totalAmount), "295");
+  assert.equal(String(sale.paidAmount), "100");
+  assert.equal(String(sale.dueAmount), "195");
+  assert.equal(sale.transportNotes, "Local unloading by customer request");
+
+  const snapshot = await prisma.invoiceSnapshot.findUniqueOrThrow({ where: { saleId } });
+  assert.equal(String(snapshot.subtotalAmount), "200");
+  assert.equal(String(snapshot.transportCharge), "50");
+  assert.equal(String(snapshot.taxableAmount), "250");
+  assert.equal(String(snapshot.gstAmount), "45");
+  assert.equal(String(snapshot.totalAmount), "295");
+  assert.equal(snapshot.transportNotes, "Local unloading by customer request");
+});

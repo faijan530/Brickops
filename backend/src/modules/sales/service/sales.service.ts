@@ -18,9 +18,11 @@ export class SalesService {
     customerId: string;
     salesDate: string;
     notes?: string;
+    transportNotes?: string;
     idempotencyKey: string;
     invoiceType?: "GST" | "NON_GST";
     receivedAmount?: number;
+    transportCharge?: number;
     items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
     ipAddress?: string;
   }) {
@@ -49,9 +51,11 @@ export class SalesService {
         customerId: input.customerId,
         salesDate: new Date(input.salesDate),
         notes: input.notes,
+        transportNotes: input.transportNotes,
         idempotencyKey: input.idempotencyKey,
         invoiceType: input.invoiceType ?? "GST",
         receivedAmount: input.receivedAmount ?? 0,
+        transportCharge: input.transportCharge ?? 0,
         items: input.items,
         ipAddress: input.ipAddress
       });
@@ -61,6 +65,9 @@ export class SalesService {
       }
       if (error.message?.startsWith("Invalid paid amount")) {
         throw new AppError(error.message, 400, "SALE_PAYMENT_INVALID");
+      }
+      if (error.message?.startsWith("Invalid transport charge")) {
+        throw new AppError(error.message, 400, "SALE_TRANSPORT_INVALID");
       }
       throw error;
     }
