@@ -11,3 +11,4 @@ import "./production-ledger-labour.feature4-5.flow.test";
 import "./production-recipe.feature1.flow.test";
 import "./sales-financial-integrity.feature3-4.flow.test";
 import "./invoice-ledger.feature7-8.flow.test";
+import "./expense-management.feature1-8.flow.test";

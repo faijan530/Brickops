@@ -2,6 +2,7 @@
 import "./vendor-profile.integration.test";
 import "./customer-profile.integration.test";
 import "./customer-financial.integration.test";
+import "./expense.integration.test";
 import "./material-purchase.integration.test";
 import "./inventory.integration.test";
 import "./production.integration.test";

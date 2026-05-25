@@ -64,7 +64,8 @@ const groups: NavGroup[] = [
       { id: "material-adjustments", label: "Material Adjustments", href: "/dashboard/material-adjustments", icon: Settings2 },
       { id: "low-stock", label: "Low Stock Alerts", href: "/dashboard/low-stock", icon: Truck },
       { id: "sales", label: "Sales", href: "/dashboard/sales", icon: Truck },
-      { id: "billing", label: "Billing", href: "/dashboard/invoices", icon: Receipt }
+      { id: "billing", label: "Billing", href: "/dashboard/invoices", icon: Receipt },
+      { id: "expenses", label: "Expenses", href: "/dashboard/expenses", icon: BadgeIndianRupee }
     ]
   },
   {
