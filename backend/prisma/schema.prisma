@@ -141,6 +141,13 @@ enum ExpenseLedgerType {
   EXPENSE_CANCELLED
 }
 
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
 model Tenant {
   id                             String                          @id @default(uuid()) @db.Uuid
   businessName                   String
@@ -194,6 +201,9 @@ model Tenant {
   invoiceSnapshots               InvoiceSnapshot[]
   invoiceCounters                InvoiceCounter[]
   invoiceSnapshotItems           InvoiceSnapshotItem[]
+  dashboardCaches                DashboardCache[]
+  alerts                         Alert[]
+  reportExports                  ReportExport[]
 
   @@index([createdAt])
 }
@@ -232,6 +242,9 @@ model User {
   customerLedgersCreated         CustomerLedger[]           @relation("CustomerLedgerCreatedByUser")
   salesCreated                   Sale[]                     @relation("SaleCreatedByUser")
   salesLedgersCreated            SalesLedger[]              @relation("SalesLedgerCreatedByUser")
+  dashboardCaches                DashboardCache[]
+  resolvedAlerts                 Alert[]                    @relation("AlertResolvedByUser")
+  reportExports                  ReportExport[]             @relation("ReportExportGeneratedByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -282,6 +295,7 @@ model Plant {
   damagedBricks       DamagedBrick[]
   finishedGoodsAdjustments FinishedGoodsAdjustment[]
   sales                   Sale[]
+  alerts                  Alert[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -1207,4 +1221,65 @@ model SalesLedger {
 
   @@index([tenantId, saleId, createdAt])
   @@index([tenantId, createdAt])
+}
+
+model DashboardCache {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @db.Uuid
+  userId        String   @db.Uuid
+  dashboardType String
+  cachePayload  Json
+  generatedAt   DateTime @default(now())
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId, dashboardType])
+  @@index([tenantId, userId, generatedAt])
+  @@index([tenantId, dashboardType, expiresAt])
+}
+
+model Alert {
+  id            String        @id @default(uuid()) @db.Uuid
+  tenantId      String        @db.Uuid
+  plantId       String?       @db.Uuid
+  alertType     String
+  referenceType String
+  referenceId   String?       @db.Uuid
+  message       String
+  severity      AlertSeverity @default(MEDIUM)
+  isResolved    Boolean       @default(false)
+  resolvedAt    DateTime?
+  resolvedBy    String?       @db.Uuid
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant         Tenant @relation(fields: [tenantId], references: [id])
+  plant          Plant? @relation(fields: [plantId], references: [id])
+  resolvedByUser User?  @relation("AlertResolvedByUser", fields: [resolvedBy], references: [id])
+
+  @@index([tenantId, isResolved, createdAt])
+  @@index([tenantId, plantId, isResolved])
+  @@index([tenantId, alertType, createdAt])
+}
+
+model ReportExport {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  reportType  String
+  generatedBy String   @db.Uuid
+  fileUrl     String
+  queryHash   String
+  generatedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  tenant          Tenant @relation(fields: [tenantId], references: [id])
+  generatedByUser User   @relation("ReportExportGeneratedByUser", fields: [generatedBy], references: [id])
+
+  @@index([tenantId, reportType, generatedAt])
+  @@index([tenantId, generatedBy, generatedAt])
+  @@index([tenantId, queryHash])
 }

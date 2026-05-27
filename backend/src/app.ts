@@ -53,6 +53,11 @@ import { autoConsumptionRoutes } from "./modules/auto-consumption/routes/auto-co
 import { salesRoutes } from "./modules/sales/routes/sales.routes";
 import { invoiceRoutes } from "./modules/invoice/routes/invoice.routes";
 import { salesLedgerRoutes } from "./modules/sales-ledger/routes/sales-ledger.routes";
+import { dashboardRoutes } from "./modules/dashboard/routes/dashboard.routes";
+import { reportsRoutes } from "./modules/reports/routes/reports.routes";
+import { alertsRoutes } from "./modules/alerts/routes/alerts.routes";
+import { exportsRoutes } from "./modules/exports/routes/exports.routes";
+import { dashboardSyncRoutes } from "./modules/dashboard-sync/routes/dashboard-sync.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
@@ -129,6 +134,11 @@ app.use("/api/v1/auto-consumption", autoConsumptionRoutes);
 app.use("/api/v1/sales", salesRoutes);
 app.use("/api/v1/invoices", invoiceRoutes);
 app.use("/api/v1/sales-ledger", salesLedgerRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
+app.use("/api/v1/reports", reportsRoutes);
+app.use("/api/v1/reports/export", exportsRoutes);
+app.use("/api/v1/alerts", alertsRoutes);
+app.use("/api/v1/dashboard-sync", dashboardSyncRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

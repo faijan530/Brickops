@@ -1,10 +1,20 @@
 -- Remove dispatch/delivery workflow from Module 5 and simplify sale lifecycle.
 
-ALTER TABLE "FinishedGoodsStock"
-  DROP CONSTRAINT IF EXISTS "FinishedGoodsStock_available_quantity_non_negative";
-ALTER TABLE "FinishedGoodsStock"
-  ADD CONSTRAINT "FinishedGoodsStock_available_quantity_non_negative"
-  CHECK ("availableQuantity" >= 0);
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.tables
+    WHERE table_schema = 'public'
+      AND table_name = 'FinishedGoodsStock'
+  ) THEN
+    ALTER TABLE "FinishedGoodsStock"
+      DROP CONSTRAINT IF EXISTS "FinishedGoodsStock_available_quantity_non_negative";
+    ALTER TABLE "FinishedGoodsStock"
+      ADD CONSTRAINT "FinishedGoodsStock_available_quantity_non_negative"
+      CHECK ("availableQuantity" >= 0);
+  END IF;
+END $$;
 
 DROP TABLE IF EXISTS "Delivery";
 DROP TABLE IF EXISTS "Dispatch";
@@ -23,6 +33,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'SalesStatus') THEN
     ALTER TYPE "SalesStatus" RENAME TO "SalesStatus_old";
     CREATE TYPE "SalesStatus" AS ENUM ('COMPLETED', 'CANCELLED');
+    ALTER TABLE "Sale" ALTER COLUMN "salesStatus" DROP DEFAULT;
     ALTER TABLE "Sale"
       ALTER COLUMN "salesStatus" TYPE "SalesStatus"
       USING CASE

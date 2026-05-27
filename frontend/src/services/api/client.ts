@@ -1,14 +1,17 @@
 import axios from "axios";
 import { useAuthStore } from "@/store/auth.store";
 import { ApiResponse } from "@/types/api";
-import { errorMapper } from "@/utils/error";
+import { AppClientError, errorMapper } from "@/utils/error";
 
 const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
 export const apiClient = axios.create({ baseURL, timeout: 10000 });
 
 let isRefreshing = false;
-let queue: Array<(token: string) => void> = [];
+let queue: Array<{ resolve: (token: string) => void; reject: (error: AppClientError) => void }> = [];
+
+const isAuthEndpoint = (url?: string) =>
+  Boolean(url && (url.includes("/auth/login") || url.includes("/auth/refresh") || url.includes("/auth/register")));
 
 apiClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
@@ -28,7 +31,7 @@ apiClient.interceptors.response.use(
       window.dispatchEvent(new CustomEvent("brickops:offline", { detail: mappedError.userMessage }));
     }
 
-    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry) {
+    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint(error.config?.url)) {
       return Promise.reject(mappedError);
     }
 
@@ -40,11 +43,14 @@ apiClient.interceptors.response.use(
     }
 
     if (isRefreshing) {
-      return new Promise((resolve) => {
-        queue.push((token: string) => {
+      return new Promise((resolve, reject) => {
+        queue.push({
+          resolve: (token: string) => {
           originalRequest.headers = originalRequest.headers ?? {};
           originalRequest.headers.Authorization = `Bearer ${token}`;
           resolve(apiClient(originalRequest));
+          },
+          reject
         });
       });
     }
@@ -56,19 +62,22 @@ apiClient.interceptors.response.use(
       const response = await apiClient.post<ApiResponse<{ accessToken: string }>>("/auth/refresh", { refreshToken });
       const newAccessToken = response.data.data.accessToken;
       useAuthStore.getState().setAccessToken(newAccessToken);
-      queue.forEach((cb) => cb(newAccessToken));
+      queue.forEach(({ resolve }) => resolve(newAccessToken));
       queue = [];
       originalRequest.headers = originalRequest.headers ?? {};
       originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       return apiClient(originalRequest);
     } catch {
-      useAuthStore.getState().clearAuth();
-      if (typeof window !== "undefined") window.location.href = "/login";
-      return Promise.reject({
+      const refreshError: AppClientError = {
         code: "AUTH_SESSION_EXPIRED",
         userMessage: "Session expired. Please login again.",
         message: "Session expired"
-      });
+      };
+      queue.forEach(({ reject }) => reject(refreshError));
+      queue = [];
+      useAuthStore.getState().clearAuth();
+      if (typeof window !== "undefined") window.location.href = "/login";
+      return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;
     }
