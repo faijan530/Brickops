@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { useCreateCustomer, useCustomers, useDeleteCustomer } from "@/modules/master-data/hooks";
-import { useCustomerDashboard, useCustomerOutstanding } from "@/modules/customer/hooks";
+import { useCustomerDashboard } from "@/modules/customer/hooks";
 import { useCustomerStore } from "@/modules/customer/store";
 import { errorMapper } from "@/utils/error";
 
@@ -16,27 +16,10 @@ export default function CustomersPage() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<FilterTab>("ALL");
   const [page, setPage] = useState(1);
-  const [outstandingPage, setOutstandingPage] = useState(1);
   const pageSize = 20;
-  const [outstandingSearch, setOutstandingSearch] = useState("");
-  const [overdueOnly, setOverdueOnly] = useState(false);
-  const [stateFilter, setStateFilter] = useState("");
-  const [districtFilter, setDistrictFilter] = useState("");
-  const [minOutstanding, setMinOutstanding] = useState("");
-  const [maxOutstanding, setMaxOutstanding] = useState("");
 
   const { data: customers, isLoading: customersLoading, error: customersError, refetch } = useCustomers({ search, status: tab, page, pageSize });
   const dashboard = useCustomerDashboard();
-  const outstanding = useCustomerOutstanding({
-    page: outstandingPage,
-    pageSize: 10,
-    search: outstandingSearch || undefined,
-    overdueOnly: overdueOnly || undefined,
-    state: stateFilter || undefined,
-    district: districtFilter || undefined,
-    minOutstanding: minOutstanding ? Number(minOutstanding) : undefined,
-    maxOutstanding: maxOutstanding ? Number(maxOutstanding) : undefined
-  });
   const cachedOutstandingDashboard = useCustomerStore((s) => s.outstandingDashboardCache);
   const lastSyncAt = useCustomerStore((s) => s.lastSyncAt);
   const paymentQueue = useCustomerStore((s) => s.queue);
@@ -105,36 +88,31 @@ export default function CustomersPage() {
   if (customersLoading) {
     return (
       <div className="space-y-4">
+        <p className="text-sm text-slate-600">Loading customers...</p>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <CardSkeleton /><CardSkeleton /><CardSkeleton /><CardSkeleton />
         </div>
+        <p className="text-sm text-slate-600">Loading outstanding information...</p>
         <TableSkeleton rows={6} columns={6} />
       </div>
     );
   }
 
-  if (customersError) return <RetryState message="Unable to load customers right now." onRetry={() => void refetch()} />;
+  if (customersError) return <RetryState message="Unable to load customers right now. Please refresh the page and try again." onRetry={() => void refetch()} />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-4xl font-semibold tracking-tight text-[#0F172A]">Customers</h2>
-          <p className="text-sm text-slate-600">Manage your buyers, billing details and outstanding records.</p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] md:text-4xl">Customers</h2>
+          <p className="text-sm text-slate-600">Manage buyers, billing details and outstanding records.</p>
         </div>
         <button className="onboard-btn-primary px-5" onClick={() => { setOpenForm(true); setFormError(null); setFieldErrors({}); }} type="button">+ Add Customer</button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Customers" value={String(stats.total)} note="Current page" />
-        <StatCard label="Active Customers" value={String(stats.active)} note="Currently active" />
-        <StatCard label="Inactive" value={String(stats.inactive)} note="Need follow-up" />
-        <StatCard label="New This Month" value={String(stats.thisMonth)} note="Joined this month" />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Total Sales" value={dashboard.data?.totalSales ?? cachedOutstandingDashboard?.totalSales ?? "0"} note="Server summary" />
-        <StatCard label="Total Received" value={dashboard.data?.totalReceived ?? cachedOutstandingDashboard?.totalReceived ?? "0"} note="Server summary" />
-        <StatCard label="Outstanding" value={dashboard.data?.totalOutstanding ?? cachedOutstandingDashboard?.totalOutstanding ?? "0"} note="Server summary" />
+        <StatCard label="Outstanding Amount" value={dashboard.data?.totalOutstanding ?? cachedOutstandingDashboard?.totalOutstanding ?? "0"} note="Server summary" />
         <StatCard label="Outstanding Customers" value={String(dashboard.data?.outstandingCustomers ?? cachedOutstandingDashboard?.outstandingCustomers ?? 0)} note="Server summary" />
         <StatCard label="Overdue Customers" value={String(dashboard.data?.overdueCustomers ?? cachedOutstandingDashboard?.overdueCustomers ?? 0)} note="30+ days" />
       </div>
@@ -149,70 +127,6 @@ export default function CustomersPage() {
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <h3 className="text-lg font-semibold text-slate-900">Outstanding Dashboard</h3>
-        <div className="mt-3 grid gap-2 md:grid-cols-6">
-          <input placeholder="Search customer/mobile/GSTIN" value={outstandingSearch} onChange={(e) => { setOutstandingSearch(e.target.value); setOutstandingPage(1); }} />
-          <input placeholder="State" value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setOutstandingPage(1); }} />
-          <input placeholder="District" value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setOutstandingPage(1); }} />
-          <input inputMode="decimal" placeholder="Min outstanding" value={minOutstanding} onChange={(e) => { setMinOutstanding(e.target.value); setOutstandingPage(1); }} />
-          <input inputMode="decimal" placeholder="Max outstanding" value={maxOutstanding} onChange={(e) => { setMaxOutstanding(e.target.value); setOutstandingPage(1); }} />
-          <button className={`rounded-lg border px-3 py-2 text-sm ${overdueOnly ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-300"}`} onClick={() => { setOverdueOnly((v) => !v); setOutstandingPage(1); }} type="button">
-            {overdueOnly ? "Overdue only: ON" : "Overdue only: OFF"}
-          </button>
-        </div>
-        {outstanding.isLoading ? <div className="mt-3"><TableSkeleton rows={4} columns={5} /></div> : null}
-        {outstanding.error ? <div className="mt-3"><RetryState message="Unable to load outstanding rows." onRetry={() => void outstanding.refetch()} /></div> : null}
-        {outstanding.data?.rows?.length ? (
-          <div className="mt-3">
-            <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-              <span>Customer</span><span>Outstanding</span><span>Last Sale</span><span>District</span><span>State</span>
-            </div>
-            {outstanding.data.rows.map((row) => (
-              <div key={row.id} className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-100 px-3 py-2 text-sm">
-                <span className="font-medium text-slate-800">{row.customer.name}</span>
-                <span>{row.currentOutstanding}</span>
-                <span>{row.lastSaleDate ? new Date(row.lastSaleDate).toLocaleDateString() : "-"}</span>
-                <span>{row.customer.district ?? "-"}</span>
-                <span>{row.customer.state ?? "-"}</span>
-              </div>
-            ))}
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" disabled={outstandingPage <= 1} onClick={() => setOutstandingPage((p) => Math.max(1, p - 1))}>Prev</button>
-              <span className="text-sm text-slate-600">Page {outstanding.data.page}</span>
-              <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" disabled={outstanding.data.page * outstanding.data.pageSize >= outstanding.data.total} onClick={() => setOutstandingPage((p) => p + 1)}>Next</button>
-            </div>
-          </div>
-        ) : !outstanding.isLoading && !outstanding.error ? <div className="mt-3 text-sm text-slate-500">No outstanding rows match current filters.</div> : null}
-      </section>
-
-      <section className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h3 className="text-lg font-semibold text-slate-900">Top Outstanding</h3>
-          <div className="mt-2 space-y-2">
-            {(dashboard.data?.topOutstandingCustomers ?? []).map((row) => (
-              <div key={row.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm">
-                <span>{row.customer.name}</span>
-                <span className="font-semibold">{row.currentOutstanding}</span>
-              </div>
-            ))}
-            {!(dashboard.data?.topOutstandingCustomers?.length) ? <p className="text-sm text-slate-500">No outstanding customers.</p> : null}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h3 className="text-lg font-semibold text-slate-900">Recent Settlements</h3>
-          <div className="mt-2 space-y-2">
-            {(dashboard.data?.recentSettlements ?? []).map((row) => (
-              <div key={row.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm">
-                <span>{row.customer.name}</span>
-                <span>{row.amount}</span>
-              </div>
-            ))}
-            {!(dashboard.data?.recentSettlements?.length) ? <p className="text-sm text-slate-500">No settlement activity.</p> : null}
-          </div>
-        </div>
-      </section>
-
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,30 +137,73 @@ export default function CustomersPage() {
                 </button>
               ))}
             </div>
-            <input className="max-w-xs" placeholder="Search customers..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+            <input className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm md:w-auto" placeholder="Search customer by name, mobile, GSTIN, district" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           </div>
         </div>
 
-        <div className="grid grid-cols-[2fr_1.2fr_1.4fr_1fr_0.8fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-          <span>Customer Name</span><span>Mobile</span><span>GSTIN</span><span>District</span><span>Status</span><span>Actions</span>
+        <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1fr_0.8fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 md:grid">
+          <span>Customer</span><span>Mobile</span><span>District</span><span>Outstanding</span><span>Last Sale</span><span>Status</span><span>Actions</span>
         </div>
 
         {rows.length ? rows.map((row) => (
-          <div key={row.id} className="grid grid-cols-[2fr_1.2fr_1.4fr_1fr_0.8fr_auto] gap-2 border-b border-slate-100 px-4 py-3 text-sm">
-            <div>
-              <p className="font-semibold text-slate-800">{row.name}</p>
-              <p className="text-xs text-slate-500">{row.state ?? "-"}</p>
+          <div key={row.id} className="border-b border-slate-100 px-4 py-3">
+            <div className="space-y-3 md:hidden">
+              <div>
+                <p className="font-semibold text-slate-800">{row.name}</p>
+                <p className="text-xs text-slate-500">{row.mobile ?? "-"}</p>
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Outstanding</p>
+                <p className={`text-sm font-semibold ${outstandingTone(row.accountSummary?.currentOutstanding)}`}>{row.accountSummary?.currentOutstanding ?? "₹0"}</p>
+              </div>
+              <p className="text-sm text-slate-600">{row.district ?? "-"}</p>
+              <div className="flex items-center justify-between gap-2">
+                <Link className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium" href={`/dashboard/customers/${row.id}`}>View</Link>
+                <details className="relative">
+                  <summary className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs list-none">⋯</summary>
+                  <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>View Profile</Link>
+                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>Edit Customer</Link>
+                    <button className="block w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-slate-50" onClick={() => disableCustomer.mutate(row.id)} type="button">
+                      {row.status === "ACTIVE" ? "Set Inactive" : "Set Active"}
+                    </button>
+                  </div>
+                </details>
+              </div>
             </div>
-            <span>{row.mobile ?? "-"}</span>
-            <span>{row.gstin ?? "-"}</span>
-            <span>{row.district ?? "-"}</span>
-            <span className={`inline-flex h-7 items-center rounded-full px-2 text-xs font-semibold ${row.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{row.status === "ACTIVE" ? "Active" : "Inactive"}</span>
-            <div className="flex gap-2">
-              <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs" href={`/dashboard/customers/${row.id}`}>View</Link>
-              <button className="rounded-lg border border-slate-300 px-2 py-1 text-xs" onClick={() => disableCustomer.mutate(row.id)}>Set Inactive</button>
+            <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1fr_0.8fr_auto] items-center gap-2 text-sm md:grid">
+              <div>
+                <p className="font-semibold text-slate-800">{row.name}</p>
+                <p className="text-xs text-slate-500">{row.state ?? "-"}</p>
+              </div>
+              <span>{row.mobile ?? "-"}</span>
+              <span>{row.district ?? "-"}</span>
+              <span className={`font-semibold ${outstandingTone(row.accountSummary?.currentOutstanding)}`}>{row.accountSummary?.currentOutstanding ?? "₹0"}</span>
+              <span>{row.accountSummary?.lastSaleDate ? new Date(row.accountSummary.lastSaleDate).toLocaleDateString() : "-"}</span>
+              <span className={`inline-flex h-7 items-center rounded-full px-2 text-xs font-semibold ${row.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{row.status === "ACTIVE" ? "Active" : "Inactive"}</span>
+              <div className="flex items-center gap-2">
+                <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium" href={`/dashboard/customers/${row.id}`}>View</Link>
+                <details className="relative">
+                  <summary className="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-xs list-none">⋯</summary>
+                  <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>View Profile</Link>
+                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>Edit Customer</Link>
+                    <button className="block w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-slate-50" onClick={() => disableCustomer.mutate(row.id)} type="button">
+                      {row.status === "ACTIVE" ? "Set Inactive" : "Set Active"}
+                    </button>
+                  </div>
+                </details>
+              </div>
             </div>
           </div>
-        )) : <div className="p-4"><EmptyState title="No customers found" description="Add your first customer to get started." /></div>}
+        )) : (
+          <div className="p-4">
+            <EmptyState
+              title={search || tab !== "ALL" ? "No customers match your search criteria." : "No customers found."}
+              description={search || tab !== "ALL" ? "Try changing your filters or search term." : "Start by adding your first customer to begin managing sales and outstanding records."}
+            />
+          </div>
+        )}
       </section>
 
       <div className="flex items-center justify-end gap-2">
@@ -294,5 +251,12 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
       <p className="text-sm text-slate-500">{note}</p>
     </div>
   );
+}
+
+function outstandingTone(amount?: string | null) {
+  const value = Number((amount ?? "0").replace(/[^0-9.-]/g, ""));
+  if (!Number.isFinite(value) || value <= 0) return "text-emerald-700";
+  if (value < 50000) return "text-amber-700";
+  return "text-rose-700";
 }
 
