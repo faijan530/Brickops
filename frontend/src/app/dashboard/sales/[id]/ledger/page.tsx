@@ -9,12 +9,14 @@ import { useSalesLedgerBySaleId } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 
+const EMPTY_LEDGER_ROWS: any[] = [];
+
 export default function SaleLedgerPage() {
   const params = useParams<{ id: string }>();
   const saleId = params.id;
   const user = useAuthStore((s) => s.user);
   const scopeSaleKey = user ? `${user.tenantId}:${user.id}:${saleId}` : "anonymous";
-  const cachedRows = useSalesStore((s) => (s.ledgerCacheByScopeSale[scopeSaleKey] ?? []) as any[]);
+  const cachedRows = useSalesStore((s) => (s.ledgerCacheByScopeSale[scopeSaleKey] as any[] | undefined) ?? EMPTY_LEDGER_ROWS);
   const cacheUpdatedAt = useSalesStore((s) => s.cacheUpdatedAtByScopeSale[scopeSaleKey]);
 
   const [page, setPage] = useState(1);

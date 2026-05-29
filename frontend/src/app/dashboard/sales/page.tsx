@@ -62,9 +62,9 @@ export default function SalesPage() {
       )}
 
       <div className="grid gap-3 md:grid-cols-3">
-        <StatCard label="Visible Sales" value={String(stats.count)} note="Current page" />
-        <StatCard label="Page Total" value={stats.total.toFixed(2)} note="Sum of total amount" />
-        <StatCard label="Page Due" value={stats.due.toFixed(2)} note="Outstanding in visible rows" />
+        <StatCard label="Sales Records" value={String(stats.count)} note="" />
+        <StatCard label="Total Billing" value={stats.total.toFixed(2)} note="" />
+        <StatCard label="Amount Due" value={stats.due.toFixed(2)} note="" />
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -83,8 +83,8 @@ export default function SalesPage() {
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-[1.1fr_1fr_1fr_0.7fr_0.9fr_0.9fr_0.8fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-          <span>Invoice / Customer</span><span>Date</span><span>Brick Type</span><span>Qty</span><span>Total</span><span>Due</span><span>Status</span><span>Actions</span>
+        <div className="hidden grid-cols-[1.1fr_1fr_1fr_0.7fr_0.8fr_0.8fr_0.8fr_0.8fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 md:grid">
+          <span>Invoice / Customer</span><span>Date</span><span>Brick Type</span><span>Qty</span><span>Total</span><span>Paid</span><span>Due</span><span>Status</span><span>Actions</span>
         </div>
         {sales.data?.rows?.length ? sales.data.rows.map((row: any) => {
           const items = Array.isArray(row.items) ? row.items : [];
@@ -92,15 +92,36 @@ export default function SalesPage() {
           const firstBrick = items[0]?.brickSize?.name ?? "-";
           const brickLabel = items.length > 1 ? `${firstBrick} +${items.length - 1}` : firstBrick;
           return (
-          <div key={row.id} className="grid grid-cols-[1.1fr_1fr_1fr_0.7fr_0.9fr_0.9fr_0.8fr_auto] gap-2 border-b border-slate-100 px-4 py-3 text-sm">
-            <div><p className="font-semibold text-slate-800">{row.invoiceNumber || "-"}</p><p className="text-xs text-slate-500">{row.customer?.name ?? "-"}</p></div>
-            <span>{new Date(row.salesDate).toLocaleDateString()}</span>
-            <span className="truncate" title={brickLabel}>{brickLabel}</span>
-            <span>{totalQty}</span>
-            <span>{row.totalAmount}</span>
-            <span>{row.dueAmount}</span>
-            <span className="inline-flex h-7 items-center rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-700">{row.salesStatus}</span>
-            <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs" href={`/dashboard/sales/${row.id}`}>View</Link>
+          <div key={row.id} className="border-b border-slate-100 px-4 py-3">
+            <div className="space-y-2 md:hidden">
+              <div>
+                <p className="font-semibold text-slate-800">{row.invoiceNumber || "-"}</p>
+                <p className="text-xs text-slate-500">{row.customer?.name ?? "-"}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                <p>Date: {new Date(row.salesDate).toLocaleDateString()}</p>
+                <p>Qty: {totalQty}</p>
+                <p className="truncate" title={brickLabel}>Brick: {brickLabel}</p>
+                <p>Total: {row.totalAmount}</p>
+                <p>Paid: {row.paidAmount}</p>
+                <p>Due: {row.dueAmount}</p>
+                <p><span className="inline-flex h-6 items-center rounded-full bg-slate-100 px-2 text-[11px] font-semibold text-slate-700">{row.salesStatus}</span></p>
+              </div>
+              <div>
+                <Link className="inline-flex rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium" href={`/dashboard/sales/${row.id}`}>View</Link>
+              </div>
+            </div>
+            <div className="hidden grid-cols-[1.1fr_1fr_1fr_0.7fr_0.8fr_0.8fr_0.8fr_0.8fr_auto] gap-2 text-sm md:grid">
+              <div><p className="font-semibold text-slate-800">{row.invoiceNumber || "-"}</p><p className="text-xs text-slate-500">{row.customer?.name ?? "-"}</p></div>
+              <span>{new Date(row.salesDate).toLocaleDateString()}</span>
+              <span className="truncate" title={brickLabel}>{brickLabel}</span>
+              <span>{totalQty}</span>
+              <span>{row.totalAmount}</span>
+              <span>{row.paidAmount}</span>
+              <span>{row.dueAmount}</span>
+              <span className="inline-flex h-7 items-center rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-700">{row.salesStatus}</span>
+              <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs" href={`/dashboard/sales/${row.id}`}>View</Link>
+            </div>
           </div>
         )}) : <div className="p-4"><EmptyState title="No sales found" description="Create your first sale or adjust filters." /></div>}
       </section>
