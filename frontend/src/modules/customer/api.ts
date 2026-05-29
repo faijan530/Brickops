@@ -154,6 +154,15 @@ export const createCustomerSale = async (payload: {
   idempotencyKey: string;
 }) => (await apiClient.post<ApiResponse<{ saleLedger: CustomerLedgerDto; payment: CustomerPaymentDto | null }>>("/customer-ledger/sales", payload)).data.data;
 
+export const createCustomerAdjustment = async (payload: {
+  customerId: string;
+  direction: "DEBIT" | "CREDIT";
+  amount: number;
+  adjustmentDate: string;
+  notes?: string;
+  idempotencyKey?: string;
+}) => (await apiClient.post<ApiResponse<CustomerLedgerDto>>("/customer-ledger/adjustments", payload)).data.data;
+
 export const getCustomerSyncSnapshot = async () =>
   (
     await apiClient.get<

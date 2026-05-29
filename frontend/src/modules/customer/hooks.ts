@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createCustomerPayment, createCustomerSale, downloadCustomerStatementPdf, getCustomerFinancialDashboard, getCustomerLedger, getCustomerStatement, getCustomerSummary, getCustomerSyncSnapshot, listCustomerOutstanding, listCustomerPayments } from "./api";
+import { createCustomerAdjustment, createCustomerPayment, createCustomerSale, downloadCustomerStatementPdf, getCustomerFinancialDashboard, getCustomerLedger, getCustomerStatement, getCustomerSummary, getCustomerSyncSnapshot, listCustomerOutstanding, listCustomerPayments } from "./api";
 import { useCustomerStore } from "./store";
 import { useAuthStore } from "@/store/auth.store";
 import type { CustomerLedgerDto, CustomerPaymentDto } from "./api";
@@ -134,6 +134,16 @@ export const useCreateCustomerSale = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createCustomerSale,
+    onSuccess: async (_data, vars) => {
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.summary(vars.customerId) }), qc.invalidateQueries({ queryKey: keys.ledger(vars.customerId) })]);
+    }
+  });
+};
+
+export const useCreateCustomerAdjustment = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: createCustomerAdjustment,
     onSuccess: async (_data, vars) => {
       await Promise.all([qc.invalidateQueries({ queryKey: keys.summary(vars.customerId) }), qc.invalidateQueries({ queryKey: keys.ledger(vars.customerId) })]);
     }

@@ -158,17 +158,7 @@ export default function CustomersPage() {
               </div>
               <p className="text-sm text-slate-600">{row.district ?? "-"}</p>
               <div className="flex items-center justify-between gap-2">
-                <Link className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium" href={`/dashboard/customers/${row.id}`}>View</Link>
-                <details className="relative">
-                  <summary className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs list-none">⋯</summary>
-                  <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>View Profile</Link>
-                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>Edit Customer</Link>
-                    <button className="block w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-slate-50" onClick={() => disableCustomer.mutate(row.id)} type="button">
-                      {row.status === "ACTIVE" ? "Set Inactive" : "Set Active"}
-                    </button>
-                  </div>
-                </details>
+                <Link className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium" href={`/dashboard/customers/${row.id}/statement`}>View</Link>
               </div>
             </div>
             <div className="hidden grid-cols-[2fr_1fr_1fr_1fr_1fr_0.8fr_auto] items-center gap-2 text-sm md:grid">
@@ -182,17 +172,7 @@ export default function CustomersPage() {
               <span>{row.accountSummary?.lastSaleDate ? new Date(row.accountSummary.lastSaleDate).toLocaleDateString() : "-"}</span>
               <span className={`inline-flex h-7 items-center rounded-full px-2 text-xs font-semibold ${row.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{row.status === "ACTIVE" ? "Active" : "Inactive"}</span>
               <div className="flex items-center gap-2">
-                <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium" href={`/dashboard/customers/${row.id}`}>View</Link>
-                <details className="relative">
-                  <summary className="cursor-pointer rounded-lg border border-slate-300 px-2 py-1 text-xs list-none">⋯</summary>
-                  <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>View Profile</Link>
-                    <Link className="block rounded-md px-2 py-1.5 text-xs hover:bg-slate-50" href={`/dashboard/customers/${row.id}`}>Edit Customer</Link>
-                    <button className="block w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-slate-50" onClick={() => disableCustomer.mutate(row.id)} type="button">
-                      {row.status === "ACTIVE" ? "Set Inactive" : "Set Active"}
-                    </button>
-                  </div>
-                </details>
+                <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium" href={`/dashboard/customers/${row.id}/statement`}>View</Link>
               </div>
             </div>
           </div>
