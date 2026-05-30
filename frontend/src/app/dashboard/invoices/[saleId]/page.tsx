@@ -8,6 +8,7 @@ import { salesApi } from "@/modules/sales/api";
 import { useInvoiceBySaleId } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 export default function InvoiceDetailPage() {
   const params = useParams<{ saleId: string }>();
@@ -39,12 +40,13 @@ export default function InvoiceDetailPage() {
     }
   };
 
-  if (invoice.isLoading && !row) return <CardSkeleton />;
-  if (invoice.error && !row) return <RetryState message="Unable to load invoice." onRetry={() => void invoice.refetch()} />;
-  if (!row) return <EmptyState title="Invoice not found" description="This invoice may not be available." />;
+  if (invoice.isLoading && !row) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><CardSkeleton /></div>;
+  if (invoice.error && !row) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><RetryState message="Unable to load invoice." onRetry={() => void invoice.refetch()} /></div>;
+  if (!row) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><EmptyState title="Invoice not found" description="This invoice may not be available." /></div>;
 
   return (
     <div className="space-y-4 pb-24 md:pb-4">
+      <PageBackLink href="/dashboard/sales" label="Back to Sales" />
       <section className="rounded-2xl border border-slate-200 bg-white p-4 print:border-0 print:shadow-none">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { ButtonLoader, TableSkeleton } from "@/components/ui/loading";
 import { useExpenseById, useUpdateExpense } from "@/modules/expense/hooks";
 import { getErrorMessage } from "@/utils/error";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 export default function ExpenseDetailPage() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const expenseQuery = useExpenseById(params.id);
   const updateExpense = useUpdateExpense();
@@ -16,18 +16,21 @@ export default function ExpenseDetailPage() {
 
   if (expenseQuery.isLoading) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="space-y-4">
+        <PageBackLink href="/dashboard/expenses" label="Back to Expenses" />
+        <div className="rounded-2xl border border-slate-200 bg-white p-4">
         <TableSkeleton columns={2} rows={6} />
+        </div>
       </div>
     );
   }
 
   if (expenseQuery.error) {
-    return <ErrorState message={getErrorMessage(expenseQuery.error, "Unable to load expense detail.")} />;
+    return <div className="space-y-4"><PageBackLink href="/dashboard/expenses" label="Back to Expenses" /><ErrorState message={getErrorMessage(expenseQuery.error, "Unable to load expense detail.")} /></div>;
   }
 
   if (!expenseQuery.data) {
-    return <EmptyState title="Expense Not Found" description="The requested expense could not be found." />;
+    return <div className="space-y-4"><PageBackLink href="/dashboard/expenses" label="Back to Expenses" /><EmptyState title="Expense Not Found" description="The requested expense could not be found." /></div>;
   }
 
   const expense = expenseQuery.data;
@@ -43,6 +46,7 @@ export default function ExpenseDetailPage() {
 
   return (
     <div className="space-y-6 pb-16">
+      <PageBackLink href="/dashboard/expenses" label="Back to Expenses" />
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-3xl font-semibold text-slate-900">{expense.category?.name ?? "Expense"} Detail</h1>
@@ -51,9 +55,6 @@ export default function ExpenseDetailPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700" onClick={() => router.push("/dashboard/expenses")}>
-            Back
-          </button>
           {expense.status !== "CANCELLED" ? (
             <ButtonLoader className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-medium text-white" isLoading={updateExpense.isPending} loadingText="Cancelling..." onClick={cancelExpense}>
               Cancel Expense

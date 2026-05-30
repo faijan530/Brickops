@@ -10,6 +10,7 @@ import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 import { useCreateCustomerPayment } from "@/modules/customer/hooks";
 import { errorMapper } from "@/utils/error";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 export default function SaleDetailPage() {
   useSalesReplayWorker();
@@ -185,12 +186,13 @@ export default function SaleDetailPage() {
     }
   };
 
-  if (sale.isLoading) return <CardSkeleton />;
-  if (sale.error) return <RetryState message="Unable to load sale details. Please refresh and try again." onRetry={() => void sale.refetch()} />;
-  if (!row) return <EmptyState title="Sale not found" description="This sale may be unavailable or removed." />;
+  if (sale.isLoading) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><CardSkeleton /></div>;
+  if (sale.error) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><RetryState message="Unable to load sale details. Please refresh and try again." onRetry={() => void sale.refetch()} /></div>;
+  if (!row) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><EmptyState title="Sale not found" description="This sale may be unavailable or removed." /></div>;
 
   return (
     <div className="space-y-5">
+      <PageBackLink href="/dashboard/sales" label="Back to Sales" />
       {error ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">

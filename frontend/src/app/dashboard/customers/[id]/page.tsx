@@ -6,6 +6,7 @@ import { useCustomerPaymentQueueSync, useCustomerSummary } from "@/modules/custo
 import { CardSkeleton } from "@/components/ui/loading";
 import { RetryState, EmptyState as FeedbackEmpty } from "@/components/feedback";
 import { CustomerQuickLookup } from "@/modules/customer/components/CustomerQuickLookup";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 export default function CustomerDetailPage() {
   useCustomerPaymentQueueSync();
@@ -17,13 +18,14 @@ export default function CustomerDetailPage() {
   const summary = useCustomerSummary(id);
 
   if (customer.isLoading || summary.isLoading) {
-    return <div className="space-y-4"><CardSkeleton /><CardSkeleton /></div>;
+    return <div className="space-y-4"><PageBackLink href="/dashboard/customers" label="Back to Customers" /><CardSkeleton /><CardSkeleton /></div>;
   }
-  if (customer.error) return <RetryState message="Unable to load customer details." onRetry={() => void customer.refetch()} />;
-  if (!customer.data) return <FeedbackEmpty title="Customer not found" description="This customer may be inactive or unavailable." />;
+  if (customer.error) return <div className="space-y-4"><PageBackLink href="/dashboard/customers" label="Back to Customers" /><RetryState message="Unable to load customer details." onRetry={() => void customer.refetch()} /></div>;
+  if (!customer.data) return <div className="space-y-4"><PageBackLink href="/dashboard/customers" label="Back to Customers" /><FeedbackEmpty title="Customer not found" description="This customer may be inactive or unavailable." /></div>;
 
   return (
     <div className="space-y-4">
+      <PageBackLink href="/dashboard/customers" label="Back to Customers" />
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <h2 className="text-2xl font-semibold text-slate-900">{customer.data.name}</h2>
         <p className="mt-1 text-sm text-slate-600">

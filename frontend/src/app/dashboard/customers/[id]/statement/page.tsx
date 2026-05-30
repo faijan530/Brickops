@@ -8,6 +8,7 @@ import { useCreateCustomerAdjustment, useCreateCustomerPayment, useCustomerLedge
 import { useCustomerStore } from "@/modules/customer/store";
 import { useAuthStore } from "@/store/auth.store";
 import { errorMapper } from "@/utils/error";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 type ViewMode = "SPLIT" | "TIMELINE";
 type QuickRange = "THIS_MONTH" | "LAST_MONTH" | "THIS_FINANCIAL_YEAR" | "CUSTOM";
@@ -184,13 +185,14 @@ export default function CustomerStatementPage() {
   };
 
   if (statement.isLoading && !statement.data) {
-    return <div className="space-y-4"><p className="text-sm text-slate-600">Loading customer statement...</p><CardSkeleton /><TableSkeleton rows={8} columns={6} /></div>;
+    return <div className="space-y-4"><PageBackLink href="/dashboard/customers" label="Back to Customers" /><p className="text-sm text-slate-600">Loading customer statement...</p><CardSkeleton /><TableSkeleton rows={8} columns={6} /></div>;
   }
-  if (statement.error) return <RetryState message="Unable to load customer statement. Please refresh and try again." onRetry={() => void statement.refetch()} />;
-  if (!statement.data) return <RetryState message="Unable to load customer statement. Please refresh and try again." onRetry={() => void statement.refetch()} />;
+  if (statement.error) return <div className="space-y-4"><PageBackLink href="/dashboard/customers" label="Back to Customers" /><RetryState message="Unable to load customer statement. Please refresh and try again." onRetry={() => void statement.refetch()} /></div>;
+  if (!statement.data) return <div className="space-y-4"><PageBackLink href="/dashboard/customers" label="Back to Customers" /><RetryState message="Unable to load customer statement. Please refresh and try again." onRetry={() => void statement.refetch()} /></div>;
 
   return (
     <div className="space-y-5">
+      <PageBackLink href="/dashboard/customers" label="Back to Customers" />
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">

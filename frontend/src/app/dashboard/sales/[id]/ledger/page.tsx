@@ -8,6 +8,7 @@ import { EmptyState, RetryState } from "@/components/feedback";
 import { useSalesLedgerBySaleId } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 const EMPTY_LEDGER_ROWS: any[] = [];
 
@@ -37,11 +38,12 @@ export default function SaleLedgerPage() {
 
   const isOfflineFallback = Boolean(ledger.error && cachedRows.length > 0);
 
-  if (ledger.isLoading && !rows.length) return <CardSkeleton />;
-  if (ledger.error && !rows.length) return <RetryState message="Unable to load sales ledger." onRetry={() => void ledger.refetch()} />;
+  if (ledger.isLoading && !rows.length) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><CardSkeleton /></div>;
+  if (ledger.error && !rows.length) return <div className="space-y-4"><PageBackLink href="/dashboard/sales" label="Back to Sales" /><RetryState message="Unable to load sales ledger." onRetry={() => void ledger.refetch()} /></div>;
 
   return (
     <div className="space-y-4 pb-24 md:pb-4">
+      <PageBackLink href="/dashboard/sales" label="Back to Sales" />
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex items-start justify-between gap-3">
           <div>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -19,6 +18,7 @@ import {
   useVendorSummary
 } from "@/modules/vendor/hooks";
 import { useVendorStore } from "@/modules/vendor/store";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 const EMPTY_LEDGER_ROWS: Array<{
   id: string;
@@ -200,21 +200,19 @@ export default function VendorAccountPage() {
   if (!vendorId || details.isLoading || summary.isLoading || ledger.isLoading) {
     return (
       <div className="space-y-4">
+        <PageBackLink href="/dashboard/vendors" label="Back to Vendors" />
         <CardSkeleton />
         <CardSkeleton />
         <div className="grid gap-4 lg:grid-cols-2"><CardSkeleton /><CardSkeleton /></div>
       </div>
     );
   }
-  if (details.error || !details.data) return <RetryState message="Unable to load vendor account." onRetry={() => void details.refetch()} />;
+  if (details.error || !details.data) return <div className="space-y-4"><PageBackLink href="/dashboard/vendors" label="Back to Vendors" /><RetryState message="Unable to load vendor account." onRetry={() => void details.refetch()} /></div>;
 
   return (
     <div className="space-y-4 pb-20 md:pb-4">
       <div>
-        <Link className="onboard-btn-secondary inline-flex items-center gap-2" href="/dashboard/vendors">
-          <span aria-hidden>&larr;</span>
-          <span>Back to Vendors</span>
-        </Link>
+        <PageBackLink href="/dashboard/vendors" label="Back to Vendors" />
       </div>
 
       {errorMessage ? <ErrorState message={errorMessage} /> : null}
