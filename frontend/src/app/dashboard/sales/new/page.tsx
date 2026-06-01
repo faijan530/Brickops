@@ -81,7 +81,7 @@ export default function NewSalePage() {
         return;
       }
       const row = await createSale.mutateAsync(payload);
-      router.push(`/dashboard/sales/${row.id}`);
+      router.push(`/dashboard/invoices/${row.id}`);
     } catch (err: any) {
       setError(err?.userMessage ?? err?.message ?? "Unable to create sale");
     }
