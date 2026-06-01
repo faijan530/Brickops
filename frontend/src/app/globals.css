@@ -55,3 +55,19 @@ select {
     min-height: 52px;
   }
 }
+/* Keep native selects constrained to field width across dashboard forms */
+select {
+  width: 100%;
+  max-width: 100%;
+}
+
+/*
+  Chromium 135+ supports customizable native select.
+  Enabling base-select keeps picker sizing anchored to control width,
+  avoiding oversized option popups on mobile/tablet emulation.
+*/
+@supports (appearance: base-select) {
+  select {
+    appearance: base-select;
+  }
+}

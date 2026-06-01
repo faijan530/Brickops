@@ -1,7 +1,8 @@
 ﻿"use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useBricks, useCustomers } from "@/modules/master-data/hooks";
 import { useCreateSale, useFinishedStockAvailability } from "@/modules/sales/hooks";
@@ -9,6 +10,7 @@ import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 
 type PaymentMode = "PAID" | "PARTIAL" | "DUE";
+type SelectOption = { value: string; label: string };
 
 export default function NewSalePage() {
   const router = useRouter();
@@ -87,6 +89,24 @@ export default function NewSalePage() {
     }
   };
 
+  const customerOptions: SelectOption[] = useMemo(
+    () => [{ value: "", label: "Select customer" }, ...((customers.data ?? []).map((row: any) => ({ value: row.id, label: row.name })) as SelectOption[])],
+    [customers.data]
+  );
+  const brickOptions: SelectOption[] = useMemo(
+    () => [{ value: "", label: "Select brick" }, ...((bricks.data ?? []).map((row: any) => ({ value: row.id, label: row.name })) as SelectOption[])],
+    [bricks.data]
+  );
+  const invoiceTypeOptions: SelectOption[] = [
+    { value: "GST", label: "GST" },
+    { value: "NON_GST", label: "NON_GST" }
+  ];
+  const paymentModeOptions: SelectOption[] = [
+    { value: "PAID", label: "Fully Paid" },
+    { value: "PARTIAL", label: "Partial" },
+    { value: "DUE", label: "Due" }
+  ];
+
   return (
     <div className="space-y-4">
       <div>
@@ -97,14 +117,26 @@ export default function NewSalePage() {
       <form className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4" onSubmit={onSubmit}>
         {error ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="space-y-1 text-sm"><span>Customer</span><select required value={customerId} onChange={(e) => setCustomerId(e.target.value)}><option value="">Select customer</option>{(customers.data ?? []).map((row: any) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-          <label className="space-y-1 text-sm"><span>Brick Size</span><select required value={brickSizeId} onChange={(e) => setBrickSizeId(e.target.value)}><option value="">Select brick</option>{(bricks.data ?? []).map((row: any) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+          <label className="space-y-1 text-sm">
+            <span>Customer</span>
+            <InlineSelect required value={customerId} onChange={setCustomerId} options={customerOptions} placeholder="Select customer" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Brick Size</span>
+            <InlineSelect required value={brickSizeId} onChange={setBrickSizeId} options={brickOptions} placeholder="Select brick" />
+          </label>
           <label className="space-y-1 text-sm"><span>Quantity</span><input inputMode="numeric" min={1} required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Rate</span><input inputMode="decimal" min={0} required value={rate} onChange={(e) => setRate(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Transportation Charge (Optional)</span><input inputMode="decimal" min={0} value={transportCharge} onChange={(e) => setTransportCharge(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Sales Date</span><input type="datetime-local" required value={salesDate} onChange={(e) => setSalesDate(e.target.value)} /></label>
-          <label className="space-y-1 text-sm"><span>Invoice Type</span><select value={invoiceType} onChange={(e) => setInvoiceType(e.target.value as "GST" | "NON_GST")}><option value="GST">GST</option><option value="NON_GST">NON_GST</option></select></label>
-          <label className="space-y-1 text-sm"><span>Payment Mode</span><select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}><option value="PAID">Fully Paid</option><option value="PARTIAL">Partial</option><option value="DUE">Due</option></select></label>
+          <label className="space-y-1 text-sm">
+            <span>Invoice Type</span>
+            <InlineSelect value={invoiceType} onChange={(v) => setInvoiceType(v as "GST" | "NON_GST")} options={invoiceTypeOptions} placeholder="Select invoice type" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Payment Mode</span>
+            <InlineSelect value={paymentMode} onChange={(v) => setPaymentMode(v as PaymentMode)} options={paymentModeOptions} placeholder="Select payment mode" />
+          </label>
           {paymentMode !== "DUE" ? <label className="space-y-1 text-sm md:col-span-2"><span>Paid Amount</span><input inputMode="decimal" min={0} value={receivedAmount} onChange={(e) => setReceivedAmount(e.target.value)} /></label> : null}
           <label className="space-y-1 text-sm md:col-span-2"><span>Transportation Notes (Optional)</span><textarea value={transportNotes} onChange={(e) => setTransportNotes(e.target.value)} rows={2} maxLength={1000} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>Notes</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} /></label>
@@ -126,6 +158,66 @@ export default function NewSalePage() {
 
         <div className="flex justify-end gap-2"><button className="onboard-btn-secondary" type="button" onClick={() => router.push("/dashboard/sales")}>Cancel</button><ButtonLoader className="onboard-btn-primary" type="submit" isLoading={createSale.isPending} loadingText="Creating sale...">Create Sale</ButtonLoader></div>
       </form>
+    </div>
+  );
+}
+
+function InlineSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  required
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder: string;
+  required?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selected = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current) return;
+      if (!rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  return (
+    <div ref={rootRef} className="relative">
+      {required ? <input required value={value} readOnly className="sr-only" tabIndex={-1} aria-hidden="true" /> : null}
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={value ? "text-slate-900" : "text-slate-400"}>{selected?.label || placeholder}</span>
+        <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-60 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+          {options.map((option) => (
+            <button
+              key={`${option.value}-${option.label}`}
+              type="button"
+              className={`block w-full px-3 py-2 text-left text-sm hover:bg-slate-50 ${option.value === value ? "bg-slate-50 font-medium text-slate-900" : "text-slate-700"}`}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
