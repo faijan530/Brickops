@@ -221,12 +221,21 @@ export default function MaterialLedgerPage() {
         {!ledger.isLoading && filteredRows.length > 0 ? (
           <>
             <div className="hidden overflow-x-auto lg:block">
-              <table className="min-w-full text-sm">
+              <table className="min-w-full table-fixed text-sm">
+                <colgroup>
+                  <col className="w-[9rem]" />
+                  <col className="w-[11rem]" />
+                  <col className="w-[12rem]" />
+                  <col className="w-[8rem]" />
+                  <col className="w-[8rem]" />
+                  <col className="w-[11rem]" />
+                  <col className="w-[22rem]" />
+                  <col className="w-[7rem]" />
+                </colgroup>
                 <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
                   <tr>
                     <th className="px-4 py-3">Date / Time</th>
                     <th className="px-4 py-3">Material</th>
-                    <th className="px-4 py-3">Plant</th>
                     <th className="px-4 py-3">Type</th>
                     <th className="px-4 py-3 text-right">Qty Change</th>
                     <th className="px-4 py-3 text-right">Qty After</th>
@@ -246,10 +255,9 @@ export default function MaterialLedgerPage() {
                         <p className="font-semibold text-slate-900">{row.material?.name ?? "-"}</p>
                         <p className="text-xs text-slate-500">{row.material?.unit?.code ?? "-"}</p>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{row.plant?.name ?? "-"}</td>
-                      <td className="px-4 py-3"><TypeBadge type={row.ledgerType} /></td>
-                      <td className={`px-4 py-3 text-right font-semibold ${quantityTone(row)}`}>{signedQty(row)}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                      <td className="px-4 py-3 align-top"><TypeBadge type={row.ledgerType} /></td>
+                      <td className={`px-4 py-3 align-top text-right font-semibold ${quantityTone(row)}`}>{signedQty(row)}</td>
+                      <td className="px-4 py-3 align-top text-right font-semibold text-slate-900">
                         {formatQuantity(row.balanceAfter)} {row.material?.unit?.code ?? ""}
                       </td>
                       <td className="px-4 py-3 align-top">
@@ -262,10 +270,10 @@ export default function MaterialLedgerPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="max-w-[220px] px-4 py-3">
-                        <p className="truncate text-sm text-slate-700" title={row.notes ?? ""}>{row.notes ?? "-"}</p>
+                      <td className="px-4 py-3 align-top">
+                        <RemarkPreview notes={row.notes} />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 align-top">
                         <div className="flex justify-end gap-2">
                           <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={() => setSelectedEntry(row)} type="button">
                             <Eye className="mr-1 inline h-3.5 w-3.5" /> View
@@ -291,10 +299,9 @@ export default function MaterialLedgerPage() {
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <MiniMetric label="Qty Change" value={signedQty(row)} tone={quantityTone(row)} />
                     <MiniMetric label="Balance" value={`${formatQuantity(row.balanceAfter)} ${row.material?.unit?.code ?? ""}`.trim()} />
-                    <MiniMetric label="Reference" value={row.referenceId ?? "-"} />
-                    <MiniMetric label="Actor" value={row.createdByUser?.fullName ?? "-"} />
+                    <MiniMetric label="Performed By" value={row.createdByUser?.fullName ?? "-"} />
                   </div>
-                  <p className="mt-2 truncate text-xs text-slate-600" title={row.notes ?? ""}>{row.notes ?? "-"}</p>
+                  <RemarkPreview compact notes={row.notes} />
                   <div className="mt-3 flex gap-2">
                     <button className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={() => setSelectedEntry(row)} type="button">
                       View Details
@@ -363,6 +370,33 @@ function MiniMetric({ label, value, tone = "text-slate-900" }: { label: string; 
   );
 }
 
+function RemarkPreview({ notes, compact = false }: { notes?: string | null; compact?: boolean }) {
+  const text = getRemarkDisplay(notes, compact ? "-" : "No remark provided");
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = text !== "-" && text !== "No remark provided" && text.length > 100;
+
+  return (
+    <div className="max-w-full">
+      <p
+        className={`${compact ? "text-xs" : "text-sm"} overflow-hidden leading-5 text-slate-700`}
+        title={text}
+        style={expanded || !canExpand ? undefined : { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
+      >
+        {expanded || !canExpand ? text : `${text.slice(0, 100).trimEnd()}...`}
+      </p>
+      {canExpand ? (
+        <button
+          className="mt-1 text-xs font-semibold text-[#C2410C] hover:text-[#9A3412]"
+          onClick={() => setExpanded((value) => !value)}
+          type="button"
+        >
+          {expanded ? "View Less" : "View More"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function LedgerDetailsDrawer({ entry, onClose }: { entry: MaterialLedgerEntryDto | null; onClose: () => void }) {
   if (!entry) return null;
   const qty = Number(entry.quantity ?? 0);
@@ -382,15 +416,13 @@ function LedgerDetailsDrawer({ entry, onClose }: { entry: MaterialLedgerEntryDto
           <DrawerRow label="Date / Time" value={formatDateTime(entry.createdAt)} />
           <DrawerRow label="Movement Type" value={entry.ledgerType} />
           <DrawerRow label="Reference Type" value={entry.referenceType} />
-          <DrawerRow label="Reference ID" value={entry.referenceId ?? "-"} />
           <DrawerRow label="Previous Balance" value={`${formatQuantity(prev)} ${entry.material?.unit?.code ?? ""}`.trim()} />
           <DrawerRow label="Movement Quantity" value={signedQty(entry)} tone={quantityTone(entry)} />
           <DrawerRow label="New Balance" value={`${formatQuantity(entry.balanceAfter)} ${entry.material?.unit?.code ?? ""}`.trim()} />
           <DrawerRow label="Performed By" value={entry.createdByUser?.fullName ?? "-"} />
-          <DrawerRow label="Audit ID" value={entry.id} />
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <p className="text-xs font-medium text-slate-500">Remarks</p>
-            <p className="mt-1 text-sm text-slate-700">{entry.notes ?? "No remarks"}</p>
+            <p className="mt-1 text-sm text-slate-700">{getRemarkDisplay(entry.notes, "No remark provided")}</p>
           </div>
         </div>
       </section>
@@ -446,4 +478,37 @@ function formatDateTime(value: string) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "-";
   return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }).format(d);
+}
+
+function getRemarkDisplay(notes?: string | null, fallback = "-") {
+  const raw = notes?.trim();
+  if (!raw) return fallback;
+  if (isTechnicalRemark(raw)) return fallback;
+
+  const cleaned = raw
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
+    .replace(/\b[a-f0-9]{24,}\b/gi, "")
+    .replace(/\b(?:production|purchase|adjustment|payment|transaction|reference|internal|database|db)\s+id:?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.:;])/g, "$1")
+    .trim();
+
+  return cleaned || fallback;
+}
+
+function isTechnicalRemark(value: string) {
+  return [
+    /consumed for production/i,
+    /production id/i,
+    /purchase id/i,
+    /adjustment id/i,
+    /payment id/i,
+    /transaction id/i,
+    /reference id/i,
+    /internal id/i,
+    /database reference/i,
+    /\buuid\b/i,
+    /system generated/i,
+    /auto[- ]generated/i
+  ].some((pattern) => pattern.test(value));
 }
