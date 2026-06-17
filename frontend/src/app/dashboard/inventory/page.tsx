@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   Boxes,
+  ChevronDown,
   Download,
   Eye,
   Filter,
@@ -41,7 +42,7 @@ export default function InventoryDashboardPage() {
   useInventoryOfflineSync();
 
   const [search, setSearch] = useState("");
-  const [plantFilter, setPlantFilter] = useState("ALL");
+  const [plantFilter, setPlantFilter] = useState("");
   const [lowStockFilter, setLowStockFilter] = useState<StockState>("ALL");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -49,10 +50,13 @@ export default function InventoryDashboardPage() {
 
   const plantsQuery = usePlants();
   const materialsQuery = useMaterials();
-  const stocks = useStocks({ plantId: plantFilter === "ALL" ? undefined : plantFilter });
-  const summary = useStockSummary({ plantId: plantFilter === "ALL" ? undefined : plantFilter });
+  const plants = plantsQuery.data ?? [];
+  const firstPlantId = plants[0]?.id ?? "";
+  const effectivePlantFilter = plantFilter || firstPlantId;
+  const stocks = useStocks({ plantId: effectivePlantFilter || undefined });
+  const summary = useStockSummary({ plantId: effectivePlantFilter || undefined });
   const purchases = usePurchases({ page: 1, pageSize: 100 });
-  const lowStock = useLowStock({ plantId: plantFilter === "ALL" ? undefined : plantFilter });
+  const lowStock = useLowStock({ plantId: effectivePlantFilter || undefined });
 
   const queue = useInventoryStore((s) => s.purchaseQueue);
   const adjustmentQueue = useInventoryStore((s) => s.adjustmentQueue);
@@ -64,6 +68,16 @@ export default function InventoryDashboardPage() {
   const syncHealth = useInventoryStore((s) => s.syncHealth);
   const updateThreshold = useUpdateLowStockThreshold();
   const cachedMaster = useMasterCacheStore((s) => s.snapshot);
+
+  useEffect(() => {
+    if (!plants.length) {
+      if (plantFilter) setPlantFilter("");
+      return;
+    }
+    if (!plantFilter || !plants.some((plant) => plant.id === plantFilter)) {
+      setPlantFilter(firstPlantId);
+    }
+  }, [firstPlantId, plantFilter, plants]);
 
   const retryFailedQueueItems = () => {
     setPurchaseQueue(queue.map((item) => (item.meta.state === "failed" ? { ...item, meta: { ...item.meta, state: "pending", lastError: null } } : item)));
@@ -102,15 +116,12 @@ export default function InventoryDashboardPage() {
 
   const completeStockList = useMemo(() => {
     const byMaterial = new Map(stockList.map((stock) => [stock.materialId, stock]));
-    const selectedPlantName =
-      plantFilter === "ALL"
-        ? undefined
-        : (plantsQuery.data ?? []).find((plant) => plant.id === plantFilter)?.name;
+    const selectedPlantName = plants.find((plant) => plant.id === effectivePlantFilter)?.name;
     const syntheticStocks: MaterialStockDto[] = activeMaterials
       .filter((material) => !byMaterial.has(material.id))
       .map((material) => ({
-        id: `synthetic-${plantFilter}-${material.id}`,
-        plantId: plantFilter === "ALL" ? "UNASSIGNED" : plantFilter,
+        id: `synthetic-${effectivePlantFilter || "UNASSIGNED"}-${material.id}`,
+        plantId: effectivePlantFilter || "UNASSIGNED",
         materialId: material.id,
         currentQuantity: "0",
         lowStockThreshold: "0",
@@ -118,10 +129,10 @@ export default function InventoryDashboardPage() {
           ? { id: material.unit.id, name: material.unit.name, code: material.unit.code }
           : undefined,
         material: { id: material.id, name: material.name, unit: material.unit ? { id: material.unit.id, name: material.unit.name, code: material.unit.code } : undefined },
-        plant: plantFilter === "ALL" ? undefined : selectedPlantName ? { id: plantFilter, name: selectedPlantName } : undefined
+        plant: selectedPlantName ? { id: effectivePlantFilter, name: selectedPlantName } : undefined
       }));
     return [...stockList, ...syntheticStocks];
-  }, [stockList, activeMaterials, plantFilter, plantsQuery.data]);
+  }, [activeMaterials, effectivePlantFilter, plants, stockList]);
 
   const rows = useMemo<Row[]>(() => {
     return completeStockList.map((stock) => {
@@ -206,7 +217,7 @@ export default function InventoryDashboardPage() {
 
   const resetFilters = () => {
     setSearch("");
-    setPlantFilter("ALL");
+    setPlantFilter(firstPlantId);
     setLowStockFilter("ALL");
     setPage(1);
   };
@@ -258,7 +269,7 @@ export default function InventoryDashboardPage() {
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="space-y-3 border-b border-slate-200 p-4">
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px_96px_96px]">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(210px,260px)_minmax(180px,220px)_64px_64px]">
             <label className="relative">
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <input
@@ -271,41 +282,51 @@ export default function InventoryDashboardPage() {
                 }}
               />
             </label>
-            <select
-              className="h-12"
-              value={plantFilter}
-              onChange={(event) => {
-                setPlantFilter(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">All Plants</option>
-              {(plantsQuery.data ?? []).map((plant) => (
-                <option key={plant.id} value={plant.id}>
-                  {plant.name}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-12"
-              value={lowStockFilter}
-              onChange={(event) => {
-                setLowStockFilter(event.target.value as StockState);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">Low Stock: All</option>
-              <option value="HEALTHY">Healthy</option>
-              <option value="LOW">Low Stock</option>
-              <option value="CRITICAL">Critical</option>
-              <option value="OUT_OF_STOCK">Out of Stock</option>
-            </select>
-            <button className="inline-flex h-12 items-center justify-center rounded-xl border border-slate-300 text-slate-700" onClick={resetFilters} type="button">
+            <label className="relative min-w-0">
+              <select
+                className="h-12 w-full appearance-none truncate whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 pr-10 text-sm font-medium text-slate-900 outline-none transition focus:border-slate-400"
+                value={effectivePlantFilter}
+                disabled={!plants.length}
+                onChange={(event) => {
+                  setPlantFilter(event.target.value);
+                  setPage(1);
+                }}
+              >
+                {plants.length ? (
+                  plants.map((plant) => (
+                    <option key={plant.id} value={plant.id}>
+                      {plant.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No plants available</option>
+                )}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </label>
+            <label className="relative min-w-0">
+              <select
+                className="h-12 w-full appearance-none truncate whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 pr-10 text-sm font-medium text-slate-900 outline-none transition focus:border-slate-400"
+                value={lowStockFilter}
+                onChange={(event) => {
+                  setLowStockFilter(event.target.value as StockState);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">Low Stock: All</option>
+                <option value="HEALTHY">Healthy</option>
+                <option value="LOW">Low Stock</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="OUT_OF_STOCK">Out of Stock</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </label>
+            <button className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-slate-300 text-slate-700 sm:w-auto" onClick={resetFilters} type="button">
               <Filter className="h-4 w-4" />
             </button>
             <button
               aria-label="Refresh"
-              className="inline-flex h-12 items-center justify-center rounded-xl border border-slate-300 text-slate-700"
+              className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-slate-300 text-slate-700 sm:w-auto"
               onClick={() => {
                 void stocks.refetch();
                 void summary.refetch();
