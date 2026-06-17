@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -42,12 +42,15 @@ export default function DamageEntryPage() {
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors }
   } = useForm<DamageFormValues>({
     resolver: zodResolver(damageSchema)
   });
 
   const activePlants = plantsQuery.data ?? [];
+  const selectedPlantId = watch("plantId");
   const activeBrickSizes = (brickSizesQuery.data ?? []).filter((b: any) => b.status === "ACTIVE");
   const queueCounts = useMemo(() => {
     const all = damageQueue;
@@ -58,6 +61,13 @@ export default function DamageEntryPage() {
       synced: all.filter((item) => item.meta.state === "synced").length
     };
   }, [damageQueue]);
+
+  useEffect(() => {
+    if (!activePlants.length) return;
+    if (!selectedPlantId) {
+      setValue("plantId", activePlants[0].id, { shouldDirty: false });
+    }
+  }, [activePlants, selectedPlantId, setValue]);
 
   const onSubmit = async (data: DamageFormValues) => {
     if (submitLockRef.current || isSubmitting) return;
@@ -115,7 +125,6 @@ export default function DamageEntryPage() {
               {...register("plantId")}
               className={`mt-1 block w-full rounded-lg border p-2 text-sm ${errors.plantId ? "border-red-500" : "border-slate-300"}`}
             >
-              <option value="">Select Plant</option>
               {activePlants.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}

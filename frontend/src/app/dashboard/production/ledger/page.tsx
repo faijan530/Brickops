@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useProductionLedger } from "@/modules/production/hooks";
 import { usePlants } from "@/modules/auth/hooks";
 import { ArrowLeft } from "lucide-react";
@@ -12,7 +12,7 @@ import { getErrorMessage } from "@/utils/error";
 type LedgerTypeFilter = "ALL" | "PRODUCTION_IN" | "DAMAGE_OUT" | "ADJUSTMENT";
 
 export default function ProductionLedgerPage() {
-  const [plantFilter, setPlantFilter] = useState("ALL");
+  const [plantFilter, setPlantFilter] = useState("");
   const [ledgerType, setLedgerType] = useState<LedgerTypeFilter>("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -21,8 +21,18 @@ export default function ProductionLedgerPage() {
   const plantsQuery = usePlants();
   const activePlants = plantsQuery.data ?? [];
 
+  useEffect(() => {
+    if (!activePlants.length) {
+      if (plantFilter) setPlantFilter("");
+      return;
+    }
+    if (!plantFilter || !activePlants.some((plant) => plant.id === plantFilter)) {
+      setPlantFilter(activePlants[0].id);
+    }
+  }, [activePlants, plantFilter]);
+
   const ledgerQuery = useProductionLedger({
-    plantId: plantFilter === "ALL" ? undefined : plantFilter,
+    plantId: plantFilter || undefined,
     ledgerType: ledgerType === "ALL" ? undefined : ledgerType,
     search: search.trim() || undefined,
     page,
@@ -68,7 +78,6 @@ export default function ProductionLedgerPage() {
               setPage(1);
             }}
           >
-            <option value="ALL">All Plants</option>
             {activePlants.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}

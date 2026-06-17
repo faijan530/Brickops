@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,7 +28,7 @@ type LabourFormValues = z.infer<typeof labourSchema>;
 export default function LabourTrackingPage() {
   const plantsQuery = usePlants();
   const queueLabour = useProductionStore((s) => s.queueLabour);
-  const [plantFilter, setPlantFilter] = useState("ALL");
+  const [plantFilter, setPlantFilter] = useState("");
   const [contractorFilter, setContractorFilter] = useState("");
   const [productionFilter, setProductionFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -39,6 +39,8 @@ export default function LabourTrackingPage() {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors }
   } = useForm<LabourFormValues>({
     resolver: zodResolver(labourSchema),
@@ -49,9 +51,28 @@ export default function LabourTrackingPage() {
   });
 
   const activePlants = plantsQuery.data ?? [];
-  const productionsQuery = useProductions({ page: 1, pageSize: 200, plantId: plantFilter === "ALL" ? undefined : plantFilter });
+  const selectedPlantId = watch("plantId");
+
+  useEffect(() => {
+    if (!activePlants.length) {
+      if (plantFilter) setPlantFilter("");
+      return;
+    }
+    if (!plantFilter || !activePlants.some((plant) => plant.id === plantFilter)) {
+      setPlantFilter(activePlants[0].id);
+    }
+  }, [activePlants, plantFilter]);
+
+  useEffect(() => {
+    if (!activePlants.length) return;
+    if (!selectedPlantId) {
+      setValue("plantId", activePlants[0].id, { shouldDirty: false });
+    }
+  }, [activePlants, selectedPlantId, setValue]);
+
+  const productionsQuery = useProductions({ page: 1, pageSize: 200, plantId: plantFilter || undefined });
   const entriesQuery = useLabourEntries({
-    plantId: plantFilter === "ALL" ? undefined : plantFilter,
+    plantId: plantFilter || undefined,
     contractorName: contractorFilter.trim() || undefined,
     productionId: productionFilter || undefined,
     search: search.trim() || undefined,
@@ -59,7 +80,7 @@ export default function LabourTrackingPage() {
     pageSize
   });
   const summaryQuery = useLabourSummary({
-    plantId: plantFilter === "ALL" ? undefined : plantFilter,
+    plantId: plantFilter || undefined,
     contractorName: contractorFilter.trim() || undefined,
     productionId: productionFilter || undefined
   });
@@ -86,7 +107,7 @@ export default function LabourTrackingPage() {
       wageAmount: data.wageAmount,
       notes: data.notes
     });
-    reset({ workDate: new Date().toISOString().slice(0, 10), workerCount: 1, plantId: "", labourGroupName: "", wageAmount: 0, contractorName: "", notes: "", productionId: "" });
+    reset({ workDate: new Date().toISOString().slice(0, 10), workerCount: 1, plantId: activePlants[0]?.id ?? "", labourGroupName: "", wageAmount: 0, contractorName: "", notes: "", productionId: "" });
     void entriesQuery.refetch();
     void summaryQuery.refetch();
   };
@@ -111,7 +132,6 @@ export default function LabourTrackingPage() {
             <label className="block">
               <span className="text-sm font-medium text-slate-700">Plant *</span>
               <select {...register("plantId")} className={`mt-1 block w-full rounded-lg border p-2 text-sm ${errors.plantId ? "border-red-500" : "border-slate-300"}`}>
-                <option value="">Select Plant</option>
                 {activePlants.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
@@ -177,7 +197,6 @@ export default function LabourTrackingPage() {
           <div className="space-y-3 border-b border-slate-200 p-4">
             <div className="grid gap-2 md:grid-cols-4">
               <select className="rounded-xl border border-slate-300 px-3 py-2 text-sm" value={plantFilter} onChange={(e) => { setPlantFilter(e.target.value); setPage(1); }}>
-                <option value="ALL">All Plants</option>
                 {activePlants.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}

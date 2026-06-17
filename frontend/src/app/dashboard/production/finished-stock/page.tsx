@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFinishedStock } from "@/modules/production/hooks";
 import { usePlants } from "@/modules/auth/hooks";
 import { ArrowLeft, Boxes, Filter, Search } from "lucide-react";
@@ -10,15 +10,25 @@ import { TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
 
 export default function FinishedStockPage() {
-  const [plantFilter, setPlantFilter] = useState("ALL");
+  const [plantFilter, setPlantFilter] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 20;
   
   const plantsQuery = usePlants();
   const activePlants = plantsQuery.data ?? [];
+
+  useEffect(() => {
+    if (!activePlants.length) {
+      if (plantFilter) setPlantFilter("");
+      return;
+    }
+    if (!plantFilter || !activePlants.some((plant) => plant.id === plantFilter)) {
+      setPlantFilter(activePlants[0].id);
+    }
+  }, [activePlants, plantFilter]);
   
-  const stockQuery = useFinishedStock({ plantId: plantFilter === "ALL" ? undefined : plantFilter, search: search || undefined, page, pageSize });
+  const stockQuery = useFinishedStock({ plantId: plantFilter || undefined, search: search || undefined, page, pageSize });
   const stocks = stockQuery.data ?? [];
   const totalAvailable = stocks.reduce((acc, stock) => acc + Number(stock.availableQuantity), 0);
   const totalDamaged = stocks.reduce((acc, stock) => acc + Number(stock.damagedQuantity), 0);
@@ -91,7 +101,6 @@ export default function FinishedStockPage() {
                 setPage(1);
               }}
             >
-              <option value="ALL">All Plants</option>
               {activePlants.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}

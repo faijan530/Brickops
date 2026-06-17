@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { usePlants } from "@/modules/auth/hooks";
@@ -10,21 +10,31 @@ import { TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
 
 export default function ProductionHistoryPage() {
-  const [plantFilter, setPlantFilter] = useState("ALL");
+  const [plantFilter, setPlantFilter] = useState("");
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const pageSize = 20;
 
   const plantsQuery = usePlants();
+  const activePlants = plantsQuery.data ?? [];
   const productionsQuery = useProductions({
-    plantId: plantFilter === "ALL" ? undefined : plantFilter,
+    plantId: plantFilter || undefined,
     page,
     pageSize
   });
 
   const productions = productionsQuery.data ?? [];
   const canGoNext = productions.length === pageSize;
-  const activePlants = plantsQuery.data ?? [];
+
+  useEffect(() => {
+    if (!activePlants.length) {
+      if (plantFilter) setPlantFilter("");
+      return;
+    }
+    if (!plantFilter || !activePlants.some((plant) => plant.id === plantFilter)) {
+      setPlantFilter(activePlants[0].id);
+    }
+  }, [activePlants, plantFilter]);
 
   const totals = useMemo(() => {
     const totalQty = productions.reduce((acc, row) => acc + Number(row.quantityProduced || 0), 0);
@@ -54,7 +64,6 @@ export default function ProductionHistoryPage() {
               setPage(1);
             }}
           >
-            <option value="ALL">All Plants</option>
             {activePlants.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -154,4 +163,3 @@ export default function ProductionHistoryPage() {
     </div>
   );
 }
-

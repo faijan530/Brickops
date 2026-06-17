@@ -77,6 +77,13 @@ export default function ProductionEntryPage() {
     [currentConsumptions]
   );
 
+  useEffect(() => {
+    if (!activePlants.length) return;
+    if (!selectedPlantId) {
+      setValue("plantId", activePlants[0].id, { shouldDirty: false });
+    }
+  }, [activePlants, selectedPlantId, setValue]);
+
   const onSubmit = async (data: ProductionFormValues) => {
     if (isSaving) return;
     if (staleRecipeWarning && navigator.onLine) {
@@ -262,7 +269,6 @@ export default function ProductionEntryPage() {
               {...register("plantId")}
               className={`mt-1 block w-full rounded-lg border p-2 text-sm ${errors.plantId ? "border-red-500" : "border-slate-300"}`}
             >
-              <option value="">Select Plant</option>
               {activePlants.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}

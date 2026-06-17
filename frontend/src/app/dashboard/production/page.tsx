@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Boxes, ClipboardList, Factory, ShieldAlert, Users } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
@@ -22,13 +22,23 @@ export default function ProductionDashboardPage() {
   const plantsQuery = usePlants();
   const plants = plantsQuery.data ?? [];
 
-  const [plantId, setPlantId] = useState<string>("ALL");
+  const [plantId, setPlantId] = useState<string>("");
   const [preset, setPreset] = useState<"TODAY" | "WEEK" | "MONTH" | "CUSTOM">("TODAY");
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
 
+  useEffect(() => {
+    if (!plants.length) {
+      if (plantId) setPlantId("");
+      return;
+    }
+    if (!plantId || !plants.some((plant) => plant.id === plantId)) {
+      setPlantId(plants[0].id);
+    }
+  }, [plantId, plants]);
+
   const filters = useMemo(() => ({
-    plantId: plantId === "ALL" ? undefined : plantId,
+    plantId: plantId || undefined,
     preset: preset === "CUSTOM" ? undefined : preset,
     fromDate: preset === "CUSTOM" ? fromDate || undefined : undefined,
     toDate: preset === "CUSTOM" ? toDate || undefined : undefined
@@ -40,9 +50,8 @@ export default function ProductionDashboardPage() {
   const links = [
     { title: "Daily Production", href: "/dashboard/production/entry", icon: Factory },
     { title: "Production History", href: "/dashboard/production/history", icon: ClipboardList },
-    { title: "Finished Goods", href: "/dashboard/production/finished-stock", icon: Boxes },
+    { title: "Brick Stock", href: "/dashboard/production/finished-stock", icon: Boxes },
     { title: "Production Ledger", href: "/dashboard/production/ledger", icon: ClipboardList },
-    { title: "Labour & Tracking", href: "/dashboard/production/labour", icon: Users },
     { title: "Damage Entry", href: "/dashboard/production/damage", icon: ShieldAlert },
     { title: "Recipe Management", href: "/dashboard/production/recipes", icon: ClipboardList }
   ];
@@ -57,7 +66,6 @@ export default function ProductionDashboardPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <select className="rounded-xl border border-slate-300 px-3 py-2 text-sm" value={plantId} onChange={(e) => setPlantId(e.target.value)}>
-            <option value="ALL">All Plants</option>
             {plants.map((plant) => (
               <option key={plant.id} value={plant.id}>{plant.name}</option>
             ))}
@@ -69,8 +77,24 @@ export default function ProductionDashboardPage() {
             ))}
           </select>
 
-          <input disabled={preset !== "CUSTOM"} type="date" className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <input disabled={preset !== "CUSTOM"} type="date" className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <input
+            type="date"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            value={fromDate}
+            onChange={(e) => {
+              setPreset("CUSTOM");
+              setFromDate(e.target.value);
+            }}
+          />
+          <input
+            type="date"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            value={toDate}
+            onChange={(e) => {
+              setPreset("CUSTOM");
+              setToDate(e.target.value);
+            }}
+          />
         </div>
       </section>
 
@@ -91,39 +115,11 @@ export default function ProductionDashboardPage() {
         <EmptyState title="No Dashboard Data" description="No summary data available for selected filters." />
       ) : (
         <>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard label="Today Production" value={Number(data.todayProduction).toLocaleString()} tone="blue" />
             <KpiCard label="Range Production" value={Number(data.rangeProduction.totalQuantityProduced).toLocaleString()} tone="indigo" />
             <KpiCard label="Available Stock" value={Number(data.finishedStockSummary.totalAvailable).toLocaleString()} tone="emerald" />
             <KpiCard label="Damaged Stock" value={Number(data.damagedStockSummary.totalDamaged).toLocaleString()} tone="rose" />
-            <KpiCard label="Labour Cost" value={Number(data.labourCostSummary.totalWageAmount).toLocaleString()} tone="amber" />
-          </section>
-
-          <section className="grid gap-4 xl:grid-cols-2">
-            <article className="rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-lg font-semibold text-slate-900">Plant-wise Production</h2>
-              <div className="mt-3 space-y-2">
-                {data.rangeProduction.plantWise.length === 0 ? <p className="text-sm text-slate-500">No production records in selected period.</p> : data.rangeProduction.plantWise.map((row) => (
-                  <div key={row.plantId} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
-                    <span className="text-slate-700">{row.plantName}</span>
-                    <span className="font-semibold text-slate-900">{Number(row.quantityProduced).toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
-            </article>
-
-            <article className="rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-lg font-semibold text-slate-900">Plant-wise Labour Summary</h2>
-              <div className="mt-3 space-y-2">
-                {data.labourCostSummary.plantWise.length === 0 ? <p className="text-sm text-slate-500">No labour entries in selected period.</p> : data.labourCostSummary.plantWise.map((row) => (
-                  <div key={row.plantId} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
-                    <p className="font-semibold text-slate-900">{row.plantName}</p>
-                    <p className="text-slate-700">Workers: {row.workerCount} • Entries: {row.entryCount}</p>
-                    <p className="text-slate-700">Wage: {Number(row.wageAmount).toLocaleString()}</p>
-                  </div>
-                ))}
-              </div>
-            </article>
           </section>
 
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
