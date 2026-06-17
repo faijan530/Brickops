@@ -2,7 +2,6 @@
 import { ReactNode } from "react";
 import { AuthBrandPanel } from "@/components/auth/AuthBrandPanel";
 import { AuthCard } from "@/components/auth/AuthCard";
-import { AuthFooter } from "@/components/auth/AuthFooter";
 import { AuthHeader } from "@/components/auth/AuthHeader";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthTrustIndicators } from "@/components/auth/AuthTrustIndicators";
@@ -46,12 +45,6 @@ export default function HomePage() {
           <div className="mt-5">
             <AuthTrustIndicators items={["Setup in less than 2 minutes", "Secure tenant-isolated data", "Mobile and offline friendly"]} />
           </div>
-          <AuthFooter>
-            <div className="flex items-center justify-between text-base">
-              <p>Your data is secure with enterprise-grade security and isolation.</p>
-              <p className="font-semibold text-slate-700">ISO 27001</p>
-            </div>
-          </AuthFooter>
         </AuthCard>
       }
     />
