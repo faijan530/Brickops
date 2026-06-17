@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CalendarDays, IndianRupee, Plus, RotateCcw, ScrollText, Tag, Wallet } from "lucide-react";
+import { CalendarDays, Plus, RotateCcw, ScrollText, Tag, Wallet } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { useExpenseCategories } from "@/modules/master-data/hooks";
@@ -17,13 +17,17 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 const formatPaymentMethod = (value?: string | null) => {
-  if (!value) return "—";
+  if (!value) return "-";
   return value
     .toLowerCase()
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 };
+
+const formatStatus = (value?: string | null) => (value === "ACTIVE" ? "Active" : value === "CANCELLED" ? "Cancelled" : "-");
+
+const getExpenseDescription = (row: { paymentNotes?: string | null; notes?: string | null }) => row.paymentNotes?.trim() || row.notes?.trim() || "-";
 
 export default function ExpenseDashboardPage() {
   useExpenseOfflineSync();
@@ -57,10 +61,24 @@ export default function ExpenseDashboardPage() {
 
   const dashboardQuery = useExpenseDashboard(dashboardFilters);
   const expensesQuery = useExpenses(expenseFilters);
+  const filteredSummaryQuery = useExpenses({
+    ...expenseFilters,
+    page: 1,
+    pageSize: 200
+  });
+
   const rows = expensesQuery.data?.rows ?? [];
   const total = expensesQuery.data?.total ?? rows.length;
   const currentPage = expensesQuery.data?.page ?? page;
   const pageSize = expensesQuery.data?.pageSize ?? 10;
+
+  const filteredSummary = useMemo(() => {
+    const summaryRows = filteredSummaryQuery.data?.rows ?? [];
+    return {
+      amount: summaryRows.reduce((sum, row) => sum + Number(row.amount ?? 0), 0),
+      count: filteredSummaryQuery.data?.total ?? summaryRows.length
+    };
+  }, [filteredSummaryQuery.data]);
 
   const topCategoryMeta = useMemo(() => {
     if (!dashboardQuery.data?.topCategory || dashboardQuery.data.monthlyExpense <= 0) {
@@ -106,7 +124,8 @@ export default function ExpenseDashboardPage() {
 
       {dashboardQuery.isLoading ? (
         <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <TableSkeleton columns={1} rows={1} />
             <TableSkeleton columns={1} rows={1} />
             <TableSkeleton columns={1} rows={1} />
             <TableSkeleton columns={1} rows={1} />
@@ -117,32 +136,39 @@ export default function ExpenseDashboardPage() {
         <EmptyState title="No Expense Data" description="Expense dashboard will appear after the first expense is recorded." />
       ) : (
         <>
-          <section className="grid gap-4 md:grid-cols-3">
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <SummaryCard
+              icon={<Wallet className="h-7 w-7" />}
+              iconTone="bg-blue-50 text-blue-700"
+              label="Filtered Total Expense"
+              value={currencyFormatter.format(filteredSummary.amount)}
+              meta={`${filteredSummary.count} ${filteredSummary.count === 1 ? "expense" : "expenses"}`}
+            />
             <SummaryCard
               icon={<Wallet className="h-7 w-7" />}
               iconTone="bg-blue-50 text-blue-700"
               label="Today's Expense"
               value={currencyFormatter.format(dashboardQuery.data.todayExpense)}
-              meta={`${dashboardQuery.data.todayExpenseCount} ${dashboardQuery.data.todayExpenseCount === 1 ? "entry" : "entries"}`}
+              meta={`${dashboardQuery.data.todayExpenseCount} ${dashboardQuery.data.todayExpenseCount === 1 ? "expense" : "expenses"}`}
             />
             <SummaryCard
               icon={<CalendarDays className="h-7 w-7" />}
               iconTone="bg-emerald-50 text-emerald-700"
               label="This Month"
               value={currencyFormatter.format(dashboardQuery.data.monthlyExpense)}
-              meta={`${dashboardQuery.data.monthlyExpenseCount} ${dashboardQuery.data.monthlyExpenseCount === 1 ? "entry" : "entries"}`}
+              meta={`${dashboardQuery.data.monthlyExpenseCount} ${dashboardQuery.data.monthlyExpenseCount === 1 ? "expense" : "expenses"}`}
             />
             <SummaryCard
               icon={<Tag className="h-7 w-7" />}
               iconTone="bg-amber-50 text-amber-700"
               label="Top Category"
-              value={topCategoryMeta?.categoryName ?? "—"}
+              value={topCategoryMeta?.categoryName ?? "-"}
               meta={topCategoryMeta ? `${currencyFormatter.format(topCategoryMeta.amount)} (${topCategoryMeta.percent}%)` : "No category trends yet"}
             />
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
               <div className="grid gap-3 sm:grid-cols-2">
                 <input
                   type="date"
@@ -213,16 +239,20 @@ export default function ExpenseDashboardPage() {
               </div>
             ) : rows.length ? (
               <>
+                <div className="border-b border-slate-200 px-4 py-4 md:px-5">
+                  <h2 className="text-xl font-semibold text-slate-900">Recent Expenses</h2>
+                </div>
+
                 <div className="md:hidden">
                   {rows.map((row) => (
                     <div key={row.id} className="border-b border-slate-100 p-4 last:border-b-0">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-slate-900">{row.category?.name ?? "Expense"}</p>
-                          <p className="mt-1 text-sm text-slate-600">{row.notes?.trim() || "—"}</p>
+                          <p className="mt-1 text-sm text-slate-600">{getExpenseDescription(row)}</p>
                         </div>
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                          {row.status}
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                          {formatStatus(row.status)}
                         </span>
                       </div>
 
@@ -242,33 +272,33 @@ export default function ExpenseDashboardPage() {
                   ))}
                 </div>
 
-                <div className="hidden md:block overflow-x-auto">
+                <div className="hidden overflow-x-auto md:block">
                   <table className="min-w-full table-fixed text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-left text-slate-700">
                       <tr>
                         <th className="w-[14%] px-5 py-4 font-semibold">Date</th>
-                        <th className="w-[15%] px-5 py-4 font-semibold">Category</th>
-                        <th className="w-[24%] px-5 py-4 font-semibold">Description</th>
+                        <th className="w-[14%] px-5 py-4 font-semibold">Category</th>
+                        <th className="w-[26%] px-5 py-4 font-semibold">Description</th>
                         <th className="w-[16%] px-5 py-4 font-semibold">Payment Method</th>
                         <th className="w-[13%] px-5 py-4 font-semibold">Amount</th>
-                        <th className="w-[10%] px-5 py-4 font-semibold">Status</th>
+                        <th className="w-[9%] px-5 py-4 font-semibold">Status</th>
                         <th className="w-[8%] px-5 py-4 font-semibold">Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {rows.map((row) => (
                         <tr key={row.id} className="border-b border-slate-100 last:border-b-0">
-                          <td className="px-5 py-4 text-slate-700">{new Date(row.expenseDate).toLocaleDateString("en-IN")}</td>
-                          <td className="px-5 py-4 font-medium text-slate-900">{row.category?.name ?? "Expense"}</td>
-                          <td className="px-5 py-4 text-slate-700">{row.notes?.trim() || "—"}</td>
-                          <td className="px-5 py-4 text-slate-700">{formatPaymentMethod(row.paymentMethod)}</td>
-                          <td className="px-5 py-4 font-medium text-slate-900">{currencyFormatter.format(Number(row.amount ?? 0))}</td>
-                          <td className="px-5 py-4">
+                          <td className="px-5 py-4 align-top text-slate-700">{new Date(row.expenseDate).toLocaleDateString("en-IN")}</td>
+                          <td className="px-5 py-4 align-top font-medium text-slate-900">{row.category?.name ?? "Expense"}</td>
+                          <td className="px-5 py-4 align-top text-slate-700">{getExpenseDescription(row)}</td>
+                          <td className="px-5 py-4 align-top text-slate-700">{formatPaymentMethod(row.paymentMethod)}</td>
+                          <td className="px-5 py-4 align-top font-medium text-slate-900">{currencyFormatter.format(Number(row.amount ?? 0))}</td>
+                          <td className="px-5 py-4 align-top">
                             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${row.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
-                              {row.status === "ACTIVE" ? "Active" : "Cancelled"}
+                              {formatStatus(row.status)}
                             </span>
                           </td>
-                          <td className="px-5 py-4">
+                          <td className="px-5 py-4 align-top">
                             <Link href={`/dashboard/expenses/${row.id}`} className="inline-flex rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#1D4ED8] hover:bg-slate-50">
                               View
                             </Link>
