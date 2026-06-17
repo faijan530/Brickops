@@ -9,7 +9,9 @@ import { ArrowLeft, Save } from "lucide-react";
 import Link from "next/link";
 import { usePlants } from "@/modules/auth/hooks";
 import { useBricks } from "@/modules/master-data/hooks";
+import { productionApi } from "@/modules/production/api";
 import { useProductionStore } from "@/modules/production/store";
+import { getErrorMessage } from "@/utils/error";
 
 
 const damageSchema = z.object({
@@ -74,17 +76,23 @@ export default function DamageEntryPage() {
     submitLockRef.current = true;
     setIsSubmitting(true);
     setSubmitStatus(null);
-    let queued = false;
     try {
-      queueDamage(data);
-      queued = true;
-      setSubmitStatus({ type: "success", message: "Damage entry queued for sync." });
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        queueDamage(data);
+        setSubmitStatus({ type: "success", message: "Damage entry queued for sync." });
+      } else {
+        await productionApi.createDamageEntry({
+          ...data,
+          idempotencyKey: crypto.randomUUID()
+        });
+        setSubmitStatus({ type: "success", message: "Damage entry saved successfully." });
+      }
       setTimeout(() => router.push("/dashboard/production"), 500);
-    } catch (error: any) {
-      setSubmitStatus({ type: "error", message: error?.message ?? "Unable to queue damage entry. Please retry." });
+    } catch (error) {
+      setSubmitStatus({ type: "error", message: getErrorMessage(error, "Unable to save damage entry.") });
     } finally {
       setIsSubmitting(false);
-      if (!queued) submitLockRef.current = false;
+      submitLockRef.current = false;
     }
   };
 
