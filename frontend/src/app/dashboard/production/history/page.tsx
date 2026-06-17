@@ -246,8 +246,130 @@ export default function ProductionHistoryPage() {
       ) : filteredProductions.length === 0 ? (
         <EmptyState title="No Production History" description="No production records found for selected filters." />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
+        <>
+          <div className="space-y-3 md:hidden">
+            {filteredProductions.map((row) => {
+              const hasOverrides = (row.materialConsumptions ?? []).some((mc) => mc.isOverridden);
+              const isExpanded = expandedId === row.id;
+              const materialNameById = new Map((row.materialConsumptions ?? []).map((mc) => [mc.materialId, mc.material?.name ?? "Material"]));
+              const unitCodeById = new Map((row.materialConsumptions ?? []).map((mc) => [mc.materialId, mc.unit?.code ?? mc.unit?.name ?? ""]));
+
+              return (
+                <div key={row.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <div className="flex items-start gap-3 p-4">
+                    <button
+                      type="button"
+                      aria-label={isExpanded ? "Hide Details" : "View Details"}
+                      className="mt-0.5 shrink-0 rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                      onClick={() => setExpandedId((current) => (current === row.id ? null : row.id))}
+                    >
+                      {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-base font-semibold text-slate-900">{formatDate(row.productionDate)}</p>
+                          <p className="mt-1 text-sm text-slate-600">{row.brickSize?.name ?? "—"}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${hasOverrides ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                          {hasOverrides ? "Overrides" : "Automatic"}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                          <p className="text-xs text-slate-500">Quantity</p>
+                          <p className="mt-1 text-sm font-semibold text-slate-900">{numberFormatter.format(Number(row.quantityProduced || 0))} bricks</p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                          <p className="text-xs text-slate-500">Cost / Brick</p>
+                          <p className="mt-1 text-sm font-semibold text-slate-900">{currencyFormatter.format(Number(row.costSnapshot?.costPerBrick ?? 0))}</p>
+                        </div>
+                        <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                          <p className="text-xs text-slate-500">Total Cost</p>
+                          <p className="mt-1 text-sm font-semibold text-slate-900">{currencyFormatter.format(Number(row.costSnapshot?.totalMaterialCost ?? 0))}</p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#1D4ED8] hover:bg-slate-50"
+                        onClick={() => setExpandedId((current) => (current === row.id ? null : row.id))}
+                      >
+                        {isExpanded ? "Hide Details" : "View Details"}
+                        {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded ? (
+                    <div className="space-y-4 border-t border-slate-100 bg-slate-50/60 p-4">
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <div className="border-b border-slate-200 px-4 py-3">
+                          <h3 className="font-semibold text-slate-900">Material Consumption</h3>
+                        </div>
+                        <div className="divide-y divide-slate-100">
+                          {(row.materialConsumptions ?? []).map((mc) => (
+                            <div key={mc.id} className="grid grid-cols-2 gap-2 px-4 py-3 text-sm">
+                              <div className="col-span-2 font-medium text-slate-900">{mc.material?.name ?? "—"}</div>
+                              <div>
+                                <p className="text-xs text-slate-500">Calculated</p>
+                                <p className="mt-1 text-slate-700">{mc.calculatedQuantity ?? "—"}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-500">Final</p>
+                                <p className="mt-1 text-slate-700">{mc.quantityConsumed ?? "—"}</p>
+                              </div>
+                              <div className="col-span-2">
+                                <p className="text-xs text-slate-500">Unit</p>
+                                <p className="mt-1 text-slate-700">{mc.unit?.code ?? mc.unit?.name ?? "—"}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                        <div className="border-b border-slate-200 px-4 py-3">
+                          <h3 className="font-semibold text-slate-900">Cost Breakdown</h3>
+                        </div>
+                        <div className="divide-y divide-slate-100">
+                          {(row.costSnapshot?.materialBreakdown ?? []).map((line) => {
+                            const unitCode = unitCodeById.get(line.materialId) ?? "";
+                            return (
+                              <div key={`${row.id}-${line.materialId}`} className="grid grid-cols-2 gap-2 px-4 py-3 text-sm">
+                                <div className="col-span-2 font-medium text-slate-900">{materialNameById.get(line.materialId) ?? "Material"}</div>
+                                <div>
+                                  <p className="text-xs text-slate-500">Quantity</p>
+                                  <p className="mt-1 text-slate-700">{line.quantityConsumed}{unitCode ? ` ${unitCode}` : ""}</p>
+                                </div>
+                                <div>
+                                  <p className="text-xs text-slate-500">Rate</p>
+                                  <p className="mt-1 text-slate-700">{currencyFormatter.format(Number(line.unitRate || 0))}{unitCode ? ` / ${unitCode}` : ""}</p>
+                                </div>
+                                <div className="col-span-2">
+                                  <p className="text-xs text-slate-500">Amount</p>
+                                  <p className="mt-1 font-semibold text-slate-900">{currencyFormatter.format(Number(line.lineCost || 0))}</p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div className="px-4 py-3">
+                            <p className="text-xs text-slate-500">Total Material Cost</p>
+                            <p className="mt-1 text-sm font-semibold text-slate-900">{currencyFormatter.format(Number(row.costSnapshot?.totalMaterialCost ?? 0))}</p>
+                          </div>
+                        </div>
+                      </section>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
+            <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-left text-slate-700">
                 <tr>
@@ -382,7 +504,8 @@ export default function ProductionHistoryPage() {
               </tbody>
             </table>
           </div>
-        </div>
+          </div>
+        </>
       )}
 
       {filteredProductions.length > 0 ? (
