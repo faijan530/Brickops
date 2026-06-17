@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { useBricks } from "@/modules/master-data/hooks";
@@ -30,10 +31,15 @@ export default function ProductionRecipeListPage() {
 
   return (
     <div className="space-y-4 pb-20 md:pb-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Production Recipes</h1>
-          <p className="text-sm text-slate-600">Manage tenant-specific recipe definitions.</p>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Link href="/dashboard/production" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">Production Recipes</h1>
+            <p className="text-sm text-slate-600">Manage tenant-specific recipe definitions.</p>
+          </div>
         </div>
         <Link href="/dashboard/production/recipes/new" className="rounded-xl bg-[#C2410C] px-4 py-2 text-sm font-semibold text-white">New Recipe</Link>
       </div>

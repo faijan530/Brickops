@@ -1,22 +1,57 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, IndianRupee, Package2 } from "lucide-react";
 import { usePlants } from "@/modules/auth/hooks";
+import { useBricks } from "@/modules/master-data/hooks";
 import { useProductions } from "@/modules/production/hooks";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
 
+const currencyFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2
+});
+
+const numberFormatter = new Intl.NumberFormat("en-IN");
+
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+
+const formatDateInput = (value: string) => new Date(value).toISOString().slice(0, 10);
+const formatFilterDate = (value: string) =>
+  value
+    ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      })
+    : "dd-mm-yyyy";
+
 export default function ProductionHistoryPage() {
   const [plantFilter, setPlantFilter] = useState("");
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [brickSizeId, setBrickSizeId] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const pageSize = 20;
+  const fromDateRef = useRef<HTMLInputElement | null>(null);
+  const toDateRef = useRef<HTMLInputElement | null>(null);
 
   const plantsQuery = usePlants();
+  const brickSizesQuery = useBricks();
   const activePlants = plantsQuery.data ?? [];
+  const activeBrickSizes = (brickSizesQuery.data ?? []).filter((brick: any) => brick.status === "ACTIVE");
   const productionsQuery = useProductions({
     plantId: plantFilter || undefined,
     page,
@@ -36,11 +71,42 @@ export default function ProductionHistoryPage() {
     }
   }, [activePlants, plantFilter]);
 
+  const filteredProductions = useMemo(() => {
+    return productions.filter((row) => {
+      const rowDate = formatDateInput(row.productionDate);
+      const hasOverrides = (row.materialConsumptions ?? []).some((mc) => mc.isOverridden);
+      const rowType = hasOverrides ? "OVERRIDES" : "AUTOMATIC";
+
+      if (fromDate && rowDate < fromDate) return false;
+      if (toDate && rowDate > toDate) return false;
+      if (brickSizeId && row.brickSizeId !== brickSizeId) return false;
+      if (typeFilter && rowType !== typeFilter) return false;
+      return true;
+    });
+  }, [productions, fromDate, toDate, brickSizeId, typeFilter]);
+
   const totals = useMemo(() => {
-    const totalQty = productions.reduce((acc, row) => acc + Number(row.quantityProduced || 0), 0);
-    const totalCost = productions.reduce((acc, row) => acc + Number(row.costSnapshot?.totalMaterialCost || 0), 0);
+    const totalQty = filteredProductions.reduce((acc, row) => acc + Number(row.quantityProduced || 0), 0);
+    const totalCost = filteredProductions.reduce((acc, row) => acc + Number(row.costSnapshot?.totalMaterialCost || 0), 0);
     return { totalQty, totalCost };
-  }, [productions]);
+  }, [filteredProductions]);
+
+  const resetFilters = () => {
+    setFromDate("");
+    setToDate("");
+    setBrickSizeId("");
+    setTypeFilter("");
+    setExpandedId(null);
+    setPage(1);
+  };
+
+  const openDatePicker = (input: HTMLInputElement | null) => {
+    if (!input) return;
+    input.focus();
+    if ("showPicker" in input && typeof input.showPicker === "function") {
+      input.showPicker();
+    }
+  };
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
@@ -55,21 +121,117 @@ export default function ProductionHistoryPage() {
       </header>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,0.9fr)_minmax(320px,1.35fr)_minmax(180px,0.75fr)_minmax(170px,0.7fr)_110px]">
           <select
             className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
             value={plantFilter}
             onChange={(e) => {
               setPlantFilter(e.target.value);
               setPage(1);
+              setExpandedId(null);
             }}
           >
-            {activePlants.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+            {activePlants.map((plant) => (
+              <option key={plant.id} value={plant.id}>{plant.name}</option>
             ))}
           </select>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">Page Quantity: {totals.totalQty.toLocaleString()}</div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">Page Cost: {totals.totalCost.toFixed(2)}</div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:min-w-[320px]">
+            <label
+              className="relative block min-w-0 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2"
+              onClick={() => openDatePicker(fromDateRef.current)}
+            >
+              <span className={`pointer-events-none block truncate pr-10 text-sm ${fromDate ? "text-slate-900" : "text-slate-400"}`}>
+                {formatFilterDate(fromDate)}
+              </span>
+              <input
+                ref={fromDateRef}
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+                className="absolute inset-0 h-full w-full opacity-0"
+              />
+              <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            </label>
+            <label
+              className="relative block min-w-0 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2"
+              onClick={() => openDatePicker(toDateRef.current)}
+            >
+              <span className={`pointer-events-none block truncate pr-10 text-sm ${toDate ? "text-slate-900" : "text-slate-400"}`}>
+                {formatFilterDate(toDate)}
+              </span>
+              <input
+                ref={toDateRef}
+                type="date"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+                className="absolute inset-0 h-full w-full opacity-0"
+              />
+              <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            </label>
+          </div>
+
+          <select
+            value={brickSizeId}
+            onChange={(e) => {
+              setBrickSizeId(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Brick Sizes</option>
+            {activeBrickSizes.map((brick) => (
+              <option key={brick.id} value={brick.id}>{brick.name}</option>
+            ))}
+          </select>
+
+          <select
+            value={typeFilter}
+            onChange={(e) => {
+              setTypeFilter(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Types</option>
+            <option value="AUTOMATIC">Automatic</option>
+            <option value="OVERRIDES">Overrides</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:w-full xl:w-auto"
+          >
+            Reset
+          </button>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
+              <Package2 className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-600">Total Production</p>
+              <p className="text-2xl font-semibold text-emerald-700">{numberFormatter.format(totals.totalQty)} bricks</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="rounded-2xl bg-blue-50 p-3 text-blue-700">
+              <IndianRupee className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-sm text-slate-600">Total Production Cost</p>
+              <p className="text-2xl font-semibold text-blue-700">{currencyFormatter.format(totals.totalCost)}</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -79,84 +241,168 @@ export default function ProductionHistoryPage() {
 
       {productionsQuery.isLoading && !productions.length ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <TableSkeleton columns={5} rows={8} />
+          <TableSkeleton columns={7} rows={8} />
         </div>
-      ) : productions.length === 0 ? (
+      ) : filteredProductions.length === 0 ? (
         <EmptyState title="No Production History" description="No production records found for selected filters." />
       ) : (
-        <div className="space-y-3">
-          {productions.map((row) => {
-            const hasOverrides = (row.materialConsumptions ?? []).some((mc) => mc.isOverridden);
-            return (
-              <article
-                key={row.id}
-                className={`rounded-2xl border bg-white p-4 ${hasOverrides ? "border-amber-300" : "border-slate-200"}`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{new Date(row.productionDate).toLocaleDateString()} • {row.plant?.name}</p>
-                    <p className="text-xs text-slate-600">{row.brickSize?.name} ({row.brickSize?.sizeLabel}) • Qty {Number(row.quantityProduced).toLocaleString()}</p>
-                  </div>
-                  <div className="text-right">
-                    {hasOverrides ? (
-                      <span className="inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Overrides</span>
-                    ) : (
-                      <span className="inline-flex rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">Auto Only</span>
-                    )}
-                    <p className="mt-1 text-xs text-slate-600">Total: {Number(row.costSnapshot?.totalMaterialCost ?? 0).toFixed(2)}</p>
-                    <p className="text-xs text-slate-600">/Brick: {Number(row.costSnapshot?.costPerBrick ?? 0).toFixed(4)}</p>
-                  </div>
-                </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-slate-700">
+                <tr>
+                  <th className="w-14 px-4 py-3"></th>
+                  <th className="px-4 py-3 font-semibold">Date</th>
+                  <th className="px-4 py-3 font-semibold">Brick Size</th>
+                  <th className="px-4 py-3 font-semibold">Quantity</th>
+                  <th className="px-4 py-3 font-semibold">Type</th>
+                  <th className="px-4 py-3 font-semibold">Cost / Brick</th>
+                  <th className="px-4 py-3 font-semibold">Total Cost</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProductions.map((row) => {
+                  const hasOverrides = (row.materialConsumptions ?? []).some((mc) => mc.isOverridden);
+                  const isExpanded = expandedId === row.id;
+                  const materialNameById = new Map((row.materialConsumptions ?? []).map((mc) => [mc.materialId, mc.material?.name ?? "Material"]));
+                  const unitCodeById = new Map((row.materialConsumptions ?? []).map((mc) => [mc.materialId, mc.unit?.code ?? mc.unit?.name ?? ""]));
 
-                <button
-                  type="button"
-                  className="mt-3 text-xs font-medium text-[#9A3412] underline"
-                  onClick={() => setExpandedId((curr) => (curr === row.id ? null : row.id))}
-                >
-                  {expandedId === row.id ? "Hide details" : "View details"}
-                </button>
+                  return (
+                    <Fragment key={row.id}>
+                      <tr key={row.id} className="border-b border-slate-100 align-top">
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            aria-label={isExpanded ? "Hide Details" : "View Details"}
+                            className="rounded-full border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                            onClick={() => setExpandedId((current) => (current === row.id ? null : row.id))}
+                          >
+                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-900">{formatDate(row.productionDate)}</td>
+                        <td className="px-4 py-3 text-slate-700">{row.brickSize?.name ?? "—"}</td>
+                        <td className="px-4 py-3 text-slate-700">{numberFormatter.format(Number(row.quantityProduced || 0))} bricks</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${hasOverrides ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                            {hasOverrides ? "Overrides" : "Automatic"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{currencyFormatter.format(Number(row.costSnapshot?.costPerBrick ?? 0))}</td>
+                        <td className="px-4 py-3 text-slate-900">{currencyFormatter.format(Number(row.costSnapshot?.totalMaterialCost ?? 0))}</td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-medium text-[#1D4ED8] hover:bg-slate-50"
+                            onClick={() => setExpandedId((current) => (current === row.id ? null : row.id))}
+                          >
+                            {isExpanded ? "Hide Details" : "View Details"}
+                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                          </button>
+                        </td>
+                      </tr>
+                      {isExpanded ? (
+                        <tr className="border-b border-slate-100 bg-slate-50/60">
+                          <td colSpan={8} className="p-4">
+                            <div className="grid gap-4 xl:grid-cols-2">
+                              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                <div className="border-b border-slate-200 px-4 py-3">
+                                  <h3 className="font-semibold text-slate-900">Material Consumption</h3>
+                                </div>
+                                <div className="overflow-x-auto">
+                                  <table className="min-w-full text-sm">
+                                    <thead className="bg-slate-50 text-left text-slate-700">
+                                      <tr>
+                                        <th className="px-4 py-3 font-semibold">Material</th>
+                                        <th className="px-4 py-3 font-semibold">Calculated</th>
+                                        <th className="px-4 py-3 font-semibold">Final</th>
+                                        <th className="px-4 py-3 font-semibold">Unit</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {(row.materialConsumptions ?? []).map((mc) => (
+                                        <tr key={mc.id} className="border-t border-slate-100">
+                                          <td className="px-4 py-3 font-medium text-slate-900">{mc.material?.name ?? "—"}</td>
+                                          <td className="px-4 py-3 text-slate-700">{mc.calculatedQuantity ?? "—"}</td>
+                                          <td className="px-4 py-3 text-slate-700">{mc.quantityConsumed ?? "—"}</td>
+                                          <td className="px-4 py-3 text-slate-700">{mc.unit?.code ?? mc.unit?.name ?? "—"}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </section>
 
-                {expandedId === row.id ? (
-                  <div className="mt-3 space-y-2">
-                    {(row.materialConsumptions ?? []).map((mc) => (
-                      <div key={mc.id} className={`rounded-lg border px-3 py-2 text-xs ${mc.isOverridden ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50"}`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-semibold text-slate-900">{mc.material?.name}</p>
-                          <p className="text-slate-700">{mc.unit?.code}</p>
-                        </div>
-                        <p className="mt-1 text-slate-700">
-                          Calculated: {mc.calculatedQuantity ?? "-"} → Final: {mc.quantityConsumed}
-                        </p>
-                        {mc.isOverridden ? (
-                          <>
-                            <p className="mt-1 text-amber-900">Reason: {mc.overrideReason || "Not provided"}</p>
-                            <p className="text-amber-900">
-                              By: {mc.overrideActor?.fullName || mc.overrideActorId || "Unknown"} at{" "}
-                              {mc.overrideTimestamp ? new Date(mc.overrideTimestamp).toLocaleString() : "N/A"}
-                            </p>
-                          </>
-                        ) : null}
-                      </div>
-                    ))}
-                    {(row.costSnapshot?.materialBreakdown ?? []).map((line: any) => (
-                      <div key={`cost-${line.materialId}`} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-                        <p className="text-slate-700">Cost Row: Material {line.materialId}, Qty {line.quantityConsumed}, Rate {line.unitRate}, Line {line.lineCost}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
+                              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                                <div className="border-b border-slate-200 px-4 py-3">
+                                  <h3 className="font-semibold text-slate-900">Cost Breakdown</h3>
+                                </div>
+                                <div className="overflow-x-auto">
+                                  <table className="min-w-full text-sm">
+                                    <thead className="bg-slate-50 text-left text-slate-700">
+                                      <tr>
+                                        <th className="px-4 py-3 font-semibold">Material</th>
+                                        <th className="px-4 py-3 font-semibold">Quantity</th>
+                                        <th className="px-4 py-3 font-semibold">Rate</th>
+                                        <th className="px-4 py-3 font-semibold">Amount</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {(row.costSnapshot?.materialBreakdown ?? []).map((line) => {
+                                        const unitCode = unitCodeById.get(line.materialId) ?? "";
+                                        return (
+                                          <tr key={`${row.id}-${line.materialId}`} className="border-t border-slate-100">
+                                            <td className="px-4 py-3 font-medium text-slate-900">{materialNameById.get(line.materialId) ?? "Material"}</td>
+                                            <td className="px-4 py-3 text-slate-700">
+                                              {line.quantityConsumed}{unitCode ? ` ${unitCode}` : ""}
+                                            </td>
+                                            <td className="px-4 py-3 text-slate-700">
+                                              {currencyFormatter.format(Number(line.unitRate || 0))}{unitCode ? ` / ${unitCode}` : ""}
+                                            </td>
+                                            <td className="px-4 py-3 text-slate-900">{currencyFormatter.format(Number(line.lineCost || 0))}</td>
+                                          </tr>
+                                        );
+                                      })}
+                                      <tr className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                                        <td className="px-4 py-3" colSpan={3}>Total Material Cost</td>
+                                        <td className="px-4 py-3">{currencyFormatter.format(Number(row.costSnapshot?.totalMaterialCost ?? 0))}</td>
+                                      </tr>
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </section>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {productions.length > 0 ? (
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4">
+      {filteredProductions.length > 0 ? (
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-slate-600">Page {page}</p>
           <div className="flex gap-2">
-            <button disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50">Previous</button>
-            <button disabled={!canGoNext} onClick={() => setPage((p) => p + 1)} className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50">Next</button>
+            <button
+              disabled={page === 1}
+              onClick={() => setPage((current) => current - 1)}
+              className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              disabled={!canGoNext}
+              onClick={() => setPage((current) => current + 1)}
+              className="rounded-xl border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+            >
+              Next
+            </button>
           </div>
         </div>
       ) : null}
