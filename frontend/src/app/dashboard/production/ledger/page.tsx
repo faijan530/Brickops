@@ -146,7 +146,7 @@ export default function ProductionLedgerPage() {
                     </p>
                     <p className="text-sm font-bold text-slate-900">Bal: {Number(entry.balanceAfter).toLocaleString()}</p>
                   </div>
-                  <p className="mt-2 text-xs text-slate-500">{entry.notes || "-"}</p>
+                  <p className="mt-2 text-xs text-slate-500">{getProductionNoteDisplay(entry.notes)}</p>
                 </article>
               ))}
             </div>
@@ -188,7 +188,7 @@ export default function ProductionLedgerPage() {
                         {Number(entry.quantity).toLocaleString()}
                       </td>
                       <td className="px-4 py-3 text-right font-bold text-slate-900">{Number(entry.balanceAfter).toLocaleString()}</td>
-                      <td className="px-4 py-3 text-slate-500 text-xs">{entry.notes || "-"}</td>
+                      <td className="px-4 py-3 text-slate-500 text-xs">{getProductionNoteDisplay(entry.notes)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -221,4 +221,21 @@ export default function ProductionLedgerPage() {
       </section>
     </div>
   );
+}
+
+function getProductionNoteDisplay(notes?: string | null) {
+  const raw = notes?.trim();
+  if (!raw) return "-";
+
+  const cleaned = raw
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
+    .replace(/\b[a-f0-9]{24,}\b/gi, "")
+    .replace(/\b(?:sale|production|purchase|adjustment|payment|transaction|reference|internal|database|db)\s+id:?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.:;])/g, "$1")
+    .trim();
+
+  if (!cleaned) return "-";
+  if (/^(sale completed|production completed|adjustment completed)$/i.test(cleaned)) return "-";
+  return cleaned;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useFinishedStock } from "@/modules/production/hooks";
 import { usePlants } from "@/modules/auth/hooks";
-import { ArrowLeft, Boxes, Filter, Search } from "lucide-react";
+import { ArrowLeft, Boxes, Filter } from "lucide-react";
 import Link from "next/link";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
@@ -11,7 +11,6 @@ import { getErrorMessage } from "@/utils/error";
 
 export default function FinishedStockPage() {
   const [plantFilter, setPlantFilter] = useState("");
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 20;
   
@@ -28,7 +27,7 @@ export default function FinishedStockPage() {
     }
   }, [activePlants, plantFilter]);
   
-  const stockQuery = useFinishedStock({ plantId: plantFilter || undefined, search: search || undefined, page, pageSize });
+  const stockQuery = useFinishedStock({ plantId: plantFilter || undefined, page, pageSize });
   const stocks = stockQuery.data ?? [];
   const totalAvailable = stocks.reduce((acc, stock) => acc + Number(stock.availableQuantity), 0);
   const totalDamaged = stocks.reduce((acc, stock) => acc + Number(stock.damagedQuantity), 0);
@@ -79,35 +78,6 @@ export default function FinishedStockPage() {
       ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="space-y-3 border-b border-slate-200 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative flex-grow sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-              <input
-                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm"
-                placeholder="Search by size or plant..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
-            <select
-              className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              value={plantFilter}
-              onChange={(e) => {
-                setPlantFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              {activePlants.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
         {stockQuery.isLoading ? (
           <div className="p-4">
             <TableSkeleton columns={4} rows={5} />

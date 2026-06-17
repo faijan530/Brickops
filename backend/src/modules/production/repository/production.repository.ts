@@ -1,5 +1,6 @@
 import { Prisma, ProductionLedgerType, ProductionReferenceType } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { AppError } from "../../../core/exceptions/app-error";
 import { roundCostMoney, roundCostPerBrick } from "../../../shared/utils/decimal-policy";
 
 export class ProductionRepository {
@@ -89,8 +90,66 @@ export class ProductionRepository {
       if (existing) return { production: existing, reused: true };
 
       const { materialConsumptions, ipAddress, ...productionData } = input;
+      const consumedStocks: Array<{
+        materialId: string;
+        quantityConsumed: Prisma.Decimal;
+        balanceAfter: Prisma.Decimal;
+      }> = [];
 
-      // 1. Create Production Entry
+      // 1. Validate and deduct raw materials first so insufficient stock prevents production creation.
+      for (const mc of materialConsumptions) {
+        const stockKey = {
+          tenantId_plantId_materialId: { tenantId: input.tenantId, plantId: input.plantId, materialId: mc.materialId }
+        } as const;
+
+        // Atomic guarded decrement prevents race-to-negative across concurrent production saves.
+        const updated = await tx.materialStock.updateMany({
+          where: {
+            tenantId: input.tenantId,
+            plantId: input.plantId,
+            materialId: mc.materialId,
+            currentQuantity: { gte: mc.quantityConsumed }
+          },
+          data: {
+            currentQuantity: { decrement: mc.quantityConsumed }
+          }
+        });
+        if (updated.count !== 1) {
+          const [materialRow, stockRow] = await Promise.all([
+            tx.materialType.findUnique({
+              where: { id: mc.materialId },
+              select: { name: true, unit: { select: { code: true, name: true } } }
+            }),
+            tx.materialStock.findUnique({
+              where: stockKey,
+              select: { currentQuantity: true }
+            })
+          ]);
+
+          const materialName = materialRow?.name ?? "selected material";
+          const unitLabel = materialRow?.unit?.code ?? materialRow?.unit?.name ?? "";
+          const available = Number(stockRow?.currentQuantity ?? 0);
+          const required = Number(mc.quantityConsumed);
+          const suffix = unitLabel ? ` ${unitLabel}` : "";
+
+          throw new AppError(
+            `Insufficient stock for ${materialName}. Available: ${available}${suffix}, Required: ${required}${suffix}`,
+            400,
+            "INSUFFICIENT_STOCK",
+            {
+              userMessage: `Insufficient stock for ${materialName} (Available: ${available}${suffix}, Required: ${required}${suffix})`
+            }
+          );
+        }
+        const nextStock = await tx.materialStock.findUniqueOrThrow({ where: stockKey, select: { currentQuantity: true } });
+        consumedStocks.push({
+          materialId: mc.materialId,
+          quantityConsumed: mc.quantityConsumed,
+          balanceAfter: nextStock.currentQuantity
+        });
+      }
+
+      // 2. Create Production Entry
       const production = await tx.production.create({
         data: {
           ...productionData,
@@ -110,46 +169,25 @@ export class ProductionRepository {
         }
       });
 
-      // 2. Deduct Raw Materials and Create Material Ledger
-      for (const mc of materialConsumptions) {
-        const stockKey = {
-          tenantId_plantId_materialId: { tenantId: input.tenantId, plantId: input.plantId, materialId: mc.materialId }
-        } as const;
-
-        // Atomic guarded decrement prevents race-to-negative across concurrent production saves.
-        const updated = await tx.materialStock.updateMany({
-          where: {
-            tenantId: input.tenantId,
-            plantId: input.plantId,
-            materialId: mc.materialId,
-            currentQuantity: { gte: mc.quantityConsumed }
-          },
-          data: {
-            currentQuantity: { decrement: mc.quantityConsumed }
-          }
-        });
-        if (updated.count !== 1) {
-          throw new Error(`Insufficient stock for material ID: ${mc.materialId}`);
-        }
-        const nextStock = await tx.materialStock.findUniqueOrThrow({ where: stockKey, select: { currentQuantity: true } });
-
+      // 3. Create material ledger after production exists.
+      for (const stock of consumedStocks) {
         await tx.materialStockLedger.create({
           data: {
             tenantId: input.tenantId,
             plantId: input.plantId,
-            materialId: mc.materialId,
+            materialId: stock.materialId,
             ledgerType: "PRODUCTION_OUT",
             referenceType: "PRODUCTION",
             referenceId: production.id,
-            quantity: mc.quantityConsumed,
-            balanceAfter: nextStock.currentQuantity,
+            quantity: stock.quantityConsumed,
+            balanceAfter: stock.balanceAfter,
             notes: `Consumed for production ID: ${production.id}`,
             createdBy: input.createdBy
           }
         });
       }
 
-      // 3. Increase Finished Goods Stock
+      // 4. Increase Finished Goods Stock
       const finishedStockKey = { tenantId_plantId_brickSizeId: { tenantId: input.tenantId, plantId: input.plantId, brickSizeId: input.brickSizeId } } as const;
       let nextFinishedStock;
       try {
@@ -167,7 +205,7 @@ export class ProductionRepository {
         });
       }
 
-      // 4. Create Production Ledger
+      // 5. Create Production Ledger
       await tx.productionLedger.create({
         data: {
           tenantId: input.tenantId,
@@ -183,7 +221,7 @@ export class ProductionRepository {
         }
       });
 
-      // 5. Audit Log
+      // 6. Audit Log
       const latestRates = await tx.materialPurchase.findMany({
         where: {
           tenantId: input.tenantId,

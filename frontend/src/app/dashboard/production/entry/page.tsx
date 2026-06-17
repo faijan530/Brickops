@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePlants } from "@/modules/auth/hooks";
 import { useBricks, useMaterials, useUnits } from "@/modules/master-data/hooks";
@@ -33,6 +33,7 @@ export default function ProductionEntryPage() {
   } | null>(null);
   const [costPreviewError, setCostPreviewError] = useState<string | null>(null);
   const [isCostPreviewLoading, setIsCostPreviewLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const queueProduction = useProductionStore((s) => s.queueProduction);
   const [isSaving, setIsSaving] = useState(false);
@@ -84,15 +85,50 @@ export default function ProductionEntryPage() {
     }
   }, [activePlants, selectedPlantId, setValue]);
 
+  useEffect(() => {
+    if (!selectedBrickSizeId) {
+      if (selectedRecipeId) setSelectedRecipeId("");
+      setValue("recipeId", "", { shouldDirty: false });
+      setValue("recipeName", "", { shouldDirty: false });
+      setValue("recipeVersion", undefined, { shouldDirty: false });
+      return;
+    }
+
+    const defaultRecipe = activeRecipes.find((recipe) => recipe.isDefault) ?? activeRecipes[0];
+    const nextRecipeId = defaultRecipe?.id ?? "";
+
+    if (selectedRecipeId !== nextRecipeId) {
+      setSelectedRecipeId(nextRecipeId);
+    }
+  }, [activeRecipes, selectedBrickSizeId, selectedRecipeId, setValue]);
+
+  useEffect(() => {
+    if (!selectedRecipeId) {
+      setValue("recipeId", "", { shouldDirty: false });
+      setValue("recipeName", "", { shouldDirty: false });
+      setValue("recipeVersion", undefined, { shouldDirty: false });
+      return;
+    }
+
+    const selectedRecipe = activeRecipes.find((recipe) => recipe.id === selectedRecipeId);
+    if (!selectedRecipe) return;
+
+    setValue("recipeId", selectedRecipe.id, { shouldDirty: false });
+    setValue("recipeName", selectedRecipe.name, { shouldDirty: false });
+    setValue("recipeVersion", selectedRecipe.version, { shouldDirty: false });
+  }, [activeRecipes, selectedRecipeId, setValue]);
+
   const onSubmit = async (data: ProductionFormValues) => {
     if (isSaving) return;
+    setSubmitError(null);
     if (staleRecipeWarning && navigator.onLine) {
       setAutoCalcError("Recipe version changed. Please recalculate before saving.");
       return;
     }
     setIsSaving(true);
+    const saveStartedAt = Date.now();
     try {
-      queueProduction({
+      const payload = {
         ...data,
         recipeId: data.recipeId || undefined,
         recipeName: data.recipeName || undefined,
@@ -106,9 +142,25 @@ export default function ProductionEntryPage() {
               : undefined
         })),
         productionDate: new Date(data.productionDate).toISOString()
-      });
-      alert("Production entry saved and queued for sync.");
+      };
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        queueProduction(payload);
+      } else {
+        await productionApi.createProduction({
+          ...payload,
+          idempotencyKey: crypto.randomUUID()
+        });
+      }
+
+      const elapsed = Date.now() - saveStartedAt;
+      const minimumLoaderDurationMs = 900;
+      if (elapsed < minimumLoaderDurationMs) {
+        await new Promise((resolve) => setTimeout(resolve, minimumLoaderDurationMs - elapsed));
+      }
       router.push("/dashboard/production");
+    } catch (error) {
+      setSubmitError(getErrorMessage(error, "Unable to save production entry."));
     } finally {
       setIsSaving(false);
     }
@@ -262,6 +314,11 @@ export default function ProductionEntryPage() {
       </header>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {submitError ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {submitError}
+          </div>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="text-sm font-medium text-slate-700">Plant *</span>
@@ -538,7 +595,8 @@ export default function ProductionEntryPage() {
             disabled={isSaving}
             className="inline-flex items-center gap-2 rounded-xl bg-[#C2410C] px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#9A3412] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Save className="h-4 w-4" /> {isSaving ? "Saving..." : "Save Entry"}
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {isSaving ? "Saving..." : "Save Entry"}
           </button>
         </div>
       </form>

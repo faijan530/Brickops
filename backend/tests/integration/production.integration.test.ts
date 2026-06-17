@@ -113,6 +113,10 @@ test("integration: production rollback on insufficient stock keeps production, s
     materialConsumptions: [{ materialId: material.id, unitId: unit.id, quantityConsumed: 10 }]
   });
   assert.equal(res.status, 400);
+  assert.equal(res.body?.errorCode, "INSUFFICIENT_STOCK");
+  assert.match(String(res.body?.message ?? ""), /Insufficient stock for/i);
+  assert.match(String(res.body?.message ?? ""), /Available:\s*1/i);
+  assert.match(String(res.body?.message ?? ""), /Required:\s*10/i);
 
   const after = {
     production: await prisma.production.count({ where: { tenantId } }),

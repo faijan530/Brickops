@@ -153,6 +153,9 @@ export class ProductionService {
         }))
       });
     } catch (error: any) {
+      if (error instanceof AppError) {
+        throw error;
+      }
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new AppError("Duplicate material rows are not allowed", 400, "PRODUCTION_DUPLICATE_MATERIAL");
       }
