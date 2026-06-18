@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Download, RotateCcw, Wallet, ReceiptText, Tag, CreditCard, Info } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, RotateCcw, Wallet, ReceiptText, Tag, CreditCard, Info, ChevronDown } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
@@ -70,6 +70,11 @@ type SummaryRow = {
   createdBy?: string;
 };
 
+type SelectOption = {
+  label: string;
+  value: string;
+};
+
 export default function ExpenseReportsPage() {
   const activePlantId = useAuthStore((state) => state.activePlantId);
   const plants = usePlants().data ?? [];
@@ -127,6 +132,30 @@ export default function ExpenseReportsPage() {
   const detailRows = expenseQuery.data?.rows ?? [];
   const allFilteredRows = sourceQuery.data?.rows ?? [];
   const activeFilteredRows = useMemo(() => allFilteredRows.filter((row) => row.status === "ACTIVE"), [allFilteredRows]);
+  const categoryOptions = useMemo<SelectOption[]>(
+    () => [{ value: "", label: "All Categories" }, ...categories.map((category) => ({ value: category.id, label: category.name }))],
+    [categories]
+  );
+  const paymentMethodOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "All Payment Methods" },
+      { value: "CASH", label: "Cash" },
+      { value: "UPI", label: "UPI" },
+      { value: "BANK_TRANSFER", label: "Bank Transfer" },
+      { value: "CHEQUE", label: "Cheque" }
+    ],
+    []
+  );
+  const viewByOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "expense-details", label: "Expense Details" },
+      { value: "daily-summary", label: "Daily Summary" },
+      { value: "monthly-summary", label: "Monthly Summary" },
+      { value: "category-summary", label: "Category Summary" },
+      { value: "payment-method-summary", label: "Payment Method Summary" }
+    ],
+    []
+  );
 
   const groupedRows = useMemo(() => {
     const grouped = new Map<string, SummaryRow>();
@@ -324,18 +353,27 @@ export default function ExpenseReportsPage() {
 
           <label className="space-y-2">
             <span className="text-sm font-medium text-slate-700">Category</span>
+            <div className="md:hidden">
+              <MobileSelect
+                value={categoryId}
+                options={categoryOptions}
+                onChange={(value) => {
+                  setCategoryId(value);
+                  setPage(1);
+                }}
+              />
+            </div>
             <select
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="hidden w-full rounded-xl border border-slate-300 px-3 py-2 text-sm md:block"
               value={categoryId}
               onChange={(e) => {
                 setCategoryId(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">All Categories</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
+              {categoryOptions.map((option) => (
+                <option key={option.value || "all-categories"} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
@@ -343,19 +381,29 @@ export default function ExpenseReportsPage() {
 
           <label className="space-y-2">
             <span className="text-sm font-medium text-slate-700">Payment Method</span>
+            <div className="md:hidden">
+              <MobileSelect
+                value={paymentMethod}
+                options={paymentMethodOptions}
+                onChange={(value) => {
+                  setPaymentMethod(value);
+                  setPage(1);
+                }}
+              />
+            </div>
             <select
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="hidden w-full rounded-xl border border-slate-300 px-3 py-2 text-sm md:block"
               value={paymentMethod}
               onChange={(e) => {
                 setPaymentMethod(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">All Payment Methods</option>
-              <option value="CASH">Cash</option>
-              <option value="UPI">UPI</option>
-              <option value="BANK_TRANSFER">Bank Transfer</option>
-              <option value="CHEQUE">Cheque</option>
+              {paymentMethodOptions.map((option) => (
+                <option key={option.value || "all-payment-methods"} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -374,12 +422,15 @@ export default function ExpenseReportsPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <label className="space-y-2 lg:min-w-[360px]">
             <span className="text-sm font-medium text-slate-700">View Report By</span>
-            <select className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" value={viewBy} onChange={(e) => onViewByChange(e.target.value as ViewReportBy)}>
-              <option value="expense-details">Expense Details</option>
-              <option value="daily-summary">Daily Summary</option>
-              <option value="monthly-summary">Monthly Summary</option>
-              <option value="category-summary">Category Summary</option>
-              <option value="payment-method-summary">Payment Method Summary</option>
+            <div className="md:hidden">
+              <MobileSelect value={viewBy} options={viewByOptions} onChange={(value) => onViewByChange(value as ViewReportBy)} />
+            </div>
+            <select className="hidden w-full rounded-xl border border-slate-300 px-3 py-2 text-sm md:block" value={viewBy} onChange={(e) => onViewByChange(e.target.value as ViewReportBy)}>
+              {viewByOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -669,6 +720,69 @@ function InfoChip({ label, value }: { label: string; value: string }) {
     <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="mt-1 text-sm font-medium text-slate-900">{value}</p>
+    </div>
+  );
+}
+
+function MobileSelect({
+  value,
+  options,
+  onChange
+}: {
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    const close = (event: MouseEvent | TouchEvent) => {
+      if (!rootRef.current) return;
+      if (!rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+    };
+  }, []);
+
+  return (
+    <div ref={rootRef} className="relative w-full min-w-0 max-w-full">
+      <button
+        type="button"
+        className="flex min-h-11 w-full min-w-0 max-w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm text-slate-900"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className="truncate">{selected?.label ?? "-"}</span>
+        <ChevronDown className={`h-4 w-4 flex-shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open ? (
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+          {options.map((option) => (
+            <button
+              key={option.value || option.label}
+              type="button"
+              className={`block w-full px-3 py-2 text-left text-sm ${option.value === value ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-slate-50"}`}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
