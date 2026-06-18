@@ -53,7 +53,7 @@ export function MarketingHeader({
         }`}
       >
         <div className="mx-auto flex h-20 w-full max-w-[1240px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#0F172A]" href="/">
+          <Link className="flex min-h-[44px] items-center gap-2 rounded-xl text-2xl font-semibold tracking-tight text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href="/">
             <span>Brick</span>
             <span className="text-[#C2410C]">Ops</span>
           </Link>
@@ -119,27 +119,43 @@ export function MarketingHeader({
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
-            <Link className="onboard-btn-primary inline-flex min-h-11 items-center px-4 py-2 text-sm" data-track="header-demo-click-mobile" href={demoHref}>
+            <Link
+              className="onboard-btn-primary inline-flex min-h-[44px] items-center px-4 py-2 text-sm transition duration-200 hover:-translate-y-0.5"
+              data-track="header-demo-click-mobile"
+              href={demoHref}
+            >
               Book Demo
             </Link>
             <button
               aria-controls="mobile-marketing-menu"
               aria-expanded={menuOpen}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-300 bg-white text-slate-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
-              onClick={() => setMenuOpen(true)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-300 bg-white text-slate-700 transition duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+              onClick={() => setMenuOpen((current) => !current)}
               type="button"
             >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open menu</span>
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              <span className="sr-only">{menuOpen ? "Close menu" : "Open menu"}</span>
             </button>
           </div>
         </div>
       </header>
 
-      {menuOpen ? (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 lg:hidden">
+      <div
+        aria-hidden={!menuOpen}
+        className={`fixed inset-0 z-50 transition duration-200 lg:hidden ${
+          menuOpen ? "pointer-events-auto bg-slate-950/50 opacity-100" : "pointer-events-none bg-slate-950/0 opacity-0"
+        }`}
+      >
+        <button
+          aria-label="Close menu overlay"
+          className="absolute inset-0 cursor-default"
+          onClick={() => setMenuOpen(false)}
+          type="button"
+        />
           <div
-            className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto bg-white px-5 pb-8 pt-5 shadow-2xl"
+            className={`absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto bg-white px-5 pb-8 pt-5 shadow-2xl transition duration-200 ${
+              menuOpen ? "translate-x-0" : "translate-x-full"
+            }`}
             id="mobile-marketing-menu"
             role="dialog"
             aria-modal="true"
@@ -218,8 +234,7 @@ export function MarketingHeader({
               </Link>
             </div>
           </div>
-        </div>
-      ) : null}
+      </div>
     </>
   );
 }

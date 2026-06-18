@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import Script from "next/script";
 import type { ComponentType } from "react";
 import {
@@ -14,13 +15,14 @@ import {
   Layers3,
   PackageCheck,
   PhoneCall,
+  CirclePlay,
+  MonitorSmartphone,
   ShieldCheck,
   Smartphone,
   TriangleAlert,
   Users
 } from "lucide-react";
 import { FAQAccordion } from "./FAQAccordion";
-import { HeroVisual } from "./HeroVisual";
 import { MarketingHeader } from "./MarketingHeader";
 import { MarketingImageFrame } from "./MarketingImageFrame";
 import { ProductTour } from "./ProductTour";
@@ -93,64 +95,111 @@ function AnnouncementStrip() {
 
 function HeroSection() {
   return (
-    <section className="relative overflow-hidden border-b border-slate-200 bg-[linear-gradient(180deg,#fff_0%,#f8fafc_34%,#eef2ff_100%)]" id="hero">
-      <div className="absolute inset-x-0 top-0 h-72 bg-[radial-gradient(circle_at_top_left,rgba(194,65,12,0.18),transparent_40%),radial-gradient(circle_at_top_right,rgba(37,99,235,0.12),transparent_38%)]" />
-      <div className="mx-auto grid w-full max-w-[1240px] gap-14 px-4 py-16 sm:px-6 md:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
-        <div className="relative z-10">
-          <span className="inline-flex rounded-full border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-[#C2410C]">
+    <section
+      className="relative overflow-x-clip border-b border-slate-200 bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.12),transparent_26%),radial-gradient(circle_at_84%_14%,rgba(15,23,42,0.08),transparent_24%),linear-gradient(180deg,#fffdf9_0%,#ffffff_42%,#f8fafc_100%)]"
+      id="hero"
+    >
+      <div className="absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,rgba(15,23,42,0.05),transparent)]" />
+      <div className="mx-auto grid w-full max-w-[1440px] gap-8 px-4 pb-12 pt-10 sm:px-6 md:pb-14 md:pt-14 lg:gap-10 xl:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] xl:items-start xl:px-8">
+        <div className="relative z-10 flex max-w-[620px] flex-col justify-center xl:pr-6">
+          <span className="inline-flex w-fit rounded-full border border-orange-200 bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#C2410C] shadow-[0_10px_30px_rgba(249,115,22,0.10)] sm:text-sm">
             {marketingContent.hero.eyebrow}
           </span>
-          <h1 className="mt-6 max-w-[13ch] text-4xl font-semibold tracking-tight text-[#0F172A] sm:text-5xl lg:text-6xl">
-            {marketingContent.hero.title}
+          <h1 className="mt-5 max-w-[620px] text-[2.85rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#0F172A] sm:text-5xl xl:text-[56px] xl:leading-[1.05]">
+            Brick Factory Management Software{" "}
+            <span className="text-[#F26A1B]">for Production, Stock, Sales and Payments</span>
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl">
+          <p className="mt-4 max-w-[36rem] text-base leading-8 text-slate-600 sm:text-[1.05rem]">
             {marketingContent.hero.description}
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link className="onboard-btn-primary inline-flex items-center justify-center px-6" data-track="hero-demo-click" href={siteConfig.demoHref}>
+          <div className="mt-6 flex flex-col gap-4 sm:flex-row">
+            <Link
+              className="inline-flex min-h-[56px] items-center justify-center rounded-2xl bg-[#F97316] px-7 text-base font-semibold text-white shadow-[0_20px_40px_rgba(249,115,22,0.24)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#EA580C] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+              data-track="hero-demo-click"
+              href={siteConfig.demoHref}
+            >
               Book a Free Demo
+              <ArrowRight className="ml-2 h-5 w-5" />
             </Link>
             <Link
-              className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 px-6 text-base font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+              className="inline-flex min-h-[56px] items-center justify-center gap-3 rounded-2xl border border-orange-200 bg-white px-7 text-base font-semibold text-[#F97316] transition duration-200 hover:-translate-y-0.5 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
               href="#how-it-works"
             >
+              <CirclePlay className="h-5 w-5" />
               See How It Works
             </Link>
           </div>
-          <ul className="mt-8 grid gap-3 sm:grid-cols-3">
+          <ul className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {marketingContent.hero.trustPoints.map((point) => (
-              <li className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-4 text-sm font-medium text-slate-700" key={point}>
-                <BadgeCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#C2410C]" />
+              <li
+                className="flex items-start gap-3 rounded-xl px-1 py-2 text-sm font-medium leading-6 text-slate-700"
+                key={point}
+              >
+                <HeroTrustIcon point={point} />
                 <span>{point}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <div className="relative z-10">
-          <HeroVisual
-            labels={marketingContent.hero.labels}
-            mobileScreenshot={marketingContent.hero.mobileScreenshot}
-            screenshot={marketingContent.hero.screenshot}
-            stats={marketingContent.hero.stats}
-          />
+        <div className="relative z-10 flex w-full items-start self-start pt-1 md:pt-0 xl:-mt-1 xl:self-stretch xl:items-stretch xl:justify-end">
+          <div className="w-full max-w-[940px] self-start md:max-w-[1020px] xl:flex xl:h-full xl:w-[130%] xl:max-w-none xl:self-stretch">
+            <div className="overflow-hidden rounded-[24px] border border-slate-200/90 bg-white shadow-[0_16px_36px_rgba(15,23,42,0.09)] xl:flex xl:h-full xl:w-full xl:items-center">
+              <Image
+                alt="BrickOps dashboard hero preview"
+                className="h-auto w-full object-contain xl:h-full xl:w-full xl:object-contain"
+                height={972}
+                priority
+                sizes="(max-width: 767px) 100vw, (max-width: 1279px) min(100vw-2rem, 1020px), 1120px"
+                src="/marketing/dashboard_img.png"
+                width={1536}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
+function HeroTrustIcon({ point }: { point: string }) {
+  if (point.includes("mobile")) {
+    return (
+      <span className="mt-0.5 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#4F6EF7]">
+        <MonitorSmartphone className="h-4.5 w-4.5" />
+      </span>
+    );
+  }
+  if (point.includes("Role-based")) {
+    return (
+      <span className="mt-0.5 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[#4F6EF7]">
+        <ShieldCheck className="h-4.5 w-4.5" />
+      </span>
+    );
+  }
+  return (
+    <span className="mt-0.5 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#16A34A]">
+      <Factory className="h-4.5 w-4.5" />
+    </span>
+  );
+}
+
 function TrustStrip() {
   return (
     <section className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-        <p className="text-center text-base font-semibold text-[#0F172A]">{marketingContent.trustStrip.title}</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="rounded-[28px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] px-5 py-6 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:px-8">
+          <p className="text-center text-base font-semibold text-[#0F172A] sm:text-[1.15rem]">{marketingContent.trustStrip.title}</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {marketingContent.trustStrip.items.map((item) => (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-sm font-semibold text-slate-700" key={item}>
+              <div
+                className="rounded-2xl border border-slate-200 bg-white px-4 py-4 text-center text-sm font-semibold text-slate-700 transition duration-200 hover:-translate-y-0.5"
+                key={item}
+              >
               {item}
-            </div>
+              </div>
           ))}
+          </div>
         </div>
       </div>
     </section>

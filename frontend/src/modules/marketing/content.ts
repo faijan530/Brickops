@@ -465,7 +465,7 @@ export const marketingContent = {
   },
   trustStrip: {
     title: "Built for fly ash, red brick and concrete brick manufacturers",
-    items: ["Mobile Friendly", "Role-Based Access", "Multi-Plant Ready", "Operational Reports"]
+    items: ["Mobile Friendly", "Role-Based Access", "Operational Reports", "Easy Factory Setup"]
   },
   problems: [
     {
