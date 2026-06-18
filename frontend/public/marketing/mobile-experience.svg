@@ -1,0 +1,13 @@
+<svg width="900" height="1600" viewBox="0 0 900 1600" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="900" height="1600" rx="60" fill="#F8FAFC"/>
+  <rect x="180" y="48" width="540" height="1504" rx="72" fill="#0F172A"/>
+  <rect x="212" y="110" width="476" height="1380" rx="54" fill="white"/>
+  <rect x="264" y="172" width="180" height="16" rx="8" fill="#CBD5E1"/>
+  <rect x="456" y="164" width="180" height="32" rx="16" fill="#FFF7ED"/>
+  <rect x="244" y="248" width="412" height="188" rx="28" fill="#FFF7ED" stroke="#FED7AA" stroke-width="2"/>
+  <rect x="244" y="468" width="412" height="252" rx="28" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="2"/>
+  <rect x="244" y="752" width="412" height="216" rx="28" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="2"/>
+  <rect x="244" y="1000" width="412" height="228" rx="28" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="264" y="310" fill="#C2410C" font-family="Arial, sans-serif" font-size="26" font-weight="700">Mobile Experience Placeholder</text>
+  <text x="264" y="356" fill="#475569" font-family="Arial, sans-serif" font-size="20">Replace with real mobile captures for expense, production and sales flows.</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="630" fill="#0F172A"/>
+  <circle cx="1060" cy="110" r="180" fill="#C2410C" fill-opacity="0.22"/>
+  <circle cx="130" cy="480" r="180" fill="#2563EB" fill-opacity="0.16"/>
+  <rect x="70" y="82" width="1060" height="466" rx="34" fill="white"/>
+  <text x="120" y="180" fill="#C2410C" font-family="Arial, sans-serif" font-size="26" font-weight="700">BrickOps</text>
+  <text x="120" y="260" fill="#0F172A" font-family="Arial, sans-serif" font-size="58" font-weight="700">Brick Factory Management Software</text>
+  <text x="120" y="328" fill="#475569" font-family="Arial, sans-serif" font-size="28">Production, stock, sales, payments and operational reporting.</text>
+  <rect x="120" y="394" width="190" height="54" rx="18" fill="#C2410C"/>
+  <text x="151" y="428" fill="white" font-family="Arial, sans-serif" font-size="24" font-weight="700">Book Demo</text>
+</svg>

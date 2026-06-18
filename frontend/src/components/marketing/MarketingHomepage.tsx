@@ -1,0 +1,621 @@
+import Link from "next/link";
+import Script from "next/script";
+import type { ComponentType } from "react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BookOpenText,
+  BriefcaseBusiness,
+  Building2,
+  ChartColumnBig,
+  ClipboardList,
+  Factory,
+  Landmark,
+  Layers3,
+  PackageCheck,
+  PhoneCall,
+  ShieldCheck,
+  Smartphone,
+  TriangleAlert,
+  Users
+} from "lucide-react";
+import { FAQAccordion } from "./FAQAccordion";
+import { HeroVisual } from "./HeroVisual";
+import { MarketingHeader } from "./MarketingHeader";
+import { MarketingImageFrame } from "./MarketingImageFrame";
+import { ProductTour } from "./ProductTour";
+import { RoleBenefits } from "./RoleBenefits";
+import { WorkflowExplorer } from "./WorkflowExplorer";
+import { getHomepageStructuredData, siteConfig } from "@/lib/seo/site";
+import { marketingContent } from "@/modules/marketing/content";
+
+const problemIcons = [PackageCheck, ChartColumnBig, Landmark, PhoneCall];
+const reliabilityIcons = [ShieldCheck, ClipboardList, Building2, BadgeCheck];
+
+export function MarketingHomepage() {
+  const structuredData = getHomepageStructuredData();
+
+  return (
+    <>
+      <Script id="brickops-homepage-jsonld" type="application/ld+json">
+        {JSON.stringify(structuredData)}
+      </Script>
+
+      <div className="relative overflow-x-clip">
+        <AnnouncementStrip />
+        <MarketingHeader
+          demoHref={siteConfig.demoHref}
+          loginHref={siteConfig.loginHref}
+          navigation={marketingContent.header.navigation}
+        />
+
+        <main className="pb-24 lg:pb-0">
+          <HeroSection />
+          <TrustStrip />
+          <ProblemSection />
+          <BeforeAfterSection />
+          <WorkflowSection />
+          <ProductTourSection />
+          <FeatureShowcase />
+          <RoleSection />
+          <HowItWorksSection />
+          <MobileExperienceSection />
+          <ReliabilitySection />
+          <PricingSection />
+          <FAQSection />
+          <FinalCTASection />
+        </main>
+
+        <MarketingFooter />
+        <StickyMobileCta />
+      </div>
+    </>
+  );
+}
+
+function AnnouncementStrip() {
+  return (
+    <div className="border-b border-slate-200 bg-slate-950 text-white">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col items-center justify-between gap-2 px-4 py-3 text-center sm:flex-row sm:px-6 lg:px-8">
+        <p className="text-sm font-medium text-slate-200">
+          <span className="font-semibold text-white">{marketingContent.announcement.label}</span>
+          <span className="mx-2 hidden text-slate-500 sm:inline">|</span>
+          {marketingContent.announcement.text}
+        </p>
+        <Link className="inline-flex items-center gap-2 text-sm font-semibold text-orange-300 transition hover:text-orange-200" href={marketingContent.announcement.href}>
+          <span>Book a free demo</span>
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function HeroSection() {
+  return (
+    <section className="relative overflow-hidden border-b border-slate-200 bg-[linear-gradient(180deg,#fff_0%,#f8fafc_34%,#eef2ff_100%)]" id="hero">
+      <div className="absolute inset-x-0 top-0 h-72 bg-[radial-gradient(circle_at_top_left,rgba(194,65,12,0.18),transparent_40%),radial-gradient(circle_at_top_right,rgba(37,99,235,0.12),transparent_38%)]" />
+      <div className="mx-auto grid w-full max-w-[1240px] gap-14 px-4 py-16 sm:px-6 md:py-20 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
+        <div className="relative z-10">
+          <span className="inline-flex rounded-full border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-[#C2410C]">
+            {marketingContent.hero.eyebrow}
+          </span>
+          <h1 className="mt-6 max-w-[13ch] text-4xl font-semibold tracking-tight text-[#0F172A] sm:text-5xl lg:text-6xl">
+            {marketingContent.hero.title}
+          </h1>
+          <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl">
+            {marketingContent.hero.description}
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Link className="onboard-btn-primary inline-flex items-center justify-center px-6" data-track="hero-demo-click" href={siteConfig.demoHref}>
+              Book a Free Demo
+            </Link>
+            <Link
+              className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 px-6 text-base font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+              href="#how-it-works"
+            >
+              See How It Works
+            </Link>
+          </div>
+          <ul className="mt-8 grid gap-3 sm:grid-cols-3">
+            {marketingContent.hero.trustPoints.map((point) => (
+              <li className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-4 text-sm font-medium text-slate-700" key={point}>
+                <BadgeCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#C2410C]" />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="relative z-10">
+          <HeroVisual
+            labels={marketingContent.hero.labels}
+            mobileScreenshot={marketingContent.hero.mobileScreenshot}
+            screenshot={marketingContent.hero.screenshot}
+            stats={marketingContent.hero.stats}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TrustStrip() {
+  return (
+    <section className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+        <p className="text-center text-base font-semibold text-[#0F172A]">{marketingContent.trustStrip.title}</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {marketingContent.trustStrip.items.map((item) => (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-center text-sm font-semibold text-slate-700" key={item}>
+              {item}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ProblemSection() {
+  return (
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+      <SectionHeading
+        eyebrow="Factory problems"
+        title="Still Managing Your Factory Through Registers, Excel Sheets and WhatsApp?"
+        description="When purchases, production, stock, sales and payments are maintained separately, it becomes difficult to understand what actually happened inside the factory."
+      />
+      <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {marketingContent.problems.map((problem, index) => {
+          const Icon = problemIcons[index];
+          return (
+            <article className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm" key={problem.title}>
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-[#C2410C]">
+                <Icon className="h-6 w-6" />
+              </div>
+              <h3 className="mt-5 text-xl font-semibold text-[#0F172A]">{problem.title}</h3>
+              <p className="mt-3 text-base leading-7 text-slate-600">{problem.description}</p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function BeforeAfterSection() {
+  return (
+    <section className="border-y border-slate-200 bg-slate-100/80">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <SectionHeading
+          eyebrow="Connected records"
+          title="Replace Scattered Records with One Connected System"
+          description="Move from disconnected updates to a workflow where operations, dues and reports stay linked."
+        />
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          <ComparisonCard items={marketingContent.beforeAfter.before} tone="muted" title="Before BrickOps" />
+          <ComparisonCard items={marketingContent.beforeAfter.after} tone="accent" title="With BrickOps" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WorkflowSection() {
+  return (
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24" id="workflow">
+      <SectionHeading
+        eyebrow="Connected factory workflow"
+        title="Manage the Complete Factory Workflow from One Platform"
+        description="Each step remains connected so purchases, material balances, production, stock and payments can be reviewed in context."
+      />
+      <div className="mt-10">
+        <WorkflowExplorer steps={marketingContent.workflow.steps} />
+      </div>
+    </section>
+  );
+}
+
+function ProductTourSection() {
+  return (
+    <section className="border-y border-slate-200 bg-slate-100/70" id="product-tour">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <SectionHeading
+          eyebrow="Product tour"
+          title="See How BrickOps Works"
+          description="Explore the main modules and how each one supports daily brick factory operations."
+        />
+        <div className="mt-10">
+          <ProductTour tabs={marketingContent.productTour.tabs} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FeatureShowcase() {
+  return (
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+      <SectionHeading
+        eyebrow="Core features"
+        title="Everything You Need to Run Daily Brick Factory Operations"
+        description="The homepage focuses on real factory workflows rather than generic ERP claims."
+      />
+      <div className="mt-10 space-y-8">
+        {marketingContent.featureBlocks.map((feature, index) => (
+          <article className="rounded-[32px] border border-slate-200 bg-white p-5 shadow-sm sm:p-7 lg:p-8" id={feature.id} key={feature.id}>
+            <div className={`grid gap-8 xl:grid-cols-2 ${index % 2 === 1 ? "xl:[&>*:first-child]:order-2" : ""}`}>
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#C2410C]">Core module</p>
+                <h3 className="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A]">{feature.title}</h3>
+                <p className="mt-4 text-base leading-7 text-slate-600">{feature.description}</p>
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  {feature.features.map((item) => (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700" key={item}>
+                      {item}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className={`grid gap-4 ${feature.screenshots.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                {feature.screenshots.map((screenshot, screenshotIndex) => (
+                  <MarketingImageFrame key={`${feature.id}-${screenshotIndex}`} screenshot={screenshot} />
+                ))}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RoleSection() {
+  return (
+    <section className="border-y border-slate-200 bg-slate-100/70" id="roles">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <SectionHeading
+          eyebrow="Role-based benefits"
+          title="The Right Information for Every Factory Role"
+          description="Different teams see the workflows and summaries that match their day-to-day responsibilities."
+        />
+        <div className="mt-10">
+          <RoleBenefits roles={marketingContent.roles} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HowItWorksSection() {
+  return (
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24" id="how-it-works">
+      <SectionHeading
+        eyebrow="How it works"
+        title="Start Using BrickOps in Three Simple Steps"
+        description="The onboarding story stays focused on setup, daily use and review rather than custom implementation jargon."
+      />
+      <div className="mt-10 grid gap-4 lg:grid-cols-3">
+        {marketingContent.howItWorks.map((step) => (
+          <article className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm" key={step.step}>
+            <span className="inline-flex rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm font-semibold text-[#C2410C]">
+              Step {step.step}
+            </span>
+            <h3 className="mt-5 text-2xl font-semibold text-[#0F172A]">{step.title}</h3>
+            <p className="mt-3 text-base leading-7 text-slate-600">{step.description}</p>
+          </article>
+        ))}
+      </div>
+      <div className="mt-8">
+        <Link className="onboard-btn-primary inline-flex items-center justify-center px-6" href={siteConfig.demoHref}>
+          Book a Setup Walkthrough
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function MobileExperienceSection() {
+  return (
+    <section className="border-y border-slate-200 bg-slate-100/70">
+      <div className="mx-auto grid w-full max-w-[1240px] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-24">
+        <div>
+          <SectionHeading
+            eyebrow="Mobile experience"
+            title="Manage Factory Operations from Your Phone"
+            description={marketingContent.mobileExperience.description}
+            compact
+          />
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            {marketingContent.mobileExperience.screens.map((screen) => (
+              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700" key={screen}>
+                {screen}
+              </div>
+            ))}
+          </div>
+          <ul className="mt-6 space-y-3">
+            {marketingContent.mobileExperience.benefits.map((benefit) => (
+              <li className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-4 text-sm font-medium text-slate-700" key={benefit}>
+                <Smartphone className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#C2410C]" />
+                <span>{benefit}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex items-center justify-center">
+          <MarketingImageFrame screenshot={marketingContent.mobileExperience.screenshot} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ReliabilitySection() {
+  return (
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24" id="reliability">
+      <SectionHeading
+        eyebrow="Designed for real factory operations"
+        title="Designed for Real Factory Operations"
+        description="Reliability here means readable workflows, clear permission boundaries and better day-to-day confidence for plant teams."
+      />
+      <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {marketingContent.reliability.map((item, index) => {
+          const Icon = reliabilityIcons[index];
+          return (
+            <article className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm" key={item.title}>
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-[#C2410C]">
+                <Icon className="h-6 w-6" />
+              </div>
+              <h3 className="mt-5 text-xl font-semibold text-[#0F172A]">{item.title}</h3>
+              <p className="mt-3 text-base leading-7 text-slate-600">{item.description}</p>
+            </article>
+          );
+        })}
+      </div>
+
+      {!marketingContent.testimonials.enabled ? (
+        <div className="mt-8 rounded-[28px] border border-dashed border-slate-300 bg-slate-100 px-6 py-8 text-sm leading-7 text-slate-600">
+          Customer proof is intentionally hidden until genuine testimonials, logos or case studies are available.
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function PricingSection() {
+  return (
+    <section className="border-y border-slate-200 bg-slate-100/80" id="pricing">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <SectionHeading
+          eyebrow="Pricing"
+          title="Simple Plans for Brick Factories of Every Size"
+          description="Pricing is presented as a scoped preview because plan details still depend on plant count, users and operational requirements."
+        />
+        <div className="mt-10 grid gap-4 lg:grid-cols-3">
+          {marketingContent.pricing.plans.map((plan) => (
+            <article
+              className={`rounded-[28px] border p-6 shadow-sm ${
+                plan.highlight ? "border-orange-200 bg-white ring-4 ring-orange-100" : "border-slate-200 bg-white"
+              }`}
+              key={plan.name}
+            >
+              <h3 className="text-2xl font-semibold text-[#0F172A]">{plan.name}</h3>
+              <p className="mt-3 text-base leading-7 text-slate-600">{plan.description}</p>
+              <ul className="mt-6 space-y-3">
+                {plan.features.map((feature) => (
+                  <li className="flex items-start gap-3 text-sm font-medium text-slate-700" key={feature}>
+                    <BadgeCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#C2410C]" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+        <div className="mt-6 rounded-[24px] border border-orange-200 bg-orange-50 px-5 py-4 text-sm font-medium text-orange-900">
+          {marketingContent.pricing.note}
+        </div>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row" id="book-demo">
+          <Link className="onboard-btn-primary inline-flex items-center justify-center px-6" data-track="pricing-demo-click" href={siteConfig.demoHref}>
+            Book a Demo
+          </Link>
+          <Link
+            className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 px-6 text-base font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+            data-track="pricing-discuss-click"
+            href="#footer-contact"
+          >
+            Discuss Pricing
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FAQSection() {
+  return (
+    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24" id="faq">
+      <SectionHeading
+        eyebrow="FAQs"
+        title="Frequently Asked Questions"
+        description="Answers stay aligned with the current product scope and avoid unsupported claims."
+      />
+      <div className="mt-10">
+        <FAQAccordion items={marketingContent.faqs.items} />
+      </div>
+    </section>
+  );
+}
+
+function FinalCTASection() {
+  return (
+    <section className="bg-[#0F172A]">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <div className="relative overflow-hidden rounded-[36px] border border-white/10 bg-[linear-gradient(135deg,#0f172a_0%,#111827_55%,#1f2937_100%)] px-6 py-10 text-white sm:px-8 lg:px-12 lg:py-14">
+          <div className="absolute -right-12 top-0 h-48 w-48 rounded-full bg-orange-500/20 blur-3xl" />
+          <div className="absolute left-0 top-1/2 h-40 w-40 -translate-y-1/2 rounded-full bg-blue-500/15 blur-3xl" />
+          <div className="relative z-10 max-w-3xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-orange-300">Ready for a walkthrough</p>
+            <h2 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">{marketingContent.finalCta.title}</h2>
+            <p className="mt-5 text-lg leading-8 text-slate-300">{marketingContent.finalCta.description}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link className="onboard-btn-primary inline-flex items-center justify-center px-6" data-track="final-demo-click" href={siteConfig.demoHref}>
+                Book a Free Demo
+              </Link>
+              <Link
+                className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/20 px-6 text-base font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20"
+                data-track="final-whatsapp-click"
+                href={siteConfig.whatsappHref}
+              >
+                Chat on WhatsApp
+              </Link>
+            </div>
+            <div className="mt-6 flex flex-col gap-3 text-sm text-slate-300 sm:flex-row sm:gap-6">
+              {marketingContent.finalCta.assurance.map((item) => (
+                <span className="flex items-center gap-2" key={item}>
+                  <BadgeCheck className="h-4 w-4 text-orange-300" />
+                  {item}
+                </span>
+              ))}
+            </div>
+            {!siteConfig.isWhatsappConfigured ? (
+              <p className="mt-4 text-sm text-slate-400">
+                WhatsApp contact link is not configured yet. Replace the placeholder link with the live business WhatsApp URL.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MarketingFooter() {
+  return (
+    <footer className="border-t border-slate-200 bg-white" id="footer">
+      <div className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid gap-10 lg:grid-cols-[1.3fr_0.9fr_0.9fr_0.9fr_1fr_1.1fr]">
+          <div>
+            <p className="text-3xl font-semibold tracking-tight text-[#0F172A]">
+              Brick<span className="text-[#C2410C]">Ops</span>
+            </p>
+            <p className="mt-4 max-w-sm text-base leading-7 text-slate-600">{marketingContent.footer.description}</p>
+          </div>
+          <FooterColumn icon={Layers3} items={marketingContent.footer.product} title="Product" />
+          <FooterColumn icon={Users} items={marketingContent.footer.solutions} title="Solutions" />
+          <FooterColumn icon={BriefcaseBusiness} items={marketingContent.footer.company} title="Company" />
+          <FooterColumn icon={BookOpenText} items={marketingContent.footer.resources} title="Resources" />
+          <div id="footer-contact">
+            <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <Factory className="h-4 w-4 text-[#C2410C]" />
+              <span>Contact</span>
+            </div>
+            <div className="mt-4 space-y-3 text-sm leading-7 text-slate-600">
+              <p>Phone: To be configured</p>
+              <p>WhatsApp: To be configured</p>
+              <p>Sales email: To be configured</p>
+              <p>Support email: To be configured</p>
+              <p>Business location: To be configured</p>
+            </div>
+          </div>
+        </div>
+        <div className="mt-10 border-t border-slate-200 pt-6 text-sm text-slate-500">
+          <p>&copy; 2026 JASIQ Labs Private Limited. All rights reserved.</p>
+          <p className="mt-2">BrickOps is a product of JASIQ Labs Private Limited.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function StickyMobileCta() {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-10px_30px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden">
+      <div className="mx-auto flex max-w-[1240px] items-center gap-3">
+        <Link className="onboard-btn-primary inline-flex flex-1 items-center justify-center px-4 text-sm" href={siteConfig.demoHref}>
+          Book Demo
+        </Link>
+        <Link
+          className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+          href={siteConfig.whatsappHref}
+        >
+          WhatsApp
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({
+  title,
+  description,
+  eyebrow,
+  compact = false
+}: {
+  title: string;
+  description: string;
+  eyebrow: string;
+  compact?: boolean;
+}) {
+  return (
+    <div className={compact ? "max-w-2xl" : "max-w-3xl"}>
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#C2410C]">{eyebrow}</p>
+      <h2 className="mt-4 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl lg:text-5xl">{title}</h2>
+      <p className="mt-4 text-base leading-8 text-slate-600 sm:text-lg">{description}</p>
+    </div>
+  );
+}
+
+function ComparisonCard({
+  title,
+  items,
+  tone
+}: {
+  title: string;
+  items: string[];
+  tone: "muted" | "accent";
+}) {
+  const isAccent = tone === "accent";
+  return (
+    <article className={`rounded-[28px] border p-6 shadow-sm sm:p-8 ${isAccent ? "border-orange-200 bg-white" : "border-slate-200 bg-white"}`}>
+      <div className="flex items-center gap-3">
+        <div className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl ${isAccent ? "bg-orange-50 text-[#C2410C]" : "bg-slate-100 text-slate-600"}`}>
+          {isAccent ? <PackageCheck className="h-6 w-6" /> : <TriangleAlert className="h-6 w-6" />}
+        </div>
+        <h3 className="text-2xl font-semibold text-[#0F172A]">{title}</h3>
+      </div>
+      <ul className="mt-6 space-y-3">
+        {items.map((item) => (
+          <li className="flex items-start gap-3 text-base leading-7 text-slate-600" key={item}>
+            <span className={`mt-2 h-2.5 w-2.5 rounded-full ${isAccent ? "bg-[#C2410C]" : "bg-slate-300"}`} />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+function FooterColumn({
+  title,
+  items,
+  icon: Icon
+}: {
+  title: string;
+  items: string[];
+  icon: ComponentType<{ className?: string }>;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+        <Icon className="h-4 w-4 text-[#C2410C]" />
+        <span>{title}</span>
+      </div>
+      <ul className="mt-4 space-y-3 text-sm leading-7 text-slate-600">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
