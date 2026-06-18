@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { CalendarDays, Plus, RotateCcw, ScrollText, Tag, Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarDays, ChevronDown, Plus, RotateCcw, ScrollText, Tag, Wallet } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { useExpenseCategories } from "@/modules/master-data/hooks";
@@ -28,6 +28,11 @@ const formatPaymentMethod = (value?: string | null) => {
 const formatStatus = (value?: string | null) => (value === "ACTIVE" ? "Active" : value === "CANCELLED" ? "Cancelled" : "-");
 
 const getExpenseDescription = (row: { paymentNotes?: string | null; notes?: string | null }) => row.paymentNotes?.trim() || row.notes?.trim() || "-";
+
+type SelectOption = {
+  label: string;
+  value: string;
+};
 
 export default function ExpenseDashboardPage() {
   useExpenseOfflineSync();
@@ -71,6 +76,20 @@ export default function ExpenseDashboardPage() {
   const total = expensesQuery.data?.total ?? rows.length;
   const currentPage = expensesQuery.data?.page ?? page;
   const pageSize = expensesQuery.data?.pageSize ?? 10;
+  const categoryOptions = useMemo<SelectOption[]>(
+    () => [{ value: "", label: "All Categories" }, ...categories.map((category) => ({ value: category.id, label: category.name }))],
+    [categories]
+  );
+  const paymentMethodOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "All Methods" },
+      { value: "CASH", label: "Cash" },
+      { value: "UPI", label: "UPI" },
+      { value: "BANK_TRANSFER", label: "Bank Transfer" },
+      { value: "CHEQUE", label: "Cheque" }
+    ],
+    []
+  );
 
   const filteredSummary = useMemo(() => {
     const summaryRows = filteredSummaryQuery.data?.rows ?? [];
@@ -97,7 +116,7 @@ export default function ExpenseDashboardPage() {
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="space-y-6 overflow-x-hidden pb-20 md:pb-6">
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-3xl font-semibold text-slate-900">Expense Dashboard</h1>
@@ -169,10 +188,10 @@ export default function ExpenseDashboardPage() {
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                 <input
                   type="date"
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full min-w-0 max-w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   value={dateFrom}
                   onChange={(e) => {
                     setDateFrom(e.target.value);
@@ -181,7 +200,7 @@ export default function ExpenseDashboardPage() {
                 />
                 <input
                   type="date"
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full min-w-0 max-w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   value={dateTo}
                   onChange={(e) => {
                     setDateTo(e.target.value);
@@ -190,41 +209,64 @@ export default function ExpenseDashboardPage() {
                 />
               </div>
 
-              <select
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">All Categories</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
+              <div className="min-w-0">
+                <div className="md:hidden">
+                  <MobileSelect
+                    value={categoryId}
+                    options={categoryOptions}
+                    onChange={(value) => {
+                      setCategoryId(value);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+                <select
+                  className="hidden w-full min-w-0 max-w-full rounded-xl border border-slate-300 px-3 py-2 text-sm md:block"
+                  value={categoryId}
+                  onChange={(e) => {
+                    setCategoryId(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  {categoryOptions.map((option) => (
+                    <option key={option.value || "all-categories"} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              <select
-                className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                value={paymentMethod}
-                onChange={(e) => {
-                  setPaymentMethod(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">All Methods</option>
-                <option value="CASH">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
-                <option value="CHEQUE">Cheque</option>
-              </select>
+              <div className="min-w-0">
+                <div className="md:hidden">
+                  <MobileSelect
+                    value={paymentMethod}
+                    options={paymentMethodOptions}
+                    onChange={(value) => {
+                      setPaymentMethod(value);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+                <select
+                  className="hidden w-full min-w-0 max-w-full rounded-xl border border-slate-300 px-3 py-2 text-sm md:block"
+                  value={paymentMethod}
+                  onChange={(e) => {
+                    setPaymentMethod(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  {paymentMethodOptions.map((option) => (
+                    <option key={option.value || "all-methods"} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#1D4ED8] hover:bg-slate-50"
+                className="inline-flex w-full max-w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#1D4ED8] hover:bg-slate-50 lg:w-auto"
               >
                 <RotateCcw className="h-4 w-4" />
                 Reset
@@ -374,6 +416,69 @@ function InfoChip({ label, value }: { label: string; value: string }) {
     <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="mt-1 text-sm font-medium text-slate-900">{value}</p>
+    </div>
+  );
+}
+
+function MobileSelect({
+  value,
+  options,
+  onChange
+}: {
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    const close = (event: MouseEvent | TouchEvent) => {
+      if (!rootRef.current) return;
+      if (!rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+    };
+  }, []);
+
+  return (
+    <div ref={rootRef} className="relative w-full min-w-0 max-w-full">
+      <button
+        type="button"
+        className="flex min-h-11 w-full min-w-0 max-w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm text-slate-900"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className="truncate">{selected?.label ?? "-"}</span>
+        <ChevronDown className={`h-4 w-4 flex-shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open ? (
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+          {options.map((option) => (
+            <button
+              key={option.value || option.label}
+              type="button"
+              className={`block w-full px-3 py-2 text-left text-sm ${option.value === value ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-slate-50"}`}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
