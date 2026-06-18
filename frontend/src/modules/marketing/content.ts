@@ -464,7 +464,9 @@ export const marketingContent = {
     stats: heroStats
   },
   trustStrip: {
-    title: "Built for fly ash, red brick and concrete brick manufacturers",
+    title: "Built for modern brick manufacturing operations",
+    description:
+      "Simple tools that help factory teams work faster, stay organised, and access important information from anywhere.",
     items: ["Mobile Friendly", "Role-Based Access", "Operational Reports", "Easy Factory Setup"]
   },
   problems: [

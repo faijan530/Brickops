@@ -33,6 +33,68 @@ import { marketingContent } from "@/modules/marketing/content";
 
 const problemIcons = [PackageCheck, ChartColumnBig, Landmark, PhoneCall];
 const reliabilityIcons = [ShieldCheck, ClipboardList, Building2, BadgeCheck];
+const trustBenefitCards = [
+  {
+    id: "01",
+    title: "Mobile Friendly",
+    description: "Use BrickOps on desktop, tablet, and mobile from the factory floor or office.",
+    href: "#mobile-experience",
+    icon: MonitorSmartphone,
+    accent: "blue",
+    cardClass:
+      "border-blue-100/80 bg-[linear-gradient(180deg,rgba(239,246,255,0.58)_0%,rgba(255,255,255,0.98)_52%)] hover:border-blue-300/90 hover:shadow-[0_22px_44px_rgba(59,130,246,0.12)] focus-visible:ring-blue-100",
+    badgeClass: "border-blue-100 bg-blue-50 text-blue-700",
+    iconWrapClass: "bg-blue-50 text-blue-600 shadow-[0_16px_36px_rgba(59,130,246,0.16)]",
+    iconSparkClass: "text-blue-400/80",
+    linkClass: "text-blue-600 group-hover:text-blue-700",
+    glowClass: "bg-blue-100/60"
+  },
+  {
+    id: "02",
+    title: "Real-Time Visibility",
+    description: "Quickly check production, stock, dues, and expenses without chasing updates.",
+    href: "#workflow",
+    icon: ChartColumnBig,
+    accent: "emerald",
+    cardClass:
+      "border-emerald-100/80 bg-[linear-gradient(180deg,rgba(236,253,245,0.6)_0%,rgba(255,255,255,0.98)_52%)] hover:border-emerald-300/90 hover:shadow-[0_22px_44px_rgba(16,185,129,0.12)] focus-visible:ring-emerald-100",
+    badgeClass: "border-emerald-100 bg-emerald-50 text-emerald-700",
+    iconWrapClass: "bg-emerald-50 text-emerald-600 shadow-[0_16px_36px_rgba(16,185,129,0.16)]",
+    iconSparkClass: "text-emerald-400/80",
+    linkClass: "text-emerald-600 group-hover:text-emerald-700",
+    glowClass: "bg-emerald-100/60"
+  },
+  {
+    id: "03",
+    title: "Operational Reports",
+    description: "Review clear daily and monthly business reports with less manual consolidation.",
+    href: "#product-tour",
+    icon: ClipboardList,
+    accent: "violet",
+    cardClass:
+      "border-violet-100/80 bg-[linear-gradient(180deg,rgba(245,243,255,0.62)_0%,rgba(255,255,255,0.98)_52%)] hover:border-violet-300/90 hover:shadow-[0_22px_44px_rgba(139,92,246,0.12)] focus-visible:ring-violet-100",
+    badgeClass: "border-violet-100 bg-violet-50 text-violet-700",
+    iconWrapClass: "bg-violet-50 text-violet-600 shadow-[0_16px_36px_rgba(139,92,246,0.16)]",
+    iconSparkClass: "text-violet-400/80",
+    linkClass: "text-violet-600 group-hover:text-violet-700",
+    glowClass: "bg-violet-100/60"
+  },
+  {
+    id: "04",
+    title: "Easy Factory Setup",
+    description: "Configure materials, brick sizes, users, and workflows without a heavy rollout.",
+    href: "#how-it-works",
+    icon: Factory,
+    accent: "orange",
+    cardClass:
+      "border-orange-100/80 bg-[linear-gradient(180deg,rgba(255,247,237,0.62)_0%,rgba(255,255,255,0.98)_52%)] hover:border-orange-300/90 hover:shadow-[0_22px_44px_rgba(249,115,22,0.13)] focus-visible:ring-orange-100",
+    badgeClass: "border-orange-100 bg-orange-50 text-orange-700",
+    iconWrapClass: "bg-orange-50 text-orange-600 shadow-[0_16px_36px_rgba(249,115,22,0.16)]",
+    iconSparkClass: "text-orange-400/80",
+    linkClass: "text-orange-600 group-hover:text-orange-700",
+    glowClass: "bg-orange-100/60"
+  }
+] as const;
 
 export function MarketingHomepage() {
   const structuredData = getHomepageStructuredData();
@@ -186,19 +248,62 @@ function HeroTrustIcon({ point }: { point: string }) {
 
 function TrustStrip() {
   return (
-    <section className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-[28px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] px-5 py-6 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:px-8">
-          <p className="text-center text-base font-semibold text-[#0F172A] sm:text-[1.15rem]">{marketingContent.trustStrip.title}</p>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {marketingContent.trustStrip.items.map((item) => (
-              <div
-                className="rounded-2xl border border-slate-200 bg-white px-4 py-4 text-center text-sm font-semibold text-slate-700 transition duration-200 hover:-translate-y-0.5"
-                key={item}
-              >
-              {item}
-              </div>
-          ))}
+    <section className="overflow-x-clip border-b border-slate-200 bg-white">
+      <div className="mx-auto w-full max-w-[1480px] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+        <div className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-[radial-gradient(circle_at_top_right,rgba(249,115,22,0.10),transparent_18%),radial-gradient(circle_at_top_left,rgba(59,130,246,0.08),transparent_18%),linear-gradient(180deg,#ffffff_0%,#fbfcff_100%)] px-5 py-8 shadow-[0_20px_50px_rgba(15,23,42,0.07)] sm:px-8 sm:py-10 lg:px-10">
+          <div className="pointer-events-none absolute left-6 top-12 h-28 w-28 rounded-full bg-blue-50/80 blur-2xl" />
+          <div className="pointer-events-none absolute right-6 top-0 h-32 w-32 rounded-full bg-orange-50/80 blur-2xl" />
+          <div className="pointer-events-none absolute left-10 top-12 hidden h-28 w-28 bg-[radial-gradient(circle,#bfdbfe_1.8px,transparent_1.8px)] bg-[size:16px_16px] opacity-70 lg:block" />
+          <div className="pointer-events-none absolute bottom-10 right-0 hidden h-36 w-28 bg-[radial-gradient(circle,#fed7aa_1.8px,transparent_1.8px)] bg-[size:14px_14px] opacity-60 lg:block" />
+
+          <div className="relative z-10 mx-auto max-w-4xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#C2410C] sm:text-sm">Trusted by brick manufacturers</p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl lg:text-5xl">
+              {marketingContent.trustStrip.title}
+            </h2>
+            <p className="mx-auto mt-4 max-w-3xl text-base leading-8 text-slate-600 sm:text-lg">
+              {marketingContent.trustStrip.description}
+            </p>
+          </div>
+
+          <div className="relative z-10 mt-8 grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+            {trustBenefitCards.map((card) => {
+              const Icon = card.icon;
+
+              return (
+                <Link
+                  className={`group relative flex min-h-[320px] flex-col rounded-[28px] border p-6 text-left shadow-[0_16px_40px_rgba(15,23,42,0.06)] transition duration-300 ease-out motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-1 hover:shadow-[0_28px_56px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-4 ${card.cardClass}`}
+                  href={card.href}
+                  key={card.id}
+                >
+                  <div className={`pointer-events-none absolute inset-x-10 top-0 h-20 rounded-full blur-2xl opacity-0 transition duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 ${card.glowClass}`} />
+                  <div className="relative z-10 flex h-full flex-col">
+                    <span className={`inline-flex min-h-[44px] w-fit items-center rounded-2xl border px-4 text-xl font-semibold ${card.badgeClass}`}>
+                      {card.id}
+                    </span>
+
+                    <div className="mt-6 flex items-start justify-between gap-4">
+                      <div className={`relative inline-flex h-28 w-28 items-center justify-center rounded-[28px] border border-white/70 transition duration-300 group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transform-none ${card.iconWrapClass}`}>
+                        <Icon className="h-12 w-12" />
+                        <span className={`absolute -right-4 top-3 text-2xl transition duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 ${card.iconSparkClass}`}>
+                          ✦
+                        </span>
+                      </div>
+                    </div>
+
+                    <h3 className="mt-8 text-[1.95rem] font-semibold tracking-tight text-[#0F172A]">{card.title}</h3>
+                    <p className="mt-4 text-base leading-8 text-slate-600">{card.description}</p>
+
+                    <span
+                      className={`mt-auto inline-flex min-h-[44px] items-center gap-3 pt-8 text-lg font-semibold transition duration-300 ${card.linkClass}`}
+                    >
+                      <span>Learn more</span>
+                      <ArrowRight className="h-5 w-5 transition duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>
