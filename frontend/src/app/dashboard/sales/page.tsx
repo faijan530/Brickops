@@ -99,11 +99,12 @@ export default function SalesPage() {
 
       <section className="overflow-visible rounded-2xl border border-slate-200 bg-white">
         <div className="overflow-x-auto overflow-y-visible">
-          <div className={`min-w-[1040px] ${openActionId ? "pb-28" : ""}`}>
-            <div className="sticky top-0 z-10 grid grid-cols-8 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[15px] font-semibold text-slate-700">
+          <div className={`min-w-[1160px] ${openActionId ? "pb-28" : ""}`}>
+            <div className="sticky top-0 z-10 grid grid-cols-9 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[15px] font-semibold text-slate-700">
               <span>Invoice</span>
               <span>Customer</span>
               <span>Date</span>
+              <span>Brick Size</span>
               <span>Qty</span>
               <span>Bill Amount</span>
               <span>Received</span>
@@ -114,8 +115,9 @@ export default function SalesPage() {
               sales.data.rows.map((row: any) => {
                 const items = Array.isArray(row.items) ? row.items : [];
                 const totalQty = items.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0);
+                const brickSize = items.map((item: any) => item?.brickSize?.name).filter(Boolean).join(", ") || "-";
                 return (
-                  <div key={row.id} className="grid grid-cols-8 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
+                  <div key={row.id} className="grid grid-cols-9 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
                     <div>
                       <p className="whitespace-nowrap font-semibold text-slate-800">{row.invoiceNumber || "-"}</p>
                     </div>
@@ -123,6 +125,7 @@ export default function SalesPage() {
                       <p className="font-medium text-slate-700">{row.customer?.name ?? "-"}</p>
                     </div>
                     <span>{new Date(row.salesDate).toLocaleDateString()}</span>
+                    <span>{brickSize}</span>
                     <span>{totalQty}</span>
                     <div className="flex h-full items-center text-left">
                       <p className="font-semibold text-slate-900">{formatMoney(row.totalAmount)}</p>
