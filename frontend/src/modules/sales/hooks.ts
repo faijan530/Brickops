@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { InvoiceListParams, salesApi, SalesLedgerListParams, SalesListParams } from "./api";
 import { useAuthStore } from "@/store/auth.store";
 import { useEffect } from "react";
@@ -18,7 +18,13 @@ const baseQueryOptions = { staleTime: 30_000, refetchOnWindowFocus: false, refet
 
 export function useSalesList(params?: SalesListParams) {
   const token = useAuthStore((s) => s.accessToken);
-  return useQuery({ queryKey: keys.sales(params), queryFn: () => salesApi.listSales(params), enabled: Boolean(token), ...baseQueryOptions });
+  return useQuery({
+    queryKey: keys.sales(params),
+    queryFn: () => salesApi.listSales(params),
+    enabled: Boolean(token),
+    placeholderData: keepPreviousData,
+    ...baseQueryOptions
+  });
 }
 
 export function useSaleById(saleId?: string) {
