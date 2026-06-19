@@ -51,7 +51,13 @@ export function useInvoiceBySaleId(saleId?: string) {
 
 export function useInvoiceList(params?: InvoiceListParams) {
   const token = useAuthStore((s) => s.accessToken);
-  return useQuery({ queryKey: keys.invoices(params), queryFn: () => salesApi.listInvoices(params), enabled: Boolean(token), ...baseQueryOptions });
+  return useQuery({
+    queryKey: keys.invoices(params),
+    queryFn: () => salesApi.listInvoices(params),
+    enabled: Boolean(token),
+    placeholderData: keepPreviousData,
+    ...baseQueryOptions
+  });
 }
 
 export function useSalesLedgerBySaleId(saleId?: string, params?: SalesLedgerListParams) {
