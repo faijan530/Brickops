@@ -28,6 +28,7 @@ export default function NewSalePage() {
   const [brickSizeId, setBrickSizeId] = useState("");
   const [quantity, setQuantity] = useState("0");
   const [rate, setRate] = useState("0");
+  const [totalValue, setTotalValue] = useState("0");
   const [salesDate, setSalesDate] = useState(new Date().toISOString().slice(0, 16));
   const [notes, setNotes] = useState("");
   const [transportCharge, setTransportCharge] = useState("0");
@@ -42,11 +43,28 @@ export default function NewSalePage() {
   const [customerDistrict, setCustomerDistrict] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [customerError, setCustomerError] = useState<string | null>(null);
+  const quantityValue = Number(quantity);
+  const rateValue = Number(rate);
+  const totalValueNumber = Number(totalValue);
+
+  const quantityError = !quantity.trim()
+    ? "Quantity is required."
+    : !Number.isFinite(quantityValue) || quantityValue <= 0
+      ? "Quantity must be greater than zero."
+      : null;
+  const rateError = !rate.trim()
+    ? "Rate is required."
+    : !Number.isFinite(rateValue) || rateValue <= 0
+      ? "Rate must be greater than zero."
+      : null;
+  const totalValueError = !totalValue.trim()
+    ? "Total value is required."
+    : !Number.isFinite(totalValueNumber) || totalValueNumber <= 0
+      ? "Total value must be greater than zero."
+      : null;
 
   const calculation = useMemo(() => {
-    const qty = Number(quantity) || 0;
-    const unitRate = Number(rate) || 0;
-    const materialTotal = qty * unitRate;
+    const materialTotal = Number(totalValue) || 0;
     const transportation = Math.max(0, Number(transportCharge) || 0);
     const taxableAmount = materialTotal + transportation;
     const gstAmount = invoiceType === "GST" ? taxableAmount * 0.18 : 0;
@@ -54,7 +72,7 @@ export default function NewSalePage() {
     const paid = paymentMode === "DUE" ? 0 : Math.max(0, Number(receivedAmount) || 0);
     const due = grandTotal - paid;
     return { materialTotal, transportation, taxableAmount, gstAmount, grandTotal, paid, due };
-  }, [invoiceType, paymentMode, quantity, rate, receivedAmount, transportCharge]);
+  }, [invoiceType, paymentMode, receivedAmount, totalValue, transportCharge]);
 
   const availability = useFinishedStockAvailability(activePlantId || undefined, brickSizeId ? [brickSizeId] : []);
   const availableQty = Number(availability.data?.[0]?.availableQuantity ?? 0);
@@ -67,6 +85,9 @@ export default function NewSalePage() {
     setError(null);
     if (!activePlantId) return setError("Select an active plant before creating a sale.");
     if (!customerId || !brickSizeId) return setError("Customer and brick are required.");
+    if (quantityError) return setError(quantityError);
+    if (rateError) return setError(rateError);
+    if (totalValueError) return setError(totalValueError);
     if (Number(transportCharge || "0") < 0) return setError("Transportation charge cannot be negative.");
     if (calculation.paid > calculation.grandTotal) return setError("Paid amount cannot exceed grand total amount.");
     if (hasInsufficientStock) return setError(`Insufficient stock. Available ${availableQty}, requested ${requestedQty}.`);
@@ -121,6 +142,35 @@ export default function NewSalePage() {
     } catch (err: any) {
       setCustomerError(err?.userMessage ?? err?.message ?? "Unable to create customer.");
     }
+  };
+
+  const updateTotalFromValues = (nextQuantity: string, nextRate: string) => {
+    const nextQuantityValue = Number(nextQuantity);
+    const nextRateValue = Number(nextRate);
+    if (!nextQuantity.trim() || !nextRate.trim() || !Number.isFinite(nextQuantityValue) || !Number.isFinite(nextRateValue)) {
+      setTotalValue("");
+      return;
+    }
+    setTotalValue((nextQuantityValue * nextRateValue).toString());
+  };
+
+  const handleQuantityChange = (value: string) => {
+    setQuantity(value);
+    updateTotalFromValues(value, rate);
+  };
+
+  const handleRateChange = (value: string) => {
+    setRate(value);
+    updateTotalFromValues(quantity, value);
+  };
+
+  const handleTotalValueChange = (value: string) => {
+    setTotalValue(value);
+    const nextTotalValue = Number(value);
+    if (!quantity.trim() || !value.trim() || !Number.isFinite(quantityValue) || quantityValue <= 0 || !Number.isFinite(nextTotalValue)) {
+      return;
+    }
+    setRate((nextTotalValue / quantityValue).toString());
   };
 
   const customerOptions: SelectOption[] = useMemo(
@@ -203,8 +253,23 @@ export default function NewSalePage() {
               </div>
             </div>
           ) : null}
-          <label className="space-y-1 text-sm"><span>Quantity</span><input inputMode="numeric" min={1} required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
-          <label className="space-y-1 text-sm"><span>Rate</span><input inputMode="decimal" min={0} required value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+          <div className="grid gap-3 md:col-span-2 md:grid-cols-3">
+            <label className="space-y-1 text-sm">
+              <span>Quantity</span>
+              <input inputMode="numeric" min={1} required value={quantity} onChange={(e) => handleQuantityChange(e.target.value)} />
+              {quantityError ? <span className="block text-xs text-rose-600">{quantityError}</span> : null}
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>Rate</span>
+              <input inputMode="decimal" min={0} required value={rate} onChange={(e) => handleRateChange(e.target.value)} />
+              {rateError ? <span className="block text-xs text-rose-600">{rateError}</span> : null}
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>Total Value</span>
+              <input inputMode="decimal" min={0} required value={totalValue} onChange={(e) => handleTotalValueChange(e.target.value)} />
+              {totalValueError ? <span className="block text-xs text-rose-600">{totalValueError}</span> : null}
+            </label>
+          </div>
           <label className="space-y-1 text-sm"><span>Transportation Charge (Optional)</span><input inputMode="decimal" min={0} value={transportCharge} onChange={(e) => setTransportCharge(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Sales Date</span><input type="datetime-local" required value={salesDate} onChange={(e) => setSalesDate(e.target.value)} /></label>
           <label className="space-y-1 text-sm">
