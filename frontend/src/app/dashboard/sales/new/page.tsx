@@ -33,7 +33,7 @@ export default function NewSalePage() {
   const [notes, setNotes] = useState("");
   const [transportCharge, setTransportCharge] = useState("0");
   const [transportNotes, setTransportNotes] = useState("");
-  const [invoiceType, setInvoiceType] = useState<"GST" | "NON_GST">("GST");
+  const [invoiceType, setInvoiceType] = useState<"GST" | "NON_GST">("NON_GST");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("DUE");
   const [receivedAmount, setReceivedAmount] = useState("0");
   const [error, setError] = useState<string | null>(null);
@@ -289,13 +289,13 @@ export default function NewSalePage() {
 
         <section className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
           <div className="grid gap-1 md:grid-cols-2">
-            <p>Material Total: <strong>{calculation.materialTotal.toFixed(2)}</strong></p>
-            <p>Transportation: <strong>{calculation.transportation.toFixed(2)}</strong></p>
-            <p>Taxable Amount: <strong>{calculation.taxableAmount.toFixed(2)}</strong></p>
-            <p>GST: <strong>{calculation.gstAmount.toFixed(2)}</strong></p>
-            <p>Grand Total: <strong>{calculation.grandTotal.toFixed(2)}</strong></p>
-            <p>Paid: <strong>{calculation.paid.toFixed(2)}</strong></p>
-            <p>Due: <strong>{Math.max(0, calculation.due).toFixed(2)}</strong></p>
+            <p>Brick Value: <strong>{calculation.materialTotal.toFixed(2)}</strong></p>
+            <p>Transport Charge: <strong>{calculation.transportation.toFixed(2)}</strong></p>
+            <p>Subtotal: <strong>{calculation.taxableAmount.toFixed(2)}</strong></p>
+            <p>GST Amount: <strong>{calculation.gstAmount.toFixed(2)}</strong></p>
+            <p>Total Amount: <strong>{calculation.grandTotal.toFixed(2)}</strong></p>
+            <p>Amount Paid: <strong>{calculation.paid.toFixed(2)}</strong></p>
+            <p>Amount Due: <strong>{Math.max(0, calculation.due).toFixed(2)}</strong></p>
           </div>
         </section>
 
