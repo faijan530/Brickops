@@ -3,8 +3,9 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 import { ButtonLoader } from "@/components/ui/loading";
-import { useBricks, useCustomers } from "@/modules/master-data/hooks";
+import { useBricks, useCreateCustomer, useCustomers } from "@/modules/master-data/hooks";
 import { useCreateSale, useFinishedStockAvailability } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
@@ -19,6 +20,7 @@ export default function NewSalePage() {
   const scopeKey = user ? `${user.tenantId}:${user.id}` : "anonymous";
   const enqueue = useSalesStore((s) => s.enqueue);
   const createSale = useCreateSale();
+  const createCustomer = useCreateCustomer();
   const customers = useCustomers({ status: "ACTIVE", page: 1, pageSize: 200 });
   const bricks = useBricks();
 
@@ -34,6 +36,12 @@ export default function NewSalePage() {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("DUE");
   const [receivedAmount, setReceivedAmount] = useState("0");
   const [error, setError] = useState<string | null>(null);
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [customerMobile, setCustomerMobile] = useState("");
+  const [customerDistrict, setCustomerDistrict] = useState("");
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [customerError, setCustomerError] = useState<string | null>(null);
 
   const calculation = useMemo(() => {
     const qty = Number(quantity) || 0;
@@ -89,6 +97,32 @@ export default function NewSalePage() {
     }
   };
 
+  const handleCreateCustomer = async () => {
+    setCustomerError(null);
+    if (!customerName.trim()) {
+      setCustomerError("Customer name is required.");
+      return;
+    }
+
+    try {
+      const created = await createCustomer.mutateAsync({
+        name: customerName.trim(),
+        mobile: customerMobile.trim() || undefined,
+        district: customerDistrict.trim() || undefined,
+        address: customerAddress.trim() || undefined,
+        idempotencyKey: crypto.randomUUID()
+      });
+      setCustomerId(created.id);
+      setCustomerName("");
+      setCustomerMobile("");
+      setCustomerDistrict("");
+      setCustomerAddress("");
+      setShowNewCustomer(false);
+    } catch (err: any) {
+      setCustomerError(err?.userMessage ?? err?.message ?? "Unable to create customer.");
+    }
+  };
+
   const customerOptions: SelectOption[] = useMemo(
     () => [{ value: "", label: "Select customer" }, ...((customers.data ?? []).map((row: any) => ({ value: row.id, label: row.name })) as SelectOption[])],
     [customers.data]
@@ -109,6 +143,7 @@ export default function NewSalePage() {
 
   return (
     <div className="space-y-4">
+      <PageBackLink href="/dashboard/sales" label="Back to Sales" />
       <div>
         <h2 className="text-4xl font-semibold tracking-tight text-[#0F172A]">New Sale</h2>
         <p className="text-sm text-slate-600">Touch-friendly entry for brick plant sales operators.</p>
@@ -120,11 +155,54 @@ export default function NewSalePage() {
           <label className="space-y-1 text-sm">
             <span>Customer</span>
             <InlineSelect required value={customerId} onChange={setCustomerId} options={customerOptions} placeholder="Select customer" />
+            <button
+              type="button"
+              className="rounded-xl border border-[#C2410C] px-4 py-2 text-sm font-medium text-[#C2410C]"
+              onClick={() => {
+                setShowNewCustomer((current) => !current);
+                setCustomerError(null);
+              }}
+            >
+              {showNewCustomer ? "Use Existing Customer" : "Add Customer"}
+            </button>
           </label>
           <label className="space-y-1 text-sm">
             <span>Brick Size</span>
             <InlineSelect required value={brickSizeId} onChange={setBrickSizeId} options={brickOptions} placeholder="Select brick" />
           </label>
+          {showNewCustomer ? (
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2 md:grid-cols-2">
+              {customerError ? <div className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{customerError}</div> : null}
+              <label className="space-y-1 text-sm">
+                <span>Customer Name</span>
+                <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Enter customer name" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Mobile (Optional)</span>
+                <input value={customerMobile} onChange={(e) => setCustomerMobile(e.target.value)} placeholder="Enter mobile number" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>District (Optional)</span>
+                <input value={customerDistrict} onChange={(e) => setCustomerDistrict(e.target.value)} placeholder="Enter district" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Address (Optional)</span>
+                <input value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Enter address" />
+              </label>
+              <div className="flex justify-end md:col-span-2">
+                <ButtonLoader
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
+                  type="button"
+                  isLoading={createCustomer.isPending}
+                  loadingText="Adding customer..."
+                  onClick={handleCreateCustomer}
+                  tone="neutral"
+                >
+                  Save Customer
+                </ButtonLoader>
+              </div>
+            </div>
+          ) : null}
           <label className="space-y-1 text-sm"><span>Quantity</span><input inputMode="numeric" min={1} required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Rate</span><input inputMode="decimal" min={0} required value={rate} onChange={(e) => setRate(e.target.value)} /></label>
           <label className="space-y-1 text-sm"><span>Transportation Charge (Optional)</span><input inputMode="decimal" min={0} value={transportCharge} onChange={(e) => setTransportCharge(e.target.value)} /></label>

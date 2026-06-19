@@ -16,6 +16,7 @@ import {
   PackageCheck,
   PhoneCall,
   CirclePlay,
+  ShoppingCart,
   MonitorSmartphone,
   ShieldCheck,
   Smartphone,
@@ -33,6 +34,67 @@ import { marketingContent } from "@/modules/marketing/content";
 
 const problemIcons = [PackageCheck, ChartColumnBig, Landmark, PhoneCall];
 const reliabilityIcons = [ShieldCheck, ClipboardList, Building2, BadgeCheck];
+const problemCards = [
+  {
+    id: "01",
+    title: "Stock Confusion",
+    description: "Raw-material and finished-brick quantities often do not match physical stock.",
+    impact: "Purchase and production planning becomes difficult.",
+    icon: PackageCheck,
+    cardClass:
+      "border-orange-100/90 bg-[linear-gradient(180deg,rgba(255,247,237,0.58)_0%,rgba(255,255,255,0.98)_54%)] hover:border-orange-300/90 hover:shadow-[0_24px_54px_rgba(249,115,22,0.12)] focus-visible:ring-orange-100",
+    badgeClass: "border-orange-100 bg-orange-50 text-orange-700",
+    iconWrapClass: "bg-orange-50 text-orange-600 shadow-[0_18px_38px_rgba(249,115,22,0.16)]",
+    linkClass: "text-orange-600",
+    glowClass: "bg-orange-100/70"
+  },
+  {
+    id: "02",
+    title: "Production Visibility",
+    description: "Owners cannot easily compare production, consumption and damaged stock.",
+    impact: "Unclear production data leads to wrong decisions.",
+    icon: ChartColumnBig,
+    cardClass:
+      "border-blue-100/90 bg-[linear-gradient(180deg,rgba(239,246,255,0.58)_0%,rgba(255,255,255,0.98)_54%)] hover:border-blue-300/90 hover:shadow-[0_24px_54px_rgba(59,130,246,0.12)] focus-visible:ring-blue-100",
+    badgeClass: "border-blue-100 bg-blue-50 text-blue-700",
+    iconWrapClass: "bg-blue-50 text-blue-600 shadow-[0_18px_38px_rgba(59,130,246,0.16)]",
+    linkClass: "text-blue-600",
+    glowClass: "bg-blue-100/70"
+  },
+  {
+    id: "03",
+    title: "Payment Tracking",
+    description: "Customer dues and vendor payments remain spread across registers and messages.",
+    impact: "Cash flow visibility suffers and follow-ups get missed.",
+    icon: Landmark,
+    cardClass:
+      "border-rose-100/90 bg-[linear-gradient(180deg,rgba(255,241,242,0.62)_0%,rgba(255,255,255,0.98)_54%)] hover:border-rose-300/90 hover:shadow-[0_24px_54px_rgba(244,63,94,0.12)] focus-visible:ring-rose-100",
+    badgeClass: "border-rose-100 bg-rose-50 text-rose-700",
+    iconWrapClass: "bg-rose-50 text-rose-600 shadow-[0_18px_38px_rgba(244,63,94,0.16)]",
+    linkClass: "text-rose-600",
+    glowClass: "bg-rose-100/70"
+  },
+  {
+    id: "04",
+    title: "Delayed Reporting",
+    description: "Management depends on calls and manual updates for daily factory information.",
+    impact: "Reports are late, decisions are slow and opportunities are lost.",
+    icon: PhoneCall,
+    cardClass:
+      "border-violet-100/90 bg-[linear-gradient(180deg,rgba(245,243,255,0.62)_0%,rgba(255,255,255,0.98)_54%)] hover:border-violet-300/90 hover:shadow-[0_24px_54px_rgba(139,92,246,0.12)] focus-visible:ring-violet-100",
+    badgeClass: "border-violet-100 bg-violet-50 text-violet-700",
+    iconWrapClass: "bg-violet-50 text-violet-600 shadow-[0_18px_38px_rgba(139,92,246,0.16)]",
+    linkClass: "text-violet-600",
+    glowClass: "bg-violet-100/70"
+  }
+] as const;
+const workflowSteps = [
+  { label: "Purchase", icon: ClipboardList, tone: "orange" },
+  { label: "Stock", icon: PackageCheck, tone: "orange" },
+  { label: "Production", icon: Factory, tone: "blue" },
+  { label: "Sales", icon: ShoppingCart, tone: "emerald" },
+  { label: "Payments", icon: Landmark, tone: "rose" }
+] as const;
 const trustBenefitCards = [
   {
     id: "01",
@@ -313,25 +375,124 @@ function TrustStrip() {
 
 function ProblemSection() {
   return (
-    <section className="mx-auto w-full max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-      <SectionHeading
-        eyebrow="Factory problems"
-        title="Still Managing Your Factory Through Registers, Excel Sheets and WhatsApp?"
-        description="When purchases, production, stock, sales and payments are maintained separately, it becomes difficult to understand what actually happened inside the factory."
-      />
-      <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {marketingContent.problems.map((problem, index) => {
-          const Icon = problemIcons[index];
-          return (
-            <article className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm" key={problem.title}>
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-[#C2410C]">
-                <Icon className="h-6 w-6" />
+    <section className="overflow-x-clip">
+      <div className="mx-auto w-full max-w-[1480px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <div className="grid gap-10 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] xl:items-start">
+          <div className="max-w-3xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#C2410C]">Factory Problems</p>
+            <h2 className="mt-4 text-4xl font-semibold tracking-tight text-[#0F172A] sm:text-5xl lg:text-[4rem] lg:leading-[1.04]">
+              Still Managing Your Factory with Registers, Excel and WhatsApp?
+            </h2>
+            <p className="mt-5 max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
+              When production, stock, sales and payments are recorded in different places, mistakes increase and daily decisions become difficult.
+            </p>
+          </div>
+
+          <div className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#fbfcff_100%)] p-5 shadow-[0_20px_50px_rgba(15,23,42,0.07)] sm:p-6">
+            <div className="grid grid-cols-5 gap-2 sm:gap-4">
+              {workflowSteps.map((step, index) => {
+                const Icon = step.icon;
+                const toneClasses =
+                  step.tone === "orange"
+                    ? "bg-orange-50 text-orange-600"
+                    : step.tone === "blue"
+                      ? "bg-blue-50 text-blue-600"
+                      : step.tone === "emerald"
+                        ? "bg-emerald-50 text-emerald-600"
+                        : "bg-rose-50 text-rose-600";
+
+                return (
+                  <div className="relative flex flex-col items-center text-center" key={step.label}>
+                    <div className={`inline-flex h-16 w-16 items-center justify-center rounded-[22px] border border-white/80 shadow-[0_14px_34px_rgba(15,23,42,0.08)] sm:h-20 sm:w-20 ${toneClasses}`}>
+                      <Icon className="h-7 w-7 sm:h-8 sm:w-8" />
+                    </div>
+                    <p className="mt-3 text-sm font-semibold text-[#0F172A] sm:text-lg">{step.label}</p>
+
+                    {index < workflowSteps.length - 1 ? (
+                      <>
+                        <div className="absolute left-[calc(100%-0.25rem)] top-8 hidden h-px w-[calc(100%-1rem)] border-t border-dashed border-slate-300 sm:block" />
+                        <span className="absolute left-[calc(100%-0.75rem)] top-[1.6rem] hidden h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white shadow-[0_10px_24px_rgba(244,63,94,0.24)] sm:inline-flex">
+                          <TriangleAlert className="h-3.5 w-3.5" />
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-6 flex justify-center">
+              <div className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-rose-100 bg-rose-50 px-5 py-3 text-sm font-medium text-rose-700 sm:text-base">
+                Disparate records lead to errors, delays and lost money.
               </div>
-              <h3 className="mt-5 text-xl font-semibold text-[#0F172A]">{problem.title}</h3>
-              <p className="mt-3 text-base leading-7 text-slate-600">{problem.description}</p>
-            </article>
-          );
-        })}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {problemCards.map((problem) => {
+            const Icon = problem.icon;
+
+            return (
+              <article
+                className={`group relative flex min-h-[420px] flex-col rounded-[28px] border p-6 shadow-[0_16px_40px_rgba(15,23,42,0.06)] transition duration-300 ease-out motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-1 hover:shadow-[0_28px_56px_rgba(15,23,42,0.10)] focus-within:-translate-y-1 ${problem.cardClass}`}
+                key={problem.title}
+              >
+                <div className={`pointer-events-none absolute inset-x-10 top-0 h-20 rounded-full blur-2xl opacity-0 transition duration-300 group-hover:opacity-100 group-focus-within:opacity-100 ${problem.glowClass}`} />
+                <div className="relative z-10 flex h-full flex-col">
+                  <div className="flex items-start justify-between gap-4">
+                    <span className={`inline-flex min-h-[44px] w-fit items-center rounded-2xl border px-4 text-xl font-semibold ${problem.badgeClass}`}>
+                      {problem.id}
+                    </span>
+                    <div className={`inline-flex h-24 w-24 items-center justify-center rounded-[28px] border border-white/80 transition duration-300 group-hover:scale-105 group-focus-within:scale-105 motion-reduce:transform-none ${problem.iconWrapClass}`}>
+                      <Icon className="h-11 w-11" />
+                    </div>
+                  </div>
+
+                  <h3 className="mt-8 text-[2rem] font-semibold tracking-tight text-[#0F172A]">{problem.title}</h3>
+                  <p className="mt-4 text-base leading-8 text-slate-600">{problem.description}</p>
+
+                  <div className="mt-8 border-t border-dashed border-slate-200 pt-6 text-base leading-8 text-slate-600">
+                    <span className={`font-semibold ${problem.linkClass}`}>Impact:</span> {problem.impact}
+                  </div>
+
+                  <Link
+                    className={`mt-auto inline-flex min-h-[44px] w-fit items-center gap-3 pt-8 text-lg font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 motion-reduce:transform-none ${problem.linkClass}`}
+                    href="#workflow"
+                  >
+                    <span>Learn more</span>
+                    <ArrowRight className="h-5 w-5 transition duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none" />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="mt-10 overflow-hidden rounded-[30px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff_0%,#fbfcff_100%)] p-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:p-6 lg:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex max-w-2xl items-start gap-4">
+              <div className="inline-flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316] shadow-[0_12px_30px_rgba(249,115,22,0.14)]">
+                <Layers3 className="h-8 w-8" />
+              </div>
+              <div>
+                <h3 className="text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
+                  BrickOps connects all these operations in one place.
+                </h3>
+                <p className="mt-3 text-base leading-8 text-slate-600 sm:text-lg">
+                  From raw materials to payments — get complete clarity and control.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              className="inline-flex min-h-[56px] items-center justify-center gap-3 rounded-2xl bg-[#F97316] px-7 text-base font-semibold text-white shadow-[0_18px_40px_rgba(249,115,22,0.22)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#EA580C] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 motion-reduce:transform-none"
+              href="#workflow"
+            >
+              <span>See the Connected System</span>
+              <ArrowRight className="h-5 w-5 transition duration-300 group-hover:translate-x-1 motion-reduce:transform-none" />
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );
