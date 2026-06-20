@@ -1,7 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import {
   AlertTriangle,
   Calendar,
@@ -32,6 +32,7 @@ import { errorMapper } from "@/utils/error";
 import { getErrorMessage } from "@/utils/error";
 
 type PaymentStatus = "PAID" | "PARTIAL" | "DUE";
+type SelectOption = { value: string; label: string };
 
 type PurchaseRow = {
   id: string;
@@ -136,6 +137,16 @@ export default function MaterialPurchasesPage() {
   const plants = plantsQuery.data ?? [];
   const vendors = vendorsQuery.data ?? cachedMaster?.vendors ?? [];
   const materials = materialsQuery.data ?? cachedMaster?.materials ?? [];
+  const statusFilterOptions: SelectOption[] = [
+    { value: "ALL", label: "All Payment Status" },
+    { value: "PAID", label: "Paid" },
+    { value: "PARTIAL", label: "Partial" },
+    { value: "DUE", label: "Due" }
+  ];
+  const vendorFilterOptions: SelectOption[] = [
+    { value: "ALL", label: "All Vendors" },
+    ...vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))
+  ];
   const mastersLoading = plantsQuery.isLoading || vendorsQuery.isLoading || materialsQuery.isLoading;
   const mastersUnavailable = !mastersLoading && (!plants.length || !vendors.length || !materials.length);
 
@@ -282,20 +293,18 @@ export default function MaterialPurchasesPage() {
                 </div>
               ) : null}
             </div>
-            <select className="h-12 w-full px-4" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "ALL" | PaymentStatus)}>
-              <option value="ALL">All Payment Status</option>
-              <option value="PAID">Paid</option>
-              <option value="PARTIAL">Partial</option>
-              <option value="DUE">Due</option>
-            </select>
-            <select className="h-12 w-full px-4" value={vendorFilter} onChange={(e) => setVendorFilter(e.target.value)}>
-              <option value="ALL">All Vendors</option>
-              {vendors.map((vendor) => (
-                <option key={vendor.id} value={vendor.id}>
-                  {vendor.name}
-                </option>
-              ))}
-            </select>
+            <PurchaseInlineSelect
+              value={statusFilter}
+              onChange={(value) => setStatusFilter(value as "ALL" | PaymentStatus)}
+              options={statusFilterOptions}
+              placeholder="All Payment Status"
+            />
+            <PurchaseInlineSelect
+              value={vendorFilter}
+              onChange={setVendorFilter}
+              options={vendorFilterOptions}
+              placeholder="All Vendors"
+            />
             <button className="onboard-btn-secondary inline-flex h-12 w-full items-center justify-center gap-2 px-4 whitespace-nowrap" onClick={exportRows} type="button">
               <Download className="h-4 w-4" /> Export
             </button>
@@ -549,6 +558,15 @@ function PurchaseModal({
   const amounts = calculateAmounts(Number(values.quantity), Number(values.rate), Number(values.transportCost));
   const effectivePaid = derivePaidAmount(values.paymentStatus, Number(values.paidAmount), amounts.totalAmount);
   const dueAmount = Math.max(amounts.totalAmount - effectivePaid, 0);
+  const plantOptions: SelectOption[] = plants.map((plant) => ({ value: plant.id, label: plant.name }));
+  const vendorOptionsForSelect: SelectOption[] = vendorOptions.map((vendor) => ({ value: vendor.id, label: vendor.name }));
+  const materialOptions: SelectOption[] = materials.map((material) => ({ value: material.id, label: material.name }));
+  const paymentStatusOptions: SelectOption[] = [
+    { value: "PAID", label: "Paid" },
+    { value: "PARTIAL", label: "Partial" },
+    { value: "DUE", label: "Due" }
+  ];
+  const paymentMethodOptions: SelectOption[] = paymentMethods.map((method) => ({ value: method, label: method }));
 
   const handleCreateVendor = async () => {
     setVendorError(null);
@@ -685,15 +703,41 @@ function PurchaseModal({
         {formError ? <ErrorState message={formError} /> : null}
 
         <form className="grid gap-2 md:grid-cols-2" onSubmit={save}>
-          <select className="max-w-full truncate" {...form.register("plantId", { required: "Plant is required" })}>
-            <option value="">Select Plant</option>
-            {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
-          </select>
+          <label className="space-y-1 text-sm">
+            <span>Plant</span>
+            <Controller
+              control={form.control}
+              name="plantId"
+              rules={{ required: "Plant is required" }}
+              render={({ field }) => (
+                <PurchaseInlineSelect
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  options={plantOptions}
+                  placeholder="Select Plant"
+                  required
+                />
+              )}
+            />
+          </label>
           <div className="space-y-2">
-            <select className="max-w-full truncate" {...form.register("vendorId", { required: "Vendor is required" })}>
-              <option value="">Select Vendor</option>
-              {vendorOptions.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
-            </select>
+            <label className="space-y-1 text-sm">
+              <span>Vendor</span>
+              <Controller
+                control={form.control}
+                name="vendorId"
+                rules={{ required: "Vendor is required" }}
+                render={({ field }) => (
+                  <PurchaseInlineSelect
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    options={vendorOptionsForSelect}
+                    placeholder="Select Vendor"
+                    required
+                  />
+                )}
+              />
+            </label>
             <button
               className="w-full rounded-xl border border-[#C2410C] px-4 py-2 text-sm font-medium text-[#C2410C] md:w-auto"
               onClick={() => {
@@ -739,10 +783,20 @@ function PurchaseModal({
           ) : null}
           <label className="space-y-1 text-sm">
             <span>Material</span>
-            <select className="max-w-full truncate" {...form.register("materialId", { required: "Material is required" })}>
-              <option value="">Select Material</option>
-              {materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
-            </select>
+            <Controller
+              control={form.control}
+              name="materialId"
+              rules={{ required: "Material is required" }}
+              render={({ field }) => (
+                <PurchaseInlineSelect
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  options={materialOptions}
+                  placeholder="Select Material"
+                  required
+                />
+              )}
+            />
           </label>
           <label className="space-y-1 text-sm">
             <span>Quantity</span>
@@ -766,11 +820,19 @@ function PurchaseModal({
           </label>
           <label className="space-y-1 text-sm">
             <span>Payment Status</span>
-            <select className="max-w-full truncate" {...form.register("paymentStatus", { required: true })}>
-              <option value="PAID">Paid</option>
-              <option value="PARTIAL">Partial</option>
-              <option value="DUE">Due</option>
-            </select>
+            <Controller
+              control={form.control}
+              name="paymentStatus"
+              rules={{ required: true }}
+              render={({ field }) => (
+                <PurchaseInlineSelect
+                  value={field.value ?? ""}
+                  onChange={(value) => field.onChange(value as PaymentStatus)}
+                  options={paymentStatusOptions}
+                  placeholder="Select payment status"
+                />
+              )}
+            />
           </label>
           {values.paymentStatus === "PARTIAL" ? (
             <label className="space-y-1 text-sm">
@@ -792,10 +854,20 @@ function PurchaseModal({
           {(values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL") ? (
             <label className="space-y-1 text-sm">
               <span>Payment Method</span>
-              <select className="max-w-full truncate" key="payment-method-select" {...form.register("paymentMethod", { required: "Payment method is required" })}>
-                <option value="">Select Payment Method</option>
-                {paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
-              </select>
+              <Controller
+                control={form.control}
+                name="paymentMethod"
+                rules={{ required: "Payment method is required" }}
+                render={({ field }) => (
+                  <PurchaseInlineSelect
+                    value={field.value ?? ""}
+                    onChange={(value) => field.onChange(value as PaymentMethod)}
+                    options={paymentMethodOptions}
+                    placeholder="Select Payment Method"
+                    required
+                  />
+                )}
+              />
             </label>
           ) : (
             <label className="space-y-1 text-sm">
@@ -895,6 +967,66 @@ function DeleteConfirmModal({ purchase, onCancel, onConfirm }: { purchase: Purch
           <button className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white" onClick={onConfirm} type="button">Delete</button>
         </div>
       </section>
+    </div>
+  );
+}
+
+function PurchaseInlineSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  required
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder: string;
+  required?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selected = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current) return;
+      if (!rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  return (
+    <div ref={rootRef} className="relative">
+      {required ? <input required value={value} readOnly className="sr-only" tabIndex={-1} aria-hidden="true" /> : null}
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={value ? "text-slate-900" : "text-slate-400"}>{selected?.label || placeholder}</span>
+        <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-60 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+          {options.map((option) => (
+            <button
+              key={`${option.value}-${option.label}`}
+              type="button"
+              className={`block w-full px-3 py-2 text-left text-sm hover:bg-slate-50 ${option.value === value ? "bg-slate-50 font-medium text-slate-900" : "text-slate-700"}`}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
