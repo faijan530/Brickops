@@ -26,8 +26,9 @@ import { usePlants } from "@/modules/auth/hooks";
 import { PaymentMethod } from "@/modules/inventory/api";
 import { useCreatePurchase, usePurchases } from "@/modules/inventory/hooks";
 import { useInventoryStore } from "@/modules/inventory/store";
-import { useMaterials, useVendors } from "@/modules/master-data/hooks";
+import { useCreateVendor, useMaterials, useVendors } from "@/modules/master-data/hooks";
 import { useMasterCacheStore } from "@/modules/master-data/store";
+import { errorMapper } from "@/utils/error";
 import { getErrorMessage } from "@/utils/error";
 
 type PaymentStatus = "PAID" | "PARTIAL" | "DUE";
@@ -69,6 +70,8 @@ type PurchaseFormValues = {
 };
 
 const paymentMethods: PaymentMethod[] = ["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"];
+const vendorMobilePattern = /^[6-9]\d{9}$/;
+const vendorGstinPattern = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]{3}$/;
 
 const toNumber = (value: unknown) => Number(value ?? 0);
 
@@ -497,6 +500,14 @@ function PurchaseModal({
   enqueuePurchase: (payload: Record<string, unknown>) => string;
 }) {
   const [formError, setFormError] = useState<string | null>(null);
+  const [showNewVendor, setShowNewVendor] = useState(false);
+  const [vendorName, setVendorName] = useState("");
+  const [vendorMobile, setVendorMobile] = useState("");
+  const [vendorGstin, setVendorGstin] = useState("");
+  const [vendorAddress, setVendorAddress] = useState("");
+  const [vendorError, setVendorError] = useState<string | null>(null);
+  const [createdVendorOption, setCreatedVendorOption] = useState<{ id: string; name: string } | null>(null);
+  const createVendor = useCreateVendor();
   const form = useForm<PurchaseFormValues>({
     defaultValues: {
       plantId: plants[0]?.id ?? "",
@@ -516,6 +527,19 @@ function PurchaseModal({
   });
 
   const values = form.watch();
+  const vendorOptions = createdVendorOption && !vendors.some((vendor) => vendor.id === createdVendorOption.id) ? [createdVendorOption, ...vendors] : vendors;
+
+  useEffect(() => {
+    if (isOpen) return;
+    setShowNewVendor(false);
+    setVendorName("");
+    setVendorMobile("");
+    setVendorGstin("");
+    setVendorAddress("");
+    setVendorError(null);
+    setCreatedVendorOption(null);
+  }, [isOpen]);
+
   useEffect(() => {
     if (values.paymentStatus !== "DUE") return;
     form.setValue("paidAmount", 0, { shouldDirty: true, shouldValidate: true });
@@ -525,6 +549,65 @@ function PurchaseModal({
   const amounts = calculateAmounts(Number(values.quantity), Number(values.rate), Number(values.transportCost));
   const effectivePaid = derivePaidAmount(values.paymentStatus, Number(values.paidAmount), amounts.totalAmount);
   const dueAmount = Math.max(amounts.totalAmount - effectivePaid, 0);
+
+  const handleCreateVendor = async () => {
+    setVendorError(null);
+    const trimmedName = vendorName.trim();
+    const trimmedMobile = vendorMobile.trim();
+    const trimmedGstin = vendorGstin.trim().toUpperCase();
+    const trimmedAddress = vendorAddress.trim();
+
+    if (!trimmedName) {
+      setVendorError("Vendor name is required.");
+      return;
+    }
+    if (trimmedName.length < 2) {
+      setVendorError("Vendor name must be at least 2 characters long.");
+      return;
+    }
+    if (trimmedMobile && !vendorMobilePattern.test(trimmedMobile)) {
+      setVendorError("Vendor mobile must be a valid 10-digit Indian number starting with 6, 7, 8, or 9.");
+      return;
+    }
+    if (trimmedGstin && !vendorGstinPattern.test(trimmedGstin)) {
+      setVendorError("Vendor GSTIN must be a valid 15-character GSTIN.");
+      return;
+    }
+
+    try {
+      const created = await createVendor.mutateAsync({
+        name: trimmedName,
+        mobile: trimmedMobile || undefined,
+        gstin: trimmedGstin || undefined,
+        address: trimmedAddress || undefined
+      });
+      setCreatedVendorOption({ id: created.id, name: created.name });
+      form.setValue("vendorId", created.id, { shouldDirty: true, shouldValidate: true });
+      setVendorName("");
+      setVendorMobile("");
+      setVendorGstin("");
+      setVendorAddress("");
+      setVendorError(null);
+      setShowNewVendor(false);
+    } catch (error) {
+      const mapped = errorMapper(error);
+      if (mapped.code === "VALIDATION_ERROR" && mapped.userMessage === "Invalid") {
+        if (mapped.field?.includes("mobile")) {
+          setVendorError("Vendor mobile must be a valid 10-digit Indian number starting with 6, 7, 8, or 9.");
+          return;
+        }
+        if (mapped.field?.includes("gstin")) {
+          setVendorError("Vendor GSTIN must be a valid 15-character GSTIN.");
+          return;
+        }
+        if (mapped.field?.includes("name")) {
+          setVendorError("Vendor name must be at least 2 characters long.");
+          return;
+        }
+      }
+      setVendorError(getErrorMessage(error, "Unable to create vendor."));
+    }
+  };
 
   const save = form.handleSubmit(async (input) => {
     setFormError(null);
@@ -562,6 +645,13 @@ function PurchaseModal({
     try {
       await onCreate(payload);
       onClose();
+      setShowNewVendor(false);
+      setVendorName("");
+      setVendorMobile("");
+      setVendorGstin("");
+      setVendorAddress("");
+      setVendorError(null);
+      setCreatedVendorOption(null);
       form.reset({
         plantId: plants[0]?.id ?? "",
         vendorId: "",
@@ -599,10 +689,54 @@ function PurchaseModal({
             <option value="">Select Plant</option>
             {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
           </select>
-          <select className="max-w-full truncate" {...form.register("vendorId", { required: "Vendor is required" })}>
-            <option value="">Select Vendor</option>
-            {vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
-          </select>
+          <div className="space-y-2">
+            <select className="max-w-full truncate" {...form.register("vendorId", { required: "Vendor is required" })}>
+              <option value="">Select Vendor</option>
+              {vendorOptions.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+            </select>
+            <button
+              className="w-full rounded-xl border border-[#C2410C] px-4 py-2 text-sm font-medium text-[#C2410C] md:w-auto"
+              onClick={() => {
+                setShowNewVendor((current) => !current);
+                setVendorError(null);
+              }}
+              type="button"
+            >
+              {showNewVendor ? "Use Existing Vendor" : "Add Vendor"}
+            </button>
+          </div>
+          {showNewVendor ? (
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:col-span-2 md:grid-cols-2">
+              {vendorError ? <div className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{vendorError}</div> : null}
+              <label className="space-y-1 text-sm">
+                <span>Vendor Name</span>
+                <input value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Enter vendor name" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Mobile (Optional)</span>
+                <input value={vendorMobile} onChange={(e) => setVendorMobile(e.target.value)} placeholder="Enter mobile number" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>GSTIN (Optional)</span>
+                <input value={vendorGstin} onChange={(e) => setVendorGstin(e.target.value)} placeholder="Enter GSTIN" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Address (Optional)</span>
+                <input value={vendorAddress} onChange={(e) => setVendorAddress(e.target.value)} placeholder="Enter address" />
+              </label>
+              <div className="flex justify-end md:col-span-2">
+                <button
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
+                  disabled={createVendor.isPending}
+                  onClick={handleCreateVendor}
+                  type="button"
+                >
+                  {createVendor.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {createVendor.isPending ? "Adding vendor..." : "Save Vendor"}
+                </button>
+              </div>
+            </div>
+          ) : null}
           <select className="max-w-full truncate" {...form.register("materialId", { required: "Material is required" })}>
             <option value="">Select Material</option>
             {materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
