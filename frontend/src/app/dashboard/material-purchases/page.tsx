@@ -57,14 +57,14 @@ type PurchaseFormValues = {
   plantId: string;
   vendorId: string;
   materialId: string;
-  quantity: number;
-  rate: number;
-  transportCost: number;
+  quantity?: number;
+  rate?: number;
+  transportCost?: number;
   invoiceNumber?: string;
   purchaseDate: string;
   notes?: string;
   paymentStatus: PaymentStatus;
-  paidAmount: number;
+  paidAmount?: number;
   paymentMethod?: PaymentMethod | "";
   paymentNotes?: string;
 };
@@ -513,9 +513,9 @@ function PurchaseModal({
       plantId: plants[0]?.id ?? "",
       vendorId: "",
       materialId: "",
-      quantity: 0,
-      rate: 0,
-      transportCost: 0,
+      quantity: undefined,
+      rate: undefined,
+      transportCost: undefined,
       purchaseDate: toISOForInput(),
       paymentStatus: "DUE",
       paidAmount: 0,
@@ -656,9 +656,9 @@ function PurchaseModal({
         plantId: plants[0]?.id ?? "",
         vendorId: "",
         materialId: "",
-        quantity: 0,
-        rate: 0,
-        transportCost: 0,
+        quantity: undefined,
+        rate: undefined,
+        transportCost: undefined,
         purchaseDate: toISOForInput(),
         paymentStatus: "DUE",
         paidAmount: 0,
@@ -737,41 +737,80 @@ function PurchaseModal({
               </div>
             </div>
           ) : null}
-          <select className="max-w-full truncate" {...form.register("materialId", { required: "Material is required" })}>
-            <option value="">Select Material</option>
-            {materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
-          </select>
-          <input placeholder="Quantity" step="0.001" type="number" {...form.register("quantity", { valueAsNumber: true, required: "Quantity is required", min: { value: 0.001, message: "Quantity should be greater than 0" } })} />
-          <input placeholder="Rate" step="0.01" type="number" {...form.register("rate", { valueAsNumber: true, required: "Rate is required", min: { value: 0, message: "Rate cannot be negative" } })} />
-          <input placeholder="Transport Cost" step="0.01" type="number" {...form.register("transportCost", { valueAsNumber: true, min: { value: 0, message: "Transport cost cannot be negative" } })} />
-          <input placeholder="Invoice Number" {...form.register("invoiceNumber")} />
-          <input type="datetime-local" {...form.register("purchaseDate", { required: "Purchase date is required" })} />
-          <select className="max-w-full truncate" {...form.register("paymentStatus", { required: true })}>
-            <option value="PAID">Paid</option>
-            <option value="PARTIAL">Partial</option>
-            <option value="DUE">Due</option>
-          </select>
+          <label className="space-y-1 text-sm">
+            <span>Material</span>
+            <select className="max-w-full truncate" {...form.register("materialId", { required: "Material is required" })}>
+              <option value="">Select Material</option>
+              {materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Quantity</span>
+            <input placeholder="Enter quantity" step="0.001" type="number" {...form.register("quantity", { valueAsNumber: true, required: "Quantity is required", min: { value: 0.001, message: "Quantity should be greater than 0" } })} />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Rate</span>
+            <input placeholder="Enter rate" step="0.01" type="number" {...form.register("rate", { valueAsNumber: true, required: "Rate is required", min: { value: 0, message: "Rate cannot be negative" } })} />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Transport Cost</span>
+            <input placeholder="Enter transport cost" step="0.01" type="number" {...form.register("transportCost", { valueAsNumber: true, min: { value: 0, message: "Transport cost cannot be negative" } })} />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Invoice Number</span>
+            <input placeholder="Enter invoice number" {...form.register("invoiceNumber")} />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Purchase Date</span>
+            <input type="datetime-local" {...form.register("purchaseDate", { required: "Purchase date is required" })} />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Payment Status</span>
+            <select className="max-w-full truncate" {...form.register("paymentStatus", { required: true })}>
+              <option value="PAID">Paid</option>
+              <option value="PARTIAL">Partial</option>
+              <option value="DUE">Due</option>
+            </select>
+          </label>
           {values.paymentStatus === "PARTIAL" ? (
-            <input
-              key="paid-amount-editable"
-              placeholder="Paid Amount"
-              step="0.01"
-              type="number"
-              {...form.register("paidAmount", { valueAsNumber: true, min: { value: 0, message: "Paid amount cannot be negative" } })}
-            />
+            <label className="space-y-1 text-sm">
+              <span>Paid Amount</span>
+              <input
+                key="paid-amount-editable"
+                placeholder="Enter paid amount"
+                step="0.01"
+                type="number"
+                {...form.register("paidAmount", { valueAsNumber: true, min: { value: 0, message: "Paid amount cannot be negative" } })}
+              />
+            </label>
           ) : (
-            <input key="paid-amount-readonly" disabled value={effectivePaid.toFixed(2)} />
+            <label className="space-y-1 text-sm">
+              <span>Paid Amount</span>
+              <input key="paid-amount-readonly" disabled value={effectivePaid.toFixed(2)} />
+            </label>
           )}
           {(values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL") ? (
-            <select className="max-w-full truncate" key="payment-method-select" {...form.register("paymentMethod", { required: "Payment method is required" })}>
-              <option value="">Select Payment Method</option>
-              {paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
-            </select>
+            <label className="space-y-1 text-sm">
+              <span>Payment Method</span>
+              <select className="max-w-full truncate" key="payment-method-select" {...form.register("paymentMethod", { required: "Payment method is required" })}>
+                <option value="">Select Payment Method</option>
+                {paymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
+              </select>
+            </label>
           ) : (
-            <input key="payment-method-readonly" disabled value="Payment method not required for DUE" />
+            <label className="space-y-1 text-sm">
+              <span>Payment Method</span>
+              <input key="payment-method-readonly" disabled value="Payment method not required for DUE" />
+            </label>
           )}
-          <textarea className="md:col-span-2" placeholder="Notes" {...form.register("notes")} />
-          <textarea className="md:col-span-2" placeholder="Payment notes" {...form.register("paymentNotes")} />
+          <label className="space-y-1 text-sm md:col-span-2">
+            <span>Notes</span>
+            <textarea className="md:col-span-2" placeholder="Enter notes" {...form.register("notes")} />
+          </label>
+          <label className="space-y-1 text-sm md:col-span-2">
+            <span>Payment Notes</span>
+            <textarea className="md:col-span-2" placeholder="Enter payment notes" {...form.register("paymentNotes")} />
+          </label>
 
           <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
             <p className="text-xs text-slate-500">Material Amount: <span className="font-semibold text-slate-900">{formatCurrency(amounts.materialAmount)}</span></p>
