@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { Ban, Pencil, UserRound } from "lucide-react";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
@@ -30,6 +31,9 @@ type VendorFormValues = {
   notes?: string;
   status?: "ACTIVE" | "INACTIVE";
 };
+
+const vendorTableGridClass = "grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,2.1fr)]";
+const vendorTableCellClass = "min-w-0 px-4 py-4";
 
 export default function VendorsPage() {
   useVendorPaymentQueueSync();
@@ -244,24 +248,35 @@ export default function VendorsPage() {
         </div>
 
         <div className="hidden md:block">
-          <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-            <span>Vendor Name</span><span>Mobile</span><span>GSTIN</span><span>Outstanding</span><span>Status</span><span>Actions</span>
+          <div className={`${vendorTableGridClass} border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700`}>
+            <span className={`${vendorTableCellClass} text-left`}>Vendor Name</span>
+            <span className={`${vendorTableCellClass} text-left`}>Mobile</span>
+            <span className={`${vendorTableCellClass} text-left`}>GSTIN</span>
+            <span className={`${vendorTableCellClass} text-right`}>Outstanding</span>
+            <span className={`${vendorTableCellClass} text-center`}>Status</span>
+            <span className={`${vendorTableCellClass} text-center`}>Actions</span>
           </div>
           {rows.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No vendors found for current filters.</div> : null}
           {rows.map((v) => (
-            <div key={v.id} className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] items-center gap-2 border-b border-slate-100 px-4 py-3 text-sm">
-              <div>
+            <div key={v.id} className={`${vendorTableGridClass} items-center border-b border-slate-100 text-sm`}>
+              <div className={vendorTableCellClass}>
                 <p className="font-semibold text-slate-900">{v.name}</p>
-                <p className="text-xs text-slate-500">Supplier</p>
               </div>
-              <span>{v.mobile ?? "-"}</span>
-              <span>{v.gstin ?? "-"}</span>
-              <span className={Number(v.currentOutstanding) > 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}>{formatCurrency(Number(v.currentOutstanding))}</span>
-              <StatusBadge status={v.status} />
-              <div className="flex items-center gap-2">
-                <Link className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700" href={`/dashboard/vendors/${v.id}`}>Open Account</Link>
+              <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.mobile ?? "-"}</span>
+              <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.gstin ?? "-"}</span>
+              <span className={`${vendorTableCellClass} text-right font-semibold ${Number(v.currentOutstanding) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                {formatCurrency(Number(v.currentOutstanding))}
+              </span>
+              <div className={`${vendorTableCellClass} flex justify-center`}>
+                <StatusBadge status={v.status} />
+              </div>
+              <div className={`${vendorTableCellClass} flex items-center justify-center gap-2`}>
+                <Link className={vendorActionClassName} href={`/dashboard/vendors/${v.id}`}>
+                  <UserRound className="h-4 w-4 text-slate-500" />
+                  <span>Open Account</span>
+                </Link>
                 <button
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+                  className={vendorActionClassName}
                   onClick={() => {
                     setEditingVendorId(v.id);
                     editForm.reset({
@@ -277,10 +292,11 @@ export default function VendorsPage() {
                   }}
                   type="button"
                 >
+                  <Pencil className="h-4 w-4 text-slate-500" />
                   Edit
                 </button>
                 <button
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+                  className={vendorActionClassName}
                   disabled={disableVendor.isPending}
                   onClick={async () => {
                     resetMessages();
@@ -293,6 +309,7 @@ export default function VendorsPage() {
                   }}
                   type="button"
                 >
+                  <Ban className="h-4 w-4 text-slate-500" />
                   {disableVendor.isPending ? "Disabling..." : "Disable"}
                 </button>
               </div>
@@ -303,20 +320,30 @@ export default function VendorsPage() {
         <div className="space-y-3 p-3 md:hidden">
           {rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">No vendors found.</div> : null}
           {rows.map((v) => (
-            <article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-              <div className="flex items-start justify-between gap-2">
+            <article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
                   <p className="font-semibold text-slate-900">{v.name}</p>
-                  <p className="text-xs text-slate-500">{v.mobile ?? "No mobile"}</p>
+                  <p className="mt-1 text-xs text-slate-500">Supplier</p>
                 </div>
                 <StatusBadge status={v.status} />
               </div>
-              <p className="mt-2 text-xs text-slate-500">GSTIN: {v.gstin ?? "-"}</p>
-              <p className={Number(v.currentOutstanding) > 0 ? "mt-1 text-sm font-semibold text-rose-600" : "mt-1 text-sm font-semibold text-emerald-600"}>Outstanding: {formatCurrency(Number(v.currentOutstanding))}</p>
-              <div className="mt-3 flex gap-2">
-                <Link className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-center text-xs font-semibold text-slate-700" href={`/dashboard/vendors/${v.id}`}>Open Account</Link>
+              <div className="mt-3 space-y-2 text-sm">
+                <MobileInfoRow label="Mobile" value={v.mobile ?? "-"} />
+                <MobileInfoRow label="GSTIN" value={v.gstin ?? "-"} />
+                <MobileInfoRow
+                  label="Outstanding"
+                  value={formatCurrency(Number(v.currentOutstanding))}
+                  valueClassName={Number(v.currentOutstanding) > 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}
+                />
+              </div>
+              <div className="mt-4 flex gap-2">
+                <Link className={`${vendorActionClassName} flex-1 justify-center`} href={`/dashboard/vendors/${v.id}`}>
+                  <UserRound className="h-4 w-4 text-slate-500" />
+                  <span>Open Account</span>
+                </Link>
                 <button
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+                  className={vendorActionClassName}
                   onClick={() => {
                     setEditingVendorId(v.id);
                     editForm.reset({
@@ -332,10 +359,11 @@ export default function VendorsPage() {
                   }}
                   type="button"
                 >
+                  <Pencil className="h-4 w-4 text-slate-500" />
                   Edit
                 </button>
                 <button
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+                  className={vendorActionClassName}
                   disabled={disableVendor.isPending}
                   onClick={async () => {
                     resetMessages();
@@ -348,6 +376,7 @@ export default function VendorsPage() {
                   }}
                   type="button"
                 >
+                  <Ban className="h-4 w-4 text-slate-500" />
                   Disable
                 </button>
               </div>
@@ -385,6 +414,18 @@ export default function VendorsPage() {
     </div>
   );
 }
+
+function MobileInfoRow({ label, value, valueClassName = "text-slate-700" }: { label: string; value: string; valueClassName?: string }) {
+  return (
+    <div className="grid grid-cols-[88px_minmax(0,1fr)] items-start gap-3">
+      <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</span>
+      <span className={`min-w-0 break-words text-right ${valueClassName}`}>{value}</span>
+    </div>
+  );
+}
+
+const vendorActionClassName =
+  "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
 
 function ModalForm({
   isOpen,

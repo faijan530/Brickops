@@ -44,6 +44,9 @@ export class VendorLedgerRepository {
     const paymentReferenceIds = rows
       .filter((row) => row.referenceType === "PAYMENT" && row.referenceId)
       .map((row) => row.referenceId as string);
+    const purchaseReferenceIds = rows
+      .filter((row) => row.referenceType === "PURCHASE" && row.referenceId)
+      .map((row) => row.referenceId as string);
 
     const paymentMeta = paymentReferenceIds.length
       ? await prisma.vendorPayment.findMany({
@@ -63,25 +66,71 @@ export class VendorLedgerRepository {
           }
         })
       : [];
+    const purchaseMeta = purchaseReferenceIds.length
+      ? await prisma.materialPurchase.findMany({
+          where: { tenantId, id: { in: purchaseReferenceIds } },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            purchaseDate: true,
+            quantity: true,
+            rate: true,
+            notes: true,
+            paymentMethod: true,
+            material: {
+              select: {
+                name: true,
+                unit: {
+                  select: {
+                    code: true,
+                    name: true
+                  }
+                }
+              }
+            }
+          }
+        })
+      : [];
 
     const paymentMap = new Map(paymentMeta.map((row) => [row.id, row]));
+    const purchaseMap = new Map(purchaseMeta.map((row) => [row.id, row]));
     const enrichedRows = rows.map((row) => {
-      if (row.referenceType !== "PAYMENT" || !row.referenceId) return row;
-      const payment = paymentMap.get(row.referenceId);
-      if (!payment) return row;
-      return {
-        ...row,
-        paymentMethod: payment.paymentMethod,
-        paymentDate: payment.paymentDate,
-        notes: payment.notes ?? row.notes,
-        paidByUser: payment.paidByUser
-          ? {
-              id: payment.paidByUser.id,
-              fullName: payment.paidByUser.fullName,
-              role: payment.paidByUser.role?.name
-            }
-          : null
-      };
+      if (row.referenceType === "PAYMENT" && row.referenceId) {
+        const payment = paymentMap.get(row.referenceId);
+        if (!payment) return row;
+        return {
+          ...row,
+          paymentMethod: payment.paymentMethod,
+          paymentDate: payment.paymentDate,
+          notes: payment.notes ?? row.notes,
+          paidByUser: payment.paidByUser
+            ? {
+                id: payment.paidByUser.id,
+                fullName: payment.paidByUser.fullName,
+                role: payment.paidByUser.role?.name
+              }
+            : null
+        };
+      }
+      if (row.referenceType === "PURCHASE" && row.referenceId) {
+        const purchase = purchaseMap.get(row.referenceId);
+        if (!purchase) return row;
+        return {
+          ...row,
+          notes: purchase.notes ?? row.notes,
+          purchaseMeta: {
+            invoiceNumber: purchase.invoiceNumber,
+            purchaseDate: purchase.purchaseDate,
+            materialName: purchase.material.name,
+            quantity: purchase.quantity,
+            rate: purchase.rate,
+            unitLabel: purchase.material.unit.code || purchase.material.unit.name,
+            paymentMethod: purchase.paymentMethod,
+            notes: purchase.notes
+          }
+        };
+      }
+      return row;
     });
 
     return { rows: enrichedRows, total, page, pageSize };

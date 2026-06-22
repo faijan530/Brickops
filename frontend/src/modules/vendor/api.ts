@@ -49,6 +49,16 @@ export interface VendorLedgerDto {
   } | null;
   notes?: string | null;
   createdAt: string;
+  purchaseMeta?: {
+    invoiceNumber?: string | null;
+    purchaseDate?: string;
+    materialName?: string;
+    quantity?: string | number;
+    rate?: string | number;
+    unitLabel?: string | null;
+    paymentMethod?: VendorPaymentMethod | null;
+    notes?: string | null;
+  } | null;
 }
 export interface VendorLedgerListDto {
   rows: VendorLedgerDto[];

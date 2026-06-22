@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { CardSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
-import { VendorPaymentMethod } from "@/modules/vendor/api";
+import { VendorLedgerDto, VendorPaymentMethod } from "@/modules/vendor/api";
 import { useAuthStore } from "@/store/auth.store";
 import {
   useCreateVendorAdjustment,
@@ -20,25 +21,9 @@ import {
 import { useVendorStore } from "@/modules/vendor/store";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
-const EMPTY_LEDGER_ROWS: Array<{
-  id: string;
-  vendorId: string;
-  referenceId?: string | null;
-  referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
-  entryType: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
-  debit: string;
-  credit: string;
-  balanceAfter: string;
-  notes?: string | null;
-  paymentMethod?: VendorPaymentMethod;
-  paymentDate?: string;
-  paidByUser?: {
-    id: string;
-    fullName: string;
-    role?: string;
-  } | null;
-  createdAt: string;
-}> = [];
+const EMPTY_LEDGER_ROWS: VendorLedgerDto[] = [];
+const vendorLedgerEqualGridClass = "grid grid-cols-6";
+const vendorLedgerCellClass = "min-w-0 px-4 py-3";
 
 const emptyToNull = (value?: string) => {
   const normalized = value?.trim();
@@ -84,6 +69,7 @@ export default function VendorAccountPage() {
   const [showAdjustment, setShowAdjustment] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [expandedPurchaseRows, setExpandedPurchaseRows] = useState<Record<string, boolean>>({});
 
   const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10) } });
   const adjustmentForm = useForm<AdjustmentFormValues>({ defaultValues: { direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10) } });
@@ -118,6 +104,9 @@ export default function VendorAccountPage() {
   const currentBalance = Number(summary.data?.currentOutstanding ?? 0);
   const canGoPrev = page > 1;
   const canGoNext = Boolean(ledger.data && page * pageSize < ledger.data.total);
+  const togglePurchaseRow = (rowId: string) => {
+    setExpandedPurchaseRows((current) => ({ ...current, [rowId]: !current[rowId] }));
+  };
 
   const submitPayment = paymentForm.handleSubmit(async (values) => {
     if (!vendorId) return;
@@ -266,16 +255,39 @@ export default function VendorAccountPage() {
             <p className="text-sm text-slate-600">Debit entries and purchase invoices</p>
           </div>
           <div className="hidden md:block">
-            <div className="grid grid-cols-4 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
-              <span>Date</span><span>Bill / Invoice</span><span>Description</span><span className="text-right">Amount</span>
+            <div className={`${vendorLedgerEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
+              <span className={`${vendorLedgerCellClass} text-left`}>Date</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Bill / Invoice</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Material</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Qty</span>
+              <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
+              <span className={`${vendorLedgerCellClass} text-center`}>Action</span>
             </div>
             {purchaseRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No purchase entries found.</p> : null}
             {purchaseRows.map((row) => (
-              <div key={row.id} className="grid grid-cols-4 gap-2 border-b border-slate-100 px-4 py-2 text-sm">
-                <span>{new Date(row.createdAt).toLocaleDateString()}</span>
-                <span>{row.id.slice(0, 8).toUpperCase()}</span>
-                <span>{row.notes ?? "Purchase"}</span>
-                <span className="text-right font-semibold text-rose-600">{formatCurrency(Number(row.debit))}</span>
+              <div key={row.id} className="border-b border-slate-100">
+                <div className={`${vendorLedgerEqualGridClass} items-center text-sm text-slate-800`}>
+                  <span className={`${vendorLedgerCellClass} text-left`}>{formatDate(row.purchaseMeta?.purchaseDate ?? row.createdAt)}</span>
+                  <span className={`${vendorLedgerCellClass} break-all text-left`}>{formatPurchaseInvoice(row)}</span>
+                  <span className={`${vendorLedgerCellClass} text-left`}>{formatPurchaseMaterial(row)}</span>
+                  <span className={`${vendorLedgerCellClass} text-left`}>{formatPurchaseQuantity(row)}</span>
+                  <span className={`${vendorLedgerCellClass} text-right font-semibold text-rose-600`}>{formatCurrency(Number(row.debit))}</span>
+                  <div className={`${vendorLedgerCellClass} flex justify-center`}>
+                    <button
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                      onClick={() => togglePurchaseRow(row.id)}
+                      type="button"
+                    >
+                      {expandedPurchaseRows[row.id] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      <span>{expandedPurchaseRows[row.id] ? "Hide Details" : "View Details"}</span>
+                    </button>
+                  </div>
+                </div>
+                {expandedPurchaseRows[row.id] ? (
+                  <div className="px-4 pb-4">
+                    <PurchaseDetailsPanel row={row} />
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
@@ -283,17 +295,22 @@ export default function VendorAccountPage() {
             {purchaseRows.length === 0 ? <p className="text-sm text-slate-500">No purchase entries found.</p> : null}
             {purchaseRows.map((row) => (
               <article key={row.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-slate-500">Date</p>
-                    <p className="text-sm font-medium text-slate-900">{new Date(row.createdAt).toLocaleDateString()}</p>
-                  </div>
-                  <p className="text-sm font-semibold text-rose-600">{formatCurrency(Number(row.debit))}</p>
+                <div className="grid gap-2">
+                  <CompactDetailRow label="Date" value={formatDate(row.purchaseMeta?.purchaseDate ?? row.createdAt)} />
+                  <CompactDetailRow label="Bill / Invoice" value={formatPurchaseInvoice(row)} />
+                  <CompactDetailRow label="Material" value={formatPurchaseMaterial(row)} />
+                  <CompactDetailRow label="Qty" value={formatPurchaseQuantity(row)} />
+                  <CompactDetailRow label="Amount" value={formatCurrency(Number(row.debit))} valueClassName="font-semibold text-rose-600" />
                 </div>
-                <p className="mt-2 text-xs text-slate-500">Bill / Invoice</p>
-                <p className="break-all text-sm text-slate-800">{row.id.slice(0, 8).toUpperCase()}</p>
-                <p className="mt-2 text-xs text-slate-500">Description</p>
-                <p className="break-words text-sm text-slate-800">{row.notes ?? "Purchase"}</p>
+                <button
+                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                  onClick={() => togglePurchaseRow(row.id)}
+                  type="button"
+                >
+                  {expandedPurchaseRows[row.id] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  <span>{expandedPurchaseRows[row.id] ? "Hide Details" : "View Details"}</span>
+                </button>
+                {expandedPurchaseRows[row.id] ? <div className="mt-3"><PurchaseDetailsPanel row={row} /></div> : null}
               </article>
             ))}
           </div>
@@ -306,18 +323,23 @@ export default function VendorAccountPage() {
             <p className="text-sm text-slate-600">Credit entries and payment records</p>
           </div>
           <div className="hidden md:block">
-            <div className="grid grid-cols-6 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700">
-              <span>Date</span><span>Payment No.</span><span>Mode</span><span className="text-right">Amount</span><span>Recorded By</span><span>Remarks</span>
+            <div className={`${vendorLedgerEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
+              <span className={`${vendorLedgerCellClass} text-left`}>Date</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Payment No.</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Mode</span>
+              <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Recorded By</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Remarks</span>
             </div>
             {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
             {paymentRows.map((row) => (
-              <div key={row.id} className="grid grid-cols-6 gap-2 border-b border-slate-100 px-4 py-2 text-sm">
-                <span>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
-                <span>{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</span>
-                <span>{row.paymentMethod ?? "-"}</span>
-                <span className="text-right font-semibold text-emerald-600">{formatCurrency(Number(row.credit))}</span>
-                <span>{formatRecordedBy(row.paidByUser)}</span>
-                <span>{row.notes ?? "-"}</span>
+              <div key={row.id} className={`${vendorLedgerEqualGridClass} border-b border-slate-100 text-sm`}>
+                <span className={`${vendorLedgerCellClass} text-left`}>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
+                <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser)}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{row.notes ?? "-"}</span>
               </div>
             ))}
           </div>
@@ -413,10 +435,78 @@ export default function VendorAccountPage() {
   );
 }
 
+function PurchaseDetailsPanel({ row }: { row: VendorLedgerDto }) {
+  const detailItems = [
+    { label: "Description", value: row.notes ?? row.purchaseMeta?.notes ?? "Purchase" },
+    {
+      label: "Unit / Rate",
+      value:
+        row.purchaseMeta?.rate !== undefined && row.purchaseMeta?.rate !== null
+          ? `${formatNumber(row.purchaseMeta.rate)}${row.purchaseMeta?.unitLabel ? ` / ${row.purchaseMeta.unitLabel}` : ""}`
+          : null
+    },
+    { label: "Remarks / Notes", value: row.purchaseMeta?.notes ?? row.notes ?? null },
+    { label: "Payment Mode", value: row.purchaseMeta?.paymentMethod ?? null },
+    { label: "Reference Type", value: row.referenceType ?? row.entryType ?? null }
+  ].filter((item) => item.value && String(item.value).trim().length > 0);
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+      {detailItems.length ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {detailItems.map((item) => (
+            <div key={item.label} className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.label}</p>
+              <p className="break-words text-sm text-slate-800">{item.value}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-slate-500">No additional details available.</p>
+      )}
+    </div>
+  );
+}
+
+function CompactDetailRow({ label, value, valueClassName = "text-slate-900" }: { label: string; value: string; valueClassName?: string }) {
+  return (
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-3">
+      <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</span>
+      <span className={`min-w-0 break-words text-right text-sm ${valueClassName}`}>{value}</span>
+    </div>
+  );
+}
+
 function formatRecordedBy(user?: { id: string; fullName: string; role?: string } | null) {
   if (!user?.fullName) return "-";
   if (!user.role) return user.fullName;
   return `${user.fullName} (${user.role})`;
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return "-";
+  return new Date(value).toLocaleDateString();
+}
+
+function formatPurchaseInvoice(row: VendorLedgerDto) {
+  return row.purchaseMeta?.invoiceNumber?.trim() || row.referenceId?.slice(0, 8).toUpperCase() || row.id.slice(0, 8).toUpperCase();
+}
+
+function formatPurchaseMaterial(row: VendorLedgerDto) {
+  if (row.referenceType === "ADJUSTMENT" && Number(row.debit) > 0) return "Adjustment";
+  return row.purchaseMeta?.materialName?.trim() || "Purchase";
+}
+
+function formatPurchaseQuantity(row: VendorLedgerDto) {
+  if (row.purchaseMeta?.quantity === undefined || row.purchaseMeta?.quantity === null) return "-";
+  const quantity = formatNumber(row.purchaseMeta.quantity);
+  return row.purchaseMeta?.unitLabel ? `${quantity} ${row.purchaseMeta.unitLabel}` : quantity;
+}
+
+function formatNumber(value: string | number) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return String(value);
+  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 }).format(numeric);
 }
 
 function Modal({ isOpen, title, onClose, children }: { isOpen: boolean; title: string; onClose: () => void; children: ReactNode }) {
