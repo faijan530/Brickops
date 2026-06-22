@@ -150,11 +150,11 @@ test("integration: sales list filters by date range inclusively", async () => {
   assert.equal(filtered.body.data.rows[0].id, inRange.id);
 });
 
-test("integration: sales list filters due and paid using outstanding amount", async () => {
+test("integration: sales list filters due and paid using outstanding amount and sorts due by outstanding descending", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
   const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
 
-  const dueSale = await createSaleRecord({
+  const smallerDueSale = await createSaleRecord({
     request,
     token,
     plantId: plant.id,
@@ -163,6 +163,17 @@ test("integration: sales list filters due and paid using outstanding amount", as
     salesDate: new Date("2026-06-15T10:00:00.000Z").toISOString(),
     receivedAmount: 0,
     quantity: 5,
+    rate: 10
+  });
+  const largerDueSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: new Date("2026-06-14T10:00:00.000Z").toISOString(),
+    receivedAmount: 0,
+    quantity: 9,
     rate: 10
   });
   const paidSale = await createSaleRecord({
@@ -179,8 +190,10 @@ test("integration: sales list filters due and paid using outstanding amount", as
 
   const dueFiltered = await request.get("/api/v1/sales?paymentStatus=DUE&page=1&pageSize=20").set("Authorization", `Bearer ${token}`);
   assert.equal(dueFiltered.status, 200);
-  assert.equal(dueFiltered.body.data.rows.length, 1);
-  assert.equal(dueFiltered.body.data.rows[0].id, dueSale.id);
+  assert.equal(dueFiltered.body.data.rows.length, 2);
+  assert.equal(dueFiltered.body.data.rows[0].id, largerDueSale.id);
+  assert.equal(dueFiltered.body.data.rows[1].id, smallerDueSale.id);
+  assert.ok(Number(dueFiltered.body.data.rows[0].dueAmount) >= Number(dueFiltered.body.data.rows[1].dueAmount));
   assert.ok(Number(dueFiltered.body.data.rows[0].dueAmount) > 0);
 
   const paidFiltered = await request.get("/api/v1/sales?paymentStatus=PAID&page=1&pageSize=20").set("Authorization", `Bearer ${token}`);
@@ -260,7 +273,7 @@ test("integration: sales pdf export uses filtered totals and excludes cancelled 
   const { request, token, tenantId, userId } = await registerTenant();
   const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
 
-  const dueSale = await createSaleRecord({
+  const smallerDueSale = await createSaleRecord({
     request,
     token,
     plantId: plant.id,
@@ -269,6 +282,17 @@ test("integration: sales pdf export uses filtered totals and excludes cancelled 
     salesDate: "2026-06-19T10:00:00.000Z",
     receivedAmount: 0,
     quantity: 5,
+    rate: 10
+  });
+  const largerDueSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-20T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 9,
     rate: 10
   });
   const paidSale = await createSaleRecord({
@@ -312,9 +336,11 @@ test("integration: sales pdf export uses filtered totals and excludes cancelled 
   assert.match(content, /Due/);
   assert.match(content, /Total sales entries/);
   assert.match(content, /INV-2026-000001|INV-2026-00000/);
-  assert.ok(content.includes(dueSale.invoiceNumber));
+  assert.ok(content.includes(smallerDueSale.invoiceNumber));
+  assert.ok(content.includes(largerDueSale.invoiceNumber));
   assert.ok(!content.includes(paidSale.invoiceNumber));
   assert.ok(!content.includes(cancelledSale.invoiceNumber));
+  assert.ok(content.indexOf(largerDueSale.invoiceNumber) < content.indexOf(smallerDueSale.invoiceNumber));
   assert.match(content, /Rs 59\.00/);
 });
 

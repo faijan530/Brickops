@@ -50,6 +50,13 @@ export class SalesRepository {
     };
   }
 
+  private buildListOrderBy(paymentStatus?: "DUE" | "PAID"): Prisma.SaleOrderByWithRelationInput[] {
+    if (paymentStatus === "DUE") {
+      return [{ dueAmount: "desc" }, { salesDate: "desc" }, { createdAt: "desc" }, { id: "desc" }];
+    }
+    return [{ salesDate: "desc" }, { createdAt: "desc" }, { id: "desc" }];
+  }
+
   listUserPlants(tenantId: string, userId: string) {
     return prisma.userPlant.findMany({ where: { tenantId, userId }, select: { plantId: true } });
   }
@@ -83,12 +90,13 @@ export class SalesRepository {
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 50;
     const where = this.buildListWhere(input);
+    const orderBy = this.buildListOrderBy(input.paymentStatus);
 
     const [rows, total, summary] = await prisma.$transaction([
       prisma.sale.findMany({
         where,
         include: { items: { include: { brickSize: { select: { name: true } } } }, customer: true, plant: true },
-        orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }],
+        orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize
       }),
@@ -127,11 +135,12 @@ export class SalesRepository {
     salesStatus?: SalesStatus;
   }) {
     const where = this.buildListWhere(input);
+    const orderBy = this.buildListOrderBy(input.paymentStatus);
     const [rows, summary] = await prisma.$transaction([
       prisma.sale.findMany({
         where,
         include: { items: { include: { brickSize: { select: { name: true } } } }, customer: true, plant: true },
-        orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }]
+        orderBy
       }),
       prisma.sale.aggregate({
         where,
