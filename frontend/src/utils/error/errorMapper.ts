@@ -77,11 +77,16 @@ export const errorMapper = (error: unknown): AppClientError => {
     }
 
     if (statusCode === 401) {
+      const defaultUnauthorizedMessage =
+        code === "AUTH_INVALID"
+          ? "Invalid credentials. Please try again."
+          : "Session expired. Please login again.";
+
       return {
         code,
         statusCode,
         message: errorData?.message ?? backendPayload.message ?? "Unauthorized",
-        userMessage: "Session expired. Please login again.",
+        userMessage: errorData?.userMessage ?? backendPayload.message ?? defaultUnauthorizedMessage,
         field: errorData?.field
       };
     }
