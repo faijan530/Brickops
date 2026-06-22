@@ -80,6 +80,7 @@ export class SalesService {
     invoiceNumber?: string;
     salesDateFrom?: string;
     salesDateTo?: string;
+    paymentStatus?: "DUE" | "PAID";
     plantId?: string;
     customerId?: string;
     salesStatus?: SalesStatus;

@@ -32,6 +32,7 @@ export class SalesRepository {
     invoiceNumber?: string;
     salesDateFrom?: string;
     salesDateTo?: string;
+    paymentStatus?: "DUE" | "PAID";
     plantId?: string;
     customerId?: string;
     salesStatus?: SalesStatus;
@@ -45,7 +46,7 @@ export class SalesRepository {
       ...(input.plantId ? { plantId: input.plantId } : {}),
       ...(input.plantIds && !input.plantId ? { plantId: { in: input.plantIds } } : {}),
       ...(input.customerId ? { customerId: input.customerId } : {}),
-      ...(input.salesStatus ? { salesStatus: input.salesStatus } : { salesStatus: { in: [SalesStatus.COMPLETED, SalesStatus.CANCELLED] } }),
+      ...(input.salesStatus ? { salesStatus: input.salesStatus } : { salesStatus: SalesStatus.COMPLETED }),
       ...(input.invoiceNumber ? { invoiceNumber: { contains: input.invoiceNumber, mode: "insensitive" } } : {}),
       ...(input.salesDateFrom || input.salesDateTo
         ? {
@@ -55,10 +56,11 @@ export class SalesRepository {
             }
           }
         : {}),
+      ...(input.paymentStatus === "DUE" ? { dueAmount: { gt: new Prisma.Decimal(0) } } : {}),
+      ...(input.paymentStatus === "PAID" ? { dueAmount: { lte: new Prisma.Decimal(0) } } : {}),
       ...(input.search
         ? {
             OR: [
-              { invoiceNumber: { contains: input.search, mode: "insensitive" } },
               { customer: { name: { contains: input.search, mode: "insensitive" } } },
               { customer: { mobile: { contains: input.search, mode: "insensitive" } } },
               { customer: { gstin: { contains: input.search, mode: "insensitive" } } }
@@ -67,7 +69,7 @@ export class SalesRepository {
         : {})
     };
 
-    const [rows, total] = await prisma.$transaction([
+    const [rows, total, summary] = await prisma.$transaction([
       prisma.sale.findMany({
         where,
         include: { items: { include: { brickSize: { select: { name: true } } } }, customer: true, plant: true },
@@ -75,10 +77,26 @@ export class SalesRepository {
         skip: (page - 1) * pageSize,
         take: pageSize
       }),
-      prisma.sale.count({ where })
+      prisma.sale.count({ where }),
+      prisma.sale.aggregate({
+        where,
+        _count: { _all: true },
+        _sum: { totalAmount: true, paidAmount: true, dueAmount: true }
+      })
     ]);
 
-    return { rows, total, page, pageSize };
+    return {
+      rows,
+      total,
+      page,
+      pageSize,
+      summary: {
+        salesRecords: summary._count._all,
+        totalBilling: summary._sum.totalAmount ?? new Prisma.Decimal(0),
+        totalReceived: summary._sum.paidAmount ?? new Prisma.Decimal(0),
+        totalDue: summary._sum.dueAmount ?? new Prisma.Decimal(0)
+      }
+    };
   }
 
   findById(tenantId: string, id: string) {

@@ -12,6 +12,32 @@ async function setupSalesContext(tenantId: string, userId: string) {
   return { plant, brick, customer };
 }
 
+async function createSaleRecord(args: {
+  request: any;
+  token: string;
+  plantId: string;
+  customerId: string;
+  brickSizeId: string;
+  salesDate: string;
+  receivedAmount?: number;
+  quantity?: number;
+  rate?: number;
+}) {
+  const created = await args.request
+    .post("/api/v1/sales")
+    .set("Authorization", `Bearer ${args.token}`)
+    .send({
+      plantId: args.plantId,
+      customerId: args.customerId,
+      salesDate: args.salesDate,
+      idempotencyKey: `sale-filter-${Date.now()}-${Math.random()}`,
+      receivedAmount: args.receivedAmount,
+      items: [{ brickSizeId: args.brickSizeId, quantity: args.quantity ?? 5, rate: args.rate ?? 10 }]
+    });
+  assert.equal(created.status, 201);
+  return created.body.data;
+}
+
 test("integration: sales list supports search and pagination", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
   const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
@@ -29,6 +55,205 @@ test("integration: sales list supports search and pagination", async () => {
   assert.equal(list.status, 200);
   assert.equal(list.body.data.page, 1);
   assert.ok(Array.isArray(list.body.data.rows));
+});
+
+test("integration: sales list filters by customer search only, invoice search, and excludes cancelled by default", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+  const otherCustomer = await prisma.customer.create({ data: { tenantId, name: `Other Customer ${Date.now()}`, status: "ACTIVE" } });
+
+  const visible = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: new Date("2026-06-20T10:00:00.000Z").toISOString()
+  });
+  const cancelled = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: new Date("2026-06-19T10:00:00.000Z").toISOString()
+  });
+  const other = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: otherCustomer.id,
+    brickSizeId: brick.id,
+    salesDate: new Date("2026-06-18T10:00:00.000Z").toISOString()
+  });
+  const cancelledResponse = await request
+    .post(`/api/v1/sales/${cancelled.id}/cancel`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ idempotencyKey: `cancel-filter-${Date.now()}` });
+  assert.equal(cancelledResponse.status, 200);
+
+  const customerFiltered = await request
+    .get(`/api/v1/sales?search=${encodeURIComponent(customer.name)}&page=1&pageSize=20`)
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(customerFiltered.status, 200);
+  assert.equal(customerFiltered.body.data.rows.length, 1);
+  assert.equal(customerFiltered.body.data.rows[0].id, visible.id);
+
+  const invoiceFiltered = await request
+    .get(`/api/v1/sales?invoiceNumber=${encodeURIComponent(other.invoiceNumber)}&page=1&pageSize=20`)
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(invoiceFiltered.status, 200);
+  assert.equal(invoiceFiltered.body.data.rows.length, 1);
+  assert.equal(invoiceFiltered.body.data.rows[0].id, other.id);
+
+  const customerSearchDoesNotMatchInvoice = await request
+    .get(`/api/v1/sales?search=${encodeURIComponent(other.invoiceNumber)}&page=1&pageSize=20`)
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(customerSearchDoesNotMatchInvoice.status, 200);
+  assert.equal(customerSearchDoesNotMatchInvoice.body.data.rows.length, 0);
+});
+
+test("integration: sales list filters by date range inclusively", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-10T08:00:00.000Z"
+  });
+  const inRange = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-15T12:00:00.000Z"
+  });
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-20T18:00:00.000Z"
+  });
+
+  const filtered = await request
+    .get("/api/v1/sales?salesDateFrom=2026-06-12T00:00:00.000Z&salesDateTo=2026-06-18T23:59:59.999Z&page=1&pageSize=20")
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(filtered.status, 200);
+  assert.equal(filtered.body.data.rows.length, 1);
+  assert.equal(filtered.body.data.rows[0].id, inRange.id);
+});
+
+test("integration: sales list filters due and paid using outstanding amount", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+
+  const dueSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: new Date("2026-06-15T10:00:00.000Z").toISOString(),
+    receivedAmount: 0,
+    quantity: 5,
+    rate: 10
+  });
+  const paidSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: new Date("2026-06-16T10:00:00.000Z").toISOString(),
+    receivedAmount: 59,
+    quantity: 5,
+    rate: 10
+  });
+
+  const dueFiltered = await request.get("/api/v1/sales?paymentStatus=DUE&page=1&pageSize=20").set("Authorization", `Bearer ${token}`);
+  assert.equal(dueFiltered.status, 200);
+  assert.equal(dueFiltered.body.data.rows.length, 1);
+  assert.equal(dueFiltered.body.data.rows[0].id, dueSale.id);
+  assert.ok(Number(dueFiltered.body.data.rows[0].dueAmount) > 0);
+
+  const paidFiltered = await request.get("/api/v1/sales?paymentStatus=PAID&page=1&pageSize=20").set("Authorization", `Bearer ${token}`);
+  assert.equal(paidFiltered.status, 200);
+  assert.equal(paidFiltered.body.data.rows.length, 1);
+  assert.equal(paidFiltered.body.data.rows[0].id, paidSale.id);
+  assert.equal(Number(paidFiltered.body.data.rows[0].dueAmount), 0);
+});
+
+test("integration: sales list summary totals use the same filtered dataset across pages", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+  const otherCustomer = await prisma.customer.create({ data: { tenantId, name: `Paged Customer ${Date.now()}`, status: "ACTIVE" } });
+
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-11T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 5,
+    rate: 10
+  });
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-12T10:00:00.000Z",
+    receivedAmount: 59,
+    quantity: 5,
+    rate: 10
+  });
+  const cancelled = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-13T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 10,
+    rate: 10
+  });
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: otherCustomer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-14T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 5,
+    rate: 10
+  });
+  const cancelResponse = await request
+    .post(`/api/v1/sales/${cancelled.id}/cancel`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ idempotencyKey: `cancel-summary-${Date.now()}` });
+  assert.equal(cancelResponse.status, 200);
+
+  const filtered = await request
+    .get(`/api/v1/sales?search=${encodeURIComponent(customer.name)}&page=1&pageSize=1`)
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(filtered.status, 200);
+  assert.equal(filtered.body.data.total, 2);
+  assert.equal(filtered.body.data.summary.salesRecords, 2);
+  assert.equal(Number(filtered.body.data.summary.totalBilling), 118);
+  assert.equal(Number(filtered.body.data.summary.totalReceived), 59);
+  assert.equal(Number(filtered.body.data.summary.totalDue), 59);
 });
 
 test("integration: create sale is replay-safe and deducts stock once", async () => {

@@ -34,6 +34,7 @@ export class SalesController {
       invoiceNumber: typeof req.query.invoiceNumber === "string" ? req.query.invoiceNumber : undefined,
       salesDateFrom: typeof req.query.salesDateFrom === "string" ? req.query.salesDateFrom : undefined,
       salesDateTo: typeof req.query.salesDateTo === "string" ? req.query.salesDateTo : undefined,
+      paymentStatus: typeof req.query.paymentStatus === "string" ? (req.query.paymentStatus as "DUE" | "PAID") : undefined,
       plantId: typeof req.query.plantId === "string" ? req.query.plantId : undefined,
       customerId: typeof req.query.customerId === "string" ? req.query.customerId : undefined,
       salesStatus: typeof req.query.salesStatus === "string" ? (req.query.salesStatus as SalesStatus) : undefined,

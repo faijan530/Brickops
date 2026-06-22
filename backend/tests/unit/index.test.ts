@@ -13,6 +13,7 @@ import "./production-recipe.validator.test";
 import "./production.override.validator.test";
 import "./sales-calculation.test";
 import "./sales-stock.test";
+import "./sales.validator.test";
 import "./vendor-ledger.service.test";
 import "./vendor-payment.service.test";
 import "./vendor.validators.test";

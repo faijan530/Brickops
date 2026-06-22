@@ -3,12 +3,14 @@ import { ApiResponse } from "@/types/api";
 
 export type SaleStatus = "COMPLETED" | "CANCELLED";
 export type SalesLedgerType = "SALE_CREATED" | "STOCK_DEDUCTED" | "INVOICE_GENERATED" | "SALE_CANCELLED" | "STATUS_CHANGED";
+export type SalesFilterPaymentStatus = "DUE" | "PAID";
 
 export interface SalesListParams {
   search?: string;
   invoiceNumber?: string;
   salesDateFrom?: string;
   salesDateTo?: string;
+  paymentStatus?: SalesFilterPaymentStatus;
   plantId?: string;
   customerId?: string;
   salesStatus?: SaleStatus;
@@ -16,11 +18,19 @@ export interface SalesListParams {
   pageSize?: number;
 }
 
+export interface SalesListSummary {
+  salesRecords: number;
+  totalBilling: string | number;
+  totalReceived: string | number;
+  totalDue: string | number;
+}
+
 export interface SalesListResponse<T = any> {
   rows: T[];
   total: number;
   page: number;
   pageSize: number;
+  summary: SalesListSummary;
 }
 
 export interface FinishedStockAvailabilityRow {

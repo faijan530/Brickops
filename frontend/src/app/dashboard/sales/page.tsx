@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileText, MoreVertical, Trash2, User } from "lucide-react";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
@@ -9,13 +9,28 @@ import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { useSalesList, useSalesReplayWorker } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
+import type { SalesFilterPaymentStatus, SalesListParams } from "@/modules/sales/api";
+
+type SalesFilters = {
+  search: string;
+  invoiceNumber: string;
+  salesDateFrom: string;
+  salesDateTo: string;
+  paymentStatus: "" | SalesFilterPaymentStatus;
+};
+
+const EMPTY_FILTERS: SalesFilters = {
+  search: "",
+  invoiceNumber: "",
+  salesDateFrom: "",
+  salesDateTo: "",
+  paymentStatus: ""
+};
 
 export default function SalesPage() {
   useSalesReplayWorker();
-  const [search, setSearch] = useState("");
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [salesDateFrom, setSalesDateFrom] = useState("");
-  const [salesDateTo, setSalesDateTo] = useState("");
+  const [filters, setFilters] = useState<SalesFilters>(EMPTY_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState<SalesFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [openActionId, setOpenActionId] = useState<string | null>(null);
   const pageSize = 20;
@@ -25,23 +40,28 @@ export default function SalesPage() {
   const scopeKey = user ? `${user.tenantId}:${user.id}` : "anonymous";
   const queue = useSalesStore((s) => s.queue);
   const scopedQueue = useMemo(() => queue.filter((entry) => entry.scopeKey === scopeKey), [queue, scopeKey]);
+  const dateRangeError =
+    filters.salesDateFrom && filters.salesDateTo && filters.salesDateFrom > filters.salesDateTo ? "From Date must be on or before To Date." : "";
+  const queryParams = useMemo<SalesListParams>(
+    () => ({
+      search: appliedFilters.search || undefined,
+      invoiceNumber: appliedFilters.invoiceNumber || undefined,
+      salesDateFrom: appliedFilters.salesDateFrom ? new Date(`${appliedFilters.salesDateFrom}T00:00:00.000Z`).toISOString() : undefined,
+      salesDateTo: appliedFilters.salesDateTo ? new Date(`${appliedFilters.salesDateTo}T23:59:59.999Z`).toISOString() : undefined,
+      paymentStatus: appliedFilters.paymentStatus || undefined,
+      plantId: activePlantId || undefined,
+      page,
+      pageSize
+    }),
+    [activePlantId, appliedFilters, page]
+  );
 
-  const sales = useSalesList({
-    search: search || undefined,
-    invoiceNumber: invoiceNumber || undefined,
-    salesDateFrom: salesDateFrom ? new Date(`${salesDateFrom}T00:00:00.000Z`).toISOString() : undefined,
-    salesDateTo: salesDateTo ? new Date(`${salesDateTo}T23:59:59.999Z`).toISOString() : undefined,
-    plantId: activePlantId || undefined,
-    page,
-    pageSize
-  });
+  useEffect(() => {
+    if (!dateRangeError) setAppliedFilters(filters);
+  }, [dateRangeError, filters]);
 
-  const stats = useMemo(() => {
-    const rows = sales.data?.rows ?? [];
-    const total = rows.reduce((sum, row: any) => sum + Number(row.totalAmount ?? 0), 0);
-    const due = rows.reduce((sum, row: any) => sum + Number(row.dueAmount ?? 0), 0);
-    return { count: rows.length, total, due };
-  }, [sales.data]);
+  const sales = useSalesList(queryParams);
+  const stats = sales.data?.summary ?? { salesRecords: 0, totalBilling: 0, totalReceived: 0, totalDue: 0 };
 
   const totalPages = Math.max(1, Math.ceil((sales.data?.total ?? 0) / (sales.data?.pageSize ?? pageSize)));
 
@@ -79,22 +99,93 @@ export default function SalesPage() {
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <StatCard label="Sales Records" value={String(stats.count)} note="Total sales entries" />
-        <StatCard label="Total Billing" value={formatMoney(stats.total)} note="Total amount billed" />
-        <StatCard label="Outstanding" value={formatMoney(stats.due)} note="Pending customer payments" />
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Sales Records" value={String(stats.salesRecords)} note="Filtered sales entries" />
+        <StatCard label="Total Billing" value={formatMoney(stats.totalBilling)} note="Filtered billed amount" />
+        <StatCard label="Total Received" value={formatMoney(stats.totalReceived)} note="Filtered collected amount" />
+        <StatCard label="Total Due" value={formatMoney(stats.totalDue)} note="Filtered outstanding amount" />
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-          <input placeholder="Search customer/mobile/GSTIN/invoice" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-          <input placeholder="Invoice # search" value={invoiceNumber} onChange={(e) => { setInvoiceNumber(e.target.value); setPage(1); }} />
-          <input type="date" value={salesDateFrom} onChange={(e) => { setSalesDateFrom(e.target.value); setPage(1); }} />
-          <input type="date" value={salesDateTo} onChange={(e) => { setSalesDateTo(e.target.value); setPage(1); }} />
-          <button className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={() => { setSearch(""); setInvoiceNumber(""); setSalesDateFrom(""); setSalesDateTo(""); setPage(1); }} type="button">
-            Reset
-          </button>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <label className="min-w-0 text-sm text-slate-600">
+            <span className="mb-1 block font-medium">Customer Search</span>
+            <input
+              className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Search customer/mobile/GSTIN"
+              value={filters.search}
+              onChange={(e) => {
+                setFilters((current) => ({ ...current, search: e.target.value }));
+                setPage(1);
+              }}
+            />
+          </label>
+          <label className="min-w-0 text-sm text-slate-600">
+            <span className="mb-1 block font-medium">Invoice Search</span>
+            <input
+              className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              placeholder="Search invoice number"
+              value={filters.invoiceNumber}
+              onChange={(e) => {
+                setFilters((current) => ({ ...current, invoiceNumber: e.target.value }));
+                setPage(1);
+              }}
+            />
+          </label>
+          <label className="min-w-0 text-sm text-slate-600">
+            <span className="mb-1 block font-medium">From Date</span>
+            <input
+              className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              type="date"
+              value={filters.salesDateFrom}
+              onChange={(e) => {
+                setFilters((current) => ({ ...current, salesDateFrom: e.target.value }));
+                setPage(1);
+              }}
+            />
+          </label>
+          <label className="min-w-0 text-sm text-slate-600">
+            <span className="mb-1 block font-medium">To Date</span>
+            <input
+              className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              type="date"
+              value={filters.salesDateTo}
+              onChange={(e) => {
+                setFilters((current) => ({ ...current, salesDateTo: e.target.value }));
+                setPage(1);
+              }}
+            />
+          </label>
+          <label className="min-w-0 text-sm text-slate-600">
+            <span className="mb-1 block font-medium">Payment Status</span>
+            <select
+              className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              value={filters.paymentStatus}
+              onChange={(e) => {
+                setFilters((current) => ({ ...current, paymentStatus: e.target.value as SalesFilters["paymentStatus"] }));
+                setPage(1);
+              }}
+            >
+              <option value="">All</option>
+              <option value="DUE">Due</option>
+              <option value="PAID">Paid</option>
+            </select>
+          </label>
+          <div className="flex items-end">
+            <button
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              onClick={() => {
+                setFilters(EMPTY_FILTERS);
+                setAppliedFilters(EMPTY_FILTERS);
+                setPage(1);
+              }}
+              type="button"
+            >
+              Reset
+            </button>
+          </div>
         </div>
+        {dateRangeError ? <p className="mt-3 text-sm text-rose-600">{dateRangeError}</p> : null}
       </section>
 
       <section className="overflow-visible rounded-2xl border border-slate-200 bg-white">
@@ -176,7 +267,15 @@ export default function SalesPage() {
               <div className="p-4">
                 <EmptyState title="No sales found for the selected filters." description="Try changing the filters to see sales records." />
                 <div className="mt-3">
-                  <button className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={() => { setSearch(""); setInvoiceNumber(""); setSalesDateFrom(""); setSalesDateTo(""); setPage(1); }} type="button">
+                  <button
+                    className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    onClick={() => {
+                      setFilters(EMPTY_FILTERS);
+                      setAppliedFilters(EMPTY_FILTERS);
+                      setPage(1);
+                    }}
+                    type="button"
+                  >
                     Reset filters
                   </button>
                 </div>

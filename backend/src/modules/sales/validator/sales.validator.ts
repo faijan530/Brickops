@@ -25,6 +25,7 @@ export const listSalesSchema = z.object({
     invoiceNumber: z.string().trim().min(1).max(60).optional(),
     salesDateFrom: z.string().datetime().optional(),
     salesDateTo: z.string().datetime().optional(),
+    paymentStatus: z.enum(["DUE", "PAID"]).optional(),
     plantId: z.string().uuid().optional(),
     customerId: z.string().uuid().optional(),
     salesStatus: z.enum(["COMPLETED", "CANCELLED"]).optional(),
