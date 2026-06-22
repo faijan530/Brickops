@@ -9,12 +9,12 @@ export function DashboardSkeleton({ title = "Loading dashboard" }: DashboardSkel
   return (
     <div className="h-screen overflow-hidden bg-[#F8FAFC]" aria-busy="true" aria-live="polite">
       <div className="flex h-full">
-        <aside className="hidden h-full w-[272px] flex-shrink-0 border-r border-slate-200 bg-[#0F172A] p-3 lg:block">
-          <div className="h-8 w-36 rounded bg-slate-700/70 motion-safe:animate-pulse" />
-          <div className="mt-4 h-24 rounded-xl bg-slate-800 motion-safe:animate-pulse" />
+        <aside className="hidden h-full w-[272px] flex-shrink-0 border-r border-[#8D3340] bg-[#7A1F2B] p-3 lg:block">
+          <div className="h-8 w-36 rounded bg-[#C88B94]/35 motion-safe:animate-pulse" />
+          <div className="mt-4 h-24 rounded-xl bg-[#6A1A25] motion-safe:animate-pulse" />
           <div className="mt-4 space-y-2">
             {Array.from({ length: 10 }).map((_, idx) => (
-              <div key={idx} className="h-10 rounded-xl bg-slate-800/80 motion-safe:animate-pulse" />
+              <div key={idx} className="h-10 rounded-xl bg-[#6A1A25]/85 motion-safe:animate-pulse" />
             ))}
           </div>
         </aside>

@@ -124,6 +124,17 @@ const defaultGroupState: Record<string, boolean> = {
   settings: true
 };
 
+const SIDEBAR_BASE = "bg-[#7A1F2B]";
+const SIDEBAR_BORDER = "border-[#8D3340]";
+const SIDEBAR_PANEL = "bg-[#6A1A25]/70";
+const SIDEBAR_PANEL_BORDER = "border-[#9B4A56]/45";
+const SIDEBAR_TEXT = "text-[#F8EDEE]";
+const SIDEBAR_MUTED = "text-[#E7CDD2]";
+const SIDEBAR_SOFT = "text-[#CFA8AF]";
+const SIDEBAR_HOVER = "hover:bg-[#8A2A37]";
+const SIDEBAR_ACTIVE = "bg-[#5F1620] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]";
+const SIDEBAR_ACTIVE_GLOW = "shadow-[inset_0_0_18px_rgba(255,255,255,0.05)]";
+
 function pathActive(pathname: string, href?: string) {
   if (!href) return false;
   const clean = href.split("?")[0];
@@ -190,12 +201,11 @@ export function DashboardSidebar({
   };
 
   return (
-    <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r border-slate-800 bg-[#0F172A] p-3 text-[#E2E8F0] transition-all duration-200 ${sidebarWidth}`}>
+    <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r ${SIDEBAR_BORDER} ${SIDEBAR_BASE} p-3 ${SIDEBAR_TEXT} transition-all duration-200 ${sidebarWidth}`}>
       <div className="flex items-center justify-between px-1 py-1">
         {!collapsed ? (
           <p className="truncate text-3xl font-semibold tracking-tight">
             Brick<span className="text-[#C2410C]">Ops</span>
-            <span className="align-top text-xs">TM</span>
           </p>
         ) : (
           <p className="mx-auto text-2xl font-semibold text-[#C2410C]">B</p>
@@ -204,7 +214,7 @@ export function DashboardSidebar({
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800"
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${SIDEBAR_MUTED} ${SIDEBAR_HOVER}`}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
@@ -214,18 +224,18 @@ export function DashboardSidebar({
       </div>
 
       <div className="mt-3">
-        {!collapsed ? <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">Active Plant</p> : null}
-        <div className={`mt-2 rounded-xl border border-slate-700 bg-slate-900/70 ${collapsed ? "p-2" : "p-3"}`} title={activePlant?.name ?? "No active plant"}>
+        {!collapsed ? <p className={`px-2 text-[11px] font-semibold uppercase tracking-[0.08em] ${SIDEBAR_SOFT}`}>Active Plant</p> : null}
+        <div className={`mt-2 rounded-xl border ${SIDEBAR_PANEL_BORDER} ${SIDEBAR_PANEL} ${collapsed ? "p-2" : "p-3"}`} title={activePlant?.name ?? "No active plant"}>
           {activePlant ? (
             <>
               <div className="flex items-center gap-2">
-                <Factory className="h-4 w-4 text-slate-300" />
+                <Factory className={`h-4 w-4 ${SIDEBAR_MUTED}`} />
                 {!collapsed ? <p className="truncate text-sm font-semibold">{activePlant.name}</p> : null}
               </div>
-              {!collapsed ? <p className="mt-1 truncate text-xs text-[#94A3B8]">{activePlant.district} - {activePlant.state}</p> : null}
+              {!collapsed ? <p className={`mt-1 truncate text-xs ${SIDEBAR_SOFT}`}>{activePlant.district} - {activePlant.state}</p> : null}
               {!collapsed && plants.length > 1 ? (
                 <select
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-100"
+                  className={`mt-2 w-full rounded-lg border ${SIDEBAR_PANEL_BORDER} bg-[#8A2A37] px-2 py-1.5 text-xs text-white`}
                   value={activePlant.id}
                   onChange={(e) => onSetActivePlant(e.target.value)}
                 >
@@ -234,7 +244,7 @@ export function DashboardSidebar({
               ) : null}
             </>
           ) : (
-            <p className="text-xs text-[#94A3B8]">{collapsed ? "Plant" : "No plant configured yet."}</p>
+            <p className={`text-xs ${SIDEBAR_SOFT}`}>{collapsed ? "Plant" : "No plant configured yet."}</p>
           )}
         </div>
       </div>
@@ -258,7 +268,7 @@ export function DashboardSidebar({
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 className={`flex h-10 w-full items-center ${collapsed ? "justify-center" : "justify-between px-3"} rounded-xl text-sm transition ${
-                  groupHasActive ? "bg-[#C2410C]/10 text-[#FDBA74]" : "text-[#E2E8F0] hover:bg-slate-800"
+                  groupHasActive ? `${SIDEBAR_ACTIVE} ${SIDEBAR_ACTIVE_GLOW}` : `${SIDEBAR_TEXT} ${SIDEBAR_HOVER}`
                 }`}
                 title={group.label}
               >
@@ -280,7 +290,7 @@ export function DashboardSidebar({
                         disabled={logoutPending}
                         className={`flex h-10 w-full items-center rounded-xl text-sm transition ${
                           collapsed ? "justify-center" : "gap-2 px-3"
-                        } ${logoutPending ? "opacity-60" : "text-[#E2E8F0] hover:bg-slate-800"}`}
+                        } ${logoutPending ? "opacity-60" : `${SIDEBAR_TEXT} ${SIDEBAR_HOVER}`}`}
                         title={item.label}
                       >
                         <item.icon className="h-4 w-4 flex-shrink-0" />
@@ -305,13 +315,13 @@ export function DashboardSidebar({
         })}
       </div>
 
-      <div className="mt-auto rounded-xl border border-slate-800 bg-slate-900/70 p-2">
+      <div className={`mt-auto rounded-xl border ${SIDEBAR_PANEL_BORDER} ${SIDEBAR_PANEL} p-2`}>
         <div className={`flex items-center ${collapsed ? "justify-center" : "gap-2 px-1 py-1"}`} title={userName}>
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-800">{nameInitial}</span>
           {!collapsed ? (
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{userName}</span>
-              <span className="block truncate text-xs text-[#94A3B8]">{roleName}</span>
+              <span className={`block truncate text-xs ${SIDEBAR_SOFT}`}>{roleName}</span>
             </span>
           ) : null}
         </div>
@@ -339,10 +349,10 @@ function NavLink({
     collapsed ? "justify-center" : "gap-2 px-3"
   }`;
   const state = active
-    ? "border-l-4 border-[#C2410C] bg-[#C2410C]/14 font-semibold text-[#FDBA74] shadow-[inset_0_0_18px_rgba(194,65,12,0.14)]"
+    ? `border-l-4 border-[#F4D7DB] ${SIDEBAR_ACTIVE} ${SIDEBAR_ACTIVE_GLOW} font-semibold text-white`
     : disabled
-      ? "cursor-not-allowed text-slate-500"
-      : "text-[#E2E8F0] hover:bg-slate-800";
+      ? "cursor-not-allowed text-[#B78990]"
+      : `${SIDEBAR_TEXT} ${SIDEBAR_HOVER}`;
   const className = `${base} ${state}`;
 
   if (!href || disabled) {

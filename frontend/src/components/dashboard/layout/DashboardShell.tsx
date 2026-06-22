@@ -67,7 +67,7 @@ export function DashboardShell({
                 type="button"
                 onClick={() => setSidebarOpen(false)}
                 aria-label="Close sidebar menu"
-                className="absolute right-3 top-3 z-50 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-700/50 bg-slate-900/80 text-slate-100 shadow-sm backdrop-blur hover:bg-slate-800"
+                className="absolute right-3 top-3 z-50 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#A95763]/60 bg-[#5F1620]/90 text-[#FFF7F8] shadow-sm backdrop-blur hover:bg-[#6A1A25]"
               >
                 <X className="h-5 w-5" />
               </button>
