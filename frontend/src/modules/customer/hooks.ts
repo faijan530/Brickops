@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createCustomerAdjustment, createCustomerPayment, createCustomerSale, downloadCustomerStatementPdf, getCustomerFinancialDashboard, getCustomerLedger, getCustomerStatement, getCustomerSummary, getCustomerSyncSnapshot, listCustomerOutstanding, listCustomerPayments } from "./api";
+import { createCustomerAdjustment, createCustomerPayment, createCustomerSale, downloadCustomerOutstandingPdf, downloadCustomerStatementPdf, getCustomerFinancialDashboard, getCustomerLedger, getCustomerStatement, getCustomerSummary, getCustomerSyncSnapshot, listCustomerOutstanding, listCustomerPayments } from "./api";
 import { useCustomerStore } from "./store";
 import { useAuthStore } from "@/store/auth.store";
 import type { CustomerLedgerDto, CustomerPaymentDto } from "./api";
@@ -56,8 +56,9 @@ export const useCustomerOutstanding = (params?: {
   maxOutstanding?: number;
   overdueOnly?: boolean;
   overdueDays?: number;
-  dateFrom?: string;
-  dateTo?: string;
+  salesDateFrom?: string;
+  salesDateTo?: string;
+  paymentStatus?: "DUE" | "PAID";
 }) =>
   useQuery({
     queryKey: ["customer", "outstanding", params ?? {}],
@@ -118,6 +119,22 @@ export const useDownloadCustomerStatementPdf = () =>
   useMutation({
     mutationFn: ({ customerId, params }: { customerId: string; params?: { dateFrom?: string; dateTo?: string } }) =>
       downloadCustomerStatementPdf(customerId, params)
+  });
+
+export const useDownloadCustomerOutstandingPdf = () =>
+  useMutation({
+    mutationFn: (params?: {
+      search?: string;
+      state?: string;
+      district?: string;
+      minOutstanding?: number;
+      maxOutstanding?: number;
+      overdueOnly?: boolean;
+      overdueDays?: number;
+      salesDateFrom?: string;
+      salesDateTo?: string;
+      paymentStatus?: "DUE" | "PAID";
+    }) => downloadCustomerOutstandingPdf(params)
   });
 
 export const useCreateCustomerPayment = () => {

@@ -32,10 +32,34 @@ export class CustomerSummaryController {
           ? req.query.overdueOnly.toLowerCase() === "true"
           : undefined,
       overdueDays: this.toNumber(req.query.overdueDays),
-      dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined,
-      dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : undefined
+      salesDateFrom: typeof req.query.salesDateFrom === "string" ? req.query.salesDateFrom : undefined,
+      salesDateTo: typeof req.query.salesDateTo === "string" ? req.query.salesDateTo : undefined,
+      paymentStatus: typeof req.query.paymentStatus === "string" ? (req.query.paymentStatus as "DUE" | "PAID") : undefined
     });
     successResponse(res, "Customer outstanding summary fetched", data);
+  };
+
+  exportPdf = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.exportPdf(req.auth!.tenantId, {
+      search: typeof req.query.search === "string" ? req.query.search : undefined,
+      state: typeof req.query.state === "string" ? req.query.state : undefined,
+      district: typeof req.query.district === "string" ? req.query.district : undefined,
+      minOutstanding: this.toNumber(req.query.minOutstanding),
+      maxOutstanding: this.toNumber(req.query.maxOutstanding),
+      overdueOnly:
+        typeof req.query.overdueOnly === "boolean"
+          ? req.query.overdueOnly
+          : typeof req.query.overdueOnly === "string"
+          ? req.query.overdueOnly.toLowerCase() === "true"
+          : undefined,
+      overdueDays: this.toNumber(req.query.overdueDays),
+      salesDateFrom: typeof req.query.salesDateFrom === "string" ? req.query.salesDateFrom : undefined,
+      salesDateTo: typeof req.query.salesDateTo === "string" ? req.query.salesDateTo : undefined,
+      paymentStatus: typeof req.query.paymentStatus === "string" ? (req.query.paymentStatus as "DUE" | "PAID") : undefined
+    });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${result.fileName}"`);
+    res.status(200).send(result.pdf);
   };
 
   getDashboard = async (req: Request, res: Response): Promise<void> => {

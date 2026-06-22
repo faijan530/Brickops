@@ -1,6 +1,33 @@
 import { prisma } from "../../../core/prisma/client";
-import { Prisma } from "@prisma/client";
+import { Prisma, SalesStatus } from "@prisma/client";
 import { computeOutstandingFromTotals, isOutstandingConsistent } from "../service/reconciliation";
+
+type ReceivableFilters = {
+  search?: string;
+  state?: string;
+  district?: string;
+  minOutstanding?: number;
+  maxOutstanding?: number;
+  overdueOnly?: boolean;
+  overdueDays?: number;
+  salesDateFrom?: Date;
+  salesDateTo?: Date;
+  paymentStatus?: "DUE" | "PAID";
+};
+
+type CustomerReceivableRow = {
+  customerId: string;
+  customerName: string;
+  customerMobile: string;
+  district: string;
+  state: string;
+  customerCreatedAt: Date;
+  totalBilling: number;
+  totalReceived: number;
+  totalOutstanding: number;
+  lastSaleDate: Date | null;
+  status: "DUE" | "PAID";
+};
 
 export class CustomerSummaryRepository {
   getByCustomer(tenantId: string, customerId: string) {
@@ -11,63 +38,126 @@ export class CustomerSummaryRepository {
     tenantId: string,
     page = 1,
     pageSize = 20,
-    filters?: {
-      search?: string;
-      state?: string;
-      district?: string;
-      minOutstanding?: number;
-      maxOutstanding?: number;
-      overdueOnly?: boolean;
-      overdueDays?: number;
-      dateFrom?: Date;
-      dateTo?: Date;
-    }
+    filters?: ReceivableFilters
   ) {
+    const dataset = await this.buildReceivablesDataset(tenantId, filters);
+    return {
+      rows: dataset.rows.slice((page - 1) * pageSize, page * pageSize),
+      total: dataset.rows.length,
+      page,
+      pageSize,
+      summary: dataset.summary
+    };
+  }
+
+  async listOutstandingForPdf(tenantId: string, filters?: ReceivableFilters) {
+    return this.buildReceivablesDataset(tenantId, filters);
+  }
+
+  private async buildReceivablesDataset(tenantId: string, filters?: ReceivableFilters) {
     const now = new Date();
     const overdueDays = filters?.overdueDays ?? 30;
     const overdueCutoff = new Date(now.getTime() - overdueDays * 24 * 60 * 60 * 1000);
     const search = filters?.search?.trim();
+    const sales = await prisma.sale.findMany({
+      where: {
+        tenantId,
+        salesStatus: SalesStatus.COMPLETED,
+        ...(filters?.salesDateFrom || filters?.salesDateTo
+          ? {
+              salesDate: {
+                ...(filters?.salesDateFrom ? { gte: filters.salesDateFrom } : {}),
+                ...(filters?.salesDateTo ? { lte: filters.salesDateTo } : {})
+              }
+            }
+          : {}),
+        ...(search
+          ? {
+              customer: {
+                OR: [
+                  { name: { contains: search, mode: "insensitive" } },
+                  { mobile: { contains: search, mode: "insensitive" } },
+                  { gstin: { contains: search, mode: "insensitive" } }
+                ]
+              }
+            }
+          : {})
+      },
+      select: {
+        customerId: true,
+        salesDate: true,
+        totalAmount: true,
+        paidAmount: true,
+        dueAmount: true,
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            mobile: true,
+            district: true,
+            state: true,
+            createdAt: true
+          }
+        }
+      }
+    });
 
-    const customerClauses: Prisma.CustomerWhereInput[] = [];
-    if (filters?.state) customerClauses.push({ state: { equals: filters.state, mode: "insensitive" } });
-    if (filters?.district) customerClauses.push({ district: { equals: filters.district, mode: "insensitive" } });
-    if (search) {
-      customerClauses.push({
-        OR: [{ name: { contains: search, mode: "insensitive" } }, { mobile: { contains: search, mode: "insensitive" } }, { gstin: { contains: search, mode: "insensitive" } }]
-      });
+    const grouped = new Map<string, CustomerReceivableRow>();
+    for (const sale of sales) {
+      const existing = grouped.get(sale.customerId);
+      if (!existing) {
+        grouped.set(sale.customerId, {
+          customerId: sale.customer.id,
+          customerName: sale.customer.name,
+          customerMobile: sale.customer.mobile ?? "-",
+          district: sale.customer.district ?? "-",
+          state: sale.customer.state ?? "-",
+          customerCreatedAt: sale.customer.createdAt,
+          totalBilling: Number(sale.totalAmount ?? 0),
+          totalReceived: Number(sale.paidAmount ?? 0),
+          totalOutstanding: Number(sale.dueAmount ?? 0),
+          lastSaleDate: sale.salesDate,
+          status: Number(sale.dueAmount ?? 0) > 0 ? "DUE" : "PAID"
+        });
+        continue;
+      }
+
+      existing.totalBilling += Number(sale.totalAmount ?? 0);
+      existing.totalReceived += Number(sale.paidAmount ?? 0);
+      existing.totalOutstanding += Number(sale.dueAmount ?? 0);
+      if (!existing.lastSaleDate || sale.salesDate > existing.lastSaleDate) existing.lastSaleDate = sale.salesDate;
+      existing.status = existing.totalOutstanding > 0 ? "DUE" : "PAID";
     }
 
-    const where: Prisma.CustomerAccountSummaryWhereInput = {
-      tenantId,
-      currentOutstanding: {
-        gt: 0,
-        ...(typeof filters?.minOutstanding === "number" ? { gte: filters.minOutstanding } : {}),
-        ...(typeof filters?.maxOutstanding === "number" ? { lte: filters.maxOutstanding } : {})
-      },
-      ...(customerClauses.length ? { customer: { is: { AND: customerClauses } } } : {}),
-      ...(filters?.dateFrom || filters?.dateTo
-        ? {
-            updatedAt: {
-              ...(filters?.dateFrom ? { gte: filters.dateFrom } : {}),
-              ...(filters?.dateTo ? { lte: filters.dateTo } : {})
-            }
-          }
-        : {}),
-      ...(filters?.overdueOnly ? { lastSaleDate: { lt: overdueCutoff } } : {})
+    let rows = [...grouped.values()].filter((row) => {
+      if (filters?.state && row.state.toLowerCase() !== filters.state.toLowerCase()) return false;
+      if (filters?.district && row.district.toLowerCase() !== filters.district.toLowerCase()) return false;
+      if (typeof filters?.minOutstanding === "number" && row.totalOutstanding < filters.minOutstanding) return false;
+      if (typeof filters?.maxOutstanding === "number" && row.totalOutstanding > filters.maxOutstanding) return false;
+      if (filters?.overdueOnly && (!row.lastSaleDate || row.lastSaleDate >= overdueCutoff)) return false;
+      if (filters?.paymentStatus === "DUE" && row.totalOutstanding <= 0) return false;
+      if (filters?.paymentStatus === "PAID" && row.totalOutstanding > 0) return false;
+      return true;
+    });
+
+    rows = rows.sort((a, b) => {
+      if (filters?.paymentStatus === "DUE" && b.totalOutstanding !== a.totalOutstanding) return b.totalOutstanding - a.totalOutstanding;
+      const createdAtDiff = b.customerCreatedAt.getTime() - a.customerCreatedAt.getTime();
+      if (createdAtDiff !== 0) return createdAtDiff;
+      const lastSaleDiff = (b.lastSaleDate?.getTime() ?? 0) - (a.lastSaleDate?.getTime() ?? 0);
+      if (lastSaleDiff !== 0) return lastSaleDiff;
+      return a.customerName.localeCompare(b.customerName);
+    });
+
+    return {
+      rows,
+      summary: {
+        totalCustomers: rows.length,
+        totalBilling: rows.reduce((sum, row) => sum + row.totalBilling, 0),
+        totalReceived: rows.reduce((sum, row) => sum + row.totalReceived, 0),
+        totalOutstanding: rows.reduce((sum, row) => sum + row.totalOutstanding, 0)
+      }
     };
-
-    const [rows, total] = await Promise.all([
-      prisma.customerAccountSummary.findMany({
-        where,
-        include: { customer: true },
-        orderBy: [{ currentOutstanding: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * pageSize,
-        take: pageSize
-      }),
-      prisma.customerAccountSummary.count({ where })
-    ]);
-
-    return { rows, total, page, pageSize };
   }
 
   async getDashboard(tenantId: string) {

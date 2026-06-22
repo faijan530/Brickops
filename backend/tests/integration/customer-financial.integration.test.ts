@@ -22,6 +22,40 @@ const registerTenant = async () => {
   };
 };
 
+async function setupSalesContext(tenantId: string, userId: string) {
+  const plant = await prisma.plant.create({ data: { tenantId, name: `Customer Sales Plant ${Date.now()}-${Math.random()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
+  const brick = await prisma.brickSize.create({ data: { tenantId, name: `Customer Sales Brick ${Date.now()}`, sizeLabel: "4x8", status: "ACTIVE" } });
+  await prisma.finishedGoodsStock.create({ data: { tenantId, plantId: plant.id, brickSizeId: brick.id, availableQuantity: 500 } });
+  return { plant, brick };
+}
+
+async function createSaleRecord(args: {
+  request: supertest.SuperTest<supertest.Test>;
+  token: string;
+  plantId: string;
+  customerId: string;
+  brickSizeId: string;
+  salesDate: string;
+  receivedAmount?: number;
+  quantity?: number;
+  rate?: number;
+}) {
+  const created = await args.request
+    .post("/api/v1/sales")
+    .set("Authorization", `Bearer ${args.token}`)
+    .send({
+      plantId: args.plantId,
+      customerId: args.customerId,
+      salesDate: args.salesDate,
+      idempotencyKey: `customer-receivables-${Date.now()}-${Math.random()}`,
+      receivedAmount: args.receivedAmount,
+      items: [{ brickSizeId: args.brickSizeId, quantity: args.quantity ?? 5, rate: args.rate ?? 10 }]
+    });
+  assert.equal(created.status, 201);
+  return created.body.data;
+}
+
 test("integration: customer payment writes immutable ledger, updates summary, and supports idempotency", async () => {
   const { request, token, tenantId } = await registerTenant();
 
@@ -146,7 +180,9 @@ test("integration: customer ledger detail and search filters are tenant-safe and
 });
 
 test("integration: outstanding filters support search, location, range, overdue and pagination metadata", async () => {
-  const { request, token } = await registerTenant();
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const { plant, brick } = await setupSalesContext(tenantId, user.id);
   const createdCustomer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({
     name: `Outstanding Filter ${Date.now()}`,
     state: "UP",
@@ -157,13 +193,12 @@ test("integration: outstanding filters support search, location, range, overdue 
   const customerId = createdCustomer.body.data.id as string;
 
   const oldDate = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
-  const sale = await request.post("/api/v1/customer-ledger/sales").set("Authorization", `Bearer ${token}`).send({
+  const sale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
     customerId,
-    totalAmount: 1000,
-    receivedAmount: 100,
-    paymentMethod: "UPI",
-    saleDate: oldDate,
-    notes: "overdue sale",
+    salesDate: oldDate,
+    receivedAmount: 20,
+    items: [{ brickSizeId: brick.id, quantity: 10, rate: 10 }],
     idempotencyKey: `sale-overdue-${Date.now()}`
   });
   assert.equal(sale.status, 201);
@@ -174,8 +209,8 @@ test("integration: outstanding filters support search, location, range, overdue 
       search: "Outstanding Filter",
       state: "UP",
       district: "Kanpur",
-      minOutstanding: 800,
-      maxOutstanding: 1000,
+      minOutstanding: 90,
+      maxOutstanding: 120,
       overdueOnly: true,
       overdueDays: 30,
       page: 1,
@@ -193,6 +228,155 @@ test("integration: outstanding filters support search, location, range, overdue 
   assert.equal(dashboard.status, 200);
   assert.equal(typeof dashboard.body.data.overdueCustomers, "number");
   assert.ok(dashboard.body.data.agingBuckets);
+});
+
+test("integration: customer receivables filter by sale dates, aggregate totals, sort due by outstanding, paginate, and export pdf", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+
+  const dueCustomer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({
+    name: "Due Customer",
+    mobile: `98${Math.floor(10000000 + Math.random() * 89999999)}`,
+    district: "Rewa"
+  });
+  const paidCustomer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({
+    name: "Paid Customer",
+    mobile: `97${Math.floor(10000000 + Math.random() * 89999999)}`,
+    district: "Satna"
+  });
+  const largerDueCustomer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({
+    name: "Larger Due",
+    mobile: `96${Math.floor(10000000 + Math.random() * 89999999)}`,
+    district: "Sidhi"
+  });
+
+  assert.equal(dueCustomer.status, 201);
+  assert.equal(paidCustomer.status, 201);
+  assert.equal(largerDueCustomer.status, 201);
+
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: dueCustomer.body.data.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-15T10:00:00.000Z",
+    receivedAmount: 20,
+    quantity: 5,
+    rate: 10
+  });
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: dueCustomer.body.data.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-16T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 5,
+    rate: 10
+  });
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: paidCustomer.body.data.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-18T10:00:00.000Z",
+    receivedAmount: 59,
+    quantity: 5,
+    rate: 10
+  });
+  await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: largerDueCustomer.body.data.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-19T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 9,
+    rate: 10
+  });
+  const cancelledSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: largerDueCustomer.body.data.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-20T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 10,
+    rate: 10
+  });
+  const cancelResponse = await request
+    .post(`/api/v1/sales/${cancelledSale.id}/cancel`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ idempotencyKey: `customer-receivables-cancel-${Date.now()}` });
+  assert.equal(cancelResponse.status, 200);
+
+  const dueList = await request
+    .get("/api/v1/customer-summary")
+    .query({
+      paymentStatus: "DUE",
+      salesDateFrom: "2026-06-01T00:00:00.000Z",
+      salesDateTo: "2026-06-30T23:59:59.999Z",
+      page: 1,
+      pageSize: 1
+    })
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(dueList.status, 200);
+  assert.equal(dueList.body.data.total, 2);
+  assert.equal(dueList.body.data.summary.totalCustomers, 2);
+  assert.equal(Number(dueList.body.data.summary.totalBilling), 224.2);
+  assert.equal(Number(dueList.body.data.summary.totalReceived), 20);
+  assert.equal(Number(dueList.body.data.summary.totalOutstanding), 204.2);
+  assert.equal(dueList.body.data.rows[0].customerName, largerDueCustomer.body.data.name);
+  assert.ok(Number(dueList.body.data.rows[0].totalOutstanding) > Number(dueList.body.data.rows[0].totalReceived));
+
+  const duePageTwo = await request
+    .get("/api/v1/customer-summary")
+    .query({
+      paymentStatus: "DUE",
+      salesDateFrom: "2026-06-01T00:00:00.000Z",
+      salesDateTo: "2026-06-30T23:59:59.999Z",
+      page: 2,
+      pageSize: 1
+    })
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(duePageTwo.status, 200);
+  assert.equal(duePageTwo.body.data.rows.length, 1);
+
+  const paidList = await request
+    .get("/api/v1/customer-summary")
+    .query({
+      paymentStatus: "PAID",
+      salesDateFrom: "2026-06-01T00:00:00.000Z",
+      salesDateTo: "2026-06-30T23:59:59.999Z",
+      page: 1,
+      pageSize: 20
+    })
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(paidList.status, 200);
+  assert.equal(paidList.body.data.total, 1);
+  assert.equal(paidList.body.data.rows[0].customerName, paidCustomer.body.data.name);
+  assert.equal(Number(paidList.body.data.rows[0].totalOutstanding), 0);
+
+  const pdf = await request
+    .get("/api/v1/customer-summary/export/pdf?paymentStatus=DUE&salesDateFrom=2026-06-01T00:00:00.000Z&salesDateTo=2026-06-30T23:59:59.999Z")
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(pdf.status, 200);
+  assert.match(String(pdf.headers["content-type"]), /application\/pdf/);
+  assert.match(String(pdf.headers["content-disposition"]), /brickops-customer-outstanding-due-01-Jun-2026-to-30-Jun-2026\.pdf/);
+
+  const content = Buffer.isBuffer(pdf.body) ? pdf.body.toString("utf8") : String(pdf.text ?? "");
+  assert.match(content, /Customer Outstanding Report/);
+  assert.match(content, /Total Outstanding/);
+  assert.ok(content.includes(largerDueCustomer.body.data.name));
+  assert.ok(content.includes(dueCustomer.body.data.name));
+  assert.ok(!content.includes(paidCustomer.body.data.name));
+  assert.ok(content.indexOf(largerDueCustomer.body.data.name) < content.indexOf(dueCustomer.body.data.name));
 });
 
 test("integration: customer statement returns deterministic opening/closing balances and pdf export", async () => {

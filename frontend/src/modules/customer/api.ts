@@ -2,6 +2,7 @@ import { apiClient } from "@/services/api/client";
 import { ApiResponse } from "@/types/api";
 
 export type CustomerPaymentMethod = "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+export type CustomerReceivablePaymentStatus = "DUE" | "PAID";
 
 export interface CustomerDto {
   id: string;
@@ -87,6 +88,32 @@ export interface CustomerDashboardDto {
 
 export interface CustomerOutstandingDto extends CustomerSummaryDto {
   customer: CustomerDto;
+}
+
+export interface CustomerReceivableRowDto {
+  customerId: string;
+  customerName: string;
+  customerMobile: string;
+  district: string;
+  state: string;
+  totalBilling: number | string;
+  totalReceived: number | string;
+  totalOutstanding: number | string;
+  lastSaleDate?: string | null;
+  status: CustomerReceivablePaymentStatus;
+}
+
+export interface CustomerReceivableListDto {
+  rows: CustomerReceivableRowDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: {
+    totalCustomers: number;
+    totalBilling: number | string;
+    totalReceived: number | string;
+    totalOutstanding: number | string;
+  };
 }
 
 export interface CustomerStatementDto {
@@ -188,14 +215,39 @@ export const listCustomerOutstanding = async (params?: {
   maxOutstanding?: number;
   overdueOnly?: boolean;
   overdueDays?: number;
-  dateFrom?: string;
-  dateTo?: string;
+  salesDateFrom?: string;
+  salesDateTo?: string;
+  paymentStatus?: CustomerReceivablePaymentStatus;
 }) =>
   (
-    await apiClient.get<ApiResponse<{ rows: CustomerOutstandingDto[]; total: number; page: number; pageSize: number }>>("/customer-summary", {
+    await apiClient.get<ApiResponse<CustomerReceivableListDto>>("/customer-summary", {
       params
     })
   ).data.data;
+
+export const downloadCustomerOutstandingPdf = async (params?: {
+  search?: string;
+  state?: string;
+  district?: string;
+  minOutstanding?: number;
+  maxOutstanding?: number;
+  overdueOnly?: boolean;
+  overdueDays?: number;
+  salesDateFrom?: string;
+  salesDateTo?: string;
+  paymentStatus?: CustomerReceivablePaymentStatus;
+}) => {
+  const response = await apiClient.get("/customer-summary/export/pdf", {
+    params,
+    responseType: "blob"
+  });
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  const match = disposition.match(/filename="([^"]+)"/i);
+  return {
+    blob: response.data as Blob,
+    fileName: match?.[1] ?? "brickops-customer-outstanding-report.pdf"
+  };
+};
 
 export const getCustomerStatement = async (
   customerId: string,

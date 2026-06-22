@@ -1,6 +1,7 @@
 ﻿import "./app-error.test";
 import "./customer-payment.service.test";
 import "./customer-reconciliation.test";
+import "./customer-outstanding-report-pdf.test";
 import "./customer-summary.validator.test";
 import "./customer.validator.test";
 import "./decimal-policy.test";
