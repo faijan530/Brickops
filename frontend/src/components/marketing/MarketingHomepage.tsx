@@ -115,7 +115,7 @@ const trustBenefitCards = [
     id: "02",
     title: "Real-Time Visibility",
     description: "Quickly check production, stock, dues, and expenses without chasing updates.",
-    href: "#workflow",
+    href: "/login",
     icon: ChartColumnBig,
     accent: "emerald",
     cardClass:
@@ -130,7 +130,7 @@ const trustBenefitCards = [
     id: "03",
     title: "Operational Reports",
     description: "Review clear daily and monthly business reports with less manual consolidation.",
-    href: "#product-tour",
+    href: "/login",
     icon: ClipboardList,
     accent: "violet",
     cardClass:
@@ -145,7 +145,7 @@ const trustBenefitCards = [
     id: "04",
     title: "Easy Factory Setup",
     description: "Configure materials, brick sizes, users, and workflows without a heavy rollout.",
-    href: "#how-it-works",
+    href: "/login",
     icon: Factory,
     accent: "orange",
     cardClass:
@@ -247,7 +247,7 @@ function HeroSection() {
             </Link>
             <Link
               className="inline-flex min-h-[56px] items-center justify-center gap-3 rounded-2xl border border-orange-200 bg-white px-7 text-base font-semibold text-[#F97316] transition duration-200 hover:-translate-y-0.5 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
-              href="#how-it-works"
+              href="/login"
             >
               <CirclePlay className="h-5 w-5" />
               See How It Works
@@ -457,7 +457,7 @@ function ProblemSection() {
 
                   <Link
                     className={`mt-auto inline-flex min-h-[44px] w-fit items-center gap-3 pt-8 text-lg font-semibold transition duration-300 focus-visible:outline-none focus-visible:ring-4 motion-reduce:transform-none ${problem.linkClass}`}
-                    href="#workflow"
+                    href="/login"
                   >
                     <span>Learn more</span>
                     <ArrowRight className="h-5 w-5 transition duration-300 group-hover:translate-x-1 group-focus-visible:translate-x-1 motion-reduce:transform-none" />
@@ -486,7 +486,7 @@ function ProblemSection() {
 
             <Link
               className="inline-flex min-h-[56px] items-center justify-center gap-3 rounded-2xl bg-[#F97316] px-7 text-base font-semibold text-white shadow-[0_18px_40px_rgba(249,115,22,0.22)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#EA580C] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 motion-reduce:transform-none"
-              href="#workflow"
+              href="/login"
             >
               <span>See the Connected System</span>
               <ArrowRight className="h-5 w-5 transition duration-300 group-hover:translate-x-1 motion-reduce:transform-none" />
@@ -737,7 +737,7 @@ function PricingSection() {
           <Link
             className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 px-6 text-base font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
             data-track="pricing-discuss-click"
-            href="#footer-contact"
+            href="/login"
           >
             Discuss Pricing
           </Link>

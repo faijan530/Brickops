@@ -67,24 +67,24 @@ const mobileVisual = image(
 );
 
 const productLinks = {
-  demo: "#book-demo",
-  product: "#product-tour",
-  pricing: "#pricing",
-  company: "#footer",
-  faq: "#faq"
+  demo: "/login",
+  product: "/login",
+  pricing: "/login",
+  company: "/login",
+  faq: "/login"
 };
 
 const headerNavigation: MarketingNavGroup[] = [
   {
     label: "Product",
     items: [
-      { label: "Production Management", href: "#features-production" },
-      { label: "Inventory Management", href: "#features-materials" },
-      { label: "Purchases", href: "#workflow" },
-      { label: "Sales and Billing", href: "#features-sales" },
-      { label: "Customer and Vendor Ledgers", href: "#features-vendors" },
-      { label: "Expense Management", href: "#features-expenses" },
-      { label: "Reports", href: "#product-tour" }
+      { label: "Production Management", href: "/login" },
+      { label: "Inventory Management", href: "/login" },
+      { label: "Purchases", href: "/login" },
+      { label: "Sales and Billing", href: "/login" },
+      { label: "Customer and Vendor Ledgers", href: "/login" },
+      { label: "Expense Management", href: "/login" },
+      { label: "Reports", href: "/login" }
     ]
   },
   {
@@ -93,13 +93,13 @@ const headerNavigation: MarketingNavGroup[] = [
       { label: "For Factory Owners", href: "#roles" },
       { label: "For Plant Managers", href: "#roles" },
       { label: "For Accountants", href: "#roles" },
-      { label: "For Multi-Plant Businesses", href: "#pricing" }
+      { label: "For Multi-Plant Businesses", href: "/login" }
     ]
   },
-  { label: "How It Works", href: "#how-it-works" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Resources", href: "#faq" },
-  { label: "Company", href: "#footer" }
+  { label: "How It Works", href: "/login" },
+  { label: "Pricing", href: "/login" },
+  { label: "Resources", href: "/login" },
+  { label: "Company", href: "/login" }
 ];
 
 const workflowSteps: WorkflowStep[] = [
@@ -168,7 +168,7 @@ const productTabs: ProductTab[] = [
       "Review production, stock, dues, expenses and follow-up actions from a single management view built for factory owners and supervisors.",
     benefits: ["Central operational summaries", "Quick issue visibility", "Plant-ready overview cards"],
     ctaLabel: "Explore Dashboard Overview",
-    ctaHref: "#hero",
+    ctaHref: "/login",
     screenshot: dashboardVisual
   },
   {
@@ -178,7 +178,7 @@ const productTabs: ProductTab[] = [
     description: "Record daily production and track the materials consumed for each brick size.",
     benefits: ["Brick-size-wise production", "Recipe-based material consumption", "Damage and labour tracking"],
     ctaLabel: "Explore Production Management",
-    ctaHref: "#features-production",
+    ctaHref: "/login",
     screenshot: productionVisual
   },
   {
@@ -188,7 +188,7 @@ const productTabs: ProductTab[] = [
     description: "Maintain purchase-linked inventory balances, movement history and low-stock items across materials.",
     benefits: ["Material balance snapshots", "Stock adjustment history", "Low-stock attention workflow"],
     ctaLabel: "Explore Inventory Management",
-    ctaHref: "#features-materials",
+    ctaHref: "/login",
     screenshot: inventoryVisual
   },
   {
@@ -198,7 +198,7 @@ const productTabs: ProductTab[] = [
     description: "Record brick sales, issue invoices and review complete customer statements without scattered records.",
     benefits: ["Sales entry", "Invoice generation", "Customer outstanding visibility"],
     ctaLabel: "Explore Sales and Billing",
-    ctaHref: "#features-sales",
+    ctaHref: "/login",
     screenshot: salesVisual
   },
   {
@@ -208,7 +208,7 @@ const productTabs: ProductTab[] = [
     description: "Keep receivables and payables connected to their source transactions and review balances by party.",
     benefits: ["Customer payment recording", "Vendor payment history", "Outstanding balance tracking"],
     ctaLabel: "Explore Ledgers and Payments",
-    ctaHref: "#features-vendors",
+    ctaHref: "/login",
     screenshot: paymentsVisual
   },
   {
@@ -218,7 +218,7 @@ const productTabs: ProductTab[] = [
     description: "Track date, category and payment method for every expense to understand how money is being spent.",
     benefits: ["Expense entry", "Category-based tracking", "Payment method visibility"],
     ctaLabel: "Explore Expense Management",
-    ctaHref: "#features-expenses",
+    ctaHref: "/login",
     screenshot: expensesVisual
   },
   {
@@ -228,7 +228,7 @@ const productTabs: ProductTab[] = [
     description: "View operational and financial reports that help management act faster at the plant and head office.",
     benefits: ["Filtered report summaries", "Readable totals", "Export-ready reporting placeholders"],
     ctaLabel: "Explore Operational Reports",
-    ctaHref: "#reliability",
+    ctaHref: "/login",
     screenshot: reportsVisual
   }
 ];

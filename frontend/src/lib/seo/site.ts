@@ -9,7 +9,7 @@ export const siteConfig = {
   companyName: "JASIQ Labs Private Limited",
   siteUrl,
   canonicalPath: "/",
-  demoHref: "#book-demo",
+  demoHref: "/login",
   loginHref: "/login",
   registerHref: "/register",
   whatsappHref,
