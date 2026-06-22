@@ -41,7 +41,7 @@ const baseResponse = {
         totalAmount: "118",
         paidAmount: "59",
         dueAmount: "59",
-        customer: { id: "customer-1", name: "Acme Bricks" },
+        customer: { id: "customer-1", name: "Acme Bricks", mobile: "9876543210" },
         items: [{ quantity: 5, brickSize: { name: "Classic" } }]
       }
     ],
