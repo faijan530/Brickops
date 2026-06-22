@@ -4,8 +4,9 @@ import { ApiResponse } from "@/types/api";
 import { AppClientError, errorMapper } from "@/utils/error";
 
 const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+const requestTimeoutMs = 180_000;
 
-export const apiClient = axios.create({ baseURL, timeout: 10000 });
+export const apiClient = axios.create({ baseURL, timeout: requestTimeoutMs });
 
 let isRefreshing = false;
 let queue: Array<{ resolve: (token: string) => void; reject: (error: AppClientError) => void }> = [];
