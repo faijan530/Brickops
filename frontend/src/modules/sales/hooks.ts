@@ -82,6 +82,12 @@ export function useCreateSale() {
   return useMutation({ mutationFn: salesApi.createSale, onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["sales"] }); } });
 }
 
+export function useDownloadSalesReportPdf() {
+  return useMutation({
+    mutationFn: (params?: Omit<SalesListParams, "page" | "pageSize">) => salesApi.downloadSalesReportPdf(params)
+  });
+}
+
 export function useCancelSale() {
   const qc = useQueryClient();
   return useMutation({

@@ -256,6 +256,68 @@ test("integration: sales list summary totals use the same filtered dataset acros
   assert.equal(Number(filtered.body.data.summary.totalDue), 59);
 });
 
+test("integration: sales pdf export uses filtered totals and excludes cancelled sales", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+
+  const dueSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-19T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 5,
+    rate: 10
+  });
+  const paidSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-18T10:00:00.000Z",
+    receivedAmount: 59,
+    quantity: 5,
+    rate: 10
+  });
+  const cancelledSale = await createSaleRecord({
+    request,
+    token,
+    plantId: plant.id,
+    customerId: customer.id,
+    brickSizeId: brick.id,
+    salesDate: "2026-06-17T10:00:00.000Z",
+    receivedAmount: 0,
+    quantity: 10,
+    rate: 10
+  });
+  const cancelResponse = await request
+    .post(`/api/v1/sales/${cancelledSale.id}/cancel`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ idempotencyKey: `cancel-export-${Date.now()}` });
+  assert.equal(cancelResponse.status, 200);
+
+  const pdf = await request
+    .get("/api/v1/sales/export/pdf?paymentStatus=DUE&salesDateFrom=2026-06-01T00:00:00.000Z&salesDateTo=2026-06-30T23:59:59.999Z")
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(pdf.status, 200);
+  assert.match(String(pdf.headers["content-type"]), /application\/pdf/);
+  assert.match(String(pdf.headers["content-disposition"]), /brickops-sales-due-01-Jun-2026-to-30-Jun-2026\.pdf/);
+
+  const content = Buffer.isBuffer(pdf.body) ? pdf.body.toString("utf8") : String(pdf.text ?? "");
+  assert.match(content, /Sales Report/);
+  assert.match(content, /Payment Status/);
+  assert.match(content, /Due/);
+  assert.match(content, /Total sales entries/);
+  assert.match(content, /INV-2026-000001|INV-2026-00000/);
+  assert.ok(content.includes(dueSale.invoiceNumber));
+  assert.ok(!content.includes(paidSale.invoiceNumber));
+  assert.ok(!content.includes(cancelledSale.invoiceNumber));
+  assert.match(content, /Rs 59\.00/);
+});
+
 test("integration: create sale is replay-safe and deducts stock once", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
   const { plant, brick, customer } = await setupSalesContext(tenantId, userId);

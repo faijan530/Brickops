@@ -15,7 +15,8 @@ vi.mock("next/link", () => ({
 
 vi.mock("@/modules/sales/hooks", () => ({
   useSalesList: vi.fn(),
-  useSalesReplayWorker: vi.fn()
+  useSalesReplayWorker: vi.fn(),
+  useDownloadSalesReportPdf: vi.fn()
 }));
 
 vi.mock("@/modules/sales/store", () => ({
@@ -82,6 +83,7 @@ describe("SalesPage", () => {
     );
     hooks.useSalesReplayWorker.mockReturnValue(undefined);
     hooks.useSalesList.mockReturnValue(baseResponse as any);
+    (hooks as any).useDownloadSalesReportPdf.mockReturnValue({ mutateAsync: vi.fn(), isPending: false });
   });
 
   afterEach(() => {
@@ -167,5 +169,32 @@ describe("SalesPage", () => {
         pageSize: 20
       })
     );
+  });
+
+  it("disables pdf download when no matching sales exist", () => {
+    hooks.useSalesList.mockReturnValue({
+      ...baseResponse,
+      data: {
+        ...baseResponse.data,
+        rows: [],
+        total: 0,
+        summary: { salesRecords: 0, totalBilling: "0", totalReceived: "0", totalDue: "0" }
+      }
+    } as any);
+
+    render(<SalesPage />);
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeDisabled();
+  });
+
+  it("shows a human-readable export error when pdf download fails", async () => {
+    const mutateAsync = vi.fn().mockRejectedValue({
+      userMessage: "Unable to export sales report right now."
+    });
+    (hooks as any).useDownloadSalesReportPdf.mockReturnValue({ mutateAsync, isPending: false });
+
+    render(<SalesPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+
+    expect(await screen.findByText("Unable to export sales report right now.")).toBeInTheDocument();
   });
 });

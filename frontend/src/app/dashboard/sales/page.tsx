@@ -5,11 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { FileText, MoreVertical, Trash2, User } from "lucide-react";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
-import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
-import { useSalesList, useSalesReplayWorker } from "@/modules/sales/hooks";
+import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
+import { useDownloadSalesReportPdf, useSalesList, useSalesReplayWorker } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 import type { SalesFilterPaymentStatus, SalesListParams } from "@/modules/sales/api";
+import { errorMapper } from "@/utils/error/errorMapper";
 
 type SalesFilters = {
   search: string;
@@ -33,6 +34,7 @@ export default function SalesPage() {
   const [appliedFilters, setAppliedFilters] = useState<SalesFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [openActionId, setOpenActionId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const pageSize = 20;
 
   const activePlantId = useAuthStore((s) => s.activePlantId);
@@ -61,9 +63,38 @@ export default function SalesPage() {
   }, [dateRangeError, filters]);
 
   const sales = useSalesList(queryParams);
+  const downloadPdf = useDownloadSalesReportPdf();
   const stats = sales.data?.summary ?? { salesRecords: 0, totalBilling: 0, totalReceived: 0, totalDue: 0 };
+  const exportParams = useMemo<Omit<SalesListParams, "page" | "pageSize">>(
+    () => ({
+      search: appliedFilters.search || undefined,
+      invoiceNumber: appliedFilters.invoiceNumber || undefined,
+      salesDateFrom: appliedFilters.salesDateFrom ? new Date(`${appliedFilters.salesDateFrom}T00:00:00.000Z`).toISOString() : undefined,
+      salesDateTo: appliedFilters.salesDateTo ? new Date(`${appliedFilters.salesDateTo}T23:59:59.999Z`).toISOString() : undefined,
+      paymentStatus: appliedFilters.paymentStatus || undefined,
+      plantId: activePlantId || undefined
+    }),
+    [activePlantId, appliedFilters]
+  );
 
   const totalPages = Math.max(1, Math.ceil((sales.data?.total ?? 0) / (sales.data?.pageSize ?? pageSize)));
+
+  const handleDownloadPdf = async () => {
+    setExportError(null);
+    try {
+      const result = await downloadPdf.mutateAsync(exportParams);
+      const url = URL.createObjectURL(result.blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = result.fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(errorMapper(error).userMessage || "Unable to export sales report.");
+    }
+  };
 
   if (sales.isLoading) {
     return (
@@ -87,9 +118,21 @@ export default function SalesPage() {
           <h2 className="text-4xl font-semibold tracking-tight text-[#0F172A]">Sales</h2>
           <p className="text-sm text-slate-600">Create completed sales, billing, and outstanding tracking.</p>
         </div>
-        <Link className="onboard-btn-primary px-5" href="/dashboard/sales/new">
-          + New Sale
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <ButtonLoader
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            isLoading={downloadPdf.isPending}
+            loadingText="Preparing PDF..."
+            disabled={stats.salesRecords === 0}
+            onClick={handleDownloadPdf}
+            tone="neutral"
+          >
+            Download PDF
+          </ButtonLoader>
+          <Link className="onboard-btn-primary px-5" href="/dashboard/sales/new">
+            + New Sale
+          </Link>
+        </div>
       </div>
 
       {!!scopedQueue.length && (
@@ -98,6 +141,8 @@ export default function SalesPage() {
           {scopedQueue.filter((q) => q.state === "failed").length}
         </div>
       )}
+
+      {exportError ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{exportError}</div> : null}
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Sales Records" value={String(stats.salesRecords)} note="Filtered sales entries" />

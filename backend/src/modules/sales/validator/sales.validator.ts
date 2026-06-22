@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+const salesFilterQueryShape = {
+  search: z.string().trim().min(1).max(120).optional(),
+  invoiceNumber: z.string().trim().min(1).max(60).optional(),
+  salesDateFrom: z.string().datetime().optional(),
+  salesDateTo: z.string().datetime().optional(),
+  paymentStatus: z.enum(["DUE", "PAID"]).optional(),
+  plantId: z.string().uuid().optional(),
+  customerId: z.string().uuid().optional(),
+  salesStatus: z.enum(["COMPLETED", "CANCELLED"]).optional()
+} as const;
+
+const salesFilterQuerySchema = z.object(salesFilterQueryShape).refine((value) => !value.salesDateFrom || !value.salesDateTo || value.salesDateFrom <= value.salesDateTo, {
+    message: "salesDateFrom cannot be after salesDateTo",
+    path: ["salesDateFrom"]
+  });
+
 export const createSaleSchema = z.object({
   body: z.object({
     plantId: z.string().uuid(),
@@ -20,18 +36,22 @@ export const createSaleSchema = z.object({
 export const listSalesSchema = z.object({
   body: z.object({}),
   params: z.object({}),
-  query: z.object({
-    search: z.string().trim().min(1).max(120).optional(),
-    invoiceNumber: z.string().trim().min(1).max(60).optional(),
-    salesDateFrom: z.string().datetime().optional(),
-    salesDateTo: z.string().datetime().optional(),
-    paymentStatus: z.enum(["DUE", "PAID"]).optional(),
-    plantId: z.string().uuid().optional(),
-    customerId: z.string().uuid().optional(),
-    salesStatus: z.enum(["COMPLETED", "CANCELLED"]).optional(),
-    page: z.coerce.number().int().min(1).optional(),
-    pageSize: z.coerce.number().int().min(1).max(200).optional()
-  })
+  query: z
+    .object({
+      ...salesFilterQueryShape,
+      page: z.coerce.number().int().min(1).optional(),
+      pageSize: z.coerce.number().int().min(1).max(200).optional()
+    })
+    .refine((value) => !value.salesDateFrom || !value.salesDateTo || value.salesDateFrom <= value.salesDateTo, {
+      message: "salesDateFrom cannot be after salesDateTo",
+      path: ["salesDateFrom"]
+    })
+});
+
+export const exportSalesPdfSchema = z.object({
+  body: z.object({}),
+  params: z.object({}),
+  query: salesFilterQuerySchema
 });
 
 export const getSaleByIdSchema = z.object({

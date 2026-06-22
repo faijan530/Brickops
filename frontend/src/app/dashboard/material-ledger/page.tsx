@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Calendar, Download, Eye, Filter, Plus, Search, ShieldAlert, SlidersHorizontal, Wrench } from "lucide-react";
+import { Calendar, ChevronDown, Download, Eye, Filter, Plus, Search, ShieldAlert, SlidersHorizontal, Wrench } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import type { MaterialLedgerEntryDto, MaterialLedgerType } from "@/modules/inventory/api";
@@ -11,6 +11,7 @@ import { useLedger } from "@/modules/inventory/hooks";
 import { useInventoryStore } from "@/modules/inventory/store";
 import { useMaterials } from "@/modules/master-data/hooks";
 import { usePlants } from "@/modules/auth/hooks";
+import { useAuthStore } from "@/store/auth.store";
 import { getErrorMessage } from "@/utils/error";
 
 type LedgerTypeFilter = "" | "PURCHASE_IN" | "PRODUCTION_OUT" | "ADJUSTMENT" | "DAMAGE";
@@ -18,6 +19,7 @@ type ReferenceFilter = "" | "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT"
 
 export default function MaterialLedgerPage() {
   const searchParams = useSearchParams();
+  const activePlantId = useAuthStore((s) => s.activePlantId);
   const initialPlantId = searchParams.get("plantId") ?? "";
   const initialMaterialId = searchParams.get("materialId") ?? "";
 
@@ -37,6 +39,27 @@ export default function MaterialLedgerPage() {
   const cachedLedger = useInventoryStore((s) => s.cachedLedger);
   const plants = usePlants();
   const materials = useMaterials();
+  const plantOptions = plants.data ?? [];
+
+  const defaultPlantId = useMemo(
+    () =>
+      (initialPlantId && plantOptions.some((plant) => plant.id === initialPlantId) ? initialPlantId : undefined) ??
+      (activePlantId && plantOptions.some((plant) => plant.id === activePlantId) ? activePlantId : undefined) ??
+      plantOptions.find((plant) => plant.isDefault)?.id ??
+      plantOptions[0]?.id ??
+      "",
+    [activePlantId, initialPlantId, plantOptions]
+  );
+
+  useEffect(() => {
+    if (!plantOptions.length) {
+      if (plantId) setPlantId("");
+      return;
+    }
+    if (!plantId || !plantOptions.some((plant) => plant.id === plantId)) {
+      setPlantId(defaultPlantId);
+    }
+  }, [defaultPlantId, plantId, plantOptions]);
 
   const rows = useMemo(() => ledger.data ?? (ledger.error ? cachedLedger : []), [ledger.data, ledger.error, cachedLedger]);
   const isCachedFallback = Boolean(ledger.error && cachedLedger.length);
@@ -107,7 +130,7 @@ export default function MaterialLedgerPage() {
 
   const resetFilters = () => {
     setSearch("");
-    setPlantId("");
+    setPlantId(defaultPlantId);
     setMaterialId("");
     setLedgerType("");
     setReferenceType("");
@@ -165,10 +188,17 @@ export default function MaterialLedgerPage() {
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <input className="w-full pl-9" placeholder="Search material, actor, remarks..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
-            <select className="h-12" value={plantId} onChange={(e) => { setPlantId(e.target.value); setPage(1); }}>
-              <option value="">All Plants</option>
-              {(plants.data ?? []).map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
-            </select>
+            <label className="relative block">
+              <select
+                className="h-12 w-full appearance-none truncate whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 pr-10 text-left text-slate-900"
+                title={plantOptions.find((plant) => plant.id === plantId)?.name ?? "Select plant"}
+                value={plantId}
+                onChange={(e) => { setPlantId(e.target.value); setPage(1); }}
+              >
+                {plantOptions.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            </label>
             <select className="h-12" value={materialId} onChange={(e) => { setMaterialId(e.target.value); setPage(1); }}>
               <option value="">All Materials</option>
               {(materials.data ?? []).map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}

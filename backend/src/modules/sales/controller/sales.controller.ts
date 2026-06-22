@@ -7,6 +7,19 @@ import { SalesStatus } from "@prisma/client";
 export class SalesController {
   private readonly service = new SalesService();
 
+  private parseListQuery(req: Request) {
+    return {
+      search: typeof req.query.search === "string" ? req.query.search : undefined,
+      invoiceNumber: typeof req.query.invoiceNumber === "string" ? req.query.invoiceNumber : undefined,
+      salesDateFrom: typeof req.query.salesDateFrom === "string" ? req.query.salesDateFrom : undefined,
+      salesDateTo: typeof req.query.salesDateTo === "string" ? req.query.salesDateTo : undefined,
+      paymentStatus: typeof req.query.paymentStatus === "string" ? (req.query.paymentStatus as "DUE" | "PAID") : undefined,
+      plantId: typeof req.query.plantId === "string" ? req.query.plantId : undefined,
+      customerId: typeof req.query.customerId === "string" ? req.query.customerId : undefined,
+      salesStatus: typeof req.query.salesStatus === "string" ? (req.query.salesStatus as SalesStatus) : undefined
+    };
+  }
+
   create = async (req: Request, res: Response): Promise<void> => {
     const result = await this.service.create({
       tenantId: req.auth!.tenantId,
@@ -30,18 +43,22 @@ export class SalesController {
     const rows = await this.service.list({
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
-      search: typeof req.query.search === "string" ? req.query.search : undefined,
-      invoiceNumber: typeof req.query.invoiceNumber === "string" ? req.query.invoiceNumber : undefined,
-      salesDateFrom: typeof req.query.salesDateFrom === "string" ? req.query.salesDateFrom : undefined,
-      salesDateTo: typeof req.query.salesDateTo === "string" ? req.query.salesDateTo : undefined,
-      paymentStatus: typeof req.query.paymentStatus === "string" ? (req.query.paymentStatus as "DUE" | "PAID") : undefined,
-      plantId: typeof req.query.plantId === "string" ? req.query.plantId : undefined,
-      customerId: typeof req.query.customerId === "string" ? req.query.customerId : undefined,
-      salesStatus: typeof req.query.salesStatus === "string" ? (req.query.salesStatus as SalesStatus) : undefined,
+      ...this.parseListQuery(req),
       page: typeof req.query.page === "string" ? Number(req.query.page) : undefined,
       pageSize: typeof req.query.pageSize === "string" ? Number(req.query.pageSize) : undefined
     });
     successResponse(res, "Sales fetched", rows);
+  };
+
+  exportPdf = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.exportPdf({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      ...this.parseListQuery(req)
+    });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${result.fileName}"`);
+    res.status(200).send(result.pdf);
   };
 
   getById = async (req: Request, res: Response): Promise<void> => {

@@ -1,6 +1,8 @@
 import { SalesStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { SalesRepository } from "../repository/sales.repository";
+import { buildSalesReportPdf } from "./sales-report-pdf";
+import { buildSalesReportDateRangeLabel, buildSalesReportFileName, formatSalesReportDate, formatSalesReportDateTime } from "./sales-report-format";
 
 export class SalesService {
   private readonly repo = new SalesRepository();
@@ -91,6 +93,60 @@ export class SalesService {
     if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
     const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
     return this.repo.list({ ...input, plantIds: scopedPlantIds });
+  }
+
+  async exportPdf(input: {
+    tenantId: string;
+    userId: string;
+    search?: string;
+    invoiceNumber?: string;
+    salesDateFrom?: string;
+    salesDateTo?: string;
+    paymentStatus?: "DUE" | "PAID";
+    plantId?: string;
+    customerId?: string;
+    salesStatus?: SalesStatus;
+  }) {
+    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
+    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
+    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const report = await this.repo.listForPdf({ ...input, plantIds: scopedPlantIds });
+
+    if (!report.rows.length) {
+      throw new AppError("No sales records found for the selected filters.", 404, "SALES_REPORT_EMPTY");
+    }
+
+    const rows = report.rows.map((row, index) => ({
+      index: index + 1,
+      salesDate: formatSalesReportDate(row.salesDate.toISOString()),
+      invoiceNumber: row.invoiceNumber ?? "-",
+      customerName: row.customer?.name ?? "-",
+      customerMobile: row.customer?.mobile ?? "-",
+      brickSize: row.items.map((item) => item.brickSize?.name).filter(Boolean).join(", ") || "-",
+      quantity: row.items.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0),
+      totalAmount: Number(row.totalAmount ?? 0),
+      paidAmount: Number(row.paidAmount ?? 0),
+      dueAmount: Number(row.dueAmount ?? 0),
+      status: Number(row.dueAmount ?? 0) > 0 ? "DUE" as const : "PAID" as const
+    }));
+
+    const pdf = buildSalesReportPdf({
+      generatedAtLabel: formatSalesReportDateTime(new Date()),
+      paymentStatusLabel: input.paymentStatus === "DUE" ? "Due" : input.paymentStatus === "PAID" ? "Paid" : "All",
+      dateRangeLabel: buildSalesReportDateRangeLabel(input),
+      rows,
+      summary: {
+        salesRecords: report.summary.salesRecords,
+        totalBilling: Number(report.summary.totalBilling ?? 0),
+        totalReceived: Number(report.summary.totalReceived ?? 0),
+        totalDue: Number(report.summary.totalDue ?? 0)
+      }
+    });
+
+    return {
+      pdf,
+      fileName: buildSalesReportFileName(input)
+    };
   }
 
   async getById(tenantId: string, userId: string, id: string) {

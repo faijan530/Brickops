@@ -12,6 +12,7 @@ import "./password.test";
 import "./production-recipe.validator.test";
 import "./production.override.validator.test";
 import "./sales-calculation.test";
+import "./sales-report-pdf.test";
 import "./sales-stock.test";
 import "./sales.validator.test";
 import "./vendor-ledger.service.test";
