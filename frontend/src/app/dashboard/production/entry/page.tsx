@@ -556,14 +556,10 @@ export default function ProductionEntryPage() {
           {costPreviewError ? <p className="mt-2 text-xs text-amber-700">{costPreviewError}</p> : null}
           {costPreview ? (
             <>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3">
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <p className="text-xs text-slate-600">Total Material Cost</p>
                   <p className="text-lg font-semibold text-slate-900">{Number(costPreview.totalMaterialCost).toFixed(2)}</p>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <p className="text-xs text-slate-600">Cost Per Brick</p>
-                  <p className="text-lg font-semibold text-slate-900">{Number(costPreview.costPerBrick).toFixed(4)}</p>
                 </div>
               </div>
               <div className="mt-3 space-y-2">

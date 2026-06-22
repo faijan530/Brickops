@@ -1,5 +1,5 @@
-import { MarketingHomepage } from "@/components/marketing/MarketingHomepage";
+import { redirect } from "next/navigation";
 
 export default function MarketingPage() {
-  return <MarketingHomepage />;
+  redirect("/login");
 }
