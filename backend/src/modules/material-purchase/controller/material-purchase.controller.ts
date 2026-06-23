@@ -1,4 +1,4 @@
-﻿import { Request, Response } from "express";
+import { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 import { successResponse } from "../../../shared/utils/api-response";
 import { MaterialPurchaseService } from "../service/material-purchase.service";
@@ -22,6 +22,18 @@ export class MaterialPurchaseController {
     const id = typeof req.params.id === "string" ? req.params.id : "";
     const row = await this.service.findById(req.auth!.tenantId, req.auth!.userId, id);
     successResponse(res, "Material purchase fetched", row);
+  };
+  delete = async (req: Request, res: Response): Promise<void> => {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    const reason = typeof req.body.reason === "string" ? req.body.reason : "";
+    await this.service.delete({
+      tenantId: req.auth!.tenantId,
+      purchaseId: id,
+      userId: req.auth!.userId,
+      reason,
+      ipAddress: req.ip
+    });
+    successResponse(res, "Material purchase deleted successfully", {});
   };
 }
 

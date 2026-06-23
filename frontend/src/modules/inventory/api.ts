@@ -125,3 +125,6 @@ export const updateLowStockThreshold = async (payload: { stockId: string; lowSto
       lowStockThreshold: payload.lowStockThreshold
     })
   ).data.data;
+
+export const deletePurchase = async (payload: { id: string; reason: string }) =>
+  (await apiClient.delete<ApiResponse<{ success: boolean }>>(`/material-purchases/${payload.id}`, { data: { reason: payload.reason } })).data.data;

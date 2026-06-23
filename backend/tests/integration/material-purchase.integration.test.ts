@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
 import { registerTenant, createVendor } from "../helpers/vendor-test.utils";
@@ -356,3 +356,220 @@ test("integration: replayed PAID purchase is idempotent and does not duplicate p
   assert.equal(String(summary.totalPaid), "300");
   assert.equal(String(summary.currentOutstanding), "0");
 });
+
+test("integration: material purchase deletion reverses unpaid purchase successfully", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor Del 1 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  // 1. Create unpaid purchase
+  const key = `mp-del-unpaid-${Date.now()}`;
+  const res = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 10,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: key
+  });
+  assert.equal(res.status, 201);
+  const purchaseId = res.body.data.id;
+
+  // Verify stock is 10
+  let stock = await prisma.materialStock.findFirstOrThrow({ where: { tenantId, plantId: plant.id, materialId: material.id } });
+  assert.equal(Number(stock.currentQuantity), 10);
+
+  // Verify vendor outstanding is 1000
+  let summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(Number(summary.totalPurchase), 1000);
+  assert.equal(Number(summary.currentOutstanding), 1000);
+
+  // 2. Delete the purchase
+  const delRes = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "Accidental entry" });
+  assert.equal(delRes.status, 200);
+
+  // 3. Verify purchase deleted
+  const purchase = await prisma.materialPurchase.findFirst({ where: { id: purchaseId } });
+  assert.equal(purchase, null);
+
+  // Verify stock decremented to 0
+  stock = await prisma.materialStock.findFirstOrThrow({ where: { tenantId, plantId: plant.id, materialId: material.id } });
+  assert.equal(Number(stock.currentQuantity), 0);
+
+  // Verify stock ledgers are removed
+  const stockLedgers = await prisma.materialStockLedger.findMany({ where: { referenceId: purchaseId } });
+  assert.equal(stockLedgers.length, 0);
+
+  // Verify vendor ledger purchase entry is removed
+  const vendorLedgers = await prisma.vendorLedger.findMany({ where: { referenceId: purchaseId } });
+  assert.equal(vendorLedgers.length, 0);
+
+  // Verify vendor outstanding reverted
+  summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(Number(summary.totalPurchase), 0);
+  assert.equal(Number(summary.currentOutstanding), 0);
+
+  // Verify audit log has the deletion log
+  const audit = await prisma.auditLog.findFirst({
+    where: { tenantId, action: "MATERIAL_PURCHASE_DELETED", entityId: purchaseId }
+  });
+  assert.ok(audit);
+  assert.equal((audit.newValue as any).reason, "Accidental entry");
+});
+
+test("integration: material purchase deletion reverses paid purchase and deletes associated payment", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor Del 2 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  // 1. Create fully paid purchase
+  const key = `mp-del-paid-${Date.now()}`;
+  const res = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 5,
+    rate: 100,
+    paymentStatus: "PAID",
+    paidAmount: 500,
+    paymentMethod: "CASH",
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: key
+  });
+  assert.equal(res.status, 201);
+  const purchaseId = res.body.data.id;
+
+  // Verify payment created
+  const payment = await prisma.vendorPayment.findFirstOrThrow({ where: { tenantId, idempotencyKey: `${key}:pay` } });
+  assert.equal(Number(payment.amount), 500);
+
+  // Verify vendor totals
+  let summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(Number(summary.totalPurchase), 500);
+  assert.equal(Number(summary.totalPaid), 500);
+  assert.equal(Number(summary.currentOutstanding), 0);
+
+  // 2. Delete purchase
+  const delRes = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "Reversal test" });
+  assert.equal(delRes.status, 200);
+
+  // Verify payment deleted
+  const paymentAfter = await prisma.vendorPayment.findFirst({ where: { id: payment.id } });
+  assert.equal(paymentAfter, null);
+
+  // Verify payment ledger deleted
+  const paymentLedgers = await prisma.vendorLedger.findMany({ where: { referenceId: payment.id } });
+  assert.equal(paymentLedgers.length, 0);
+
+  // Verify vendor summary totals reverted
+  summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(Number(summary.totalPurchase), 0);
+  assert.equal(Number(summary.totalPaid), 0);
+  assert.equal(Number(summary.currentOutstanding), 0);
+});
+
+test("integration: material purchase deletion blocks when stock would go negative", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `MP Vendor Del 3 ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  // 1. Create purchase of 10 units
+  const key = `mp-del-neg-${Date.now()}`;
+  const res = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 10,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: key
+  });
+  assert.equal(res.status, 201);
+  const purchaseId = res.body.data.id;
+
+  // 2. Consume stock by manually adjusting decrement of 5 units (leaving 5 units)
+  await prisma.materialStock.update({
+    where: { tenantId_plantId_materialId: { tenantId, plantId: plant.id, materialId: material.id } },
+    data: { currentQuantity: { decrement: 5 } }
+  });
+
+  // 3. Attempt to delete purchase of 10 units -> stock will go below 0 (-5), so it must be blocked!
+  const delRes = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "Reversal should fail" });
+  assert.equal(delRes.status, 400);
+  assert.equal(delRes.body.error.code, "MATERIAL_STOCK_CONSUMED");
+
+  // Verify purchase still exists
+  const purchase = await prisma.materialPurchase.findFirst({ where: { id: purchaseId } });
+  assert.ok(purchase);
+});
+
+test("integration: material purchase deletion restricts by role and tenant isolation", async () => {
+  const { request, token: ownerToken, tenantId: tenantA, userId: ownerA } = await registerTenant();
+  const { token: otherToken, tenantId: tenantB, userId: ownerB } = await registerTenant();
+
+  const vendorResp = await createVendor(ownerToken, { name: `MP Vendor Deny ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantA, ownerA);
+
+  // Create purchase in Tenant A
+  const key = `mp-del-auth-${Date.now()}`;
+  const res = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${ownerToken}`).send({
+    plantId: plant.id,
+    vendorId,
+    materialId: material.id,
+    quantity: 5,
+    rate: 100,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: key
+  });
+  assert.equal(res.status, 201);
+  const purchaseId = res.body.data.id;
+
+  // 1. Worker login attempts deletion -> 403 Forbidden
+  const bcrypt = require("bcryptjs");
+  const workerRole = await prisma.role.create({ data: { tenantId: tenantA, name: "Worker", permissions: {} } });
+  const mobile = "7" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  await prisma.user.create({
+    data: {
+      tenantId: tenantA,
+      fullName: "Worker A",
+      mobile,
+      passwordHash: await bcrypt.hash("Password@123", 10),
+      roleId: workerRole.id
+    }
+  });
+  const loginRes = await request.post("/api/v1/auth/login").send({ identifier: mobile, password: "Password@123" });
+  const workerToken = loginRes.body.data.accessToken;
+
+  const delWorker = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${workerToken}`)
+    .send({ reason: "Worker deletion" });
+  assert.equal(delWorker.status, 403);
+
+  // 2. Tenant B attempts deletion -> 404 (or 403 plant authorization check)
+  const delTenantB = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${otherToken}`)
+    .send({ reason: "Cross tenant deletion" });
+  assert.equal(delTenantB.status, 404);
+});
+

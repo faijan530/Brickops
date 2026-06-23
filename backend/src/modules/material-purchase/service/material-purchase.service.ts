@@ -68,4 +68,14 @@ export class MaterialPurchaseService {
     const dueAmount = totalAmount.sub(paidAmount);
     return this.repo.createWithFinancials({ tenantId: input.tenantId, plantId: input.plantId, vendorId: input.vendorId, materialId: input.materialId, unitId: material.unitId, quantity, rate, materialAmount, transportCost, totalAmount, paymentStatus: input.paymentStatus, paidAmount, dueAmount, paymentMethod: input.paymentMethod, paymentDate: input.paymentDate ? new Date(input.paymentDate) : undefined, paymentNotes: input.paymentNotes, invoiceNumber: input.invoiceNumber, purchaseDate: new Date(input.purchaseDate), notes: input.notes, idempotencyKey: input.idempotencyKey, createdBy: input.userId, ipAddress: input.ipAddress });
   }
+
+  async delete(input: { tenantId: string; purchaseId: string; userId: string; reason: string; ipAddress?: string; }) {
+    const purchase = await this.repo.findById(input.tenantId, input.purchaseId);
+    if (!purchase) throw new AppError("Material purchase not found", 404, "MATERIAL_PURCHASE_NOT_FOUND");
+
+    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
+    this.ensurePlantAccess(userPlants, purchase.plantId);
+
+    return this.repo.deleteWithFinancials(input);
+  }
 }

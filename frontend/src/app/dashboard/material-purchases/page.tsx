@@ -24,7 +24,7 @@ import { ErrorState } from "@/components/feedback";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { usePlants } from "@/modules/auth/hooks";
 import { PaymentMethod } from "@/modules/inventory/api";
-import { useCreatePurchase, usePurchases } from "@/modules/inventory/hooks";
+import { useCreatePurchase, usePurchases, useDeletePurchase } from "@/modules/inventory/hooks";
 import { useInventoryStore } from "@/modules/inventory/store";
 import { useCreateVendor, useMaterials, useVendors } from "@/modules/master-data/hooks";
 import { useMasterCacheStore } from "@/modules/master-data/store";
@@ -121,9 +121,10 @@ export default function MaterialPurchasesPage() {
   const [openDateRange, setOpenDateRange] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ type: "success" | "info" | "error"; message: string } | null>(null);
 
   const purchasesQuery = usePurchases({ page, pageSize });
+  const deletePurchaseMutation = useDeletePurchase();
   const createPurchase = useCreatePurchase();
   const plantsQuery = usePlants();
   const vendorsQuery = useVendors();
@@ -219,20 +220,44 @@ export default function MaterialPurchasesPage() {
   };
 
   const onDeleteClick = (row: PurchaseRow) => setConfirmDelete(row);
-  const onConfirmDelete = () => {
-    setConfirmDelete(null);
-    setActionNotice("Delete is not available yet. Purchase records remain safe and unchanged.");
+  const onConfirmDelete = async (reason: string) => {
+    if (!confirmDelete) return;
+    try {
+      setActionNotice(null);
+      await deletePurchaseMutation.mutateAsync({
+        id: confirmDelete.id,
+        reason
+      });
+      setConfirmDelete(null);
+      setActionNotice({
+        type: "success",
+        message: "Material purchase deleted successfully."
+      });
+    } catch (error) {
+      setActionNotice({
+        type: "error",
+        message: getErrorMessage(error, "Failed to delete purchase. Please verify stock has not been consumed.")
+      });
+      setConfirmDelete(null);
+    }
   };
   const onEditClick = (row: PurchaseRow) => {
-    setActionNotice("Edit is not available yet for purchases. Use payment and ledger workflows for corrective entries.");
+    setActionNotice({
+      type: "info",
+      message: "Edit is not available yet for purchases. Use payment and ledger workflows for corrective entries."
+    });
     setSelectedPurchase(row);
   };
 
   return (
     <div className="space-y-5 pb-16 md:pb-4">
       {actionNotice ? (
-        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-          {actionNotice}
+        <div className={`rounded-xl border px-4 py-3 text-sm ${
+          actionNotice.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" :
+          actionNotice.type === "error" ? "border-rose-200 bg-rose-50 text-rose-800" :
+          "border-sky-200 bg-sky-50 text-sky-800"
+        }`}>
+          {actionNotice.message}
         </div>
       ) : null}
       {purchasesQuery.error ? <ErrorState message={getErrorMessage(purchasesQuery.error, "Unable to load purchase history.")} /> : null}
@@ -480,7 +505,12 @@ export default function MaterialPurchasesPage() {
         enqueuePurchase={enqueuePurchase}
       />
       <PurchaseDetailsDrawer purchase={selectedPurchase} onClose={() => setSelectedPurchase(null)} />
-      <DeleteConfirmModal purchase={confirmDelete} onCancel={() => setConfirmDelete(null)} onConfirm={onConfirmDelete} />
+      <DeleteConfirmModal
+        purchase={confirmDelete}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={onConfirmDelete}
+        isProcessing={deletePurchaseMutation.isPending}
+      />
 
       <button className="onboard-btn-primary fixed bottom-20 right-4 z-20 inline-flex items-center gap-2 md:hidden" onClick={() => setOpenNewPurchase(true)} type="button">
         <Plus className="h-4 w-4" /> New Purchase
@@ -945,26 +975,85 @@ function PurchaseDetailsDrawer({ purchase, onClose }: { purchase: PurchaseRow | 
   );
 }
 
-function DeleteConfirmModal({ purchase, onCancel, onConfirm }: { purchase: PurchaseRow | null; onCancel: () => void; onConfirm: () => void }) {
+function DeleteConfirmModal({
+  purchase,
+  onCancel,
+  onConfirm,
+  isProcessing
+}: {
+  purchase: PurchaseRow | null;
+  onCancel: () => void;
+  onConfirm: (reason: string) => void;
+  isProcessing: boolean;
+}) {
+  const [reason, setReason] = useState("");
+
+  useEffect(() => {
+    if (purchase) {
+      setReason("");
+    }
+  }, [purchase]);
+
   if (!purchase) return null;
+
+  const isSubmitDisabled = !reason.trim() || isProcessing;
+
   return (
     <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="dialog">
-      <section className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl">
+      <section className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl flex flex-col max-h-[90vh]">
         <div className="flex items-start gap-3">
-          <div className="rounded-full bg-rose-100 p-2 text-rose-600"><AlertTriangle className="h-5 w-5" /></div>
+          <div className="rounded-full bg-rose-100 p-2 text-rose-600 shrink-0"><AlertTriangle className="h-5 w-5" /></div>
           <div>
-            <h3 className="text-lg font-semibold text-slate-900">Delete purchase record?</h3>
-            <p className="mt-1 text-sm text-slate-600">This action can affect inventory and vendor balances. Delete support is currently restricted until backend flow is enabled.</p>
+            <h3 className="text-lg font-semibold text-slate-900">Delete Material Purchase?</h3>
+            <p className="mt-1 text-sm text-slate-600">This action will reverse all stock additions and vendor financials associated with this purchase.</p>
           </div>
         </div>
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-          <p><span className="font-semibold">Vendor:</span> {purchase.vendor?.name ?? "-"}</p>
-          <p><span className="font-semibold">Material:</span> {purchase.material?.name ?? "-"}</p>
-          <p><span className="font-semibold">Total:</span> {formatCurrency(toNumber(purchase.totalAmount))}</p>
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 space-y-2 overflow-y-auto">
+          <div className="flex justify-between py-1 border-b border-slate-100">
+            <span className="font-medium text-slate-500">Vendor</span>
+            <span className="font-semibold text-slate-900">{purchase.vendor?.name ?? "-"}</span>
+          </div>
+          <div className="flex justify-between py-1 border-b border-slate-100">
+            <span className="font-medium text-slate-500">Material</span>
+            <span className="font-semibold text-slate-900">{purchase.material?.name ?? "-"}</span>
+          </div>
+          <div className="flex justify-between py-1 border-b border-slate-100">
+            <span className="font-medium text-slate-500">Quantity</span>
+            <span className="font-semibold text-slate-900">{formatQuantity(purchase.quantity)} {purchase.material?.unit?.code ?? purchase.material?.unit?.name ?? ""}</span>
+          </div>
+          <div className="flex justify-between py-1 border-b border-slate-100">
+            <span className="font-medium text-slate-500">Total Amount</span>
+            <span className="font-semibold text-slate-900">{formatCurrency(toNumber(purchase.totalAmount))}</span>
+          </div>
+          <div className="flex justify-between py-1">
+            <span className="font-medium text-slate-500">Payment Status</span>
+            <StatusBadge status={purchase.paymentStatus} />
+          </div>
         </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <button className="onboard-btn-secondary" onClick={onCancel} type="button">Cancel</button>
-          <button className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white" onClick={onConfirm} type="button">Delete</button>
+        <div className="mt-4 space-y-1.5">
+          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+            Reason for Deletion <span className="text-rose-500">*</span>
+          </label>
+          <textarea
+            className="w-full min-h-[80px] rounded-xl border border-slate-300 p-3 text-sm focus:border-rose-500 focus:ring-1 focus:ring-rose-500 outline-none resize-none"
+            placeholder="Provide a reason for deleting this purchase (required)..."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={isProcessing}
+            maxLength={1000}
+          />
+        </div>
+        <div className="mt-5 flex justify-end gap-2 shrink-0">
+          <button className="onboard-btn-secondary" onClick={onCancel} disabled={isProcessing} type="button">Cancel</button>
+          <button
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition-colors"
+            onClick={() => onConfirm(reason)}
+            disabled={isSubmitDisabled}
+            type="button"
+          >
+            {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {isProcessing ? "Deleting..." : "Confirm Delete"}
+          </button>
         </div>
       </section>
     </div>

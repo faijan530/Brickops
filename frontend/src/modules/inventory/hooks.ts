@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createAdjustment, createPurchase, listLedger, listLowStock, listPurchases, listStocks, stockSummary, syncInventorySnapshot, updateLowStockThreshold } from "./api";
+import { createAdjustment, createPurchase, deletePurchase, listLedger, listLowStock, listPurchases, listStocks, stockSummary, syncInventorySnapshot, updateLowStockThreshold } from "./api";
 import { useInventoryStore } from "./store";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -175,3 +175,21 @@ export const useInventoryOfflineSync = () => {
     markSync
   ]);
 };
+
+export const useDeletePurchase = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: deletePurchase,
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.stocks }),
+        qc.invalidateQueries({ queryKey: keys.stockSummary }),
+        qc.invalidateQueries({ queryKey: keys.purchases }),
+        qc.invalidateQueries({ queryKey: keys.ledger }),
+        qc.invalidateQueries({ queryKey: keys.lowStock }),
+        qc.invalidateQueries({ queryKey: ["vendor"] })
+      ]);
+    }
+  });
+};
+

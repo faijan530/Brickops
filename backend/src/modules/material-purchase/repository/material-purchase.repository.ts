@@ -1,5 +1,6 @@
-﻿import { Prisma, VendorLedgerEntryType } from "@prisma/client";
+import { Prisma, VendorLedgerEntryType } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { AppError } from "../../../core/exceptions/app-error";
 
 export class MaterialPurchaseRepository {
   findVendor(tenantId: string, vendorId: string) { return prisma.vendor.findFirst({ where: { tenantId, id: vendorId, deletedAt: null, status: "ACTIVE" } }); }
@@ -191,6 +192,162 @@ export class MaterialPurchaseRepository {
         }
       });
       return { purchase, reused: false };
+    });
+  }
+
+  deleteWithFinancials(input: {
+    tenantId: string;
+    purchaseId: string;
+    userId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      // 1. Fetch the purchase
+      const purchase = await tx.materialPurchase.findFirst({
+        where: { id: input.purchaseId, tenantId: input.tenantId }
+      });
+      if (!purchase) {
+        throw new AppError("Material purchase not found", 404, "MATERIAL_PURCHASE_NOT_FOUND");
+      }
+
+      // 2. Safety Check: Verify stock won't become negative
+      const stock = await tx.materialStock.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          plantId: purchase.plantId,
+          materialId: purchase.materialId
+        }
+      });
+      if (!stock || stock.currentQuantity.sub(purchase.quantity).lt(0)) {
+        throw new AppError(
+          "Cannot delete purchase: material stock has already been consumed or would become negative",
+          400,
+          "MATERIAL_STOCK_CONSUMED"
+        );
+      }
+
+      // 3. Revert Material Stock
+      await tx.materialStock.update({
+        where: {
+          tenantId_plantId_materialId: {
+            tenantId: input.tenantId,
+            plantId: purchase.plantId,
+            materialId: purchase.materialId
+          }
+        },
+        data: {
+          currentQuantity: { decrement: purchase.quantity }
+        }
+      });
+
+      // 4. Remove Stock Ledger Entries
+      await tx.materialStockLedger.deleteMany({
+        where: {
+          tenantId: input.tenantId,
+          referenceType: "PURCHASE",
+          referenceId: purchase.id
+        }
+      });
+
+      // 5. Remove Vendor Ledger Purchase Entry
+      await tx.vendorLedger.deleteMany({
+        where: {
+          tenantId: input.tenantId,
+          referenceType: "PURCHASE",
+          referenceId: purchase.id
+        }
+      });
+
+      // 6. Revert and Remove associated Payment if exists
+      let paymentDeleted = null;
+      if (purchase.idempotencyKey) {
+        const paymentKey = `${purchase.idempotencyKey}:pay`;
+        const payment = await tx.vendorPayment.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: paymentKey }
+        });
+        if (payment) {
+          paymentDeleted = payment;
+          // Delete payment ledger entry
+          await tx.vendorLedger.deleteMany({
+            where: {
+              tenantId: input.tenantId,
+              referenceType: "PAYMENT",
+              referenceId: payment.id
+            }
+          });
+          // Delete payment itself
+          await tx.vendorPayment.delete({
+            where: { id: payment.id }
+          });
+        }
+      }
+
+      // 7. Revert Vendor Account Summary
+      const vendorSummary = await tx.vendorAccountSummary.findFirst({
+        where: { tenantId: input.tenantId, vendorId: purchase.vendorId }
+      });
+      if (vendorSummary) {
+        const paidAmountToRevert = paymentDeleted ? paymentDeleted.amount : new Prisma.Decimal(0);
+        // Find latest purchase and payment remaining to recalculate dates
+        const latestPurchase = await tx.materialPurchase.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            vendorId: purchase.vendorId,
+            NOT: { id: purchase.id }
+          },
+          orderBy: { purchaseDate: "desc" }
+        });
+        const latestPayment = await tx.vendorPayment.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            vendorId: purchase.vendorId,
+            ...(paymentDeleted ? { NOT: { id: paymentDeleted.id } } : {})
+          },
+          orderBy: { paymentDate: "desc" }
+        });
+
+        await tx.vendorAccountSummary.update({
+          where: { id: vendorSummary.id },
+          data: {
+            totalPurchase: { decrement: purchase.totalAmount },
+            totalPaid: { decrement: paidAmountToRevert },
+            currentOutstanding: { decrement: purchase.dueAmount },
+            lastPurchaseDate: latestPurchase ? latestPurchase.purchaseDate : null,
+            lastPaymentDate: latestPayment ? latestPayment.paymentDate : null
+          }
+        });
+      }
+
+      // 8. Dashboard Cache Invalidation
+      await tx.dashboardCache.deleteMany({
+        where: { tenantId: input.tenantId }
+      });
+
+      // 9. Perform Purchase Deletion
+      await tx.materialPurchase.delete({
+        where: { id: purchase.id }
+      });
+
+      // 10. Audit Logging
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "MATERIAL_PURCHASE_DELETED",
+          entityType: "material_purchase",
+          entityId: purchase.id,
+          oldValue: purchase as never,
+          newValue: {
+            reason: input.reason,
+            deletedBy: input.userId,
+            timestamp: new Date()
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { success: true };
     });
   }
 }
