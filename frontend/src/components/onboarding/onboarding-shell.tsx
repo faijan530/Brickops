@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { ReactNode } from "react";
 
@@ -32,10 +32,9 @@ export function OnboardingShell({ children, title, subtitle, trustPoints, footer
           <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(transparent_96%,rgba(255,255,255,0.18)_96%),linear-gradient(90deg,transparent_96%,rgba(255,255,255,0.18)_96%)] [background-size:44px_44px]" />
 
           <div className="relative z-10 flex h-full flex-col animate-[fadeIn_.45s_ease-out]">
-            <p className="text-4xl font-semibold tracking-tight sm:text-[2.65rem]">
-              Brick<span className="text-[#C2410C]">Ops</span>
-              <span className="align-top text-sm sm:text-base">TM</span>
-            </p>
+            <div className="flex items-center">
+              <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-10 sm:h-12 w-auto object-contain" />
+            </div>
             <h1 className="mt-8 max-w-[12ch] text-[32px] font-semibold leading-[1.05] sm:text-[40px] lg:text-[48px] xl:text-[54px]">{title}</h1>
             <p className="mt-5 max-w-[32ch] text-[17px] leading-8 text-slate-300">{subtitle}</p>
 

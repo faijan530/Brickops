@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -204,9 +204,9 @@ export function DashboardSidebar({
     <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r ${SIDEBAR_BORDER} ${SIDEBAR_BASE} p-3 ${SIDEBAR_TEXT} transition-all duration-200 ${sidebarWidth}`}>
       <div className="flex items-center justify-between px-1 py-1">
         {!collapsed ? (
-          <p className="truncate text-3xl font-semibold tracking-tight">
-            Brick<span className="text-[#C2410C]">Ops</span>
-          </p>
+          <div className="flex items-center">
+            <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-8 w-auto object-contain" />
+          </div>
         ) : (
           <p className="mx-auto text-2xl font-semibold text-[#C2410C]">B</p>
         )}
