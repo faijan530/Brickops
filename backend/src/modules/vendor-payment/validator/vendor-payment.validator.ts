@@ -22,3 +22,14 @@ export const listVendorPaymentsSchema = z.object({
     pageSize: z.coerce.number().int().min(1).max(200).optional()
   })
 });
+
+export const reverseVendorPaymentSchema = z.object({
+  body: z.object({
+    reason: z.string().min(1, "Reason is required").max(1000)
+  }),
+  params: z.object({
+    id: z.string().uuid()
+  }),
+  query: z.object({})
+});
+

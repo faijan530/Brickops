@@ -1,9 +1,30 @@
 import { Prisma, VendorLedgerEntryType, VendorPaymentMethod } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { AppError } from "../../../core/exceptions/app-error";
 
 export class VendorPaymentRepository {
   findVendor(tenantId: string, vendorId: string) {
     return prisma.vendor.findFirst({ where: { tenantId, id: vendorId, deletedAt: null, status: "ACTIVE" } });
+  }
+
+  findById(tenantId: string, id: string) {
+    return prisma.vendorPayment.findFirst({
+      where: { tenantId, id },
+      include: { vendor: true, paidByUser: { select: { id: true, fullName: true } } }
+    });
+  }
+
+  findPurchaseByKey(tenantId: string, key: string) {
+    return prisma.materialPurchase.findFirst({
+      where: { tenantId, idempotencyKey: key }
+    });
+  }
+
+  listUserPlants(tenantId: string, userId: string) {
+    return prisma.userPlant.findMany({
+      where: { tenantId, userId },
+      select: { plantId: true }
+    });
   }
 
   list(tenantId: string, page = 1, pageSize = 50, vendorId?: string) {
@@ -116,4 +137,122 @@ export class VendorPaymentRepository {
       return { payment, reused: false };
     });
   }
+
+  reverseWithFinancials(input: {
+    tenantId: string;
+    paymentId: string;
+    userId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      // 1. Fetch payment
+      const payment = await tx.vendorPayment.findFirst({
+        where: { id: input.paymentId, tenantId: input.tenantId }
+      });
+      if (!payment) {
+        throw new AppError("Vendor payment not found", 404, "VENDOR_PAYMENT_NOT_FOUND");
+      }
+
+      // 2. Recalculate Vendor Account Summary balance
+      const summary = await tx.vendorAccountSummary.findFirst({
+        where: { tenantId: input.tenantId, vendorId: payment.vendorId }
+      });
+      if (summary) {
+        if (summary.totalPaid.sub(payment.amount).lt(0)) {
+          throw new AppError("Cannot reverse payment: would result in negative total paid balance", 400, "VENDOR_PAYMENT_REVERSAL_INVALID_BALANCE");
+        }
+      }
+
+      // 3. Revert linked purchase (if exists)
+      let purchaseReverted = null;
+      if (payment.idempotencyKey && payment.idempotencyKey.endsWith(":pay")) {
+        const purchaseKey = payment.idempotencyKey.slice(0, -4);
+        const purchase = await tx.materialPurchase.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: purchaseKey }
+        });
+        if (purchase) {
+          purchaseReverted = purchase;
+          if (purchase.paidAmount.sub(payment.amount).lt(0)) {
+            throw new AppError("Cannot reverse payment: would result in negative purchase paid balance", 400, "VENDOR_PAYMENT_REVERSAL_INVALID_BALANCE");
+          }
+          await tx.materialPurchase.update({
+            where: { id: purchase.id },
+            data: {
+              paidAmount: { decrement: payment.amount },
+              dueAmount: { increment: payment.amount },
+              paymentStatus: "DUE"
+            }
+          });
+        }
+      }
+
+      // 4. Update vendor account summary dates and balances
+      if (summary) {
+        const latestPurchase = await tx.materialPurchase.findFirst({
+          where: { tenantId: input.tenantId, vendorId: payment.vendorId },
+          orderBy: { purchaseDate: "desc" }
+        });
+        const latestPayment = await tx.vendorPayment.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            vendorId: payment.vendorId,
+            NOT: { id: payment.id }
+          },
+          orderBy: { paymentDate: "desc" }
+        });
+
+        await tx.vendorAccountSummary.update({
+          where: { id: summary.id },
+          data: {
+            totalPaid: { decrement: payment.amount },
+            currentOutstanding: { increment: payment.amount },
+            lastPaymentDate: latestPayment ? latestPayment.paymentDate : null,
+            lastPurchaseDate: latestPurchase ? latestPurchase.purchaseDate : null
+          }
+        });
+      }
+
+      // 5. Delete VendorLedger entry associated with the payment
+      await tx.vendorLedger.deleteMany({
+        where: {
+          tenantId: input.tenantId,
+          referenceType: "PAYMENT",
+          referenceId: payment.id
+        }
+      });
+
+      // 6. Delete Dashboard Cache
+      await tx.dashboardCache.deleteMany({
+        where: { tenantId: input.tenantId }
+      });
+
+      // 7. Delete the Vendor Payment record
+      await tx.vendorPayment.delete({
+        where: { id: payment.id }
+      });
+
+      // 8. Log the immutable audit log record
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "VENDOR_PAYMENT_REVERSED",
+          entityType: "vendor_payment",
+          entityId: payment.id,
+          oldValue: payment as never,
+          newValue: {
+            reason: input.reason,
+            reversedBy: input.userId,
+            timestamp: new Date(),
+            linkedPurchaseId: purchaseReverted?.id ?? null
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { success: true };
+    });
+  }
 }
+

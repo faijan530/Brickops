@@ -39,4 +39,28 @@ export class VendorPaymentService {
 
     return result;
   }
+
+  async reverse(input: {
+    tenantId: string;
+    paymentId: string;
+    userId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    const payment = await this.repo.findById(input.tenantId, input.paymentId);
+    if (!payment) throw new AppError("Vendor payment not found", 404, "VENDOR_PAYMENT_NOT_FOUND");
+
+    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
+    // If the payment is linked to a purchase, verify user plant access
+    if (payment.idempotencyKey && payment.idempotencyKey.endsWith(":pay")) {
+      const purchaseKey = payment.idempotencyKey.slice(0, -4);
+      const purchase = await this.repo.findPurchaseByKey(input.tenantId, purchaseKey);
+      if (purchase && userPlants.length > 0 && !userPlants.some((p) => p.plantId === purchase.plantId)) {
+        throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      }
+    }
+
+    return this.repo.reverseWithFinancials(input);
+  }
 }
+

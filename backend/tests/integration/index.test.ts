@@ -1,4 +1,4 @@
-﻿import "./vendor-financial.integration.test";
+import "./vendor-financial.integration.test";
 import "./vendor-profile.integration.test";
 import "./customer-profile.integration.test";
 import "./customer-financial.integration.test";
@@ -11,3 +11,5 @@ import "./production-ledger.integration.test";
 import "./production-dashboard-damage.feature6-7.integration.test";
 import "./sales.integration.test";
 import "./invoice-ledger.integration.test";
+import "./vendor-payment-reverse.integration.test";
+

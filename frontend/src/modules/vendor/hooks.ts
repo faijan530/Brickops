@@ -15,7 +15,8 @@ import {
   getVendorSummary,
   getVendorSyncSnapshot,
   listVendors,
-  updateVendor
+  updateVendor,
+  reverseVendorPayment
 } from "./api";
 import { useAuthStore } from "@/store/auth.store";
 import { useVendorStore } from "./store";
@@ -182,3 +183,20 @@ export const useVendorPaymentQueueSync = () => {
     return () => window.removeEventListener("online", handler);
   }, [queue, dequeue, createPayment, currentUserId, updateState]);
 };
+
+export const useReverseVendorPayment = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => reverseVendorPayment(id, { reason }),
+    onSuccess: async (_data, vars) => {
+      // Find what vendor this payment belongs to or invalidate generally
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.dashboard }),
+        qc.invalidateQueries({ queryKey: keys.outstanding }),
+        qc.invalidateQueries({ queryKey: ["vendor"] }), // Invalidates list, summary, ledger, and details for all vendors
+        qc.invalidateQueries({ queryKey: ["inventory"] }) // Invalidates stocks, purchases, ledger, etc.
+      ]);
+    }
+  });
+};
+

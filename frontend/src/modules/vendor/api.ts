@@ -151,3 +151,7 @@ export const listVendorPayments = async (params?: { page?: number; pageSize?: nu
 
 export const getVendorSyncSnapshot = async () =>
   (await apiClient.get<ApiResponse<{ vendors: VendorDto[]; summaries: VendorSummaryDto[]; recentPayments: VendorPaymentDto[]; generatedAt: string }>>("/vendor-sync")).data.data;
+
+export const reverseVendorPayment = async (id: string, payload: { reason: string }) =>
+  (await apiClient.post<ApiResponse<unknown>>(`/vendor-payments/${id}/reverse`, payload)).data.data;
+

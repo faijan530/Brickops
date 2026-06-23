@@ -39,4 +39,18 @@ export class VendorPaymentController {
     );
     successResponse(res, "Vendor payments fetched", rows);
   };
+
+  reverse = async (req: Request, res: Response): Promise<void> => {
+    const id = typeof req.params.id === "string" ? req.params.id : "";
+    const reason = typeof req.body.reason === "string" ? req.body.reason : "";
+    await this.service.reverse({
+      tenantId: req.auth!.tenantId,
+      paymentId: id,
+      userId: req.auth!.userId,
+      reason,
+      ipAddress: req.ip
+    });
+    successResponse(res, "Vendor payment reversed successfully", {});
+  };
 }
+

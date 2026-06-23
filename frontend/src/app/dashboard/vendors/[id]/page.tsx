@@ -16,13 +16,15 @@ import {
   useVendorDetails,
   useVendorLedger,
   useVendorPaymentQueueSync,
-  useVendorSummary
+  useVendorSummary,
+  useReverseVendorPayment
 } from "@/modules/vendor/hooks";
 import { useVendorStore } from "@/modules/vendor/store";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
 const EMPTY_LEDGER_ROWS: VendorLedgerDto[] = [];
 const vendorLedgerEqualGridClass = "grid grid-cols-6";
+const vendorPaymentEqualGridClass = "grid grid-cols-7";
 const vendorLedgerCellClass = "min-w-0 px-4 py-3";
 
 const emptyToNull = (value?: string) => {
@@ -70,6 +72,31 @@ export default function VendorAccountPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [expandedPurchaseRows, setExpandedPurchaseRows] = useState<Record<string, boolean>>({});
+
+  const [confirmReversePayment, setConfirmReversePayment] = useState<VendorLedgerDto | null>(null);
+  const [reversalReason, setReversalReason] = useState("");
+  const [reversalError, setReversalError] = useState<string | null>(null);
+
+  const reversePayment = useReverseVendorPayment();
+
+  const submitReversal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmReversePayment) return;
+    setReversalError(null);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      await reversePayment.mutateAsync({
+        id: confirmReversePayment.referenceId ?? confirmReversePayment.id,
+        reason: reversalReason.trim()
+      });
+      setConfirmReversePayment(null);
+      setReversalReason("");
+      setSuccessMessage("Vendor payment reversed successfully.");
+    } catch (error) {
+      setReversalError(getErrorMessage(error, "Unable to reverse payment."));
+    }
+  };
 
   const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10) } });
   const adjustmentForm = useForm<AdjustmentFormValues>({ defaultValues: { direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10) } });
@@ -323,23 +350,40 @@ export default function VendorAccountPage() {
             <p className="text-sm text-slate-600">Credit entries and payment records</p>
           </div>
           <div className="hidden md:block">
-            <div className={`${vendorLedgerEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
+            <div className={`${vendorPaymentEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
               <span className={`${vendorLedgerCellClass} text-left`}>Date</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Payment No.</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Mode</span>
               <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Recorded By</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Remarks</span>
+              <span className={`${vendorLedgerCellClass} text-center`}>Action</span>
             </div>
             {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
             {paymentRows.map((row) => (
-              <div key={row.id} className={`${vendorLedgerEqualGridClass} border-b border-slate-100 text-sm`}>
+              <div key={row.id} className={`${vendorPaymentEqualGridClass} border-b border-slate-100 text-sm items-center`}>
                 <span className={`${vendorLedgerCellClass} text-left`}>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
                 <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser)}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.notes ?? "-"}</span>
+                <div className={`${vendorLedgerCellClass} flex justify-center`}>
+                  {row.entryType === "PAYMENT" ? (
+                    <button
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                      onClick={() => {
+                        setReversalError(null);
+                        setConfirmReversePayment(row);
+                      }}
+                      type="button"
+                    >
+                      Reverse
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-400 font-medium italic">Adjustment</span>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -370,6 +414,18 @@ export default function VendorAccountPage() {
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Remarks</p>
                 <p className="break-words text-sm text-slate-900">{row.notes ?? "-"}</p>
+                {row.entryType === "PAYMENT" ? (
+                  <button
+                    className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                    onClick={() => {
+                      setReversalError(null);
+                      setConfirmReversePayment(row);
+                    }}
+                    type="button"
+                  >
+                    Reverse Payment
+                  </button>
+                ) : null}
               </article>
             ))}
           </div>
@@ -428,6 +484,74 @@ export default function VendorAccountPage() {
           <p className="md:col-span-2 text-xs text-rose-600">{editForm.formState.errors.name?.message || editForm.formState.errors.mobile?.message || editForm.formState.errors.gstin?.message || ""}</p>
           <button className="onboard-btn-primary md:col-span-2" disabled={updateVendor.isPending} type="submit">{updateVendor.isPending ? "Saving..." : "Save Changes"}</button>
         </form>
+      </Modal>
+
+      <Modal isOpen={Boolean(confirmReversePayment)} title="Reverse Payment" onClose={() => setConfirmReversePayment(null)}>
+        {confirmReversePayment ? (
+          <form className="space-y-4" onSubmit={submitReversal}>
+            {reversalError ? <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{reversalError}</p> : null}
+            
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <h4 className="text-sm font-semibold text-slate-900 mb-3">Payment Details</h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CompactDetailRow label="Payment No." value={(confirmReversePayment.referenceId ?? confirmReversePayment.id).slice(0, 8).toUpperCase()} />
+                <CompactDetailRow label="Date" value={new Date(confirmReversePayment.paymentDate ?? confirmReversePayment.createdAt).toLocaleDateString()} />
+                <CompactDetailRow label="Amount" value={formatCurrency(Number(confirmReversePayment.credit))} valueClassName="font-semibold text-emerald-600" />
+                <CompactDetailRow label="Payment Mode" value={confirmReversePayment.paymentMethod ?? "-"} />
+                <div className="sm:col-span-2">
+                  <CompactDetailRow label="Recorded By" value={formatRecordedBy(confirmReversePayment.paidByUser)} />
+                </div>
+                <div className="sm:col-span-2">
+                  <CompactDetailRow label="Remarks" value={confirmReversePayment.notes ?? "-"} />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex gap-3 text-amber-800">
+              <span className="text-xl">⚠️</span>
+              <p className="text-sm leading-relaxed">
+                <strong>Warning:</strong> Reversing this payment will update the vendor balance and restore related purchase dues. This action is recorded in the audit history and cannot be undone.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="reversal-reason" className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Reason for Reversal <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                id="reversal-reason"
+                className="w-full min-h-[80px] rounded-xl border border-slate-300 p-3 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                placeholder="Describe the reason for reversing this payment..."
+                value={reversalReason}
+                onChange={(e) => setReversalReason(e.target.value)}
+                required
+                disabled={reversePayment.isPending}
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="onboard-btn-secondary flex-1"
+                onClick={() => setConfirmReversePayment(null)}
+                disabled={reversePayment.isPending}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="onboard-btn-primary bg-rose-600 border-rose-600 hover:bg-rose-700 text-white flex-1 flex items-center justify-center gap-2"
+                disabled={reversePayment.isPending || !reversalReason.trim()}
+              >
+                {reversePayment.isPending ? (
+                  <span>Reversing...</span>
+                ) : (
+                  "Confirm Reversal"
+                )}
+              </button>
+            </div>
+          </form>
+        ) : null}
       </Modal>
 
       {ledger.error && !isCachedLedgerFallback ? <ErrorState message={getErrorMessage(ledger.error, "Unable to load ledger entries.")} /> : null}
