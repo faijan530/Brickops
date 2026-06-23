@@ -1,4 +1,4 @@
-﻿import { OnboardingStatus, PlantDto } from "@/types/api";
+import { OnboardingStatus, PlantDto } from "@/types/api";
 
 type WelcomeBannerProps = {
   plant: PlantDto | null;
@@ -15,7 +15,7 @@ export function WelcomeBanner({ plant, roleName, onboarding }: WelcomeBannerProp
     <section className="rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50 via-white to-amber-50 p-5 sm:p-6">
       <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
         <div>
-          <p className="text-sm font-semibold text-[#C2410C]">Welcome to BrickOpsTM</p>
+          <p className="text-sm font-semibold text-[#C2410C]">Welcome to BrickOps</p>
           <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">Your workspace is ready</h2>
           <p className="mt-2 text-slate-700">Start managing production, inventory, sales and billing operations from your digital workspace.</p>
           <div className="mt-4 flex flex-wrap gap-2">

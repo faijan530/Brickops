@@ -3,7 +3,7 @@ Module Name
 Module 1 — Authentication & Tenant Setup
 
 Objective
-This module establishes the foundational architecture of the entire BrickOps™ platform.
+This module establishes the foundational architecture of the entire BrickOps platform.
 
 It is responsible for:
 

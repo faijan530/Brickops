@@ -1,4 +1,4 @@
-﻿import { ReactNode } from "react";
+import { ReactNode } from "react";
 
 type BrandFeature = {
   title: string;
@@ -37,7 +37,6 @@ export function AuthBrandPanel({
       <div className="relative z-10 flex h-full flex-col">
         <p className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Brick<span className="text-[#C2410C]">Ops</span>
-          <span className="align-top text-sm sm:text-base">TM</span>
         </p>
 
         {badge ? <p className="mt-6 inline-flex w-fit rounded-xl border border-[#C2410C]/50 bg-[#C2410C]/15 px-4 py-2 text-base text-orange-200">{badge}</p> : null}

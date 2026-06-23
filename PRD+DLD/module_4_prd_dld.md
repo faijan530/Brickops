@@ -1,4 +1,4 @@
-# BrickOps™ MVP
+# BrickOps MVP
 
 # Module 4 — Production Management & Finished Goods Inventory
 

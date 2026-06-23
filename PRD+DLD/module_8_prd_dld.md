@@ -24,7 +24,7 @@ This module provides:
 * multi-plant monitoring
 * business reporting
 
-This module acts as the centralized business intelligence layer for BrickOps™.
+This module acts as the centralized business intelligence layer for BrickOps.
 
 ---
 

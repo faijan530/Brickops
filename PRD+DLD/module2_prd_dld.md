@@ -14,7 +14,7 @@ Module 2 — Master Data Management
 
 # Objective
 
-This module manages all reusable business master data required across the BrickOps™ platform.
+This module manages all reusable business master data required across the BrickOps platform.
 
 It acts as the configuration foundation for:
 
