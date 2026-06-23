@@ -60,6 +60,7 @@ type PurchaseFormValues = {
   materialId: string;
   quantity?: number;
   rate?: number;
+  totalValue?: number;
   transportCost?: number;
   invoiceNumber?: string;
   purchaseDate: string;
@@ -82,6 +83,23 @@ const toISOForInput = (value?: string) => {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 };
+
+function formatRateForInput(val: number): string {
+  if (!Number.isFinite(val) || val < 0) return "";
+  const str = val.toString();
+  const parts = str.split(".");
+  if (parts.length === 1) {
+    return val.toFixed(2);
+  }
+  const decimals = parts[1];
+  if (decimals.length <= 2) {
+    return val.toFixed(2);
+  }
+  if (decimals.length > 4) {
+    return val.toFixed(4);
+  }
+  return val.toString();
+}
 
 function calculateAmounts(quantity: number, rate: number, transportCost: number) {
   const materialAmount = (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(rate) ? rate : 0);
@@ -547,6 +565,12 @@ function PurchaseModal({
   const [vendorError, setVendorError] = useState<string | null>(null);
   const [createdVendorOption, setCreatedVendorOption] = useState<{ id: string; name: string } | null>(null);
   const createVendor = useCreateVendor();
+
+  const [qtyStr, setQtyStr] = useState("");
+  const [rateStr, setRateStr] = useState("");
+  const [totalValStr, setTotalValStr] = useState("");
+  const [pricingSource, setPricingSource] = useState<"rate_qty" | "total_val">("rate_qty");
+
   const form = useForm<PurchaseFormValues>({
     defaultValues: {
       plantId: plants[0]?.id ?? "",
@@ -554,6 +578,7 @@ function PurchaseModal({
       materialId: "",
       quantity: undefined,
       rate: undefined,
+      totalValue: undefined,
       transportCost: undefined,
       purchaseDate: toISOForInput(),
       paymentStatus: "DUE",
@@ -577,7 +602,44 @@ function PurchaseModal({
     setVendorAddress("");
     setVendorError(null);
     setCreatedVendorOption(null);
+    setQtyStr("");
+    setRateStr("");
+    setTotalValStr("");
+    setPricingSource("rate_qty");
   }, [isOpen]);
+
+  useEffect(() => {
+    form.register("quantity", {
+      required: "Quantity is required",
+      validate: (val) => {
+        if (val === undefined || val === null || val === "") return "Quantity is required";
+        const num = Number(val);
+        if (Number.isNaN(num) || !Number.isFinite(num)) return "Quantity must be a valid number";
+        if (num <= 0) return "Quantity must be greater than 0";
+        return true;
+      }
+    });
+    form.register("rate", {
+      required: "Rate is required",
+      validate: (val) => {
+        if (val === undefined || val === null || val === "") return "Rate is required";
+        const num = Number(val);
+        if (Number.isNaN(num) || !Number.isFinite(num)) return "Rate must be a valid number";
+        if (num < 0) return "Rate cannot be negative";
+        return true;
+      }
+    });
+    form.register("totalValue", {
+      required: "Total Value is required",
+      validate: (val) => {
+        if (val === undefined || val === null || val === "") return "Total Value is required";
+        const num = Number(val);
+        if (Number.isNaN(num) || !Number.isFinite(num)) return "Total Value must be a valid number";
+        if (num < 0) return "Total Value cannot be negative";
+        return true;
+      }
+    });
+  }, [form]);
 
   useEffect(() => {
     if (values.paymentStatus !== "DUE") return;
@@ -585,6 +647,69 @@ function PurchaseModal({
     form.setValue("paymentMethod", "", { shouldDirty: true, shouldValidate: true });
     form.setValue("paymentNotes", "", { shouldDirty: true, shouldValidate: true });
   }, [form, values.paymentStatus]);
+  const handleQtyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value;
+    setQtyStr(rawVal);
+    setPricingSource("rate_qty");
+
+    const qty = Number(rawVal);
+    if (rawVal.trim() === "" || Number.isNaN(qty) || !Number.isFinite(qty)) {
+      form.setValue("quantity", undefined, { shouldDirty: true, shouldValidate: true });
+      return;
+    }
+
+    form.setValue("quantity", qty, { shouldDirty: true, shouldValidate: true });
+
+    const currentRate = form.getValues("rate");
+    if (currentRate !== undefined && currentRate !== null && !Number.isNaN(currentRate) && Number.isFinite(currentRate)) {
+      const totalVal = qty * currentRate;
+      form.setValue("totalValue", totalVal, { shouldDirty: true, shouldValidate: true });
+      setTotalValStr(totalVal.toFixed(2));
+    }
+  };
+
+  const handleRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value;
+    setRateStr(rawVal);
+    setPricingSource("rate_qty");
+
+    const rate = Number(rawVal);
+    if (rawVal.trim() === "" || Number.isNaN(rate) || !Number.isFinite(rate)) {
+      form.setValue("rate", undefined, { shouldDirty: true, shouldValidate: true });
+      return;
+    }
+
+    form.setValue("rate", rate, { shouldDirty: true, shouldValidate: true });
+
+    const currentQty = form.getValues("quantity");
+    if (currentQty !== undefined && currentQty !== null && !Number.isNaN(currentQty) && Number.isFinite(currentQty)) {
+      const totalVal = currentQty * rate;
+      form.setValue("totalValue", totalVal, { shouldDirty: true, shouldValidate: true });
+      setTotalValStr(totalVal.toFixed(2));
+    }
+  };
+
+  const handleTotalValChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value;
+    setTotalValStr(rawVal);
+    setPricingSource("total_val");
+
+    const totalVal = Number(rawVal);
+    if (rawVal.trim() === "" || Number.isNaN(totalVal) || !Number.isFinite(totalVal)) {
+      form.setValue("totalValue", undefined, { shouldDirty: true, shouldValidate: true });
+      return;
+    }
+
+    form.setValue("totalValue", totalVal, { shouldDirty: true, shouldValidate: true });
+
+    const currentQty = form.getValues("quantity");
+    if (currentQty !== undefined && currentQty !== null && !Number.isNaN(currentQty) && Number.isFinite(currentQty) && currentQty > 0) {
+      const calculatedRate = totalVal / currentQty;
+      form.setValue("rate", calculatedRate, { shouldDirty: true, shouldValidate: true });
+      setRateStr(formatRateForInput(calculatedRate));
+    }
+  };
+
   const amounts = calculateAmounts(Number(values.quantity), Number(values.rate), Number(values.transportCost));
   const effectivePaid = derivePaidAmount(values.paymentStatus, Number(values.paidAmount), amounts.totalAmount);
   const dueAmount = Math.max(amounts.totalAmount - effectivePaid, 0);
@@ -706,6 +831,7 @@ function PurchaseModal({
         materialId: "",
         quantity: undefined,
         rate: undefined,
+        totalValue: undefined,
         transportCost: undefined,
         purchaseDate: toISOForInput(),
         paymentStatus: "DUE",
@@ -715,6 +841,10 @@ function PurchaseModal({
         notes: "",
         paymentNotes: ""
       });
+      setQtyStr("");
+      setRateStr("");
+      setTotalValStr("");
+      setPricingSource("rate_qty");
     } catch (error) {
       setFormError(getErrorMessage(error, "Unable to create material purchase."));
     }
@@ -829,24 +959,55 @@ function PurchaseModal({
             />
           </label>
           <label className="space-y-1 text-sm">
-            <span>Quantity</span>
-            <input placeholder="Enter quantity" step="0.001" type="number" {...form.register("quantity", { valueAsNumber: true, required: "Quantity is required", min: { value: 0.001, message: "Quantity should be greater than 0" } })} />
+            <span>Purchase Date</span>
+            <input type="datetime-local" {...form.register("purchaseDate", { required: "Purchase date is required" })} />
           </label>
+
+          {/* Pricing Row: Quantity, Rate, Total Value */}
+          <div className="col-span-1 md:col-span-2 grid grid-cols-1 lg:grid-cols-3 gap-3 border border-slate-200 bg-slate-50/50 p-3.5 rounded-xl">
+            <label className="space-y-1 text-sm">
+              <span>Quantity</span>
+              <input
+                placeholder="Enter quantity"
+                step="0.001"
+                type="number"
+                value={qtyStr}
+                onChange={handleQtyChange}
+              />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>Rate (₹)</span>
+              <input
+                placeholder="Enter rate"
+                step="0.0001"
+                type="number"
+                value={rateStr}
+                onChange={handleRateChange}
+              />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>Total Value (₹)</span>
+              <input
+                placeholder="Enter total value"
+                step="0.01"
+                type="number"
+                value={totalValStr}
+                onChange={handleTotalValChange}
+              />
+            </label>
+            <div className="lg:col-span-3 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50/60 p-2 text-xs text-blue-700">
+              <span className="shrink-0 font-medium">ℹ️ Info:</span>
+              <span>You can edit Quantity, Rate, or Total Value. Other pricing values will be calculated automatically.</span>
+            </div>
+          </div>
+
           <label className="space-y-1 text-sm">
-            <span>Rate</span>
-            <input placeholder="Enter rate" step="0.01" type="number" {...form.register("rate", { valueAsNumber: true, required: "Rate is required", min: { value: 0, message: "Rate cannot be negative" } })} />
-          </label>
-          <label className="space-y-1 text-sm">
-            <span>Transport Cost</span>
+            <span>Transport Cost (₹)</span>
             <input placeholder="Enter transport cost" step="0.01" type="number" {...form.register("transportCost", { valueAsNumber: true, min: { value: 0, message: "Transport cost cannot be negative" } })} />
           </label>
           <label className="space-y-1 text-sm">
             <span>Invoice Number</span>
             <input placeholder="Enter invoice number" {...form.register("invoiceNumber")} />
-          </label>
-          <label className="space-y-1 text-sm">
-            <span>Purchase Date</span>
-            <input type="datetime-local" {...form.register("purchaseDate", { required: "Purchase date is required" })} />
           </label>
           <label className="space-y-1 text-sm">
             <span>Payment Status</span>
@@ -866,7 +1027,7 @@ function PurchaseModal({
           </label>
           {values.paymentStatus === "PARTIAL" ? (
             <label className="space-y-1 text-sm">
-              <span>Paid Amount</span>
+              <span>Paid Amount (₹)</span>
               <input
                 key="paid-amount-editable"
                 placeholder="Enter paid amount"
@@ -877,7 +1038,7 @@ function PurchaseModal({
             </label>
           ) : (
             <label className="space-y-1 text-sm">
-              <span>Paid Amount</span>
+              <span>Paid Amount (₹)</span>
               <input key="paid-amount-readonly" disabled value={effectivePaid.toFixed(2)} />
             </label>
           )}
@@ -922,7 +1083,7 @@ function PurchaseModal({
             <p className="mt-1 text-xs text-rose-600">Due: {formatCurrency(dueAmount)}</p>
           </div>
 
-          <p className="md:col-span-2 text-xs text-rose-600">{form.formState.errors.plantId?.message || form.formState.errors.vendorId?.message || form.formState.errors.materialId?.message || form.formState.errors.quantity?.message || form.formState.errors.rate?.message || form.formState.errors.purchaseDate?.message || form.formState.errors.paymentMethod?.message || ""}</p>
+          <p className="md:col-span-2 text-xs text-rose-600">{form.formState.errors.plantId?.message || form.formState.errors.vendorId?.message || form.formState.errors.materialId?.message || form.formState.errors.quantity?.message || form.formState.errors.rate?.message || form.formState.errors.totalValue?.message || form.formState.errors.purchaseDate?.message || form.formState.errors.paymentMethod?.message || ""}</p>
 
           <div className="md:col-span-2 flex justify-end gap-2">
             <button className="onboard-btn-secondary" onClick={onClose} type="button">Cancel</button>

@@ -27,7 +27,8 @@ vi.mock("@/modules/vendor/hooks", () => ({
   useVendorLedger: vi.fn(),
   useUpdateVendor: vi.fn(),
   useCreateVendorPayment: vi.fn(),
-  useCreateVendorAdjustment: vi.fn()
+  useCreateVendorAdjustment: vi.fn(),
+  useReverseVendorPayment: vi.fn()
 }));
 vi.mock("@/store/auth.store", () => ({
   useAuthStore: vi.fn((selector: any) =>
@@ -89,6 +90,7 @@ describe("Vendor account payment flow", () => {
     hooks.useUpdateVendor.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
     hooks.useCreateVendorAdjustment.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
     hooks.useCreateVendorPayment.mockReturnValue({ mutateAsync: createPaymentMock, isPending: false } as any);
+    hooks.useReverseVendorPayment.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
     createPaymentMock.mockReset();
     createPaymentMock.mockResolvedValue({});
     enqueuePaymentMock.mockReset();

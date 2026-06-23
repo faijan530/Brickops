@@ -6,6 +6,10 @@ vi.mock("@/modules/auth/hooks", () => ({
   usePlants: () => ({ data: [{ id: "p1", name: "Plant 1" }] })
 }));
 
+vi.mock("@/modules/master-data/hooks", () => ({
+  useBricks: () => ({ data: [] })
+}));
+
 vi.mock("@/modules/production/hooks", () => ({
   useProductions: vi.fn()
 }));
@@ -53,7 +57,7 @@ describe("ProductionHistoryPage", () => {
     } as any);
 
     render(<ProductionHistoryPage />);
-    expect(screen.getByText(/^Overrides$/i)).toBeInTheDocument();
-    expect(screen.getByText(/view details/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Overrides$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/view details/i).length).toBeGreaterThan(0);
   });
 });

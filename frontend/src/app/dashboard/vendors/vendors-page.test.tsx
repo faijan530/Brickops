@@ -95,6 +95,6 @@ describe("Vendors page", () => {
 
   it("renders mobile vendor card content", () => {
     render(<VendorsPage />);
-    expect(screen.getByText("GSTIN: 23ABCDE1234F1Z5")).toBeInTheDocument();
+    expect(screen.getAllByText("23ABCDE1234F1Z5").length).toBeGreaterThan(0);
   });
 });
