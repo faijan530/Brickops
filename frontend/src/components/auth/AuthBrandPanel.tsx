@@ -35,8 +35,8 @@ export function AuthBrandPanel({
       <div className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(transparent_94%,rgba(255,255,255,0.2)_94%),linear-gradient(90deg,transparent_94%,rgba(255,255,255,0.2)_94%)] [background-size:42px_42px]" />
 
       <div className="relative z-10 flex h-full flex-col">
-        <div className="flex items-center">
-          <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-14 sm:h-16 w-auto object-contain" />
+        <div className="flex items-center px-[18px]">
+          <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="w-[140px] h-auto object-contain" />
         </div>
 
         {badge ? <p className="mt-6 inline-flex w-fit rounded-xl border border-[#C2410C]/50 bg-[#C2410C]/15 px-4 py-2 text-base text-orange-200">{badge}</p> : null}

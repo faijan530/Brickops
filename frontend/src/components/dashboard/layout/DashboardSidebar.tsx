@@ -204,11 +204,13 @@ export function DashboardSidebar({
     <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r ${SIDEBAR_BORDER} ${SIDEBAR_BASE} p-3 ${SIDEBAR_TEXT} transition-all duration-200 ${sidebarWidth}`}>
       <div className="flex items-center justify-between px-1 py-1">
         {!collapsed ? (
-          <div className="flex items-center">
-            <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-11 w-auto object-contain" />
+          <div className="flex items-center px-[18px]">
+            <img src="/logo_sidebar_wordmark_dark.png" alt="BrickOps Logo" className="w-[115px] h-auto object-contain" />
           </div>
         ) : (
-          <p className="mx-auto text-2xl font-semibold text-[#C2410C]">B</p>
+          <div className="mx-auto flex items-center justify-center py-1">
+            <img src="/logo_sidebar_icon_dark.png" alt="BrickOps Icon" className="w-7 h-auto object-contain" />
+          </div>
         )}
         {!mobile ? (
           <button

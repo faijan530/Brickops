@@ -32,8 +32,8 @@ export function OnboardingShell({ children, title, subtitle, trustPoints, footer
           <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(transparent_96%,rgba(255,255,255,0.18)_96%),linear-gradient(90deg,transparent_96%,rgba(255,255,255,0.18)_96%)] [background-size:44px_44px]" />
 
           <div className="relative z-10 flex h-full flex-col animate-[fadeIn_.45s_ease-out]">
-            <div className="flex items-center">
-              <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-14 sm:h-16 w-auto object-contain" />
+            <div className="flex items-center px-[18px]">
+              <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="w-[140px] h-auto object-contain" />
             </div>
             <h1 className="mt-8 max-w-[12ch] text-[32px] font-semibold leading-[1.05] sm:text-[40px] lg:text-[48px] xl:text-[54px]">{title}</h1>
             <p className="mt-5 max-w-[32ch] text-[17px] leading-8 text-slate-300">{subtitle}</p>
