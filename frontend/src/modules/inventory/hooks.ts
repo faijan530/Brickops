@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createAdjustment, createPurchase, deletePurchase, listLedger, listLowStock, listPurchases, listStocks, stockSummary, syncInventorySnapshot, updateLowStockThreshold } from "./api";
+import { createAdjustment, createPurchase, deletePurchase, listLedger, listLowStock, listPurchases, listStocks, stockSummary, syncInventorySnapshot, updateLowStockThreshold, updateMaterialRate } from "./api";
 import { useInventoryStore } from "./store";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -14,8 +14,7 @@ const keys = {
   lowStock: ["inventory", "low-stock"] as const
 };
 
-export const useStocks = (params?: { plantId?: string; lowOnly?: boolean }) =>
-{
+export const useStocks = (params?: { plantId?: string; lowOnly?: boolean }) => {
   const setCachedStocks = useInventoryStore((s) => s.setCachedStocks);
   const query = useQuery({
     queryKey: [...keys.stocks, params ?? {}],
@@ -43,8 +42,7 @@ export const useLedger = (params?: { plantId?: string; materialId?: string; ledg
   }, [query.data, setCachedLedger]);
   return query;
 };
-export const useLowStock = (params?: { plantId?: string }) =>
-{
+export const useLowStock = (params?: { plantId?: string }) => {
   const setCachedLowStock = useInventoryStore((s) => s.setCachedLowStock);
   const query = useQuery({ queryKey: [...keys.lowStock, params ?? {}], queryFn: () => listLowStock(params), placeholderData: (previousData) => previousData });
   useEffect(() => {
@@ -188,6 +186,22 @@ export const useDeletePurchase = () => {
         qc.invalidateQueries({ queryKey: keys.ledger }),
         qc.invalidateQueries({ queryKey: keys.lowStock }),
         qc.invalidateQueries({ queryKey: ["vendor"] })
+      ]);
+    }
+  });
+};
+
+export const useUpdateMaterialRate = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: updateMaterialRate,
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.stocks }),
+        qc.invalidateQueries({ queryKey: keys.stockSummary }),
+        qc.invalidateQueries({ queryKey: keys.lowStock }),
+        qc.invalidateQueries({ queryKey: ["dashboard"] }),
+        qc.invalidateQueries({ queryKey: ["reports"] })
       ]);
     }
   });

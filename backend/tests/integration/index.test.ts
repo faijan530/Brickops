@@ -12,4 +12,5 @@ import "./production-dashboard-damage.feature6-7.integration.test";
 import "./sales.integration.test";
 import "./invoice-ledger.integration.test";
 import "./vendor-payment-reverse.integration.test";
+import "./material-stock-rate.integration.test";
 

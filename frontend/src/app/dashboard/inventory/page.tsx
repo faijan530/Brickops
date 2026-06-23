@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import React, { ReactNode, useEffect, useMemo, useState } from "react";
 import {
   Boxes,
   ChevronDown,
@@ -9,6 +9,7 @@ import {
   Eye,
   Filter,
   IndianRupee,
+  Loader2,
   Package,
   Plus,
   RefreshCw,
@@ -19,7 +20,7 @@ import {
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import type { MaterialLedgerEntryDto, MaterialStockDto } from "@/modules/inventory/api";
-import { useInventoryOfflineSync, useLedger, useLowStock, usePurchases, useStockSummary, useStocks, useUpdateLowStockThreshold } from "@/modules/inventory/hooks";
+import { useInventoryOfflineSync, useLedger, useLowStock, usePurchases, useStockSummary, useStocks, useUpdateLowStockThreshold, useUpdateMaterialRate } from "@/modules/inventory/hooks";
 import { useInventoryStore } from "@/modules/inventory/store";
 import { usePlants } from "@/modules/auth/hooks";
 import { getErrorMessage } from "@/utils/error";
@@ -47,6 +48,9 @@ export default function InventoryDashboardPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
+  const [editingRateRow, setEditingRateRow] = useState<Row | null>(null);
+
+  const updateRateMutation = useUpdateMaterialRate();
 
   const plantsQuery = usePlants();
   const materialsQuery = useMaterials();
@@ -142,7 +146,9 @@ export default function InventoryDashboardPage() {
       const status: Row["status"] =
         quantity <= 0 ? "OUT_OF_STOCK" : threshold > 0 && ratio <= 0.25 ? "CRITICAL" : threshold > quantity ? "LOW" : "HEALTHY";
       const shortageQty = Math.max(threshold - quantity, 0);
-      const rate = latestRateByMaterial.get(stock.materialId)?.rate ?? null;
+      const rate = stock.unitRate !== null && stock.unitRate !== undefined
+        ? Number(stock.unitRate)
+        : (latestRateByMaterial.get(stock.materialId)?.rate ?? null);
       const totalValue = rate == null ? 0 : quantity * rate;
       return { stock, quantity, threshold, shortageQty, status, rate, totalValue };
     });
@@ -174,11 +180,11 @@ export default function InventoryDashboardPage() {
   const detailLedger = useLedger(
     selectedRow
       ? {
-          plantId: selectedRow.stock.plantId,
-          materialId: selectedRow.stock.materialId,
-          page: 1,
-          pageSize: 10
-        }
+        plantId: selectedRow.stock.plantId,
+        materialId: selectedRow.stock.materialId,
+        page: 1,
+        pageSize: 10
+      }
       : undefined
   );
 
@@ -186,8 +192,8 @@ export default function InventoryDashboardPage() {
     () =>
       selectedRow
         ? (purchases.data ?? []).filter(
-            (purchase) => purchase.materialId === selectedRow.stock.materialId && purchase.plantId === selectedRow.stock.plantId
-          )
+          (purchase) => purchase.materialId === selectedRow.stock.materialId && purchase.plantId === selectedRow.stock.plantId
+        )
         : [],
     [purchases.data, selectedRow]
   );
@@ -424,6 +430,15 @@ export default function InventoryDashboardPage() {
                               <Eye className="mr-1 inline h-3.5 w-3.5" /> View
                             </button>
                             <button
+                              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                              onClick={() => setEditingRateRow(row)}
+                              disabled={row.stock.id.startsWith("synthetic-")}
+                              title={row.stock.id.startsWith("synthetic-") ? "Set rate by recording a purchase/adjustment first" : undefined}
+                              type="button"
+                            >
+                              Edit Rate
+                            </button>
+                            <button
                               className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
                               onClick={() => {
                                 const next = window.prompt("Enter low stock threshold", String(row.threshold));
@@ -483,8 +498,16 @@ export default function InventoryDashboardPage() {
                         <p className="font-semibold text-slate-900">{formatQuantity(row.shortageQty)}</p>
                       </div>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2">
+                    <div className="mt-3 grid grid-cols-2 gap-2">
                       <button className="rounded-xl border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-700" onClick={() => setSelectedRow(row)} type="button">View</button>
+                      <button
+                        className="rounded-xl border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                        onClick={() => setEditingRateRow(row)}
+                        disabled={row.stock.id.startsWith("synthetic-")}
+                        type="button"
+                      >
+                        Edit Rate
+                      </button>
                       <Link className="rounded-xl border border-slate-300 px-2 py-2 text-center text-xs font-semibold text-slate-700" href={`/dashboard/material-ledger?materialId=${encodeURIComponent(row.stock.materialId)}&plantId=${encodeURIComponent(row.stock.plantId)}`}>Ledger</Link>
                       <Link className="rounded-xl border border-slate-300 px-2 py-2 text-center text-xs font-semibold text-slate-700" href="/dashboard/material-adjustments">Adjust</Link>
                     </div>
@@ -528,6 +551,15 @@ export default function InventoryDashboardPage() {
         movementsError={detailLedger.error ? getErrorMessage(detailLedger.error, "Unable to load inventory movements.") : null}
         recentPurchases={filteredPurchasesForDetails}
       />
+
+      <EditRateModal
+        row={editingRateRow}
+        onClose={() => setEditingRateRow(null)}
+        onConfirm={async (payload) => {
+          await updateRateMutation.mutateAsync(payload);
+        }}
+        isProcessing={updateRateMutation.isPending}
+      />
     </div>
   );
 }
@@ -552,10 +584,10 @@ function StatusBadge({ status }: { status: Exclude<StockState, "ALL"> }) {
     status === "HEALTHY"
       ? "border-emerald-200 bg-emerald-100 text-emerald-700"
       : status === "LOW"
-      ? "border-amber-200 bg-amber-100 text-amber-700"
-      : status === "CRITICAL"
-      ? "border-rose-200 bg-rose-100 text-rose-700"
-      : "border-slate-500 bg-slate-700 text-white";
+        ? "border-amber-200 bg-amber-100 text-amber-700"
+        : status === "CRITICAL"
+          ? "border-rose-200 bg-rose-100 text-rose-700"
+          : "border-slate-500 bg-slate-700 text-white";
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${styles}`}>{statusLabel(status)}</span>;
 }
 
@@ -687,4 +719,197 @@ function formatDateTime(value: string) {
 function readStockTimestamp(stock: MaterialStockDto) {
   const withTimestamps = stock as MaterialStockDto & { updatedAt?: string; createdAt?: string };
   return withTimestamps.updatedAt ?? withTimestamps.createdAt ?? new Date().toISOString();
+}
+
+interface EditRateModalProps {
+  row: Row | null;
+  onClose: () => void;
+  onConfirm: (payload: { stockId: string; unitRate: number; reason: string }) => Promise<void>;
+  isProcessing: boolean;
+}
+
+function EditRateModal({ row, onClose, onConfirm, isProcessing }: EditRateModalProps) {
+  const [newRateStr, setNewRateStr] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (row) {
+      const currentRate = row.rate ?? 0;
+      setNewRateStr(currentRate > 0 ? String(currentRate) : "");
+      setReason("");
+      setError(null);
+    }
+  }, [row]);
+
+  if (!row) return null;
+
+  const qty = row.quantity;
+  const currentRate = row.rate ?? 0;
+  const currentVal = qty * currentRate;
+
+  const newRate = newRateStr.trim() !== "" ? Number(newRateStr) : 0;
+  const updatedVal = Number.isFinite(newRate) && newRate >= 0 ? qty * newRate : 0;
+
+  const isSubmitDisabled =
+    newRateStr.trim() === "" ||
+    Number.isNaN(newRate) ||
+    newRate < 0 ||
+    !reason.trim() ||
+    isProcessing;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitDisabled) return;
+    setError(null);
+    try {
+      await onConfirm({
+        stockId: row.stock.id,
+        unitRate: newRate,
+        reason: reason.trim()
+      });
+      onClose();
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to update material rate."));
+    }
+  };
+
+  return (
+    <div
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+      role="dialog"
+    >
+      <section className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 className="text-lg font-bold text-slate-900">Edit Material Rate</h3>
+          <button
+            className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+            onClick={onClose}
+            disabled={isProcessing}
+            type="button"
+          >
+            <span className="sr-only">Close</span>
+            &times;
+          </button>
+        </div>
+
+        {error ? (
+          <div className="mt-3">
+            <ErrorState message={error} />
+          </div>
+        ) : null}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-100 bg-slate-50/50 p-4 text-xs md:text-sm">
+            <div>
+              <p className="font-medium text-slate-500">Material</p>
+              <p className="font-semibold text-slate-900">{row.stock.material?.name ?? "-"}</p>
+            </div>
+            <div>
+              <p className="font-medium text-slate-500">Available Quantity</p>
+              <p className="font-semibold text-slate-900">
+                {formatQuantity(qty)} {row.stock.unit?.code ?? ""}
+              </p>
+            </div>
+            <div>
+              <p className="font-medium text-slate-500">Plant</p>
+              <p className="font-semibold text-slate-900">{row.stock.plant?.name ?? "-"}</p>
+            </div>
+            <div>
+              <p className="font-medium text-slate-500">Unit</p>
+              <p className="font-semibold text-slate-900">{row.stock.unit?.code ?? "-"}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Current Rate (₹)
+              </span>
+              <input
+                type="text"
+                disabled
+                className="w-full rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-600 outline-none font-medium"
+                value={currentRate > 0 ? currentRate.toFixed(2) : "-"}
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-750 uppercase tracking-wider">
+                New Rate (₹) <span className="text-rose-500">*</span>
+              </span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                className="w-full rounded-xl border border-slate-350 p-3 text-sm focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] outline-none transition"
+                placeholder="0.00"
+                value={newRateStr}
+                onChange={(e) => {
+                  setNewRateStr(e.target.value);
+                }}
+                disabled={isProcessing}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-xl border border-slate-150 bg-slate-50 p-3 text-xs md:text-sm">
+              <p className="font-medium text-slate-500">Current Inventory Value (₹)</p>
+              <p className="mt-1 font-semibold text-slate-900">{formatCurrency(currentVal)}</p>
+            </div>
+            <div className="rounded-xl border border-slate-150 bg-slate-50 p-3 text-xs md:text-sm">
+              <p className="font-medium text-slate-500">Updated Inventory Value (₹)</p>
+              <p className="mt-1 font-bold text-emerald-600">{formatCurrency(updatedVal)}</p>
+            </div>
+          </div>
+
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              Reason for Rate Change <span className="text-rose-500">*</span>
+            </span>
+            <textarea
+              className="w-full min-h-[80px] rounded-xl border border-slate-300 p-3 text-sm focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C] outline-none resize-none"
+              placeholder="e.g. Supplier price revision (required)..."
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              disabled={isProcessing}
+              maxLength={200}
+            />
+            <p className="text-right text-[10px] text-slate-400">
+              {reason.length}/200
+            </p>
+          </label>
+
+          <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 text-xs text-blue-700 flex items-start gap-2">
+            <span className="mt-0.5 font-bold">ℹ</span>
+            <p>
+              This will update the current rate and inventory value only. Historical purchase and consumption records will remain unchanged.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <button
+              className="onboard-btn-secondary h-11 px-4 py-2"
+              onClick={onClose}
+              disabled={isProcessing}
+              type="button"
+            >
+              Cancel
+            </button>
+            <button
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-5 h-11 text-sm font-semibold text-white hover:bg-[#9A3412] disabled:opacity-50 transition"
+              type="submit"
+              disabled={isSubmitDisabled}
+            >
+              {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {isProcessing ? "Updating..." : "Update Rate"}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
 }

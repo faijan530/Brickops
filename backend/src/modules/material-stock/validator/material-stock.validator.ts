@@ -19,3 +19,14 @@ export const updateLowStockThresholdSchema = z.object({
   query: z.object({})
 });
 
+export const updateMaterialRateSchema = z.object({
+  body: z.object({
+    unitRate: z.coerce.number().min(0, "Rate must be greater than or equal to 0"),
+    reason: z.string().min(1, "Reason is required").max(1000)
+  }),
+  params: z.object({
+    id: z.string().uuid()
+  }),
+  query: z.object({})
+});
+

@@ -270,11 +270,10 @@ export default function MaterialPurchasesPage() {
   return (
     <div className="space-y-5 pb-16 md:pb-4">
       {actionNotice ? (
-        <div className={`rounded-xl border px-4 py-3 text-sm ${
-          actionNotice.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" :
-          actionNotice.type === "error" ? "border-rose-200 bg-rose-50 text-rose-800" :
-          "border-sky-200 bg-sky-50 text-sky-800"
-        }`}>
+        <div className={`rounded-xl border px-4 py-3 text-sm ${actionNotice.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" :
+            actionNotice.type === "error" ? "border-rose-200 bg-rose-50 text-rose-800" :
+              "border-sky-200 bg-sky-50 text-sky-800"
+          }`}>
           {actionNotice.message}
         </div>
       ) : null}
@@ -612,7 +611,7 @@ function PurchaseModal({
     form.register("quantity", {
       required: "Quantity is required",
       validate: (val) => {
-        if (val === undefined || val === null || val === "") return "Quantity is required";
+        if (val === undefined || val === null || (val as any) === "") return "Quantity is required";
         const num = Number(val);
         if (Number.isNaN(num) || !Number.isFinite(num)) return "Quantity must be a valid number";
         if (num <= 0) return "Quantity must be greater than 0";
@@ -622,7 +621,7 @@ function PurchaseModal({
     form.register("rate", {
       required: "Rate is required",
       validate: (val) => {
-        if (val === undefined || val === null || val === "") return "Rate is required";
+        if (val === undefined || val === null || (val as any) === "") return "Rate is required";
         const num = Number(val);
         if (Number.isNaN(num) || !Number.isFinite(num)) return "Rate must be a valid number";
         if (num < 0) return "Rate cannot be negative";
@@ -632,7 +631,7 @@ function PurchaseModal({
     form.register("totalValue", {
       required: "Total Value is required",
       validate: (val) => {
-        if (val === undefined || val === null || val === "") return "Total Value is required";
+        if (val === undefined || val === null || (val as any) === "") return "Total Value is required";
         const num = Number(val);
         if (Number.isNaN(num) || !Number.isFinite(num)) return "Total Value must be a valid number";
         if (num < 0) return "Total Value cannot be negative";

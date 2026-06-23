@@ -772,6 +772,7 @@ model MaterialStock {
   unitId            String       @db.Uuid
   currentQuantity   Decimal      @default(0) @db.Decimal(14, 3)
   lowStockThreshold Decimal      @default(0) @db.Decimal(14, 3)
+  unitRate          Decimal?     @db.Decimal(12, 4)
   updatedAt         DateTime     @updatedAt
   tenant            Tenant       @relation(fields: [tenantId], references: [id])
   plant             Plant        @relation(fields: [plantId], references: [id])

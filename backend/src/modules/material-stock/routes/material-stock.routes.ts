@@ -4,7 +4,7 @@ import { validateRequest } from "../../../core/middleware/validate-request";
 import { asyncHandler } from "../../../shared/utils/async-handler";
 import { requireRoles } from "../../rbac/middleware/role.middleware";
 import { MaterialStockController } from "../controller/material-stock.controller";
-import { listMaterialStockSchema, updateLowStockThresholdSchema } from "../validator/material-stock.validator";
+import { listMaterialStockSchema, updateLowStockThresholdSchema, updateMaterialRateSchema } from "../validator/material-stock.validator";
 
 const router = Router();
 const controller = new MaterialStockController();
@@ -17,6 +17,13 @@ router.patch(
   requireRoles("Owner", "Manager"),
   validateRequest(updateLowStockThresholdSchema),
   asyncHandler(controller.updateThreshold)
+);
+router.post(
+  "/:id/rate",
+  jwtAuthMiddleware,
+  requireRoles("Owner", "Manager"),
+  validateRequest(updateMaterialRateSchema),
+  asyncHandler(controller.updateRate)
 );
 
 export { router as materialStockRoutes };

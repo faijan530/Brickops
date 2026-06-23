@@ -62,6 +62,65 @@ export class MaterialStockService {
     return this.toStockDto(updated);
   }
 
+  async updateRate(input: {
+    tenantId: string;
+    userId: string;
+    stockId: string;
+    unitRate: number;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    const stock = await this.repo.findById(input.tenantId, input.stockId);
+    if (!stock) throw new AppError("Material stock not found", 404, "MATERIAL_STOCK_NOT_FOUND");
+
+    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
+    this.ensurePlantAccess(userPlants, stock.plantId);
+
+    const oldRate = stock.unitRate ? Number(stock.unitRate) : null;
+    const quantity = Number(stock.currentQuantity);
+    const oldVal = quantity * (oldRate ?? 0);
+    const newVal = quantity * input.unitRate;
+    const affectedValue = newVal - oldVal;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.materialStock.update({
+        where: { id: input.stockId },
+        data: { unitRate: input.unitRate }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "MATERIAL_UNIT_RATE_UPDATED",
+          entityType: "material_stock",
+          entityId: input.stockId,
+          oldValue: {
+            unitRate: oldRate != null ? String(oldRate) : null,
+            inventoryValue: String(oldVal.toFixed(2))
+          } as never,
+          newValue: {
+            unitRate: String(input.unitRate),
+            inventoryValue: String(newVal.toFixed(2)),
+            reason: input.reason,
+            plantId: stock.plantId,
+            materialId: stock.materialId,
+            affectedInventoryValue: String(affectedValue.toFixed(2))
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      await tx.dashboardCache.deleteMany({
+        where: { tenantId: input.tenantId }
+      });
+    });
+
+    const updatedWithRelations = await this.repo.findById(input.tenantId, input.stockId);
+    if (!updatedWithRelations) throw new AppError("Material stock not found", 404, "MATERIAL_STOCK_NOT_FOUND");
+    return this.toStockDto(updatedWithRelations);
+  }
+
   private toStockDto<T extends { currentQuantity: unknown; lowStockThreshold: unknown }>(row: T) {
     const quantity = Number(row.currentQuantity ?? 0);
     const threshold = Number(row.lowStockThreshold ?? 0);

@@ -27,6 +27,7 @@ export interface MaterialStockDto {
   materialId: string;
   currentQuantity: string;
   lowStockThreshold: string;
+  unitRate?: string | null;
   severity?: "LOW" | "CRITICAL" | "OUT_OF_STOCK" | null;
   shortageQty?: string;
   unit?: InventoryUnitDto;
@@ -128,3 +129,11 @@ export const updateLowStockThreshold = async (payload: { stockId: string; lowSto
 
 export const deletePurchase = async (payload: { id: string; reason: string }) =>
   (await apiClient.delete<ApiResponse<{ success: boolean }>>(`/material-purchases/${payload.id}`, { data: { reason: payload.reason } })).data.data;
+
+export const updateMaterialRate = async (payload: { stockId: string; unitRate: number; reason: string }) =>
+  (
+    await apiClient.post<ApiResponse<MaterialStockDto>>(`/material-stock/${payload.stockId}/rate`, {
+      unitRate: payload.unitRate,
+      reason: payload.reason
+    })
+  ).data.data;

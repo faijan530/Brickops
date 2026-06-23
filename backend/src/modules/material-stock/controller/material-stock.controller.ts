@@ -31,5 +31,17 @@ export class MaterialStockController {
     });
     successResponse(res, "Material stock threshold updated", row);
   };
+
+  updateRate = async (req: Request, res: Response): Promise<void> => {
+    const row = await this.service.updateRate({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      stockId: req.params.id as string,
+      unitRate: Number(req.body.unitRate),
+      reason: req.body.reason as string,
+      ipAddress: req.ip
+    });
+    successResponse(res, "Material stock rate updated", row);
+  };
 }
 
