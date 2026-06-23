@@ -205,7 +205,7 @@ export function DashboardSidebar({
       <div className="flex items-center justify-between px-1 py-1">
         {!collapsed ? (
           <div className="flex items-center">
-            <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-8 w-auto object-contain" />
+            <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="h-11 w-auto object-contain" />
           </div>
         ) : (
           <p className="mx-auto text-2xl font-semibold text-[#C2410C]">B</p>
