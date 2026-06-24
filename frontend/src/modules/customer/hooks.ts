@@ -142,7 +142,13 @@ export const useCreateCustomerPayment = () => {
   return useMutation({
     mutationFn: createCustomerPayment,
     onSuccess: async (_data, vars) => {
-      await Promise.all([qc.invalidateQueries({ queryKey: keys.summary(vars.customerId) }), qc.invalidateQueries({ queryKey: keys.ledger(vars.customerId) })]);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["customer"] }),
+        qc.invalidateQueries({ queryKey: ["sales"] }),
+        qc.invalidateQueries({ queryKey: ["invoices"] }),
+        qc.invalidateQueries({ queryKey: ["invoice"] }),
+        qc.invalidateQueries({ queryKey: ["sales-ledger"] })
+      ]);
     }
   });
 };

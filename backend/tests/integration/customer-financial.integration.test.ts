@@ -558,3 +558,105 @@ test("integration: financial transaction rollback prevents partial ledger/summar
   assert.equal(Number(afterSummary?.totalSales ?? 0), Number(beforeSummary?.totalSales ?? 0));
   assert.equal(Number(afterSummary?.totalReceived ?? 0), Number(beforeSummary?.totalReceived ?? 0));
 });
+
+test("integration: customer payment allocation, overpayment prevention, and status update", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+
+  // Create a customer
+  const customerRes = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Allocation Customer ${Date.now()}` });
+  assert.equal(customerRes.status, 201);
+  const customerId = customerRes.body.data.id as string;
+
+  // Create Sale 1: Total 500, Paid 100, Due 400
+  const sale1 = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId,
+    salesDate: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    idempotencyKey: `alloc-sale-1-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 100,
+    transportCharge: 0,
+    items: [{ brickSizeId: brick.id, quantity: 50, rate: 10 }]
+  });
+  assert.equal(sale1.status, 201);
+  const sale1Id = sale1.body.data.id;
+
+  // Create Sale 2: Total 300, Paid 0, Due 300
+  const sale2 = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `alloc-sale-2-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 0,
+    transportCharge: 0,
+    items: [{ brickSizeId: brick.id, quantity: 30, rate: 10 }]
+  });
+  assert.equal(sale2.status, 201);
+  const sale2Id = sale2.body.data.id;
+
+  // Total Outstanding should be 700 (400 + 300)
+  const summaryBefore = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  assert.equal(Number(summaryBefore.currentOutstanding), 700);
+
+  // 1. Try to overpay: pay 800 (outstanding is 700)
+  const overpayRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    amount: 800,
+    paymentMethod: "UPI",
+    paymentDate: new Date().toISOString(),
+    idempotencyKey: `alloc-pay-over-${Date.now()}`
+  });
+  assert.equal(overpayRes.status, 400);
+  assert.equal(overpayRes.body.error.code, "CUSTOMER_PAYMENT_OVERPAYMENT");
+
+  // 2. Make a partial payment of 500
+  // FIFO: should fully pay Sale 1 (needs 400), and partially pay Sale 2 (takes remaining 100)
+  const payRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    amount: 500,
+    paymentMethod: "CASH",
+    paymentDate: new Date().toISOString(),
+    idempotencyKey: `alloc-pay-partial-${Date.now()}`
+  });
+  assert.equal(payRes.status, 201);
+
+  // Check Sale 1 (should be fully paid)
+  const updatedSale1 = await prisma.sale.findUniqueOrThrow({ where: { id: sale1Id } });
+  assert.equal(Number(updatedSale1.paidAmount), 500); // 100 original + 400 allocated
+  assert.equal(Number(updatedSale1.dueAmount), 0);
+  assert.equal(updatedSale1.paymentStatus, "PAID");
+
+  // Check Sale 2 (should be partially paid)
+  const updatedSale2 = await prisma.sale.findUniqueOrThrow({ where: { id: sale2Id } });
+  assert.equal(Number(updatedSale2.paidAmount), 100); // 0 original + 100 allocated
+  assert.equal(Number(updatedSale2.dueAmount), 200);
+  assert.equal(updatedSale2.paymentStatus, "PARTIAL");
+
+  // Customer outstanding should be 200
+  const summaryAfterPartial = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  assert.equal(Number(summaryAfterPartial.currentOutstanding), 200);
+
+  // 3. Make remaining payment of 200 (fully pays Sale 2)
+  const payFinalRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    amount: 200,
+    paymentMethod: "CASH",
+    paymentDate: new Date().toISOString(),
+    idempotencyKey: `alloc-pay-final-${Date.now()}`
+  });
+  assert.equal(payFinalRes.status, 201);
+
+  // Check Sale 2 (should be fully paid)
+  const finalSale2 = await prisma.sale.findUniqueOrThrow({ where: { id: sale2Id } });
+  assert.equal(Number(finalSale2.paidAmount), 300); // 100 + 200 allocated
+  assert.equal(Number(finalSale2.dueAmount), 0);
+  assert.equal(finalSale2.paymentStatus, "PAID");
+
+  // Customer outstanding should be 0
+  const summaryAfterFinal = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  assert.equal(Number(summaryAfterFinal.currentOutstanding), 0);
+});
+

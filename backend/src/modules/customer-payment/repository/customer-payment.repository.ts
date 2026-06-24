@@ -1,6 +1,7 @@
-import { Prisma, CustomerLedgerEntryType, CustomerPaymentMethod } from "@prisma/client";
+import { Prisma, CustomerLedgerEntryType, CustomerPaymentMethod, SalesPaymentStatus, SalesStatus } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
+import { AppError } from "../../../core/exceptions/app-error";
 
 export class CustomerPaymentRepository {
   private linkedSaleIdFromNotes(value?: string | null) {
@@ -79,8 +80,73 @@ export class CustomerPaymentRepository {
         if (existing) return { payment: existing, reused: true };
       }
 
-      const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+      // Verify the customer exists and is active
+      const customer = await tx.customer.findFirst({
+        where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null, status: "ACTIVE" }
+      });
+      if (!customer) {
+        throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
+      }
 
+      // 1. Fetch completed outstanding sales in FIFO order
+      const outstandingSales = await tx.sale.findMany({
+        where: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          salesStatus: SalesStatus.COMPLETED,
+          dueAmount: { gt: 0 }
+        },
+        orderBy: [
+          { salesDate: "asc" },
+          { createdAt: "asc" },
+          { id: "asc" }
+        ]
+      });
+
+      // 2. Fetch ledger details to verify outstanding balance before this payment
+      const ledgerAggBefore = await tx.customerLedger.aggregate({
+        where: { tenantId: input.tenantId, customerId: input.customerId },
+        _sum: { debit: true, credit: true }
+      });
+      const totalSalesBefore = ledgerAggBefore._sum.debit ?? new Prisma.Decimal(0);
+      const totalReceivedBefore = ledgerAggBefore._sum.credit ?? new Prisma.Decimal(0);
+      const currentOutstandingBefore = totalSalesBefore.sub(totalReceivedBefore);
+
+      // Prevent overpayment
+      if (input.amount.greaterThan(currentOutstandingBefore)) {
+        throw new AppError("Payment amount exceeds outstanding balance", 400, "CUSTOMER_PAYMENT_OVERPAYMENT");
+      }
+
+      // 3. Distribute payment amount to outstanding sales
+      let remaining = new Prisma.Decimal(input.amount);
+      for (const sale of outstandingSales) {
+        if (remaining.equals(0)) break;
+        const allocated = Prisma.Decimal.min(sale.dueAmount, remaining);
+        const newPaidAmount = sale.paidAmount.add(allocated);
+        const newDueAmount = sale.dueAmount.sub(allocated);
+        const newPaymentStatus = newDueAmount.equals(0) ? SalesPaymentStatus.PAID : SalesPaymentStatus.PARTIAL;
+
+        await tx.sale.update({
+          where: { id: sale.id },
+          data: {
+            paidAmount: newPaidAmount,
+            dueAmount: newDueAmount,
+            paymentStatus: newPaymentStatus
+          }
+        });
+
+        await tx.invoiceSnapshot.updateMany({
+          where: { tenantId: input.tenantId, saleId: sale.id },
+          data: {
+            paidAmount: newPaidAmount,
+            dueAmount: newDueAmount
+          }
+        });
+
+        remaining = remaining.sub(allocated);
+      }
+
+      // 4. Create customer payment
       const payment = await tx.customerPayment.create({
         data: {
           tenantId: input.tenantId,
@@ -94,34 +160,8 @@ export class CustomerPaymentRepository {
         }
       });
 
-      let nextBalance: Prisma.Decimal;
-      if (existingSummary) {
-        await tx.customerAccountSummary.update({
-          where: { id: existingSummary.id },
-          data: {
-            totalReceived: { increment: input.amount },
-            currentOutstanding: { decrement: input.amount },
-            lastPaymentDate: input.paymentDate
-          }
-        });
-        const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
-        assertOutstandingConsistent(updatedSummary);
-        nextBalance = updatedSummary.currentOutstanding;
-      } else {
-        const createdSummary = await tx.customerAccountSummary.create({
-          data: {
-            tenantId: input.tenantId,
-            customerId: input.customerId,
-            totalSales: new Prisma.Decimal(0),
-            totalReceived: input.amount,
-            currentOutstanding: new Prisma.Decimal(0).sub(input.amount),
-            lastPaymentDate: input.paymentDate
-          }
-        });
-        assertOutstandingConsistent(createdSummary);
-        nextBalance = createdSummary.currentOutstanding;
-      }
-
+      // 5. Create customer ledger entry
+      const nextBalance = currentOutstandingBefore.sub(input.amount);
       await tx.customerLedger.create({
         data: {
           tenantId: input.tenantId,
@@ -135,6 +175,52 @@ export class CustomerPaymentRepository {
           balanceAfter: nextBalance,
           notes: input.notes
         }
+      });
+
+      // 6. Recalculate customer summary totals without extra DB queries
+      const totalSales = totalSalesBefore;
+      const totalReceived = totalReceivedBefore.add(input.amount);
+      const currentOutstanding = nextBalance;
+
+      const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+      
+      const lastSaleDate = existingSummary?.lastSaleDate ?? null;
+      let lastPaymentDate = input.paymentDate;
+      if (existingSummary?.lastPaymentDate && existingSummary.lastPaymentDate > input.paymentDate) {
+        lastPaymentDate = existingSummary.lastPaymentDate;
+      }
+
+      if (existingSummary) {
+        await tx.customerAccountSummary.update({
+          where: { id: existingSummary.id },
+          data: {
+            totalSales,
+            totalReceived,
+            currentOutstanding,
+            lastPaymentDate,
+            lastSaleDate
+          }
+        });
+      } else {
+        await tx.customerAccountSummary.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: input.customerId,
+            totalSales,
+            totalReceived,
+            currentOutstanding,
+            lastPaymentDate,
+            lastSaleDate
+          }
+        });
+      }
+
+      const updatedSummary = await tx.customerAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+      assertOutstandingConsistent(updatedSummary);
+
+      // 7. Delete Dashboard Cache
+      await tx.dashboardCache.deleteMany({
+        where: { tenantId: input.tenantId }
       });
 
       await tx.auditLog.create({
@@ -160,6 +246,7 @@ export class CustomerPaymentRepository {
           ipAddress: input.ipAddress
         }
       });
+
       await tx.auditLog.create({
         data: {
           tenantId: input.tenantId,
@@ -173,6 +260,8 @@ export class CustomerPaymentRepository {
       });
 
       return { payment, reused: false };
+    }, {
+      timeout: 15000
     });
   }
 }
