@@ -73,7 +73,7 @@ export class ReportsRepository {
     return Promise.all([
       prisma.customerAccountSummary.aggregate({ where: { tenantId }, _sum: { currentOutstanding: true } }),
       prisma.vendorAccountSummary.aggregate({ where: { tenantId }, _sum: { currentOutstanding: true } }),
-      prisma.customerPayment.aggregate({ where: { tenantId }, _sum: { amount: true } }),
+      prisma.customerPayment.aggregate({ where: { tenantId, status: "ACTIVE" }, _sum: { amount: true } }),
       prisma.vendorPayment.aggregate({ where: { tenantId }, _sum: { amount: true } })
     ]);
   }
@@ -110,4 +110,3 @@ export class ReportsRepository {
     });
   }
 }
-

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createCustomerAdjustment, createCustomerPayment, createCustomerSale, downloadCustomerOutstandingPdf, downloadCustomerStatementPdf, getCustomerFinancialDashboard, getCustomerLedger, getCustomerStatement, getCustomerSummary, getCustomerSyncSnapshot, listCustomerOutstanding, listCustomerPayments } from "./api";
+import { createCustomerAdjustment, createCustomerPayment, createCustomerSale, downloadCustomerOutstandingPdf, downloadCustomerStatementPdf, getCustomerFinancialDashboard, getCustomerLedger, getCustomerStatement, getCustomerSummary, getCustomerSyncSnapshot, listCustomerOutstanding, listCustomerPayments, reverseCustomerPayment } from "./api";
 import { useCustomerStore } from "./store";
 import { useAuthStore } from "@/store/auth.store";
 import type { CustomerLedgerDto, CustomerPaymentDto } from "./api";
@@ -148,6 +148,24 @@ export const useCreateCustomerPayment = () => {
         qc.invalidateQueries({ queryKey: ["invoices"] }),
         qc.invalidateQueries({ queryKey: ["invoice"] }),
         qc.invalidateQueries({ queryKey: ["sales-ledger"] })
+      ]);
+    }
+  });
+};
+
+export const useReverseCustomerPayment = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: reverseCustomerPayment,
+    onSuccess: async (_data, vars) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["customer"] }),
+        qc.invalidateQueries({ queryKey: ["sales"] }),
+        qc.invalidateQueries({ queryKey: ["invoices"] }),
+        qc.invalidateQueries({ queryKey: ["invoice"] }),
+        qc.invalidateQueries({ queryKey: ["sales-ledger"] }),
+        qc.invalidateQueries({ queryKey: keys.summary(vars.customerId) }),
+        qc.invalidateQueries({ queryKey: keys.ledger(vars.customerId) })
       ]);
     }
   });

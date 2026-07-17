@@ -3,6 +3,7 @@ import { ApiResponse } from "@/types/api";
 
 export type CustomerPaymentMethod = "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
 export type CustomerReceivablePaymentStatus = "DUE" | "PAID";
+export type CustomerPaymentStatus = "ACTIVE" | "REVERSED";
 
 export interface CustomerDto {
   id: string;
@@ -43,6 +44,9 @@ export interface CustomerLedgerDto {
   balanceAfter: string;
   paymentMethod?: CustomerPaymentMethod;
   paymentDate?: string;
+  paymentStatus?: CustomerPaymentStatus;
+  reversedAt?: string | null;
+  reversalReason?: string | null;
   linkedSaleId?: string | null;
   actor?: { id: string; fullName: string; role?: string | null } | null;
   receivedByUser?: { id: string; fullName: string; role?: string | null } | null;
@@ -55,11 +59,16 @@ export interface CustomerPaymentDto {
   customerId: string;
   amount: string;
   paymentMethod: CustomerPaymentMethod;
+  status: CustomerPaymentStatus;
   paymentDate: string;
   receivedByUser?: { id: string; fullName: string; role?: { name: string } | null } | null;
+  reversedByUser?: { id: string; fullName: string; role?: { name: string } | null } | null;
   customer?: { id: string; name: string; mobile?: string | null } | null;
+  allocations?: Array<{ saleId: string; amount: string }>;
   notes?: string | null;
   linkedSaleId?: string | null;
+  reversedAt?: string | null;
+  reversalReason?: string | null;
   createdAt: string;
 }
 
@@ -159,6 +168,12 @@ export const createCustomerPayment = async (payload: {
   notes?: string;
   idempotencyKey?: string;
 }) => (await apiClient.post<ApiResponse<CustomerPaymentDto>>("/customer-payments", payload)).data.data;
+
+export const reverseCustomerPayment = async (payload: {
+  paymentId: string;
+  customerId: string;
+  reason: string;
+}) => (await apiClient.post<ApiResponse<{ payment: CustomerPaymentDto }>>(`/customer-payments/${payload.paymentId}/reverse`, { customerId: payload.customerId, reason: payload.reason })).data.data;
 
 export const listCustomerPayments = async (params?: {
   customerId?: string;

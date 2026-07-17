@@ -49,6 +49,11 @@ enum CustomerPaymentMethod {
   CHEQUE
 }
 
+enum CustomerPaymentStatus {
+  ACTIVE
+  REVERSED
+}
+
 enum CustomerReferenceType {
   SALE
   ADJUSTMENT
@@ -177,6 +182,7 @@ model Tenant {
   vendorSummaries                VendorAccountSummary[]
   customerLedger                 CustomerLedger[]
   customerPayments               CustomerPayment[]
+  customerPaymentAllocations     CustomerPaymentAllocation[]
   customerSummaries              CustomerAccountSummary[]
   materialPurchases              MaterialPurchase[]
   materialStocks                 MaterialStock[]
@@ -239,6 +245,7 @@ model User {
   damagedBricksCreated       DamagedBrick[]        @relation("DamagedBrickCreatedByUser")
   finishedGoodsAdjustmentsCreated FinishedGoodsAdjustment[] @relation("FinishedGoodsAdjustmentCreatedByUser")
   customerPaymentsReceived       CustomerPayment[]          @relation("CustomerPaymentReceivedByUser")
+  customerPaymentsReversed       CustomerPayment[]          @relation("CustomerPaymentReversedByUser")
   customerLedgersCreated         CustomerLedger[]           @relation("CustomerLedgerCreatedByUser")
   salesCreated                   Sale[]                     @relation("SaleCreatedByUser")
   salesLedgersCreated            SalesLedger[]              @relation("SalesLedgerCreatedByUser")
@@ -578,19 +585,42 @@ model CustomerPayment {
   tenantId         String                @db.Uuid
   customerId       String                @db.Uuid
   paymentMethod    CustomerPaymentMethod
+  status           CustomerPaymentStatus @default(ACTIVE)
   amount           Decimal               @db.Decimal(14, 2)
   receivedByUserId String                @db.Uuid
+  reversedByUserId String?               @db.Uuid
   paymentDate      DateTime
   idempotencyKey   String?
   notes            String?
+  reversedAt       DateTime?
+  reversalReason   String?
   createdAt        DateTime              @default(now())
   tenant           Tenant                @relation(fields: [tenantId], references: [id])
   customer         Customer              @relation(fields: [customerId], references: [id])
   receivedByUser   User                  @relation("CustomerPaymentReceivedByUser", fields: [receivedByUserId], references: [id])
+  reversedByUser   User?                 @relation("CustomerPaymentReversedByUser", fields: [reversedByUserId], references: [id])
+  allocations      CustomerPaymentAllocation[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, customerId, paymentDate])
+  @@index([tenantId, customerId, status, paymentDate])
   @@index([tenantId, createdAt])
+}
+
+model CustomerPaymentAllocation {
+  id          String          @id @default(uuid()) @db.Uuid
+  tenantId    String          @db.Uuid
+  paymentId   String          @db.Uuid
+  saleId      String          @db.Uuid
+  amount      Decimal         @db.Decimal(14, 2)
+  createdAt   DateTime        @default(now())
+  tenant      Tenant          @relation(fields: [tenantId], references: [id])
+  payment     CustomerPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  sale        Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@unique([paymentId, saleId])
+  @@index([tenantId, paymentId])
+  @@index([tenantId, saleId])
 }
 
 model CustomerAccountSummary {
@@ -1116,6 +1146,7 @@ model Sale {
   items         SaleItem[]
   ledgers       SalesLedger[]
   invoiceSnapshot InvoiceSnapshot?
+  paymentAllocations CustomerPaymentAllocation[]
 
   @@unique([tenantId, idempotencyKey])
   @@unique([tenantId, invoiceNumber])

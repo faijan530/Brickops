@@ -31,6 +31,19 @@ export class CustomerPaymentController {
     successResponse(res, result.reused ? "Customer payment already synced" : "Customer payment created", result.payment, result.reused ? 200 : StatusCodes.CREATED);
   };
 
+  reverse = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.reverse({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      customerId: req.body.customerId,
+      paymentId: String(req.params.paymentId),
+      reason: req.body.reason,
+      ipAddress: req.ip
+    });
+
+    successResponse(res, "Customer payment reversed", result);
+  };
+
   list = async (req: Request, res: Response): Promise<void> => {
     const data = await this.service.list({
       tenantId: req.auth!.tenantId,

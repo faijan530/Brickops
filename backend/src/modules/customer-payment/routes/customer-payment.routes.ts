@@ -4,12 +4,13 @@ import { asyncHandler } from "../../../shared/utils/async-handler";
 import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
 import { requireRoles } from "../../rbac/middleware/role.middleware";
 import { CustomerPaymentController } from "../controller/customer-payment.controller";
-import { createCustomerPaymentSchema, listCustomerPaymentsSchema } from "../validator/customer-payment.validator";
+import { createCustomerPaymentSchema, listCustomerPaymentsSchema, reverseCustomerPaymentSchema } from "../validator/customer-payment.validator";
 
 const router = Router();
 const controller = new CustomerPaymentController();
 
 router.post("/", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(createCustomerPaymentSchema), asyncHandler(controller.create));
+router.post("/:paymentId/reverse", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(reverseCustomerPaymentSchema), asyncHandler(controller.reverse));
 router.get("/", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(listCustomerPaymentsSchema), asyncHandler(controller.list));
 
 export { router as customerPaymentRoutes };

@@ -1,16 +1,221 @@
-import { Prisma, CustomerLedgerEntryType, CustomerPaymentMethod, SalesPaymentStatus, SalesStatus } from "@prisma/client";
+import {
+  CustomerLedgerEntryType,
+  CustomerPaymentMethod,
+  CustomerPaymentStatus,
+  Prisma,
+  SalesPaymentStatus,
+  SalesStatus
+} from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
-import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
 import { AppError } from "../../../core/exceptions/app-error";
+import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
+
+type PaymentWithLedgerType = {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  amount: Prisma.Decimal;
+  paymentDate: Date;
+  createdAt: Date;
+  paymentMethod: CustomerPaymentMethod;
+  status: CustomerPaymentStatus;
+  idempotencyKey: string | null;
+  notes: string | null;
+  ledgerReferenceType: "PAYMENT" | "ADJUSTMENT" | null;
+};
 
 export class CustomerPaymentRepository {
+  private activePaymentWhere(): Prisma.CustomerPaymentWhereInput {
+    return { status: CustomerPaymentStatus.ACTIVE };
+  }
+
   private linkedSaleIdFromNotes(value?: string | null) {
     if (!value) return null;
     const match = value.match(/sale\s+([0-9a-f-]{36})/i);
     return match?.[1] ?? null;
   }
+
+  private paymentSequenceOrderBy(): Prisma.CustomerPaymentOrderByWithRelationInput[] {
+    return [{ paymentDate: "asc" }, { createdAt: "asc" }, { id: "asc" }];
+  }
+
+  private saleSequenceOrderBy(): Prisma.SaleOrderByWithRelationInput[] {
+    return [{ salesDate: "asc" }, { createdAt: "asc" }, { id: "asc" }];
+  }
+
+  private async buildReplayState(tx: Prisma.TransactionClient, tenantId: string, customerId: string, excludePaymentId?: string) {
+    const sales = await tx.sale.findMany({
+      where: { tenantId, customerId, salesStatus: SalesStatus.COMPLETED },
+      orderBy: this.saleSequenceOrderBy(),
+      select: {
+        id: true,
+        plantId: true,
+        totalAmount: true,
+        salesDate: true,
+        createdAt: true
+      }
+    });
+
+    const payments = await tx.customerPayment.findMany({
+      where: {
+        tenantId,
+        customerId,
+        ...(excludePaymentId ? { NOT: { id: excludePaymentId } } : {}),
+        ...this.activePaymentWhere()
+      },
+      orderBy: this.paymentSequenceOrderBy(),
+      select: {
+        id: true,
+        tenantId: true,
+        customerId: true,
+        amount: true,
+        paymentDate: true,
+        createdAt: true,
+        paymentMethod: true,
+        status: true,
+        idempotencyKey: true,
+        notes: true
+      }
+    });
+
+    const paymentIds = payments.map((payment) => payment.id);
+    const ledgerRows = paymentIds.length
+      ? await tx.customerLedger.findMany({
+          where: { tenantId, customerId, referenceId: { in: paymentIds } },
+          select: { referenceId: true, referenceType: true, entryType: true }
+        })
+      : [];
+
+    const saleIdSet = new Set(sales.map((sale) => sale.id));
+    const paymentRows: PaymentWithLedgerType[] = payments.map((payment) => {
+      const ledger = ledgerRows.find((row) => row.referenceId === payment.id);
+      return {
+        ...payment,
+        ledgerReferenceType:
+          ledger?.referenceType === "PAYMENT" && ledger.entryType === CustomerLedgerEntryType.PAYMENT
+            ? "PAYMENT"
+            : ledger?.referenceType === "ADJUSTMENT"
+            ? "ADJUSTMENT"
+            : null
+      };
+    });
+
+    const directSalePayments = new Map<string, Prisma.Decimal>();
+    const standalonePayments: PaymentWithLedgerType[] = [];
+    const paymentAllocations = new Map<string, Array<{ saleId: string; amount: Prisma.Decimal }>>();
+    const remainingDueBySale = new Map<string, Prisma.Decimal>();
+
+    for (const sale of sales) remainingDueBySale.set(sale.id, new Prisma.Decimal(sale.totalAmount));
+
+    for (const payment of paymentRows) {
+      if (payment.ledgerReferenceType !== "PAYMENT") continue;
+
+      const linkedSaleId = this.linkedSaleIdFromNotes(payment.notes) ?? this.linkedSaleIdFromNotes(payment.idempotencyKey);
+      if (linkedSaleId && saleIdSet.has(linkedSaleId)) {
+        const existing = directSalePayments.get(linkedSaleId) ?? new Prisma.Decimal(0);
+        const next = existing.add(payment.amount);
+        directSalePayments.set(linkedSaleId, next);
+        remainingDueBySale.set(linkedSaleId, Prisma.Decimal.max(new Prisma.Decimal(0), (remainingDueBySale.get(linkedSaleId) ?? new Prisma.Decimal(0)).sub(payment.amount)));
+        paymentAllocations.set(payment.id, [{ saleId: linkedSaleId, amount: payment.amount }]);
+      } else {
+        standalonePayments.push(payment);
+      }
+    }
+
+    for (const payment of standalonePayments) {
+      let remaining = new Prisma.Decimal(payment.amount);
+      const allocations: Array<{ saleId: string; amount: Prisma.Decimal }> = [];
+
+      for (const sale of sales) {
+        if (remaining.lte(0)) break;
+        const dueLeft = remainingDueBySale.get(sale.id) ?? new Prisma.Decimal(0);
+        if (dueLeft.lte(0)) continue;
+
+        const allocated = Prisma.Decimal.min(dueLeft, remaining);
+        allocations.push({ saleId: sale.id, amount: allocated });
+        remainingDueBySale.set(sale.id, dueLeft.sub(allocated));
+        remaining = remaining.sub(allocated);
+      }
+
+      paymentAllocations.set(payment.id, allocations);
+    }
+
+    const paidBySale = new Map<string, Prisma.Decimal>();
+    for (const sale of sales) {
+      const allocated = [...paymentAllocations.values()].reduce((sum, allocations) => {
+        const row = allocations.find((entry) => entry.saleId === sale.id);
+        return row ? sum.add(row.amount) : sum;
+      }, new Prisma.Decimal(0));
+      paidBySale.set(sale.id, allocated);
+    }
+
+    return {
+      sales,
+      paymentRows,
+      paymentAllocations,
+      paidBySale
+    };
+  }
+
+  private async backfillAllocationRows(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    customerId: string,
+    excludePaymentId?: string
+  ) {
+    const replay = await this.buildReplayState(tx, tenantId, customerId, excludePaymentId);
+
+    for (const payment of replay.paymentRows) {
+      const allocations = replay.paymentAllocations.get(payment.id) ?? [];
+      if (!allocations.length) continue;
+
+      await tx.customerPaymentAllocation.createMany({
+        data: allocations.map((allocation) => ({
+          tenantId,
+          paymentId: payment.id,
+          saleId: allocation.saleId,
+          amount: allocation.amount
+        })),
+        skipDuplicates: true
+      });
+    }
+
+    return replay;
+  }
+
+  private paymentStatusFor(total: Prisma.Decimal, paid: Prisma.Decimal): SalesPaymentStatus {
+    if (paid.gte(total)) return SalesPaymentStatus.PAID;
+    if (paid.gt(0)) return SalesPaymentStatus.PARTIAL;
+    return SalesPaymentStatus.DUE;
+  }
+
   findCustomer(tenantId: string, customerId: string) {
     return prisma.customer.findFirst({ where: { tenantId, id: customerId, deletedAt: null, status: "ACTIVE" } });
+  }
+
+  listUserPlants(tenantId: string, userId: string) {
+    return prisma.userPlant.findMany({
+      where: { tenantId, userId },
+      select: { plantId: true }
+    });
+  }
+
+  async findById(tenantId: string, id: string) {
+    const payment = await prisma.customerPayment.findFirst({
+      where: { tenantId, id },
+      include: {
+        customer: true,
+        receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+        reversedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+        allocations: { select: { saleId: true, amount: true } }
+      }
+    });
+
+    if (!payment) return null;
+    return {
+      ...payment,
+      linkedSaleId: this.linkedSaleIdFromNotes(payment.notes) ?? this.linkedSaleIdFromNotes(payment.idempotencyKey)
+    };
   }
 
   async list(
@@ -47,7 +252,12 @@ export class CustomerPaymentRepository {
     const [rows, total] = await Promise.all([
       prisma.customerPayment.findMany({
         where,
-        include: { customer: true, receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } } },
+        include: {
+          customer: true,
+          receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+          reversedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+          allocations: { select: { saleId: true, amount: true } }
+        },
         orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * pageSize,
         take: pageSize
@@ -56,7 +266,10 @@ export class CustomerPaymentRepository {
     ]);
 
     return {
-      rows: rows.map((row) => ({ ...row, linkedSaleId: this.linkedSaleIdFromNotes(row.notes) })),
+      rows: rows.map((row) => ({
+        ...row,
+        linkedSaleId: this.linkedSaleIdFromNotes(row.notes) ?? this.linkedSaleIdFromNotes(row.idempotencyKey)
+      })),
       total,
       page,
       pageSize
@@ -80,7 +293,6 @@ export class CustomerPaymentRepository {
         if (existing) return { payment: existing, reused: true };
       }
 
-      // Verify the customer exists and is active
       const customer = await tx.customer.findFirst({
         where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null, status: "ACTIVE" }
       });
@@ -88,7 +300,6 @@ export class CustomerPaymentRepository {
         throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
       }
 
-      // 1. Fetch completed outstanding sales in FIFO order
       const outstandingSales = await tx.sale.findMany({
         where: {
           tenantId: input.tenantId,
@@ -96,14 +307,9 @@ export class CustomerPaymentRepository {
           salesStatus: SalesStatus.COMPLETED,
           dueAmount: { gt: 0 }
         },
-        orderBy: [
-          { salesDate: "asc" },
-          { createdAt: "asc" },
-          { id: "asc" }
-        ]
+        orderBy: this.saleSequenceOrderBy()
       });
 
-      // 2. Fetch ledger details to verify outstanding balance before this payment
       const ledgerAggBefore = await tx.customerLedger.aggregate({
         where: { tenantId: input.tenantId, customerId: input.customerId },
         _sum: { debit: true, credit: true }
@@ -112,13 +318,12 @@ export class CustomerPaymentRepository {
       const totalReceivedBefore = ledgerAggBefore._sum.credit ?? new Prisma.Decimal(0);
       const currentOutstandingBefore = totalSalesBefore.sub(totalReceivedBefore);
 
-      // Prevent overpayment
       if (input.amount.greaterThan(currentOutstandingBefore)) {
         throw new AppError("Payment amount exceeds outstanding balance", 400, "CUSTOMER_PAYMENT_OVERPAYMENT");
       }
 
-      // 3. Distribute payment amount to outstanding sales
       let remaining = new Prisma.Decimal(input.amount);
+      const allocations: Array<{ saleId: string; amount: Prisma.Decimal }> = [];
       for (const sale of outstandingSales) {
         if (remaining.equals(0)) break;
         const allocated = Prisma.Decimal.min(sale.dueAmount, remaining);
@@ -143,10 +348,10 @@ export class CustomerPaymentRepository {
           }
         });
 
+        allocations.push({ saleId: sale.id, amount: allocated });
         remaining = remaining.sub(allocated);
       }
 
-      // 4. Create customer payment
       const payment = await tx.customerPayment.create({
         data: {
           tenantId: input.tenantId,
@@ -160,7 +365,17 @@ export class CustomerPaymentRepository {
         }
       });
 
-      // 5. Create customer ledger entry
+      if (allocations.length) {
+        await tx.customerPaymentAllocation.createMany({
+          data: allocations.map((allocation) => ({
+            tenantId: input.tenantId,
+            paymentId: payment.id,
+            saleId: allocation.saleId,
+            amount: allocation.amount
+          }))
+        });
+      }
+
       const nextBalance = currentOutstandingBefore.sub(input.amount);
       await tx.customerLedger.create({
         data: {
@@ -177,28 +392,17 @@ export class CustomerPaymentRepository {
         }
       });
 
-      // 6. Recalculate customer summary totals without extra DB queries
-      const totalSales = totalSalesBefore;
-      const totalReceived = totalReceivedBefore.add(input.amount);
-      const currentOutstanding = nextBalance;
-
       const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
-      
-      const lastSaleDate = existingSummary?.lastSaleDate ?? null;
-      let lastPaymentDate = input.paymentDate;
-      if (existingSummary?.lastPaymentDate && existingSummary.lastPaymentDate > input.paymentDate) {
-        lastPaymentDate = existingSummary.lastPaymentDate;
-      }
-
       if (existingSummary) {
         await tx.customerAccountSummary.update({
           where: { id: existingSummary.id },
           data: {
-            totalSales,
-            totalReceived,
-            currentOutstanding,
-            lastPaymentDate,
-            lastSaleDate
+            totalReceived: { increment: input.amount },
+            currentOutstanding: { decrement: input.amount },
+            lastPaymentDate:
+              existingSummary.lastPaymentDate && existingSummary.lastPaymentDate > input.paymentDate
+                ? existingSummary.lastPaymentDate
+                : input.paymentDate
           }
         });
       } else {
@@ -206,11 +410,10 @@ export class CustomerPaymentRepository {
           data: {
             tenantId: input.tenantId,
             customerId: input.customerId,
-            totalSales,
-            totalReceived,
-            currentOutstanding,
-            lastPaymentDate,
-            lastSaleDate
+            totalSales: totalSalesBefore,
+            totalReceived: input.amount,
+            currentOutstanding: totalSalesBefore.sub(input.amount),
+            lastPaymentDate: input.paymentDate
           }
         });
       }
@@ -218,7 +421,6 @@ export class CustomerPaymentRepository {
       const updatedSummary = await tx.customerAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, customerId: input.customerId } });
       assertOutstandingConsistent(updatedSummary);
 
-      // 7. Delete Dashboard Cache
       await tx.dashboardCache.deleteMany({
         where: { tenantId: input.tenantId }
       });
@@ -260,6 +462,228 @@ export class CustomerPaymentRepository {
       });
 
       return { payment, reused: false };
+    }, {
+      timeout: 15000
+    });
+  }
+
+  reverseWithFinancials(input: {
+    tenantId: string;
+    customerId: string;
+    paymentId: string;
+    userId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const payment = await tx.customerPayment.findFirst({
+        where: { id: input.paymentId, tenantId: input.tenantId },
+        include: {
+          customer: true,
+          allocations: { select: { saleId: true, amount: true } }
+        }
+      });
+
+      if (!payment) {
+        throw new AppError("Customer payment not found", 404, "CUSTOMER_PAYMENT_NOT_FOUND");
+      }
+      if (payment.customerId !== input.customerId) {
+        throw new AppError("Customer payment not found", 404, "CUSTOMER_PAYMENT_NOT_FOUND");
+      }
+      if (payment.status === CustomerPaymentStatus.REVERSED) {
+        throw new AppError("Customer payment is already reversed", 409, "CUSTOMER_PAYMENT_ALREADY_REVERSED");
+      }
+
+      const ledgerEntry = await tx.customerLedger.findFirst({
+        where: { tenantId: input.tenantId, customerId: input.customerId, referenceId: payment.id },
+        select: { referenceType: true, entryType: true }
+      });
+      if (!ledgerEntry || ledgerEntry.referenceType !== "PAYMENT" || ledgerEntry.entryType !== CustomerLedgerEntryType.PAYMENT) {
+        throw new AppError("Only active customer payment transactions can be reversed", 400, "CUSTOMER_PAYMENT_REVERSAL_UNSUPPORTED");
+      }
+
+      const replay = await this.backfillAllocationRows(tx, input.tenantId, input.customerId);
+      const targetReplay = replay.paymentRows.find((row) => row.id === payment.id);
+      const targetAllocations = replay.paymentAllocations.get(payment.id) ?? payment.allocations;
+
+      const saleIds = new Set(targetAllocations.map((row) => row.saleId));
+      if (saleIds.size > 0) {
+        const plants = await tx.sale.findMany({
+          where: { tenantId: input.tenantId, id: { in: [...saleIds] } },
+          select: { plantId: true }
+        });
+        const userPlants = await tx.userPlant.findMany({
+          where: { tenantId: input.tenantId, userId: input.userId },
+          select: { plantId: true }
+        });
+        if (userPlants.length > 0) {
+          const allowedPlantIds = new Set(userPlants.map((row) => row.plantId));
+          const forbidden = plants.some((row) => !allowedPlantIds.has(row.plantId));
+          if (forbidden) {
+            throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+          }
+        }
+      }
+
+      const marked = await tx.customerPayment.updateMany({
+        where: { id: payment.id, tenantId: input.tenantId, status: CustomerPaymentStatus.ACTIVE },
+        data: {
+          status: CustomerPaymentStatus.REVERSED,
+          reversedAt: new Date(),
+          reversedByUserId: input.userId,
+          reversalReason: input.reason
+        }
+      });
+      if (marked.count !== 1) {
+        throw new AppError("Customer payment is already reversed", 409, "CUSTOMER_PAYMENT_ALREADY_REVERSED");
+      }
+
+      const replayAfterReversal = await this.buildReplayState(tx, input.tenantId, input.customerId, payment.id);
+      for (const sale of replayAfterReversal.sales) {
+        const paidAmount = replayAfterReversal.paidBySale.get(sale.id) ?? new Prisma.Decimal(0);
+        if (paidAmount.lt(0) || paidAmount.gt(sale.totalAmount)) {
+          throw new AppError("Cannot reverse payment: invalid invoice balance detected", 400, "CUSTOMER_PAYMENT_REVERSAL_INVALID_BALANCE");
+        }
+
+        const dueAmount = sale.totalAmount.sub(paidAmount);
+        if (dueAmount.lt(0)) {
+          throw new AppError("Cannot reverse payment: invalid invoice balance detected", 400, "CUSTOMER_PAYMENT_REVERSAL_INVALID_BALANCE");
+        }
+
+        await tx.sale.update({
+          where: { id: sale.id },
+          data: {
+            paidAmount,
+            dueAmount,
+            paymentStatus: this.paymentStatusFor(sale.totalAmount, paidAmount)
+          }
+        });
+
+        await tx.invoiceSnapshot.updateMany({
+          where: { tenantId: input.tenantId, saleId: sale.id },
+          data: {
+            paidAmount,
+            dueAmount
+          }
+        });
+      }
+
+      const existingSummary = await tx.customerAccountSummary.findFirst({
+        where: { tenantId: input.tenantId, customerId: input.customerId }
+      });
+      if (!existingSummary) {
+        throw new AppError("Customer account summary not found", 404, "CUSTOMER_SUMMARY_NOT_FOUND");
+      }
+      if (existingSummary.totalReceived.sub(payment.amount).lt(0)) {
+        throw new AppError("Cannot reverse payment: would result in negative total received balance", 400, "CUSTOMER_PAYMENT_REVERSAL_INVALID_BALANCE");
+      }
+
+      const latestRemainingPayment = await tx.customerPayment.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          ...this.activePaymentWhere(),
+          NOT: { id: payment.id }
+        },
+        orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }, { id: "desc" }]
+      });
+
+      const updatedSummary = await tx.customerAccountSummary.update({
+        where: { id: existingSummary.id },
+        data: {
+          totalReceived: { decrement: payment.amount },
+          currentOutstanding: { increment: payment.amount },
+          lastPaymentDate: latestRemainingPayment?.paymentDate ?? null
+        }
+      });
+      assertOutstandingConsistent(updatedSummary);
+
+      await tx.customerLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          createdBy: input.userId,
+          referenceId: payment.id,
+          referenceType: "PAYMENT",
+          entryType: CustomerLedgerEntryType.ADJUSTMENT,
+          debit: payment.amount,
+          credit: new Prisma.Decimal(0),
+          balanceAfter: updatedSummary.currentOutstanding,
+          notes: `Payment reversal: ${input.reason}`
+        }
+      });
+
+      await tx.dashboardCache.deleteMany({
+        where: { tenantId: input.tenantId }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "CUSTOMER_PAYMENT_REVERSED",
+          entityType: "customer_payment",
+          entityId: payment.id,
+          oldValue: {
+            paymentId: payment.id,
+            amount: payment.amount.toString(),
+            status: payment.status,
+            allocations: targetAllocations.map((row) => ({ saleId: row.saleId, amount: row.amount.toString() }))
+          } as never,
+          newValue: {
+            status: CustomerPaymentStatus.REVERSED,
+            reversedBy: input.userId,
+            reversedAt: new Date(),
+            reason: input.reason,
+            customerId: input.customerId,
+            affectedInvoiceIds: targetAllocations.map((row) => row.saleId)
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "CUSTOMER_LEDGER_UPDATED",
+          entityType: "customer",
+          entityId: input.customerId,
+          newValue: { referenceId: payment.id, referenceType: "CUSTOMER_PAYMENT_REVERSAL" } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "CUSTOMER_SUMMARY_UPDATED",
+          entityType: "customer",
+          entityId: input.customerId,
+          newValue: { currentOutstanding: updatedSummary.currentOutstanding.toString(), referenceType: "PAYMENT_REVERSAL", referenceId: payment.id } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      const updatedPayment = await tx.customerPayment.findUniqueOrThrow({
+        where: { id: payment.id },
+        include: {
+          customer: true,
+          receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+          reversedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+          allocations: { select: { saleId: true, amount: true } }
+        }
+      });
+
+      return {
+        payment: {
+          ...updatedPayment,
+          linkedSaleId: targetReplay ? this.linkedSaleIdFromNotes(targetReplay.notes) ?? this.linkedSaleIdFromNotes(targetReplay.idempotencyKey) : null
+        },
+        summary: updatedSummary,
+        affectedSaleIds: [...saleIds]
+      };
     }, {
       timeout: 15000
     });

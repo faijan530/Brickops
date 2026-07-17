@@ -23,8 +23,8 @@ export class CustomerSyncRepository {
         take: 300
       }),
       prisma.customerPayment.findMany({
-        where: { tenantId },
-        select: { id: true, customerId: true, amount: true, paymentMethod: true, paymentDate: true, notes: true, createdAt: true },
+        where: { tenantId, status: "ACTIVE" },
+        select: { id: true, customerId: true, amount: true, paymentMethod: true, paymentDate: true, notes: true, createdAt: true, status: true },
         orderBy: { paymentDate: "desc" },
         take: 80
       })

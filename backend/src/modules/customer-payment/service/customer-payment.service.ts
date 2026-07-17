@@ -52,4 +52,28 @@ export class CustomerPaymentService {
       ipAddress: input.ipAddress
     });
   }
+
+  async reverse(input: {
+    tenantId: string;
+    userId: string;
+    customerId: string;
+    paymentId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    const reason = input.reason.trim();
+    if (!reason) throw new AppError("Reversal reason is required", 400, "CUSTOMER_PAYMENT_REVERSAL_REASON_REQUIRED");
+
+    const customer = await this.repo.findCustomer(input.tenantId, input.customerId);
+    if (!customer) throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
+
+    return this.repo.reverseWithFinancials({
+      tenantId: input.tenantId,
+      customerId: input.customerId,
+      paymentId: input.paymentId,
+      userId: input.userId,
+      reason,
+      ipAddress: input.ipAddress
+    });
+  }
 }

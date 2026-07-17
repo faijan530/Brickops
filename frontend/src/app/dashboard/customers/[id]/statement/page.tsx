@@ -4,9 +4,10 @@ import { ReactNode, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { RetryState } from "@/components/feedback";
-import { useCreateCustomerAdjustment, useCreateCustomerPayment, useCustomerLedger, useCustomerPaymentQueueSync, useCustomerPayments, useCustomerStatement, useDownloadCustomerStatementPdf } from "@/modules/customer/hooks";
+import { useCreateCustomerAdjustment, useCreateCustomerPayment, useCustomerLedger, useCustomerPaymentQueueSync, useCustomerPayments, useCustomerStatement, useDownloadCustomerStatementPdf, useReverseCustomerPayment } from "@/modules/customer/hooks";
 import { useCustomerStore } from "@/modules/customer/store";
 import { useAuthStore } from "@/store/auth.store";
+import type { CustomerPaymentDto } from "@/modules/customer/api";
 import { errorMapper } from "@/utils/error";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
@@ -31,6 +32,10 @@ export default function CustomerStatementPage() {
   const [openAdjustment, setOpenAdjustment] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
+  const [paymentActionMessage, setPaymentActionMessage] = useState<string | null>(null);
+  const [confirmReversePayment, setConfirmReversePayment] = useState<CustomerPaymentDto | null>(null);
+  const [reversalReason, setReversalReason] = useState("");
+  const [reversalError, setReversalError] = useState<string | null>(null);
 
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
@@ -55,6 +60,7 @@ export default function CustomerStatementPage() {
   const payments = useCustomerPayments({ customerId: id, ...dateFilters, page: paymentPage, pageSize: 10 });
   const createPayment = useCreateCustomerPayment();
   const createAdjustment = useCreateCustomerAdjustment();
+  const reversePayment = useReverseCustomerPayment();
   const downloadPdf = useDownloadCustomerStatementPdf();
 
   const purchaseRows = purchases.data?.rows ?? [];
@@ -145,6 +151,7 @@ export default function CustomerStatementPage() {
     try {
       await createPayment.mutateAsync(payload);
       await refreshAll();
+      setPaymentActionMessage("Payment recorded successfully.");
       setAmount("");
       setPaymentNotes("");
       setOpenPayment(false);
@@ -176,11 +183,31 @@ export default function CustomerStatementPage() {
         idempotencyKey: crypto.randomUUID()
       });
       await refreshAll();
+      setPaymentActionMessage("Adjustment recorded successfully.");
       setAdjustAmount("");
       setAdjustReason("");
       setOpenAdjustment(false);
     } catch (error) {
       setAdjustmentError(errorMapper(error).userMessage);
+    }
+  };
+
+  const submitReversal = async () => {
+    if (!confirmReversePayment || !id) return;
+    setReversalError(null);
+    setPaymentActionMessage(null);
+    try {
+      await reversePayment.mutateAsync({
+        paymentId: confirmReversePayment.id,
+        customerId: id,
+        reason: reversalReason.trim()
+      });
+      await refreshAll();
+      setPaymentActionMessage("Customer payment reversed successfully.");
+      setConfirmReversePayment(null);
+      setReversalReason("");
+    } catch (error) {
+      setReversalError(errorMapper(error).userMessage);
     }
   };
 
@@ -193,6 +220,7 @@ export default function CustomerStatementPage() {
   return (
     <div className="space-y-5">
       <PageBackLink href="/dashboard/customers" label="Back to Customers" />
+      {paymentActionMessage ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{paymentActionMessage}</p> : null}
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -247,8 +275,61 @@ export default function CustomerStatementPage() {
           <Panel title="Payment History" loadingText="Loading payments..." loading={payments.isLoading} error={payments.error ? "Unable to load customer statement. Please refresh and try again." : null} onRetry={() => void payments.refetch()}>
             {paymentRows.length === 0 ? <div className="p-4 text-sm text-slate-500">No payments found.</div> : (
               <>
-                <div className="hidden grid-cols-[1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 md:grid"><span>Receipt No</span><span>Date</span><span>Payment Method</span><span>Amount</span></div>
-                {paymentRows.map((row) => <RowMobileDesktop key={row.id} primary={row.id.slice(0, 8)} date={row.paymentDate} amount={formatCurrency(Number(row.amount))} desktopCols={[row.id.slice(0, 8), new Date(row.paymentDate).toLocaleDateString(), row.paymentMethod.replace("_", " "), formatCurrency(Number(row.amount))]} />)}
+                <div className="hidden grid-cols-[1fr_1fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 md:grid"><span>Receipt No</span><span>Date</span><span>Payment Method</span><span>Amount</span><span>Status</span><span>Action</span></div>
+                {paymentRows.map((row) => (
+                  <div key={row.id} className="border-b border-slate-100 px-4 py-3">
+                    <div className="space-y-2 md:hidden">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="font-semibold">{row.id.slice(0, 8).toUpperCase()}</p>
+                          <p className="text-sm text-slate-600">{new Date(row.paymentDate).toLocaleDateString()}</p>
+                        </div>
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.status === "REVERSED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>{row.status === "REVERSED" ? "Reversed" : "Active"}</span>
+                      </div>
+                      <p className="text-sm text-slate-700">Mode: {row.paymentMethod.replace("_", " ")}</p>
+                      <p className="text-sm">Amount: <span className="font-semibold">{formatCurrency(Number(row.amount))}</span></p>
+                      {row.status === "REVERSED" ? (
+                        <p className="text-xs text-slate-500">Reversal recorded{row.reversedAt ? ` on ${new Date(row.reversedAt).toLocaleDateString()}` : ""}.</p>
+                      ) : (
+                        <button
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 disabled:opacity-50"
+                          type="button"
+                          disabled={reversePayment.isPending}
+                          onClick={() => {
+                            setReversalError(null);
+                            setConfirmReversePayment(row);
+                          }}
+                        >
+                          Reverse Payment
+                        </button>
+                      )}
+                    </div>
+                    <div className="hidden grid-cols-[1fr_1fr_1fr_1fr_1fr_1fr] gap-2 text-sm md:grid md:items-center">
+                      <span>{row.id.slice(0, 8).toUpperCase()}</span>
+                      <span>{new Date(row.paymentDate).toLocaleDateString()}</span>
+                      <span>{row.paymentMethod.replace("_", " ")}</span>
+                      <span>{formatCurrency(Number(row.amount))}</span>
+                      <span><PaymentStatusBadge status={row.status} /></span>
+                      <span>
+                        {row.status === "REVERSED" ? (
+                          <span className="text-xs text-slate-500">No action</span>
+                        ) : (
+                          <button
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 disabled:opacity-50"
+                            type="button"
+                            disabled={reversePayment.isPending}
+                            onClick={() => {
+                              setReversalError(null);
+                              setConfirmReversePayment(row);
+                            }}
+                          >
+                            Reverse
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </>
             )}
             <PaginationBlock label="Payments" page={payments.data?.page ?? paymentPage} pageSize={payments.data?.pageSize ?? 10} total={payments.data?.total ?? 0} onPrev={() => setPaymentPage((p) => Math.max(1, p - 1))} onNext={() => setPaymentPage((p) => p + 1)} />
@@ -315,8 +396,49 @@ export default function CustomerStatementPage() {
           <div className="mt-3 flex justify-end gap-2"><button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => setOpenAdjustment(false)}>Cancel</button><ButtonLoader className="onboard-btn-primary" isLoading={createAdjustment.isPending} loadingText="Saving..." onClick={submitAdjustment}>Save Adjustment</ButtonLoader></div>
         </Modal>
       ) : null}
+
+      {confirmReversePayment ? (
+        <Modal title="Reverse Payment" onClose={() => { setConfirmReversePayment(null); setReversalReason(""); setReversalError(null); }}>
+          {reversalError ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{reversalError}</p> : null}
+          <div className="space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+              <p><strong>Receipt No:</strong> {confirmReversePayment.id.slice(0, 8).toUpperCase()}</p>
+              <p><strong>Payment Date:</strong> {new Date(confirmReversePayment.paymentDate).toLocaleDateString()}</p>
+              <p><strong>Amount:</strong> {formatCurrency(Number(confirmReversePayment.amount))}</p>
+              <p><strong>Payment Method:</strong> {confirmReversePayment.paymentMethod.replace("_", " ")}</p>
+              <p><strong>Customer:</strong> {statement.data.customer.name}</p>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Reversing this payment will update customer balances, invoice received amounts, invoice outstanding amounts, and downstream summaries derived from the payment transaction.
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="reversal-reason">
+                Reversal Reason <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                id="reversal-reason"
+                className="min-h-[96px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                placeholder="Describe the reason for reversing this payment"
+                value={reversalReason}
+                onChange={(e) => setReversalReason(e.target.value)}
+                disabled={reversePayment.isPending}
+              />
+            </div>
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => setConfirmReversePayment(null)} disabled={reversePayment.isPending}>Cancel</button>
+            <ButtonLoader className="rounded-lg border border-rose-600 bg-rose-600 px-3 py-2 text-sm text-white" isLoading={reversePayment.isPending} loadingText="Reversing..." onClick={submitReversal} disabled={!reversalReason.trim()}>
+              Confirm Reversal
+            </ButtonLoader>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
+}
+
+function PaymentStatusBadge({ status }: { status: "ACTIVE" | "REVERSED" }) {
+  return <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${status === "REVERSED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>{status === "REVERSED" ? "Reversed" : "Active"}</span>;
 }
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {

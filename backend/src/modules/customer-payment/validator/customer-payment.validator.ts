@@ -13,6 +13,17 @@ export const createCustomerPaymentSchema = z.object({
   query: z.object({})
 });
 
+export const reverseCustomerPaymentSchema = z.object({
+  body: z.object({
+    customerId: z.string().uuid(),
+    reason: z.string().trim().min(1).max(1000)
+  }),
+  params: z.object({
+    paymentId: z.string().uuid()
+  }),
+  query: z.object({})
+});
+
 export const listCustomerPaymentsSchema = z.object({
   body: z.object({}),
   params: z.object({}),

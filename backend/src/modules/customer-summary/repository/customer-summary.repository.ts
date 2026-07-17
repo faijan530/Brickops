@@ -169,7 +169,7 @@ export class CustomerSummaryRepository {
       prisma.customerAccountSummary.aggregate({ where: { tenantId }, _sum: { totalSales: true, totalReceived: true, currentOutstanding: true } }),
       prisma.customerAccountSummary.count({ where: { tenantId, currentOutstanding: { gt: 0 } } }),
       prisma.customerPayment.findMany({
-        where: { tenantId },
+        where: { tenantId, status: "ACTIVE" },
         orderBy: { paymentDate: "desc" },
         take: 5,
         include: { customer: true }

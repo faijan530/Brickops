@@ -314,6 +314,15 @@ export class SalesRepository {
           }
         });
 
+        await tx.customerPaymentAllocation.create({
+          data: {
+            tenantId: input.tenantId,
+            paymentId: payment.id,
+            saleId: sale.id,
+            amount: sale.paidAmount
+          }
+        });
+
         const updatedSummary = await tx.customerAccountSummary.update({
           where: { id: summaryAfterSale.id },
           data: { totalReceived: { increment: sale.paidAmount }, currentOutstanding: { decrement: sale.paidAmount }, lastPaymentDate: sale.salesDate }

@@ -71,14 +71,17 @@ export class CustomerLedgerRepository {
     const paymentMeta = paymentReferenceIds.length
       ? await prisma.customerPayment.findMany({
           where: { tenantId, id: { in: paymentReferenceIds } },
-          select: {
-            id: true,
-            paymentMethod: true,
-            paymentDate: true,
-            notes: true,
-            receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } }
-          }
-        })
+        select: {
+          id: true,
+          paymentMethod: true,
+          paymentDate: true,
+          notes: true,
+          status: true,
+          reversedAt: true,
+          reversalReason: true,
+          receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } }
+        }
+      })
       : [];
 
     const paymentMap = new Map(paymentMeta.map((row) => [row.id, row]));
@@ -90,6 +93,9 @@ export class CustomerLedgerRepository {
         ...row,
         paymentMethod: payment.paymentMethod,
         paymentDate: payment.paymentDate,
+        paymentStatus: payment.status,
+        reversedAt: payment.reversedAt,
+        reversalReason: payment.reversalReason,
         notes: payment.notes ?? row.notes,
         actor: row.createdByUser
           ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null }
@@ -133,6 +139,9 @@ export class CustomerLedgerRepository {
         linkedSaleId: this.linkedSaleIdFromNotes(payment?.notes ?? row.notes),
         paymentMethod: payment?.paymentMethod,
         paymentDate: payment?.paymentDate,
+        paymentStatus: payment?.status,
+        reversedAt: payment?.reversedAt,
+        reversalReason: payment?.reversalReason,
         actor: row.createdByUser ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null } : null,
         receivedByUser: payment?.receivedByUser
           ? { id: payment.receivedByUser.id, fullName: payment.receivedByUser.fullName, role: payment.receivedByUser.role?.name ?? null }

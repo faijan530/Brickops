@@ -660,3 +660,205 @@ test("integration: customer payment allocation, overpayment prevention, and stat
   assert.equal(Number(summaryAfterFinal.currentOutstanding), 0);
 });
 
+test("integration: customer payment reversal updates payment status, invoice balances, dashboard, reports, and preserves history", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+
+  const customerRes = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Reversal Customer ${Date.now()}` });
+  assert.equal(customerRes.status, 201);
+  const customerId = customerRes.body.data.id as string;
+
+  const sale1 = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId,
+    salesDate: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    idempotencyKey: `reverse-sale-1-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 100,
+    items: [{ brickSizeId: brick.id, quantity: 50, rate: 10 }]
+  });
+  assert.equal(sale1.status, 201);
+
+  const sale2 = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `reverse-sale-2-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 0,
+    items: [{ brickSizeId: brick.id, quantity: 30, rate: 10 }]
+  });
+  assert.equal(sale2.status, 201);
+
+  const paymentRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+    customerId,
+    amount: 500,
+    paymentMethod: "UPI",
+    paymentDate: new Date().toISOString(),
+    idempotencyKey: `reverse-pay-${Date.now()}`
+  });
+  assert.equal(paymentRes.status, 201);
+  const paymentId = paymentRes.body.data.id as string;
+
+  const allocationsBefore = await prisma.customerPaymentAllocation.findMany({ where: { tenantId, paymentId } });
+  assert.equal(allocationsBefore.length, 2);
+
+  const reverseRes = await request
+    .post(`/api/v1/customer-payments/${paymentId}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ customerId, reason: "Incorrect payment entry" });
+  assert.equal(reverseRes.status, 200);
+  assert.equal(reverseRes.body.data.payment.status, "REVERSED");
+
+  const reversedPayment = await prisma.customerPayment.findUniqueOrThrow({ where: { id: paymentId } });
+  assert.equal(reversedPayment.status, "REVERSED");
+  assert.equal(reversedPayment.reversalReason, "Incorrect payment entry");
+  assert.ok(reversedPayment.reversedAt);
+  assert.equal(reversedPayment.reversedByUserId, user.id);
+
+  const saleAfter1 = await prisma.sale.findUniqueOrThrow({ where: { id: sale1.body.data.id } });
+  assert.equal(Number(saleAfter1.paidAmount), 100);
+  assert.equal(Number(saleAfter1.dueAmount), 400);
+  assert.equal(saleAfter1.paymentStatus, "PARTIAL");
+
+  const saleAfter2 = await prisma.sale.findUniqueOrThrow({ where: { id: sale2.body.data.id } });
+  assert.equal(Number(saleAfter2.paidAmount), 0);
+  assert.equal(Number(saleAfter2.dueAmount), 300);
+  assert.equal(saleAfter2.paymentStatus, "DUE");
+
+  const invoice1 = await prisma.invoiceSnapshot.findUniqueOrThrow({ where: { saleId: sale1.body.data.id } });
+  const invoice2 = await prisma.invoiceSnapshot.findUniqueOrThrow({ where: { saleId: sale2.body.data.id } });
+  assert.equal(Number(invoice1.paidAmount), 100);
+  assert.equal(Number(invoice1.dueAmount), 400);
+  assert.equal(Number(invoice2.paidAmount), 0);
+  assert.equal(Number(invoice2.dueAmount), 300);
+
+  const summary = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  assert.equal(Number(summary.totalReceived), 100);
+  assert.equal(Number(summary.currentOutstanding), 700);
+
+  const dashboard = await request.get("/api/v1/customer-summary/dashboard").set("Authorization", `Bearer ${token}`);
+  assert.equal(dashboard.status, 200);
+  assert.equal(Number(dashboard.body.data.totalReceived), 100);
+  assert.ok(Array.isArray(dashboard.body.data.latestPayments));
+  assert.ok(!dashboard.body.data.latestPayments.some((row: { id: string }) => row.id === paymentId));
+
+  const report = await request.get("/api/v1/reports/financial").set("Authorization", `Bearer ${token}`);
+  assert.equal(report.status, 200);
+  assert.equal(Number(report.body.data.paymentCollected), 100);
+  assert.equal(Number(report.body.data.customerOutstanding), 700);
+
+  const paymentHistory = await request.get(`/api/v1/customer-payments?customerId=${customerId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(paymentHistory.status, 200);
+  const reversedHistoryRow = paymentHistory.body.data.rows.find((row: { id: string }) => row.id === paymentId);
+  assert.equal(reversedHistoryRow.status, "REVERSED");
+
+  const statement = await request.get(`/api/v1/customer-statements/${customerId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(statement.status, 200);
+  assert.ok(statement.body.data.ledger.rows.some((row: { referenceId?: string; notes?: string }) => row.referenceId === paymentId && String(row.notes ?? "").includes("Payment reversal")));
+});
+
+test("integration: customer payment reversal enforces reason, customer scope, duplicate protection, and plant scope", async () => {
+  const { request, token, tenantId } = await registerTenant();
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
+  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+
+  const customerA = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Reverse A ${Date.now()}` });
+  const customerB = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Reverse B ${Date.now()}` });
+  assert.equal(customerA.status, 201);
+  assert.equal(customerB.status, 201);
+
+  const sale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId: customerA.body.data.id,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `reverse-guard-sale-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 0,
+    items: [{ brickSizeId: brick.id, quantity: 10, rate: 10 }]
+  });
+  assert.equal(sale.status, 201);
+
+  const payment = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+    customerId: customerA.body.data.id,
+    amount: 50,
+    paymentMethod: "CASH",
+    paymentDate: new Date().toISOString(),
+    idempotencyKey: `reverse-guard-pay-${Date.now()}`
+  });
+  assert.equal(payment.status, 201);
+  const paymentId = payment.body.data.id as string;
+
+  const missingReason = await request
+    .post(`/api/v1/customer-payments/${paymentId}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ customerId: customerA.body.data.id, reason: "" });
+  assert.equal(missingReason.status, 422);
+
+  const wrongCustomer = await request
+    .post(`/api/v1/customer-payments/${paymentId}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ customerId: customerB.body.data.id, reason: "Wrong customer attempt" });
+  assert.equal(wrongCustomer.status, 404);
+
+  const firstReverse = await request
+    .post(`/api/v1/customer-payments/${paymentId}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ customerId: customerA.body.data.id, reason: "Duplicate protection check" });
+  assert.equal(firstReverse.status, 200);
+
+  const secondReverse = await request
+    .post(`/api/v1/customer-payments/${paymentId}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ customerId: customerA.body.data.id, reason: "Duplicate protection check" });
+  assert.equal(secondReverse.status, 409);
+
+  const reversalLedgerRows = await prisma.customerLedger.findMany({
+    where: {
+      tenantId,
+      customerId: customerA.body.data.id,
+      referenceId: paymentId,
+      referenceType: "PAYMENT",
+      entryType: "ADJUSTMENT",
+      notes: { contains: "Payment reversal" }
+    }
+  });
+  assert.equal(reversalLedgerRows.length, 1);
+
+  const guardedCustomer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Reverse Plant ${Date.now()}` });
+  assert.equal(guardedCustomer.status, 201);
+
+  const fallbackPlant = await prisma.plant.create({
+    data: { tenantId, name: `Fallback Plant ${Date.now()}`, address: "B", state: "MP", district: "Satna", status: "ACTIVE" }
+  });
+  await prisma.userPlant.create({ data: { tenantId, userId: user.id, plantId: fallbackPlant.id, isActive: false } });
+
+  const guardedSale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId: guardedCustomer.body.data.id,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `reverse-plant-sale-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 0,
+    items: [{ brickSizeId: brick.id, quantity: 10, rate: 10 }]
+  });
+  assert.equal(guardedSale.status, 201);
+
+  const guardedPayment = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
+    customerId: guardedCustomer.body.data.id,
+    amount: 40,
+    paymentMethod: "UPI",
+    paymentDate: new Date().toISOString(),
+    idempotencyKey: `reverse-plant-pay-${Date.now()}`
+  });
+  assert.equal(guardedPayment.status, 201);
+
+  await prisma.userPlant.deleteMany({ where: { tenantId, userId: user.id, plantId: plant.id } });
+
+  const forbiddenReverse = await request
+    .post(`/api/v1/customer-payments/${guardedPayment.body.data.id}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ customerId: guardedCustomer.body.data.id, reason: "Should fail due to plant scope" });
+  assert.equal(forbiddenReverse.status, 403);
+});

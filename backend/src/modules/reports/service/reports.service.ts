@@ -34,7 +34,6 @@ export class ReportsService {
       userId,
       action: "REPORT_GENERATED",
       entityType: "report",
-      entityId: kind,
       newValue: { reportType: kind },
       ipAddress
     });

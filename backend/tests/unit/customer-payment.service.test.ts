@@ -42,3 +42,22 @@ test("unit: customer payment reuses idempotent replay result", async () => {
   assert.equal(result.reused, true);
   assert.equal(result.payment.id, "p-existing");
 });
+
+test("unit: customer payment reversal requires a reason", async () => {
+  const service = new CustomerPaymentService() as any;
+  service.repo = {
+    findCustomer: async () => ({ id: "c1", status: "ACTIVE" }),
+    reverseWithFinancials: async () => ({ payment: { id: "p1" } })
+  };
+
+  await assert.rejects(
+    service.reverse({
+      tenantId: "t1",
+      userId: "u1",
+      customerId: "c1",
+      paymentId: "p1",
+      reason: "   "
+    }),
+    /Reversal reason is required/
+  );
+});
