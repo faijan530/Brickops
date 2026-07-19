@@ -100,8 +100,16 @@ export default function VendorAccountPage() {
     }
   };
 
+  const activePlantId = useAuthStore((s) => s.activePlantId);
   const { data: plants } = usePlants();
-  const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), plantId: "", cashierId: "" } });
+  const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), plantId: activePlantId || "", cashierId: "" } });
+  
+  useEffect(() => {
+    if (activePlantId) {
+      paymentForm.setValue("plantId", activePlantId);
+    }
+  }, [activePlantId, paymentForm]);
+
   const selectedPlantId = paymentForm.watch("plantId");
   const { data: cashiers, isLoading: cashiersLoading } = useCashiers(selectedPlantId ? { plantId: selectedPlantId } : undefined);
   const adjustmentForm = useForm<AdjustmentFormValues>({ defaultValues: { direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10) } });
@@ -160,14 +168,14 @@ export default function VendorAccountPage() {
         queuedByUserId: currentUser?.id,
         queuedByUserName: currentUser?.fullName
       });
-      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "", plantId: "", cashierId: "" });
+      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "", plantId: activePlantId || "", cashierId: "" });
       setShowPayment(false);
       setSuccessMessage("Offline detected. Payment queued and will auto-sync.");
       return;
     }
     try {
       await createPayment.mutateAsync(payload);
-      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "", plantId: "", cashierId: "" });
+      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "", plantId: activePlantId || "", cashierId: "" });
       setShowPayment(false);
       setSuccessMessage("Payment recorded successfully.");
     } catch (error) {
