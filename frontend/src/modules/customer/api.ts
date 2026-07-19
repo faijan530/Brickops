@@ -167,6 +167,7 @@ export const createCustomerPayment = async (payload: {
   paymentDate: string;
   notes?: string;
   idempotencyKey?: string;
+  cashierId?: string;
 }) => (await apiClient.post<ApiResponse<CustomerPaymentDto>>("/customer-payments", payload)).data.data;
 
 export const reverseCustomerPayment = async (payload: {

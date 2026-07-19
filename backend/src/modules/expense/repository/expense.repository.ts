@@ -1,5 +1,6 @@
-import { ExpenseLedgerType, ExpensePaymentMethod, ExpenseStatus, Prisma } from "@prisma/client";
+import { ExpenseLedgerType, ExpensePaymentMethod, ExpenseStatus, Prisma, CashierLedgerTransactionType, CashierLedgerStatus } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { AppError } from "../../../core/exceptions/app-error";
 
 const money = (value: number | Prisma.Decimal) => new Prisma.Decimal(value).toDecimalPlaces(2);
 
@@ -227,6 +228,7 @@ export class ExpenseRepository {
     paidByUserId?: string;
     idempotencyKey: string;
     ipAddress?: string;
+    cashierId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.expense.findFirst({
@@ -245,6 +247,26 @@ export class ExpenseRepository {
         return { expense, reused: true };
       }
 
+      let cashier: any = null;
+      if (input.cashierId) {
+        cashier = await tx.cashier.findFirst({
+          where: { id: input.cashierId, tenantId: input.tenantId }
+        });
+        if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+        if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
+
+        if (cashier.plantId !== input.plantId) {
+          throw new AppError("Cashier does not belong to the selected plant", 400, "CASHIER_PLANT_MISMATCH");
+        }
+
+        const userPlants = await tx.userPlant.findMany({
+          where: { tenantId: input.tenantId, userId: input.userId, isActive: true }
+        });
+        if (userPlants.length > 0 && !userPlants.some((up) => up.plantId === cashier.plantId)) {
+          throw new AppError("You do not have access to this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+        }
+      }
+
       const amount = money(input.amount);
       const expense = await tx.expense.create({
         data: {
@@ -259,9 +281,47 @@ export class ExpenseRepository {
           notes: input.notes,
           createdBy: input.userId,
           paidByUserId: input.paidByUserId,
-          idempotencyKey: input.idempotencyKey
+          idempotencyKey: input.idempotencyKey,
+          cashierId: input.cashierId
         }
       });
+
+      if (cashier && input.paymentMethod !== "UPI" && input.paymentMethod !== "BANK_TRANSFER" && input.paymentMethod !== "CHEQUE") {
+        await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: cashier.id,
+            transactionType: CashierLedgerTransactionType.EXPENSE,
+            referenceType: "EXPENSE",
+            referenceId: expense.id,
+            creditAmount: new Prisma.Decimal(0),
+            debitAmount: amount,
+            transactionDate: input.expenseDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: input.notes ?? `Expense: ${expense.id}`,
+            createdBy: input.userId,
+            idempotencyKey: `${input.tenantId}:EXPENSE:${expense.id}:POST`
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            action: "CASHIER_EXPENSE_DEBIT_POSTED",
+            entityType: "cashier_ledger",
+            entityId: cashier.id,
+            newValue: {
+              cashierId: cashier.id,
+              amount: amount.toString(),
+              referenceType: "EXPENSE",
+              referenceId: expense.id
+            } as never,
+            ipAddress: input.ipAddress
+          }
+        });
+      }
 
       await this.appendLedger(tx, {
         tenantId: input.tenantId,
@@ -379,6 +439,75 @@ export class ExpenseRepository {
           return { expense, reused: true };
         }
 
+        if (existing.cashierId && existing.paymentMethod !== "UPI" && existing.paymentMethod !== "BANK_TRANSFER" && existing.paymentMethod !== "CHEQUE") {
+          const cashierLedgerEntry = await tx.cashierLedger.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              cashierId: existing.cashierId,
+              referenceType: "EXPENSE",
+              referenceId: existing.id,
+              status: CashierLedgerStatus.ACTIVE
+            }
+          });
+          if (!cashierLedgerEntry) {
+            throw new AppError("Active cashier ledger entry not found", 404, "CASHIER_LEDGER_NOT_FOUND");
+          }
+
+          const existingReversal = await tx.cashierLedger.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              cashierId: existing.cashierId,
+              transactionType: CashierLedgerTransactionType.EXPENSE_REVERSAL,
+              referenceType: "EXPENSE",
+              referenceId: existing.id
+            }
+          });
+          if (existingReversal) {
+            throw new AppError("Cashier transaction already reversed", 409, "CASHIER_TRANSACTION_ALREADY_REVERSED");
+          }
+
+          await tx.cashierLedger.update({
+            where: { id: cashierLedgerEntry.id },
+            data: { status: CashierLedgerStatus.REVERSED }
+          });
+
+          await tx.cashierLedger.create({
+            data: {
+              tenantId: input.tenantId,
+              plantId: cashierLedgerEntry.plantId,
+              cashierId: existing.cashierId,
+              transactionType: CashierLedgerTransactionType.EXPENSE_REVERSAL,
+              referenceType: "EXPENSE",
+              referenceId: existing.id,
+              creditAmount: cashierLedgerEntry.debitAmount,
+              debitAmount: new Prisma.Decimal(0),
+              transactionDate: new Date(),
+              status: CashierLedgerStatus.REVERSED,
+              remarks: `Expense cancellation: ${existing.id}`,
+              createdBy: input.userId,
+              reversalOfLedgerId: cashierLedgerEntry.id,
+              idempotencyKey: `${input.tenantId}:EXPENSE:${existing.id}:REVERSE`
+            }
+          });
+
+          await tx.auditLog.create({
+            data: {
+              tenantId: input.tenantId,
+              userId: input.userId,
+              action: "CASHIER_EXPENSE_REVERSAL_POSTED",
+              entityType: "cashier_ledger",
+              entityId: existing.cashierId,
+              newValue: {
+                cashierId: existing.cashierId,
+                amount: cashierLedgerEntry.debitAmount.toString(),
+                referenceType: "EXPENSE",
+                referenceId: existing.id
+              } as never,
+              ipAddress: input.ipAddress
+            }
+          });
+        }
+
         const updated = await tx.expense.updateMany({
           where: { tenantId: input.tenantId, id: input.expenseId, status: ExpenseStatus.ACTIVE },
           data: { status: ExpenseStatus.CANCELLED, cancelledAt: new Date() }
@@ -428,6 +557,14 @@ export class ExpenseRepository {
       } else {
         if (existing.status === ExpenseStatus.CANCELLED) {
           throw new Error("Cancelled expenses cannot be updated");
+        }
+
+        if (existing.cashierId) {
+          const isChangingAmount = input.updates.amount !== undefined && !money(input.updates.amount).equals(existing.amount);
+          const isChangingDate = input.updates.expenseDate !== undefined && new Date(input.updates.expenseDate).getTime() !== new Date(existing.expenseDate).getTime();
+          if (isChangingAmount || isChangingDate) {
+            throw new Error("Expense update restricted: Financial fields (amount/date) cannot be updated for cashier-linked expenses. Please cancel and recreate the expense.");
+          }
         }
 
         const nextAmount = input.updates.amount === undefined ? existing.amount : money(input.updates.amount);

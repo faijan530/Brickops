@@ -6,6 +6,7 @@ import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loadi
 import { RetryState } from "@/components/feedback";
 import { useCreateCustomerAdjustment, useCreateCustomerPayment, useCustomerLedger, useCustomerPaymentQueueSync, useCustomerPayments, useCustomerStatement, useDownloadCustomerStatementPdf, useReverseCustomerPayment } from "@/modules/customer/hooks";
 import { useCustomerStore } from "@/modules/customer/store";
+import { useCashiers } from "@/modules/cashier/hooks";
 import { useAuthStore } from "@/store/auth.store";
 import type { CustomerPaymentDto } from "@/modules/customer/api";
 import { errorMapper } from "@/utils/error";
@@ -41,6 +42,13 @@ export default function CustomerStatementPage() {
   const [method, setMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentNotes, setPaymentNotes] = useState("");
+  const [cashierId, setCashierId] = useState("");
+
+  const activePlantId = useAuthStore((s) => s.activePlantId);
+  const { data: cashiersList } = useCashiers(activePlantId ? { plantId: activePlantId } : undefined);
+  const activeCashiers = useMemo(() => {
+    return (cashiersList ?? []).filter((c) => c.isActive);
+  }, [cashiersList]);
 
   const [adjustType, setAdjustType] = useState<"DEBIT" | "CREDIT">("DEBIT");
   const [adjustAmount, setAdjustAmount] = useState("");
@@ -128,6 +136,7 @@ export default function CustomerStatementPage() {
       paymentMethod: method,
       paymentDate: new Date(`${paymentDate}T00:00:00.000Z`).toISOString(),
       notes: paymentNotes || undefined,
+      cashierId: cashierId || undefined,
       idempotencyKey: crypto.randomUUID()
     } as const;
 
@@ -144,6 +153,7 @@ export default function CustomerStatementPage() {
       });
       setAmount("");
       setPaymentNotes("");
+      setCashierId("");
       setOpenPayment(false);
       return;
     }
@@ -154,6 +164,7 @@ export default function CustomerStatementPage() {
       setPaymentActionMessage("Payment recorded successfully.");
       setAmount("");
       setPaymentNotes("");
+      setCashierId("");
       setOpenPayment(false);
     } catch (error) {
       setPaymentError(errorMapper(error).userMessage);
@@ -367,17 +378,25 @@ export default function CustomerStatementPage() {
       </section>
 
       {openPayment ? (
-        <Modal title="Record Payment" onClose={() => setOpenPayment(false)}>
+        <Modal title="Record Payment" onClose={() => { setOpenPayment(false); setCashierId(""); }}>
           {paymentError ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{paymentError}</p> : null}
-          <div className="grid gap-2">
+          <div className="grid gap-2 text-slate-800">
             <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={method} onChange={(e) => setMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}>
               <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
             </select>
+            <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" value={cashierId} onChange={(e) => setCashierId(e.target.value)}>
+              <option value="">-- Select Cashier (Optional) --</option>
+              {activeCashiers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.user.fullName} ({c.plant.name})
+                </option>
+              ))}
+            </select>
             <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
             <textarea className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Notes" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
           </div>
-          <div className="mt-3 flex justify-end gap-2"><button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => setOpenPayment(false)}>Cancel</button><ButtonLoader className="onboard-btn-primary" isLoading={createPayment.isPending} loadingText="Saving..." onClick={submitPayment}>Save Payment</ButtonLoader></div>
+          <div className="mt-3 flex justify-end gap-2"><button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => { setOpenPayment(false); setCashierId(""); }}>Cancel</button><ButtonLoader className="onboard-btn-primary" isLoading={createPayment.isPending} loadingText="Saving..." onClick={submitPayment}>Save Payment</ButtonLoader></div>
         </Modal>
       ) : null}
 

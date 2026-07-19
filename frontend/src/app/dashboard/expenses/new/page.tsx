@@ -11,6 +11,7 @@ import { useExpenseStore } from "@/modules/expense/store";
 import { useCreateExpenseCategory, useExpenseCategories } from "@/modules/master-data/hooks";
 import { useMasterCacheStore } from "@/modules/master-data/store";
 import { useAuthStore } from "@/store/auth.store";
+import { useCashiers } from "@/modules/cashier/hooks";
 
 type PaymentMethod = "" | "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
 
@@ -68,11 +69,17 @@ export default function NewExpensePage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [notes, setNotes] = useState("");
+  const [cashierId, setCashierId] = useState("");
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryDescription, setNewCategoryDescription] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const { data: cashiersList } = useCashiers(plantId ? { plantId } : undefined);
+  const activeCashiers = useMemo(() => {
+    return (cashiersList ?? []).filter((c) => c.isActive);
+  }, [cashiersList]);
 
   const categories = categoriesQuery.data ?? masterSnapshot?.expenseCategories ?? [];
   const plants = plantsQuery.data ?? [];
@@ -109,6 +116,7 @@ export default function NewExpensePage() {
 
   const selectedPlantName = useMemo(() => plants.find((plant) => plant.id === plantId)?.name ?? "Not selected", [plantId, plants]);
   const selectedCategoryName = useMemo(() => categories.find((category) => category.id === categoryId)?.name ?? "Not selected", [categories, categoryId]);
+  const selectedCashierName = useMemo(() => activeCashiers.find((c) => c.id === cashierId)?.user?.fullName ?? "None / General Account", [activeCashiers, cashierId]);
   const formattedAmount = useMemo(() => currencyFormatter.format(Number(amount || 0)), [amount]);
   const isFutureDate = useMemo(() => {
     if (!expenseDate) return false;
@@ -171,7 +179,8 @@ export default function NewExpensePage() {
       paymentMethod: paymentMethod || undefined,
       paymentTimestamp: paymentMethod ? toUtcStartOfDayIso(expenseDate) : undefined,
       paymentNotes: paymentNotes || undefined,
-      notes: notes || undefined
+      notes: notes || undefined,
+      cashierId: cashierId || undefined
     };
 
     try {
@@ -408,6 +417,22 @@ export default function NewExpensePage() {
             </label>
 
             <label className="space-y-1 text-sm">
+              <span className="font-medium text-slate-800">Cashier Account (Optional)</span>
+              <select
+                className="w-full rounded-xl border border-slate-300 px-3 py-3 bg-white text-slate-800"
+                value={cashierId}
+                onChange={(e) => setCashierId(e.target.value)}
+              >
+                <option value="">-- No Cashier / Paid from General Account --</option>
+                {activeCashiers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.user.fullName}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1 text-sm">
               <span className="font-medium text-slate-800">Notes</span>
               <textarea
                 className="w-full rounded-xl border border-slate-300 px-3 py-3"
@@ -431,6 +456,7 @@ export default function NewExpensePage() {
                 <PreviewRow label="Category" value={selectedCategoryName} />
                 <PreviewRow label="Amount" value={formattedAmount} />
                 <PreviewRow label="Payment Method" value={formatPaymentMethod(paymentMethod)} />
+                <PreviewRow label="Cashier" value={selectedCashierName} />
                 <PreviewRow label="Date" value={expenseDate ? formatPreviewDate(expenseDate) : "Not selected"} />
               </div>
             </div>

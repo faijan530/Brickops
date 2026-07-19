@@ -15,7 +15,8 @@ export const createExpenseSchema = z.object({
     paymentTimestamp: z.string().datetime().optional(),
     paymentNotes: z.string().trim().max(1000).optional(),
     notes: z.string().trim().max(1000).optional(),
-    idempotencyKey: z.string().min(8).max(128)
+    idempotencyKey: z.string().min(8).max(128),
+    cashierId: z.string().uuid().optional()
   }),
   params: z.object({}),
   query: z.object({})

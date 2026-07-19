@@ -34,6 +34,7 @@ export class CustomerPaymentService {
     notes?: string;
     idempotencyKey?: string;
     ipAddress?: string;
+    cashierId?: string;
   }) {
     if (input.amount <= 0) throw new AppError("Amount must be greater than zero", 400, "CUSTOMER_PAYMENT_AMOUNT_INVALID");
 
@@ -49,7 +50,8 @@ export class CustomerPaymentService {
       receivedByUserId: input.userId,
       notes: input.notes,
       idempotencyKey: input.idempotencyKey,
-      ipAddress: input.ipAddress
+      ipAddress: input.ipAddress,
+      cashierId: input.cashierId
     });
   }
 

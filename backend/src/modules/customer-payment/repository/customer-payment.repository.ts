@@ -4,7 +4,9 @@ import {
   CustomerPaymentStatus,
   Prisma,
   SalesPaymentStatus,
-  SalesStatus
+  SalesStatus,
+  CashierLedgerTransactionType,
+  CashierLedgerStatus
 } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
@@ -286,6 +288,7 @@ export class CustomerPaymentRepository {
     notes?: string;
     idempotencyKey?: string;
     ipAddress?: string;
+    cashierId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       if (input.idempotencyKey) {
@@ -300,12 +303,29 @@ export class CustomerPaymentRepository {
         throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
       }
 
+      let cashier: any = null;
+      if (input.cashierId) {
+        cashier = await tx.cashier.findFirst({
+          where: { id: input.cashierId, tenantId: input.tenantId }
+        });
+        if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+        if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
+
+        const userPlants = await tx.userPlant.findMany({
+          where: { tenantId: input.tenantId, userId: input.receivedByUserId, isActive: true }
+        });
+        if (userPlants.length > 0 && !userPlants.some((up) => up.plantId === cashier.plantId)) {
+          throw new AppError("You do not have access to this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+        }
+      }
+
       const outstandingSales = await tx.sale.findMany({
         where: {
           tenantId: input.tenantId,
           customerId: input.customerId,
           salesStatus: SalesStatus.COMPLETED,
-          dueAmount: { gt: 0 }
+          dueAmount: { gt: 0 },
+          ...(cashier ? { plantId: cashier.plantId } : {})
         },
         orderBy: this.saleSequenceOrderBy()
       });
@@ -318,7 +338,11 @@ export class CustomerPaymentRepository {
       const totalReceivedBefore = ledgerAggBefore._sum.credit ?? new Prisma.Decimal(0);
       const currentOutstandingBefore = totalSalesBefore.sub(totalReceivedBefore);
 
-      if (input.amount.greaterThan(currentOutstandingBefore)) {
+      const outstandingLimit = cashier
+        ? outstandingSales.reduce((sum, s) => sum.add(s.dueAmount), new Prisma.Decimal(0))
+        : currentOutstandingBefore;
+
+      if (input.amount.greaterThan(outstandingLimit)) {
         throw new AppError("Payment amount exceeds outstanding balance", 400, "CUSTOMER_PAYMENT_OVERPAYMENT");
       }
 
@@ -361,9 +385,47 @@ export class CustomerPaymentRepository {
           paymentDate: input.paymentDate,
           receivedByUserId: input.receivedByUserId,
           notes: input.notes,
-          idempotencyKey: input.idempotencyKey
+          idempotencyKey: input.idempotencyKey,
+          cashierId: input.cashierId
         }
       });
+
+      if (cashier && input.paymentMethod !== "UPI" && input.paymentMethod !== "BANK_TRANSFER" && input.paymentMethod !== "CHEQUE") {
+        await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: cashier.id,
+            transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT,
+            referenceType: "CUSTOMER_PAYMENT",
+            referenceId: payment.id,
+            creditAmount: input.amount,
+            debitAmount: new Prisma.Decimal(0),
+            transactionDate: input.paymentDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: input.notes ?? `Payment from customer: ${customer.name}`,
+            createdBy: input.receivedByUserId,
+            idempotencyKey: `${input.tenantId}:CUSTOMER_PAYMENT:${payment.id}:POST`
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.receivedByUserId,
+            action: "CASHIER_PAYMENT_CREDIT_POSTED",
+            entityType: "cashier_ledger",
+            entityId: cashier.id,
+            newValue: {
+              cashierId: cashier.id,
+              amount: input.amount.toString(),
+              referenceType: "CUSTOMER_PAYMENT",
+              referenceId: payment.id
+            } as never,
+            ipAddress: input.ipAddress
+          }
+        });
+      }
 
       if (allocations.length) {
         await tx.customerPaymentAllocation.createMany({
@@ -523,6 +585,75 @@ export class CustomerPaymentRepository {
             throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
           }
         }
+      }
+
+      if (payment.cashierId && payment.paymentMethod !== "UPI" && payment.paymentMethod !== "BANK_TRANSFER" && payment.paymentMethod !== "CHEQUE") {
+        const cashierLedgerEntry = await tx.cashierLedger.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            cashierId: payment.cashierId,
+            referenceType: "CUSTOMER_PAYMENT",
+            referenceId: payment.id,
+            status: CashierLedgerStatus.ACTIVE
+          }
+        });
+        if (!cashierLedgerEntry) {
+          throw new AppError("Active cashier ledger entry not found", 404, "CASHIER_LEDGER_NOT_FOUND");
+        }
+
+        const existingReversal = await tx.cashierLedger.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            cashierId: payment.cashierId,
+            transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT_REVERSAL,
+            referenceType: "CUSTOMER_PAYMENT",
+            referenceId: payment.id
+          }
+        });
+        if (existingReversal) {
+          throw new AppError("Cashier transaction already reversed", 409, "CASHIER_TRANSACTION_ALREADY_REVERSED");
+        }
+
+        await tx.cashierLedger.update({
+          where: { id: cashierLedgerEntry.id },
+          data: { status: CashierLedgerStatus.REVERSED }
+        });
+
+        await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashierLedgerEntry.plantId,
+            cashierId: payment.cashierId,
+            transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT_REVERSAL,
+            referenceType: "CUSTOMER_PAYMENT",
+            referenceId: payment.id,
+            creditAmount: new Prisma.Decimal(0),
+            debitAmount: cashierLedgerEntry.creditAmount,
+            transactionDate: new Date(),
+            status: CashierLedgerStatus.REVERSED,
+            remarks: `Payment reversal: ${input.reason}`,
+            createdBy: input.userId,
+            reversalOfLedgerId: cashierLedgerEntry.id,
+            idempotencyKey: `${input.tenantId}:CUSTOMER_PAYMENT:${payment.id}:REVERSE`
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            action: "CASHIER_PAYMENT_REVERSAL_POSTED",
+            entityType: "cashier_ledger",
+            entityId: payment.cashierId,
+            newValue: {
+              cashierId: payment.cashierId,
+              amount: cashierLedgerEntry.creditAmount.toString(),
+              referenceType: "CUSTOMER_PAYMENT",
+              referenceId: payment.id
+            } as never,
+            ipAddress: input.ipAddress
+          }
+        });
       }
 
       const marked = await tx.customerPayment.updateMany({

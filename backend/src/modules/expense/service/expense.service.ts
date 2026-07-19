@@ -25,6 +25,7 @@ export class ExpenseService {
     paidByUserId?: string;
     idempotencyKey: string;
     ipAddress?: string;
+    cashierId?: string;
   }) {
     const [plant, category, userPlants, paidByUser] = await Promise.all([
       this.repo.findPlant(input.tenantId, input.plantId),
@@ -121,6 +122,9 @@ export class ExpenseService {
       if (!result) throw new AppError("Expense not found", 404, "EXPENSE_NOT_FOUND");
       return result;
     } catch (error: any) {
+      if (error.message?.includes("Expense update restricted")) {
+        throw new AppError("Financial fields (amount/date) cannot be updated for cashier-linked expenses. Please cancel and recreate the expense.", 400, "EXPENSE_UPDATE_RESTRICTED");
+      }
       if (error.message?.includes("Cancelled expenses cannot be updated")) throw new AppError("Cancelled expenses cannot be updated", 409, "EXPENSE_ALREADY_CANCELLED");
       if (error.message?.includes("Stale expense cancellation request")) throw new AppError("Stale expense cancellation request", 409, "EXPENSE_CANCEL_STALE");
       throw error;

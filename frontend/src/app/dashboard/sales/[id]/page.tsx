@@ -9,6 +9,7 @@ import { useCancelSale, useSaleById, useSalesLedgerBySaleId, useSalesReplayWorke
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 import { useCreateCustomerPayment } from "@/modules/customer/hooks";
+import { useCashiers } from "@/modules/cashier/hooks";
 import { errorMapper } from "@/utils/error";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 
@@ -35,6 +36,13 @@ export default function SaleDetailPage() {
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
+  const [cashierId, setCashierId] = useState("");
+
+  const activePlantId = useAuthStore((s) => s.activePlantId);
+  const { data: cashiersList } = useCashiers(activePlantId ? { plantId: activePlantId } : undefined);
+  const activeCashiers = useMemo(() => {
+    return (cashiersList ?? []).filter((c) => c.isActive);
+  }, [cashiersList]);
 
   const row = sale.data;
   const itemRows = useMemo(() => row?.items ?? [], [row]);
@@ -175,11 +183,13 @@ export default function SaleDetailPage() {
         paymentMethod,
         paymentDate: new Date(`${paymentDate}T00:00:00.000Z`).toISOString(),
         notes: notes || undefined,
+        cashierId: cashierId || undefined,
         idempotencyKey: crypto.randomUUID()
       });
       await Promise.all([sale.refetch(), ledger.refetch()]);
       setAmount("");
       setNotes("");
+      setCashierId("");
       setOpenPayment(false);
     } catch (err) {
       setPaymentError(errorMapper(err).userMessage);
@@ -271,20 +281,28 @@ export default function SaleDetailPage() {
       ) : null}
 
       {openPayment ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" onClick={() => setOpenPayment(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" onClick={() => { setOpenPayment(false); setCashierId(""); }}>
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-semibold text-slate-900">Record Payment</h3>
             {paymentError ? <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{paymentError}</p> : null}
-            <div className="mt-3 grid gap-2">
+            <div className="mt-3 grid gap-2 text-slate-800">
               <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
               <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}>
                 <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
+              </select>
+              <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" value={cashierId} onChange={(e) => setCashierId(e.target.value)}>
+                <option value="">-- Select Cashier (Optional) --</option>
+                {activeCashiers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.user.fullName} ({c.plant.name})
+                  </option>
+                ))}
               </select>
               <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
               <textarea className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => setOpenPayment(false)}>Cancel</button>
+              <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => { setOpenPayment(false); setCashierId(""); }}>Cancel</button>
               <ButtonLoader className="onboard-btn-primary" isLoading={createPayment.isPending} loadingText="Saving..." onClick={() => void submitPayment()}>Save Payment</ButtonLoader>
             </div>
           </div>

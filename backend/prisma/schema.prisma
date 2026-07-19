@@ -210,6 +210,9 @@ model Tenant {
   dashboardCaches                DashboardCache[]
   alerts                         Alert[]
   reportExports                  ReportExport[]
+  cashiers                       Cashier[]
+  cashierLedgers                 CashierLedger[]
+  cashHandovers                  CashHandover[]
 
   @@index([createdAt])
 }
@@ -252,6 +255,11 @@ model User {
   dashboardCaches                DashboardCache[]
   resolvedAlerts                 Alert[]                    @relation("AlertResolvedByUser")
   reportExports                  ReportExport[]             @relation("ReportExportGeneratedByUser")
+  cashiersUser                   Cashier[]                  @relation("CashierUser")
+  cashiersCreated                Cashier[]                  @relation("CashierCreatedByUser")
+  cashierLedgersCreated          CashierLedger[]            @relation("CashierLedgerCreatedByUser")
+  handoversReceived              CashHandover[]             @relation("HandoverReceivedByUser")
+  handoversCreated               CashHandover[]             @relation("HandoverCreatedByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -303,6 +311,8 @@ model Plant {
   finishedGoodsAdjustments FinishedGoodsAdjustment[]
   sales                   Sale[]
   alerts                  Alert[]
+  cashiers                       Cashier[]
+  cashierLedgers                 CashierLedger[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -471,6 +481,8 @@ model Expense {
   createdByUser    User                 @relation("ExpenseCreatedByUser", fields: [createdBy], references: [id])
   paidByUser       User?                @relation("ExpensePaidByUser", fields: [paidByUserId], references: [id])
   ledgers          ExpenseLedger[]
+  cashierId        String?               @db.Uuid
+  cashier          Cashier?              @relation(fields: [cashierId], references: [id])
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, expenseDate, status])
@@ -600,6 +612,8 @@ model CustomerPayment {
   receivedByUser   User                  @relation("CustomerPaymentReceivedByUser", fields: [receivedByUserId], references: [id])
   reversedByUser   User?                 @relation("CustomerPaymentReversedByUser", fields: [reversedByUserId], references: [id])
   allocations      CustomerPaymentAllocation[]
+  cashierId        String?               @db.Uuid
+  cashier          Cashier?              @relation(fields: [cashierId], references: [id])
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, customerId, paymentDate])
@@ -1314,4 +1328,97 @@ model ReportExport {
   @@index([tenantId, reportType, generatedAt])
   @@index([tenantId, generatedBy, generatedAt])
   @@index([tenantId, queryHash])
+}
+
+enum CashierLedgerTransactionType {
+  OPENING_BALANCE
+  CUSTOMER_PAYMENT
+  CUSTOMER_PAYMENT_REVERSAL
+  EXPENSE
+  EXPENSE_REVERSAL
+  MANUAL_CREDIT
+  MANUAL_DEBIT
+}
+
+enum CashierLedgerStatus {
+  ACTIVE
+  REVERSED
+}
+
+model Cashier {
+  id             String          @id @default(uuid()) @db.Uuid
+  tenantId       String          @db.Uuid
+  plantId        String          @db.Uuid
+  userId         String          @db.Uuid
+  openingBalance Decimal         @db.Decimal(14, 2)
+  isActive       Boolean         @default(true)
+  createdBy      String          @db.Uuid
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  plant          Plant           @relation(fields: [plantId], references: [id])
+  user           User            @relation("CashierUser", fields: [userId], references: [id])
+  createdByUser  User            @relation("CashierCreatedByUser", fields: [createdBy], references: [id])
+  ledgerEntries  CashierLedger[]
+  customerPayments CustomerPayment[]
+  expenses         Expense[]
+  handovers        CashHandover[]
+
+  @@unique([tenantId, plantId, userId])
+  @@index([tenantId])
+  @@index([tenantId, plantId])
+  @@index([tenantId, userId])
+}
+
+model CashierLedger {
+  id                 String                       @id @default(uuid()) @db.Uuid
+  tenantId           String                       @db.Uuid
+  plantId            String                       @db.Uuid
+  cashierId          String                       @db.Uuid
+  transactionType    CashierLedgerTransactionType
+  referenceType      String
+  referenceId        String?                      @db.Uuid
+  creditAmount       Decimal                      @default(0) @db.Decimal(14, 2)
+  debitAmount        Decimal                      @default(0) @db.Decimal(14, 2)
+  transactionDate    DateTime
+  status             CashierLedgerStatus          @default(ACTIVE)
+  remarks            String?
+  createdBy          String                       @db.Uuid
+  reversalOfLedgerId String?                      @db.Uuid
+  idempotencyKey     String?
+  createdAt          DateTime                     @default(now())
+
+  tenant             Tenant                       @relation(fields: [tenantId], references: [id])
+  plant              Plant                        @relation(fields: [plantId], references: [id])
+  cashier            Cashier                      @relation(fields: [cashierId], references: [id])
+  createdByUser      User                         @relation("CashierLedgerCreatedByUser", fields: [createdBy], references: [id])
+  reversalOfLedger   CashierLedger?               @relation("CashierLedgerReversals", fields: [reversalOfLedgerId], references: [id])
+  reversals          CashierLedger[]              @relation("CashierLedgerReversals")
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId])
+  @@index([tenantId, cashierId, transactionDate])
+  @@index([tenantId, referenceType, referenceId])
+  @@index([tenantId, cashierId, status])
+}
+
+model CashHandover {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @db.Uuid
+  cashierId        String   @db.Uuid
+  amount           Decimal  @db.Decimal(14, 2)
+  receivedByUserId String   @db.Uuid
+  handoverDate     DateTime
+  remarks          String?
+  createdBy        String   @db.Uuid
+  createdAt        DateTime @default(now())
+
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+  cashier          Cashier  @relation(fields: [cashierId], references: [id])
+  receivedByUser   User     @relation("HandoverReceivedByUser", fields: [receivedByUserId], references: [id])
+  createdByUser    User     @relation("HandoverCreatedByUser", fields: [createdBy], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, cashierId])
+  @@index([tenantId, handoverDate])
 }

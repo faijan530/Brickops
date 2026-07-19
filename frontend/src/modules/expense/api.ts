@@ -146,6 +146,7 @@ export const expenseApi = {
     paymentNotes?: string;
     notes?: string;
     idempotencyKey: string;
+    cashierId?: string;
   }) => (await apiClient.post<ApiResponse<ExpenseDto>>("/expenses", payload)).data.data,
   listExpenses: async (params?: ExpenseListParams) => (await apiClient.get<ApiResponse<ExpenseListResponse>>("/expenses", { params })).data.data,
   getExpense: async (expenseId: string) => (await apiClient.get<ApiResponse<ExpenseDto>>(`/expenses/${expenseId}`)).data.data,

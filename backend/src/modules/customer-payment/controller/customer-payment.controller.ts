@@ -25,7 +25,8 @@ export class CustomerPaymentController {
       paymentDate: req.body.paymentDate,
       notes: req.body.notes,
       idempotencyKey: req.body.idempotencyKey,
-      ipAddress: req.ip
+      ipAddress: req.ip,
+      cashierId: req.body.cashierId
     });
 
     successResponse(res, result.reused ? "Customer payment already synced" : "Customer payment created", result.payment, result.reused ? 200 : StatusCodes.CREATED);

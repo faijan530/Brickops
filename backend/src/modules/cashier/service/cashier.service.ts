@@ -1,0 +1,240 @@
+import { Prisma, CashierLedgerTransactionType } from "@prisma/client";
+import { AppError } from "../../../core/exceptions/app-error";
+import { CashierRepository } from "../repository/cashier.repository";
+import { AuditRepository } from "../../audit/repository/audit.repository";
+
+export class CashierService {
+  private readonly repo = new CashierRepository();
+  private readonly auditRepo = new AuditRepository();
+
+  private async getAuthorizedPlants(tenantId: string, userId: string): Promise<string[]> {
+    const memberships = await prisma.userPlant.findMany({
+      where: { tenantId, userId, isActive: true },
+      select: { plantId: true }
+    });
+    return memberships.map((m) => m.plantId);
+  }
+
+  private ensurePlantAccess(authorizedPlantIds: string[], plantId: string) {
+    if (authorizedPlantIds.length > 0 && !authorizedPlantIds.includes(plantId)) {
+      throw new AppError(
+        "You are not authorized to perform actions for this plant",
+        403,
+        "PLANT_ACCESS_FORBIDDEN"
+      );
+    }
+  }
+
+  async create(
+    tenantId: string,
+    userId: string,
+    input: {
+      userId: string;
+      plantId: string;
+      openingBalance: number;
+      isActive?: boolean;
+      ipAddress?: string;
+    }
+  ) {
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    this.ensurePlantAccess(authorizedPlants, input.plantId);
+
+    const [targetUser, plant] = await Promise.all([
+      this.repo.findUser(tenantId, input.userId),
+      this.repo.findPlant(tenantId, input.plantId)
+    ]);
+
+    if (!targetUser) throw new AppError("Linked user not found or inactive", 404, "USER_NOT_FOUND");
+    if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
+
+    const cashier = await this.repo.create({
+      tenantId,
+      plantId: input.plantId,
+      userId: input.userId,
+      openingBalance: new Prisma.Decimal(input.openingBalance),
+      isActive: input.isActive ?? true,
+      createdBy: userId
+    });
+
+    await this.auditRepo.createLog({
+      tenantId,
+      userId,
+      action: "CASHIER_CREATED",
+      entityType: "cashier",
+      entityId: cashier.id,
+      ipAddress: input.ipAddress,
+      newValue: {
+        id: cashier.id,
+        plantId: cashier.plantId,
+        userId: cashier.userId,
+        openingBalance: cashier.openingBalance.toString(),
+        isActive: cashier.isActive
+      }
+    });
+
+    if (cashier.openingBalance.greaterThan(0)) {
+      await this.auditRepo.createLog({
+        tenantId,
+        userId,
+        action: "CASHIER_PAYMENT_CREDIT_POSTED",
+        entityType: "cashier_ledger",
+        entityId: cashier.id,
+        ipAddress: input.ipAddress,
+        newValue: {
+          cashierId: cashier.id,
+          amount: cashier.openingBalance.toString(),
+          transactionType: "OPENING_BALANCE",
+          referenceType: "OPENING_BALANCE"
+        }
+      });
+    }
+
+    return cashier;
+  }
+
+  async update(
+    tenantId: string,
+    userId: string,
+    cashierId: string,
+    input: {
+      isActive?: boolean;
+      ipAddress?: string;
+    }
+  ) {
+    const cashier = await this.repo.findById(tenantId, cashierId);
+    if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+
+    if (input.isActive !== undefined) {
+      await this.repo.update(tenantId, cashierId, input.isActive);
+
+      await this.auditRepo.createLog({
+        tenantId,
+        userId,
+        action: input.isActive ? "CASHIER_ACTIVATED" : "CASHIER_DEACTIVATED",
+        entityType: "cashier",
+        entityId: cashier.id,
+        ipAddress: input.ipAddress,
+        newValue: { isActive: input.isActive }
+      });
+    }
+
+    return this.repo.findById(tenantId, cashierId);
+  }
+
+  async list(tenantId: string, userId: string, plantId?: string) {
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    if (plantId) {
+      this.ensurePlantAccess(authorizedPlants, plantId);
+      return this.repo.list(tenantId, plantId);
+    }
+
+    // If user has plant restrictions, filter by their authorized plants
+    if (authorizedPlants.length > 0) {
+      const allList = await this.repo.list(tenantId);
+      return allList.filter((row) => authorizedPlants.includes(row.plantId));
+    }
+
+    return this.repo.list(tenantId);
+  }
+
+  async getSummary(tenantId: string, userId: string, cashierId: string) {
+    const cashier = await this.repo.findById(tenantId, cashierId);
+    if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+
+    return this.repo.getSummary(tenantId, cashierId);
+  }
+
+  async getLedger(
+    tenantId: string,
+    userId: string,
+    cashierId: string,
+    query: {
+      transactionType?: CashierLedgerTransactionType;
+      dateFrom?: string;
+      dateTo?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    }
+  ) {
+    const cashier = await this.repo.findById(tenantId, cashierId);
+    if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+
+    return this.repo.getLedger(tenantId, cashierId, query.page, query.pageSize, {
+      transactionType: query.transactionType,
+      dateFrom: query.dateFrom ? new Date(query.dateFrom) : undefined,
+      dateTo: query.dateTo ? new Date(query.dateTo) : undefined,
+      search: query.search
+    });
+  }
+
+  async listUsers(tenantId: string) {
+    return prisma.user.findMany({
+      where: { tenantId, deletedAt: null, status: "ACTIVE" },
+      select: { id: true, fullName: true, email: true, mobile: true },
+      orderBy: { fullName: "asc" }
+    });
+  }
+
+  async recordHandover(
+    tenantId: string,
+    userId: string,
+    input: {
+      cashierId: string;
+      amount: number;
+      receivedByUserId: string;
+      handoverDate: string;
+      remarks?: string;
+      ipAddress?: string;
+    }
+  ) {
+    const cashier = await this.repo.findById(tenantId, input.cashierId);
+    if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+
+    const receivedByUser = await this.repo.findUser(tenantId, input.receivedByUserId);
+    if (!receivedByUser) throw new AppError("Received by user not found or inactive", 404, "USER_NOT_FOUND");
+
+    const result = await this.repo.createHandover({
+      tenantId,
+      cashierId: input.cashierId,
+      amount: new Prisma.Decimal(input.amount),
+      receivedByUserId: input.receivedByUserId,
+      handoverDate: new Date(input.handoverDate),
+      remarks: input.remarks,
+      createdBy: userId
+    });
+
+    await this.auditRepo.createLog({
+      tenantId,
+      userId,
+      action: "CASHIER_EXPENSE_DEBIT_POSTED",
+      entityType: "cashier_ledger",
+      entityId: cashier.id,
+      ipAddress: input.ipAddress,
+      newValue: {
+        cashierId: cashier.id,
+        amount: input.amount.toString(),
+        transactionType: "MANUAL_DEBIT",
+        referenceType: "CASH_HANDOVER",
+        referenceId: result.handover.id
+      }
+    });
+
+    return result.handover;
+  }
+}
+
+// Import prisma for userPlant query in service
+import { prisma } from "../../../core/prisma/client";

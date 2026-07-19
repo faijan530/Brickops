@@ -1,0 +1,327 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useState } from "react";
+import { usePlants } from "@/modules/auth/hooks";
+import {
+  useCashiers,
+  useCreateCashier,
+  useUpdateCashier,
+  useEligibleUsers
+} from "@/modules/cashier/hooks";
+import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
+import { ErrorState, RetryState } from "@/components/feedback";
+import { ButtonLoader, TableSkeleton } from "@/components/ui/loading";
+import { errorMapper } from "@/utils/error";
+
+export default function CashiersPage() {
+  const [plantFilter, setPlantFilter] = useState<string>("");
+  const [openForm, setOpenForm] = useState(false);
+  const [form, setForm] = useState({
+    userId: "",
+    plantId: "",
+    openingBalance: "0",
+    isActive: true
+  });
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const { data: plants } = usePlants();
+  const { data: eligibleUsers } = useEligibleUsers();
+  const { data: cashiers, isLoading, error, refetch } = useCashiers(
+    plantFilter ? { plantId: plantFilter } : undefined
+  );
+
+  const createCashierMutation = useCreateCashier();
+  const updateCashierMutation = useUpdateCashier();
+
+  const handleToggleActive = async (id: string, currentStatus: boolean) => {
+    try {
+      await updateCashierMutation.mutateAsync({
+        id,
+        payload: { isActive: !currentStatus }
+      });
+    } catch (err) {
+      alert(errorMapper(err).userMessage || "Failed to update cashier status");
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!form.userId) {
+      setFormError("Please select a user");
+      return;
+    }
+    if (!form.plantId) {
+      setFormError("Please select a plant");
+      return;
+    }
+
+    const openingBalanceNum = Number(form.openingBalance);
+    if (Number.isNaN(openingBalanceNum) || openingBalanceNum < 0) {
+      setFormError("Opening balance must be 0 or a positive number");
+      return;
+    }
+
+    try {
+      await createCashierMutation.mutateAsync({
+        userId: form.userId,
+        plantId: form.plantId,
+        openingBalance: openingBalanceNum,
+        isActive: form.isActive
+      });
+      setForm({ userId: "", plantId: "", openingBalance: "0", isActive: true });
+      setOpenForm(false);
+    } catch (err) {
+      const mapped = errorMapper(err);
+      if (mapped.code === "CASHIER_DUPLICATE") {
+        setFormError("A cashier record already exists for this user at the selected plant.");
+        return;
+      }
+      setFormError(mapped.userMessage || "Failed to create cashier");
+    }
+  };
+
+  if (isLoading) {
+    return <TableSkeleton rows={5} columns={6} />;
+  }
+
+  if (error) {
+    return (
+      <RetryState
+        message="Unable to load cashiers at this moment."
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  const activePlants = plants ?? [];
+  const list = cashiers ?? [];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] md:text-4xl">
+            Cashier Accounts
+          </h2>
+          <p className="text-sm text-slate-600">
+            Manage cashiers, assign them to plants, set opening balances, and track ledgers.
+          </p>
+        </div>
+        <button
+          className="onboard-btn-primary px-5"
+          onClick={() => {
+            setOpenForm(true);
+            setFormError(null);
+          }}
+          type="button"
+        >
+          + Add Cashier
+        </button>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+            Filter by Plant
+          </span>
+          <select
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            value={plantFilter}
+            onChange={(e) => setPlantFilter(e.target.value)}
+          >
+            <option value="">All Plants</option>
+            {activePlants.map((plant) => (
+              <option key={plant.id} value={plant.id}>
+                {plant.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      {list.length === 0 ? (
+        <div className="flex flex-col items-center gap-3">
+          <EmptyState
+            title="No cashiers found"
+            description="Get started by linking an existing user as a cashier for a plant."
+          />
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-700">
+                <tr>
+                  <th className="px-6 py-4">Cashier Name</th>
+                  <th className="px-6 py-4">Plant</th>
+                  <th className="px-6 py-4 text-right">Opening Balance</th>
+                  <th className="px-6 py-4 text-right">Total Credit</th>
+                  <th className="px-6 py-4 text-right">Total Debit</th>
+                  <th className="px-6 py-4 text-right">Current Balance</th>
+                  <th className="px-6 py-4 text-center">Status</th>
+                  <th className="px-6 py-4 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {list.map((row) => (
+                  <tr key={row.id} className="hover:bg-slate-50/55 transition">
+                    <td className="px-6 py-4 font-medium text-slate-900">
+                      {row.user.fullName}
+                    </td>
+                    <td className="px-6 py-4">{row.plant.name}</td>
+                    <td className="px-6 py-4 text-right font-mono">
+                      {formatMoney(row.openingBalance)}
+                    </td>
+                    <td className="px-6 py-4 text-right font-mono text-emerald-700 font-semibold">
+                      {formatMoney(row.totalCredit)}
+                    </td>
+                    <td className="px-6 py-4 text-right font-mono text-rose-700 font-semibold">
+                      {formatMoney(row.totalDebit)}
+                    </td>
+                    <td className="px-6 py-4 text-right font-mono font-bold text-slate-900">
+                      {formatMoney(row.currentBalance)}
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(row.id, row.isActive)}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          row.isActive
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-slate-100 text-slate-600 border border-slate-200"
+                        }`}
+                      >
+                        {row.isActive ? "Active" : "Inactive"}
+                      </button>
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <Link
+                        href={`/dashboard/cashiers/${row.id}`}
+                        className="text-xs font-semibold text-[#7A1F2B] hover:text-[#5F1620] hover:underline"
+                      >
+                        View Account
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Add Cashier Drawer / Dialog */}
+      {openForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/40 backdrop-blur-sm p-4">
+          <div className="h-full w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <h3 className="text-lg font-semibold text-slate-900">Add Cashier</h3>
+              <button
+                type="button"
+                onClick={() => setOpenForm(false)}
+                className="text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-4 flex-1 space-y-4 overflow-y-auto pr-1">
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+                  {formError}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium text-slate-700">Select User</label>
+                <select
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  value={form.userId}
+                  onChange={(e) => setForm({ ...form, userId: e.target.value })}
+                >
+                  <option value="">-- Choose User --</option>
+                  {(eligibleUsers ?? []).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.fullName} ({u.mobile})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium text-slate-700">Select Plant</label>
+                <select
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  value={form.plantId}
+                  onChange={(e) => setForm({ ...form, plantId: e.target.value })}
+                >
+                  <option value="">-- Choose Plant --</option>
+                  {activePlants.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium text-slate-700">Opening Balance</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  placeholder="0.00"
+                  value={form.openingBalance}
+                  onChange={(e) => setForm({ ...form, openingBalance: e.target.value })}
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <input
+                  type="checkbox"
+                  id="isActive"
+                  className="rounded border-slate-300"
+                  checked={form.isActive}
+                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                />
+                <label htmlFor="isActive" className="text-sm text-slate-700">
+                  Mark cashier as Active
+                </label>
+              </div>
+
+              <div className="flex gap-3 border-t border-slate-100 pt-5 mt-auto">
+                <button
+                  type="button"
+                  onClick={() => setOpenForm(false)}
+                  className="flex-1 rounded-lg border border-slate-300 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-55"
+                >
+                  Cancel
+                </button>
+                <ButtonLoader
+                  type="submit"
+                  isLoading={createCashierMutation.isPending}
+                  loadingText="Saving..."
+                  className="flex-1 rounded-lg bg-[#7A1F2B] py-2.5 text-sm font-semibold text-white hover:bg-[#6A1A25] flex justify-center items-center"
+                >
+                  Save Cashier
+                </ButtonLoader>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatMoney(amount: string | number) {
+  const numeric = typeof amount === "string" ? parseFloat(amount) : amount;
+  if (Number.isNaN(numeric)) return "₹0.00";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR"
+  }).format(numeric);
+}
