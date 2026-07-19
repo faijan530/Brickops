@@ -212,7 +212,7 @@ export class CashierRepository {
           createdByUser: { select: { id: true, fullName: true } },
           reversals: { select: { id: true } }
         },
-        orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * pageSize,
         take: pageSize
       }),
@@ -231,13 +231,8 @@ export class CashierRepository {
         tenantId,
         cashierId,
         OR: [
-          { transactionDate: { lt: oldestEntry.transactionDate } },
+          { createdAt: { lt: oldestEntry.createdAt } },
           {
-            transactionDate: oldestEntry.transactionDate,
-            createdAt: { lt: oldestEntry.createdAt }
-          },
-          {
-            transactionDate: oldestEntry.transactionDate,
             createdAt: oldestEntry.createdAt,
             id: { lt: oldestEntry.id }
           }
