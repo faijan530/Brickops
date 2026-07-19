@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -111,6 +111,8 @@ export default function VendorAccountPage() {
   }, [activePlantId, paymentForm]);
 
   const selectedPlantId = paymentForm.watch("plantId");
+  const selectedCashierId = paymentForm.watch("cashierId");
+  const selectedPaymentMethod = paymentForm.watch("paymentMethod");
   const { data: cashiers, isLoading: cashiersLoading } = useCashiers(selectedPlantId ? { plantId: selectedPlantId } : undefined);
   const adjustmentForm = useForm<AdjustmentFormValues>({ defaultValues: { direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10) } });
   const editForm = useForm<EditFormValues>({ defaultValues: { name: "", status: "ACTIVE" } });
@@ -464,36 +466,47 @@ export default function VendorAccountPage() {
       <Modal isOpen={showPayment} title="Record Payment" onClose={() => setShowPayment(false)}>
         <form className="space-y-2" onSubmit={submitPayment}>
           <input type="number" step="0.01" placeholder="Amount" {...paymentForm.register("amount", { valueAsNumber: true, min: 0.01, required: true })} />
-          <select {...paymentForm.register("paymentMethod", { required: true })}>
-            <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
-          </select>
           
-          <select {...paymentForm.register("plantId")}>
-            <option value="">Select Plant (Optional)</option>
-            {plants?.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <input type="hidden" {...paymentForm.register("paymentMethod", { required: true })} />
+          <InlineSelect
+            value={selectedPaymentMethod || "CASH"}
+            onChange={(val) => paymentForm.setValue("paymentMethod", val as any)}
+            options={[
+              { value: "CASH", label: "Cash" },
+              { value: "UPI", label: "UPI" },
+              { value: "BANK_TRANSFER", label: "Bank Transfer" },
+              { value: "CHEQUE", label: "Cheque" }
+            ]}
+            placeholder="Select Payment Method"
+          />
+          
+          <input type="hidden" {...paymentForm.register("plantId")} />
+          <InlineSelect
+            value={selectedPlantId || ""}
+            onChange={(val) => {
+              paymentForm.setValue("plantId", val);
+              paymentForm.setValue("cashierId", "");
+            }}
+            options={plants?.map((p) => ({ value: p.id, label: p.name })) || []}
+            placeholder="Select Plant (Optional)"
+          />
 
-          <select {...paymentForm.register("cashierId")} disabled={!selectedPlantId || cashiersLoading}>
-            <option value="">
-              {!selectedPlantId
+          <input type="hidden" {...paymentForm.register("cashierId")} />
+          <InlineSelect
+            disabled={!selectedPlantId}
+            value={selectedCashierId || ""}
+            onChange={(val) => paymentForm.setValue("cashierId", val)}
+            options={cashiers?.map((c) => ({ value: c.id, label: `${c.user?.fullName} — Cashier — ${c.plant?.name}` })) || []}
+            placeholder={
+              !selectedPlantId
                 ? "Select Plant First to View Cashiers"
                 : cashiersLoading
                 ? "Loading Cashiers..."
                 : cashiers?.length === 0
                 ? "No eligible cashier found for this plant. Add or activate a cashier first."
-                : "Select Cashier (Optional)"}
-            </option>
-            {selectedPlantId &&
-              cashiers?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.user?.fullName} — Cashier — {c.plant?.name}
-                </option>
-              ))}
-          </select>
+                : "Select Cashier (Optional)"
+            }
+          />
 
           <input type="date" {...paymentForm.register("paymentDate", { required: true })} />
           <textarea placeholder="Remarks" {...paymentForm.register("notes")} />
@@ -706,4 +719,66 @@ function AccountCard({ label, value, tone }: { label: string; value: string; ton
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
+
+function InlineSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  disabled
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+  placeholder: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selected = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current) return;
+      if (!rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  return (
+    <div ref={rootRef} className="relative w-full">
+      <button
+        type="button"
+        disabled={disabled}
+        className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-slate-300 bg-white px-4 py-3 text-left text-sm disabled:bg-slate-50 disabled:opacity-60 text-slate-900"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={value ? "text-slate-900" : "text-slate-400"}>
+          {selected?.label || placeholder}
+        </span>
+        <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && !disabled ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-30 max-h-60 overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+          {options.map((option) => (
+            <button
+              key={`${option.value}-${option.label}`}
+              type="button"
+              className={`block w-full px-4 py-3 text-left text-sm hover:bg-slate-50 ${option.value === value ? "bg-slate-50 font-medium text-slate-900" : "text-slate-700"}`}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }

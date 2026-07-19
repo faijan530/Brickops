@@ -59,4 +59,5 @@ select {
 select {
   width: 100%;
   max-width: 100%;
+  appearance: menulist !important;
 }
