@@ -26,7 +26,7 @@ export default function CashiersPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data: plants } = usePlants();
-  const { data: eligibleUsers } = useEligibleUsers();
+  const { data: eligibleUsers } = useEligibleUsers(form.plantId || undefined);
   const { data: cashiers, isLoading, error, refetch } = useCashiers(
     plantFilter ? { plantId: plantFilter } : undefined
   );
@@ -237,18 +237,27 @@ export default function CashiersPage() {
 
               <div className="space-y-1">
                 <label className="text-sm font-medium text-slate-700">Select User</label>
-                <select
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  value={form.userId}
-                  onChange={(e) => setForm({ ...form, userId: e.target.value })}
-                >
-                  <option value="">-- Choose User --</option>
-                  {(eligibleUsers ?? []).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.fullName} ({u.mobile})
-                    </option>
-                  ))}
-                </select>
+                {form.plantId && (!eligibleUsers || eligibleUsers.length === 0) ? (
+                  <div className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-lg p-2.5">
+                    No eligible staff found.{" "}
+                    <Link href="/dashboard/staff" className="underline font-semibold hover:text-rose-900">
+                      Add staff first.
+                    </Link>
+                  </div>
+                ) : (
+                  <select
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    value={form.userId}
+                    onChange={(e) => setForm({ ...form, userId: e.target.value })}
+                  >
+                    <option value="">-- Choose User --</option>
+                    {(eligibleUsers ?? []).map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.fullName} — {u.roleName} — {u.plants.join(", ")}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="space-y-1">

@@ -1,1 +1,1 @@
-export const DEFAULT_ROLES = ["Owner", "Manager", "Supervisor", "Accountant", "Driver"] as const;
+export const DEFAULT_ROLES = ["Owner", "Manager", "Supervisor", "Accountant", "Cashier", "Driver"] as const;

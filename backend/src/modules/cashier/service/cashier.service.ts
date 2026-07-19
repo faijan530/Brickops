@@ -177,12 +177,47 @@ export class CashierService {
     });
   }
 
-  async listUsers(tenantId: string) {
-    return prisma.user.findMany({
-      where: { tenantId, deletedAt: null, status: "ACTIVE" },
-      select: { id: true, fullName: true, email: true, mobile: true },
+  async listUsers(tenantId: string, plantId?: string) {
+    const users = await prisma.user.findMany({
+      where: {
+        tenantId,
+        deletedAt: null,
+        status: "ACTIVE",
+        ...(plantId
+          ? {
+              memberships: {
+                some: { plantId, isActive: true }
+              },
+              cashiersUser: {
+                none: { plantId, isActive: true }
+              }
+            }
+          : {})
+      },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        mobile: true,
+        role: { select: { name: true } },
+        memberships: {
+          where: { isActive: true },
+          select: {
+            plant: { select: { name: true } }
+          }
+        }
+      },
       orderBy: { fullName: "asc" }
     });
+
+    return users.map((user) => ({
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      mobile: user.mobile,
+      roleName: user.role.name,
+      plants: user.memberships.map((m) => m.plant.name)
+    }));
   }
 
   async recordHandover(

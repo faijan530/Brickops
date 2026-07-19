@@ -466,12 +466,16 @@ test("integration: cashier hardening & regression", async () => {
     data: { roleId: accountantRole.id }
   });
 
+  const activeSession = await prisma.session.findFirstOrThrow({
+    where: { userId, status: "ACTIVE" }
+  });
+
   const accountantToken = signAccessToken({
     sub: userId,
     tenantId,
     roleId: accountantRole.id,
     roleName: "Accountant",
-    sessionId: "accountant-session-id"
+    sessionId: activeSession.id
   });
 
   // Verify Accountant can list cashiers, get summary and ledger

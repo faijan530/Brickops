@@ -114,10 +114,14 @@ export interface EligibleUserDto {
   fullName: string;
   email?: string | null;
   mobile: string;
+  roleName: string;
+  plants: string[];
 }
 
-export const listEligibleUsers = async () => {
-  const response = await apiClient.get<ApiResponse<EligibleUserDto[]>>("/cashiers/users");
+export const listEligibleUsers = async (plantId?: string) => {
+  const response = await apiClient.get<ApiResponse<EligibleUserDto[]>>("/cashiers/users", {
+    params: plantId ? { plantId } : undefined
+  });
   return response.data.data;
 };
 

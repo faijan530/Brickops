@@ -77,10 +77,10 @@ export const useCashierLedger = (
     refetchOnWindowFocus: false
   });
 
-export const useEligibleUsers = () =>
+export const useEligibleUsers = (plantId?: string) =>
   useQuery({
-    queryKey: ["cashiers", "eligible-users"],
-    queryFn: listEligibleUsers,
+    queryKey: ["cashiers", "eligible-users", plantId],
+    queryFn: () => listEligibleUsers(plantId),
     staleTime: 60_000,
     refetchOnWindowFocus: false
   });

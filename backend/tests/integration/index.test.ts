@@ -14,4 +14,5 @@ import "./invoice-ledger.integration.test";
 import "./vendor-payment-reverse.integration.test";
 import "./material-stock-rate.integration.test";
 import "./cashier.integration.test";
+import "./staff.integration.test";
 
