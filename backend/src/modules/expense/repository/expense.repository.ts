@@ -286,7 +286,7 @@ export class ExpenseRepository {
         }
       });
 
-      if (cashier && input.paymentMethod !== "UPI" && input.paymentMethod !== "BANK_TRANSFER" && input.paymentMethod !== "CHEQUE") {
+      if (cashier) {
         await tx.cashierLedger.create({
           data: {
             tenantId: input.tenantId,
@@ -439,7 +439,7 @@ export class ExpenseRepository {
           return { expense, reused: true };
         }
 
-        if (existing.cashierId && existing.paymentMethod !== "UPI" && existing.paymentMethod !== "BANK_TRANSFER" && existing.paymentMethod !== "CHEQUE") {
+        if (existing.cashierId) {
           const cashierLedgerEntry = await tx.cashierLedger.findFirst({
             where: {
               tenantId: input.tenantId,

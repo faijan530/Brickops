@@ -332,7 +332,7 @@ test("integration: cashier hardening & regression", async () => {
     }
   });
 
-  // Post UPI payment with cashier (should not affect balance)
+  // Post UPI payment with cashier (should affect balance and create ledger)
   const upiPaymentRes = await request
     .post("/api/v1/customer-payments")
     .set("Authorization", `Bearer ${token}`)
@@ -347,11 +347,12 @@ test("integration: cashier hardening & regression", async () => {
   assert.equal(upiPaymentRes.status, 201);
   const upiPaymentId = upiPaymentRes.body.data.id as string;
 
-  // Verify no ledger entry is created for UPI payment
+  // Verify ledger entry is created for UPI payment
   const upiLedger = await prisma.cashierLedger.findFirst({
     where: { tenantId, cashierId, referenceId: upiPaymentId }
   });
-  assert.equal(upiLedger, null);
+  assert.ok(upiLedger);
+  assert.equal(Number(upiLedger.creditAmount), 1000);
 
   // Post CASH payment with cashier (should affect balance)
   const cashPaymentRes = await request
@@ -375,11 +376,11 @@ test("integration: cashier hardening & regression", async () => {
   assert.ok(cashLedger);
   assert.equal(Number(cashLedger.creditAmount), 2000);
 
-  // Balance should be opening (5000) + CASH credit (2000) = 7000
+  // Balance should be opening (5000) + UPI (1000) + CASH credit (2000) = 8000
   const summaryRes1 = await request
     .get(`/api/v1/cashiers/${cashierId}/summary`)
     .set("Authorization", `Bearer ${token}`);
-  assert.equal(Number(summaryRes1.body.data.currentBalance), 7000);
+  assert.equal(Number(summaryRes1.body.data.currentBalance), 8000);
 
   // 2. Expense update restrictions
   const categoryRes = await request
@@ -415,11 +416,11 @@ test("integration: cashier hardening & regression", async () => {
   assert.equal(badUpdateRes.status, 400);
   assert.equal(badUpdateRes.body.error.code, "EXPENSE_UPDATE_RESTRICTED");
 
-  // Balance: 7000 - 500 = 6500
+  // Balance: 8000 - 500 = 7500
   const summaryRes2 = await request
     .get(`/api/v1/cashiers/${cashierId}/summary`)
     .set("Authorization", `Bearer ${token}`);
-  assert.equal(Number(summaryRes2.body.data.currentBalance), 6500);
+  assert.equal(Number(summaryRes2.body.data.currentBalance), 7500);
 
   // 3. Cash Handover to another cashier
   const recipientUser = await prisma.user.create({
@@ -478,11 +479,11 @@ test("integration: cashier hardening & regression", async () => {
   assert.ok(recipientLedger);
   assert.equal(Number(recipientLedger.creditAmount), 1500);
 
-  // Balance of sender: 6500 - 1500 = 5000
+  // Balance of sender: 7500 - 1500 = 6000
   const summaryRes3 = await request
     .get(`/api/v1/cashiers/${cashierId}/summary`)
     .set("Authorization", `Bearer ${token}`);
-  assert.equal(Number(summaryRes3.body.data.currentBalance), 5000);
+  assert.equal(Number(summaryRes3.body.data.currentBalance), 6000);
 
   // Balance of recipient: 0 + 1500 = 1500
   const recipientSummary = await request
