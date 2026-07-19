@@ -26,7 +26,7 @@ import { useCashiers } from "@/modules/cashier/hooks";
 
 const EMPTY_LEDGER_ROWS: VendorLedgerDto[] = [];
 const vendorLedgerEqualGridClass = "grid grid-cols-6";
-const vendorPaymentEqualGridClass = "grid grid-cols-8";
+const vendorPaymentEqualGridClass = "grid grid-cols-7";
 const vendorLedgerCellClass = "min-w-0 px-4 py-3";
 
 const emptyToNull = (value?: string) => {
@@ -359,7 +359,6 @@ export default function VendorAccountPage() {
           <div className="hidden md:block">
             <div className={`${vendorPaymentEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
               <span className={`${vendorLedgerCellClass} text-left`}>Date</span>
-              <span className={`${vendorLedgerCellClass} text-left`}>Payment No.</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Mode</span>
               <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Cashier</span>
@@ -371,7 +370,6 @@ export default function VendorAccountPage() {
             {paymentRows.map((row) => (
               <div key={row.id} className={`${vendorPaymentEqualGridClass} border-b border-slate-100 text-sm items-center`}>
                 <span className={`${vendorLedgerCellClass} text-left`}>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
-                <span className={`${vendorLedgerCellClass} text-left`}>{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
                 <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.cashier?.user?.fullName ?? "Not Assigned"}</span>
@@ -409,23 +407,17 @@ export default function VendorAccountPage() {
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-xs text-slate-500">Payment No.</p>
-                    <p className="break-all text-sm text-slate-900">{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</p>
-                  </div>
-                  <div>
                     <p className="text-xs text-slate-500">Mode</p>
                     <p className="break-words text-sm text-slate-900">{row.paymentMethod ?? "-"}</p>
                   </div>
-                </div>
-                <div className="mt-2 grid grid-cols-2 gap-2">
                   <div>
                     <p className="text-xs text-slate-500">Cashier</p>
                     <p className="break-words text-sm text-slate-900">{row.cashier?.user?.fullName ?? "Not Assigned"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Recorded By</p>
-                    <p className="break-words text-sm text-slate-900">{formatRecordedBy(row.paidByUser)}</p>
-                  </div>
+                </div>
+                <div className="mt-2">
+                  <p className="text-xs text-slate-500">Recorded By</p>
+                  <p className="break-words text-sm text-slate-900">{formatRecordedBy(row.paidByUser)}</p>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Remarks</p>
                 <p className="break-words text-sm text-slate-900">{row.notes ?? "-"}</p>
