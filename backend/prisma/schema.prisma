@@ -313,6 +313,7 @@ model Plant {
   alerts                  Alert[]
   cashiers                       Cashier[]
   cashierLedgers                 CashierLedger[]
+  vendorPayments                 VendorPayment[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -743,14 +744,20 @@ model VendorPayment {
   paymentDate    DateTime
   idempotencyKey String?
   notes          String?
+  cashierId      String?             @db.Uuid
+  plantId        String?             @db.Uuid
   createdAt      DateTime            @default(now())
   tenant         Tenant              @relation(fields: [tenantId], references: [id])
   vendor         Vendor              @relation(fields: [vendorId], references: [id])
   paidByUser     User                @relation("VendorPaymentPaidByUser", fields: [paidByUserId], references: [id])
+  cashier        Cashier?            @relation(fields: [cashierId], references: [id])
+  plant          Plant?              @relation(fields: [plantId], references: [id])
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, vendorId, paymentDate])
   @@index([tenantId, createdAt])
+  @@index([tenantId, cashierId])
+  @@index([tenantId, plantId])
 }
 
 model VendorAccountSummary {
@@ -1338,6 +1345,8 @@ enum CashierLedgerTransactionType {
   EXPENSE_REVERSAL
   MANUAL_CREDIT
   MANUAL_DEBIT
+  VENDOR_PAYMENT
+  VENDOR_PAYMENT_REVERSAL
 }
 
 enum CashierLedgerStatus {
@@ -1363,6 +1372,7 @@ model Cashier {
   customerPayments CustomerPayment[]
   expenses         Expense[]
   handovers        CashHandover[]
+  vendorPayments   VendorPayment[]
 
   @@unique([tenantId, plantId, userId])
   @@index([tenantId])

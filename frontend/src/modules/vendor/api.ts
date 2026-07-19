@@ -47,6 +47,13 @@ export interface VendorLedgerDto {
     fullName: string;
     role?: string;
   } | null;
+  cashier?: {
+    id: string;
+    user?: {
+      id: string;
+      fullName: string;
+    } | null;
+  } | null;
   notes?: string | null;
   createdAt: string;
   purchaseMeta?: {
@@ -79,6 +86,15 @@ export interface VendorPaymentDto {
     fullName: string;
     role?: {
       name: string;
+    } | null;
+  } | null;
+  cashierId?: string | null;
+  plantId?: string | null;
+  cashier?: {
+    id: string;
+    user?: {
+      id: string;
+      fullName: string;
     } | null;
   } | null;
   createdAt: string;
@@ -144,6 +160,8 @@ export const createVendorPayment = async (payload: {
   paymentDate: string;
   notes?: string;
   idempotencyKey?: string;
+  cashierId?: string;
+  plantId?: string;
 }) => (await apiClient.post<ApiResponse<VendorPaymentDto>>("/vendor-payments", payload)).data.data;
 
 export const listVendorPayments = async (params?: { page?: number; pageSize?: number; vendorId?: string }) =>

@@ -38,6 +38,13 @@ vi.mock("@/store/auth.store", () => ({
   )
 }));
 
+vi.mock("@/modules/auth/hooks", () => ({
+  usePlants: vi.fn(() => ({ data: [] }))
+}));
+vi.mock("@/modules/cashier/hooks", () => ({
+  useCashiers: vi.fn(() => ({ data: [] }))
+}));
+
 const hooks = vi.mocked(vendorHooks);
 
 describe("Vendor account payment flow", () => {

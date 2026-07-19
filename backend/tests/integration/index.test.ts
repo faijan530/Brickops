@@ -15,4 +15,5 @@ import "./vendor-payment-reverse.integration.test";
 import "./material-stock-rate.integration.test";
 import "./cashier.integration.test";
 import "./staff.integration.test";
+import "./vendor-cashier.integration.test";
 

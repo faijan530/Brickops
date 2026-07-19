@@ -10,6 +10,8 @@ export interface QueuedVendorPayment {
   paymentMethod: VendorPaymentMethod;
   paymentDate: string;
   notes?: string;
+  plantId?: string;
+  cashierId?: string;
   queuedByUserId?: string;
   queuedByUserName?: string;
   queuedAt: string;

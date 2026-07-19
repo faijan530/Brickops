@@ -21,10 +21,12 @@ import {
 } from "@/modules/vendor/hooks";
 import { useVendorStore } from "@/modules/vendor/store";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
+import { usePlants } from "@/modules/auth/hooks";
+import { useCashiers } from "@/modules/cashier/hooks";
 
 const EMPTY_LEDGER_ROWS: VendorLedgerDto[] = [];
 const vendorLedgerEqualGridClass = "grid grid-cols-6";
-const vendorPaymentEqualGridClass = "grid grid-cols-7";
+const vendorPaymentEqualGridClass = "grid grid-cols-8";
 const vendorLedgerCellClass = "min-w-0 px-4 py-3";
 
 const emptyToNull = (value?: string) => {
@@ -33,7 +35,7 @@ const emptyToNull = (value?: string) => {
 };
 
 type EditFormValues = { name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; notes?: string; status: "ACTIVE" | "INACTIVE" };
-type PaymentFormValues = { amount: number; paymentMethod: VendorPaymentMethod; paymentDate: string; notes?: string };
+type PaymentFormValues = { amount: number; paymentMethod: VendorPaymentMethod; paymentDate: string; notes?: string; plantId?: string; cashierId?: string };
 type AdjustmentFormValues = { direction: "DEBIT" | "CREDIT"; amount: number; adjustmentDate: string; notes?: string };
 
 export default function VendorAccountPage() {
@@ -98,7 +100,10 @@ export default function VendorAccountPage() {
     }
   };
 
-  const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10) } });
+  const { data: plants } = usePlants();
+  const paymentForm = useForm<PaymentFormValues>({ defaultValues: { amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), plantId: "", cashierId: "" } });
+  const selectedPlantId = paymentForm.watch("plantId");
+  const { data: cashiers, isLoading: cashiersLoading } = useCashiers(selectedPlantId ? { plantId: selectedPlantId } : undefined);
   const adjustmentForm = useForm<AdjustmentFormValues>({ defaultValues: { direction: "DEBIT", amount: 0, adjustmentDate: new Date().toISOString().slice(0, 10) } });
   const editForm = useForm<EditFormValues>({ defaultValues: { name: "", status: "ACTIVE" } });
 
@@ -144,7 +149,9 @@ export default function VendorAccountPage() {
       amount: Number(values.amount),
       paymentMethod: values.paymentMethod,
       paymentDate: new Date(`${values.paymentDate}T00:00:00.000Z`).toISOString(),
-      notes: values.notes
+      notes: values.notes,
+      plantId: emptyToNull(values.plantId) || undefined,
+      cashierId: emptyToNull(values.cashierId) || undefined
     };
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -153,14 +160,14 @@ export default function VendorAccountPage() {
         queuedByUserId: currentUser?.id,
         queuedByUserName: currentUser?.fullName
       });
-      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "" });
+      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "", plantId: "", cashierId: "" });
       setShowPayment(false);
       setSuccessMessage("Offline detected. Payment queued and will auto-sync.");
       return;
     }
     try {
       await createPayment.mutateAsync(payload);
-      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "" });
+      paymentForm.reset({ amount: 0, paymentMethod: "CASH", paymentDate: new Date().toISOString().slice(0, 10), notes: "", plantId: "", cashierId: "" });
       setShowPayment(false);
       setSuccessMessage("Payment recorded successfully.");
     } catch (error) {
@@ -355,6 +362,7 @@ export default function VendorAccountPage() {
               <span className={`${vendorLedgerCellClass} text-left`}>Payment No.</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Mode</span>
               <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Cashier</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Recorded By</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Remarks</span>
               <span className={`${vendorLedgerCellClass} text-center`}>Action</span>
@@ -366,6 +374,7 @@ export default function VendorAccountPage() {
                 <span className={`${vendorLedgerCellClass} text-left`}>{(row.referenceId ?? row.id).slice(0, 8).toUpperCase()}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
                 <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{row.cashier?.user?.fullName ?? "Not Assigned"}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser)}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.notes ?? "-"}</span>
                 <div className={`${vendorLedgerCellClass} flex justify-center`}>
@@ -408,9 +417,15 @@ export default function VendorAccountPage() {
                     <p className="break-words text-sm text-slate-900">{row.paymentMethod ?? "-"}</p>
                   </div>
                 </div>
-                <div className="mt-2">
-                  <p className="text-xs text-slate-500">Recorded By</p>
-                  <p className="break-words text-sm text-slate-900">{formatRecordedBy(row.paidByUser)}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-xs text-slate-500">Cashier</p>
+                    <p className="break-words text-sm text-slate-900">{row.cashier?.user?.fullName ?? "Not Assigned"}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Recorded By</p>
+                    <p className="break-words text-sm text-slate-900">{formatRecordedBy(row.paidByUser)}</p>
+                  </div>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">Remarks</p>
                 <p className="break-words text-sm text-slate-900">{row.notes ?? "-"}</p>
@@ -452,6 +467,34 @@ export default function VendorAccountPage() {
           <select {...paymentForm.register("paymentMethod", { required: true })}>
             <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
           </select>
+          
+          <select {...paymentForm.register("plantId")}>
+            <option value="">Select Plant (Optional)</option>
+            {plants?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select {...paymentForm.register("cashierId")} disabled={!selectedPlantId || cashiersLoading}>
+            <option value="">
+              {!selectedPlantId
+                ? "Select Plant First to View Cashiers"
+                : cashiersLoading
+                ? "Loading Cashiers..."
+                : cashiers?.length === 0
+                ? "No eligible cashier found for this plant. Add or activate a cashier first."
+                : "Select Cashier (Optional)"}
+            </option>
+            {selectedPlantId &&
+              cashiers?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.user?.fullName} — Cashier — {c.plant?.name}
+                </option>
+              ))}
+          </select>
+
           <input type="date" {...paymentForm.register("paymentDate", { required: true })} />
           <textarea placeholder="Remarks" {...paymentForm.register("notes")} />
           <button className="onboard-btn-primary w-full" disabled={createPayment.isPending} type="submit">{createPayment.isPending ? "Saving..." : "Save Payment"}</button>
@@ -498,6 +541,9 @@ export default function VendorAccountPage() {
                 <CompactDetailRow label="Date" value={new Date(confirmReversePayment.paymentDate ?? confirmReversePayment.createdAt).toLocaleDateString()} />
                 <CompactDetailRow label="Amount" value={formatCurrency(Number(confirmReversePayment.credit))} valueClassName="font-semibold text-emerald-600" />
                 <CompactDetailRow label="Payment Mode" value={confirmReversePayment.paymentMethod ?? "-"} />
+                <div className="sm:col-span-2">
+                  <CompactDetailRow label="Cashier" value={confirmReversePayment.cashier?.user?.fullName ?? "Not Assigned"} />
+                </div>
                 <div className="sm:col-span-2">
                   <CompactDetailRow label="Recorded By" value={formatRecordedBy(confirmReversePayment.paidByUser)} />
                 </div>

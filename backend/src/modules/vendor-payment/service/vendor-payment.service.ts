@@ -19,8 +19,21 @@ export class VendorPaymentService {
     notes?: string;
     idempotencyKey?: string;
     ipAddress?: string;
+    cashierId?: string;
+    plantId?: string;
   }) {
     if (input.amount <= 0) throw new AppError("Amount must be greater than zero", 400, "VENDOR_PAYMENT_AMOUNT_INVALID");
+
+    if (input.cashierId && !input.plantId) {
+      throw new AppError("Plant ID is required when cashier is selected", 400, "PLANT_REQUIRED");
+    }
+
+    if (input.plantId) {
+      const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
+      if (userPlants.length > 0 && !userPlants.some((p) => p.plantId === input.plantId)) {
+        throw new AppError("You are not authorized to make payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      }
+    }
 
     const vendor = await this.repo.findVendor(input.tenantId, input.vendorId);
     if (!vendor) throw new AppError("Vendor not found or inactive", 404, "VENDOR_NOT_FOUND");
@@ -34,7 +47,9 @@ export class VendorPaymentService {
       paidByUserId: input.userId,
       notes: input.notes,
       idempotencyKey: input.idempotencyKey,
-      ipAddress: input.ipAddress
+      ipAddress: input.ipAddress,
+      cashierId: input.cashierId,
+      plantId: input.plantId
     });
 
     return result;
@@ -58,6 +73,11 @@ export class VendorPaymentService {
       if (purchase && userPlants.length > 0 && !userPlants.some((p) => p.plantId === purchase.plantId)) {
         throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
       }
+    }
+
+    // Verify user plant access if plantId is explicitly set on vendor payment
+    if (payment.plantId && userPlants.length > 0 && !userPlants.some((p) => p.plantId === payment.plantId)) {
+      throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
     }
 
     return this.repo.reverseWithFinancials(input);

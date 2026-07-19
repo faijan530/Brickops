@@ -33,11 +33,11 @@ const keys = {
 const queryOptions = { staleTime: 20_000, refetchOnWindowFocus: false, refetchOnReconnect: true, retry: 1 } as const;
 
 export const processVendorPaymentQueue = async (input: {
-  queue: Array<{ localId: string; vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; queuedByUserId?: string; state?: "pending" | "syncing" | "failed" }>;
+  queue: Array<{ localId: string; vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; plantId?: string; cashierId?: string; queuedByUserId?: string; state?: "pending" | "syncing" | "failed" }>;
   isOnline: boolean;
   isMutationPending: boolean;
   currentUserId?: string;
-  createPayment: (payload: { vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; idempotencyKey: string }) => Promise<unknown>;
+  createPayment: (payload: { vendorId: string; amount: number; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string; plantId?: string; cashierId?: string; idempotencyKey: string }) => Promise<unknown>;
   dequeue: (localId: string) => void;
   updateState: (localId: string, state: "pending" | "syncing" | "failed", error?: string | null) => void;
 }) => {
@@ -54,6 +54,8 @@ export const processVendorPaymentQueue = async (input: {
         paymentMethod: item.paymentMethod,
         paymentDate: item.paymentDate,
         notes: item.notes,
+        plantId: item.plantId,
+        cashierId: item.cashierId,
         idempotencyKey: item.localId
       });
       input.dequeue(item.localId);

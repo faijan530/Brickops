@@ -1,4 +1,4 @@
-import { Prisma, VendorLedgerEntryType, VendorPaymentMethod } from "@prisma/client";
+import { Prisma, VendorLedgerEntryType, VendorPaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 
@@ -10,7 +10,11 @@ export class VendorPaymentRepository {
   findById(tenantId: string, id: string) {
     return prisma.vendorPayment.findFirst({
       where: { tenantId, id },
-      include: { vendor: true, paidByUser: { select: { id: true, fullName: true } } }
+      include: {
+        vendor: true,
+        paidByUser: { select: { id: true, fullName: true } },
+        cashier: { include: { user: { select: { id: true, fullName: true } } } }
+      }
     });
   }
 
@@ -30,7 +34,11 @@ export class VendorPaymentRepository {
   list(tenantId: string, page = 1, pageSize = 50, vendorId?: string) {
     return prisma.vendorPayment.findMany({
       where: { tenantId, ...(vendorId ? { vendorId } : {}) },
-      include: { vendor: true, paidByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } } },
+      include: {
+        vendor: true,
+        paidByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } },
+        cashier: { include: { user: { select: { id: true, fullName: true } } } }
+      },
       orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize
@@ -47,11 +55,53 @@ export class VendorPaymentRepository {
     notes?: string;
     idempotencyKey?: string;
     ipAddress?: string;
+    cashierId?: string;
+    plantId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       if (input.idempotencyKey) {
         const existing = await tx.vendorPayment.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
         if (existing) return { payment: existing, reused: true };
+      }
+
+      // Backend verification of cashier selection rules if cashierId is provided
+      let cashier = null;
+      if (input.cashierId) {
+        cashier = await tx.cashier.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            id: input.cashierId,
+            isActive: true
+          },
+          include: {
+            user: true
+          }
+        });
+
+        if (!cashier) {
+          throw new AppError("Active cashier not found", 404, "CASHIER_NOT_FOUND");
+        }
+
+        if (!cashier.user || cashier.user.deletedAt !== null || cashier.user.status !== "ACTIVE") {
+          throw new AppError("Cashier user is inactive or deleted", 400, "CASHIER_USER_INACTIVE");
+        }
+
+        if (input.plantId && cashier.plantId !== input.plantId) {
+          throw new AppError("Selected cashier is not assigned to the resolved plant", 400, "CASHIER_PLANT_MISMATCH");
+        }
+
+        // Verify current user has access to cashier's plant
+        const userPlant = await tx.userPlant.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            userId: input.paidByUserId,
+            plantId: cashier.plantId,
+            isActive: true
+          }
+        });
+        if (!userPlant) {
+          throw new AppError("You do not have access to this cashier's plant", 403, "PLANT_ACCESS_FORBIDDEN");
+        }
       }
 
       const existingSummary = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
@@ -65,7 +115,9 @@ export class VendorPaymentRepository {
           paymentDate: input.paymentDate,
           paidByUserId: input.paidByUserId,
           notes: input.notes,
-          idempotencyKey: input.idempotencyKey
+          idempotencyKey: input.idempotencyKey,
+          cashierId: input.cashierId || null,
+          plantId: input.plantId || null
         }
       });
 
@@ -109,6 +161,45 @@ export class VendorPaymentRepository {
           notes: input.notes
         }
       });
+
+      if (cashier) {
+        await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: cashier.id,
+            transactionType: CashierLedgerTransactionType.VENDOR_PAYMENT,
+            referenceType: "VENDOR_PAYMENT",
+            referenceId: payment.id,
+            creditAmount: new Prisma.Decimal(0),
+            debitAmount: input.amount,
+            transactionDate: input.paymentDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: input.notes ?? `Vendor Payment: ${payment.id}`,
+            createdBy: input.paidByUserId,
+            idempotencyKey: `${input.tenantId}:VENDOR_PAYMENT:${payment.id}:POST`
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.paidByUserId,
+            action: "VENDOR_PAYMENT_CASHIER_DEBIT_POSTED",
+            entityType: "cashier_ledger",
+            entityId: cashier.id,
+            newValue: {
+              vendorPaymentId: payment.id,
+              vendorId: input.vendorId,
+              cashierId: cashier.id,
+              amount: input.amount.toString(),
+              paymentMethod: input.paymentMethod,
+              plantId: cashier.plantId
+            } as never,
+            ipAddress: input.ipAddress
+          }
+        });
+      }
 
       await tx.auditLog.create({
         data: {
@@ -211,6 +302,81 @@ export class VendorPaymentRepository {
             lastPurchaseDate: latestPurchase ? latestPurchase.purchaseDate : null
           }
         });
+      }
+
+      // 4.5 Cashier Ledger Reversal
+      if (payment.cashierId) {
+        const cashierLedgerEntry = await tx.cashierLedger.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            cashierId: payment.cashierId,
+            referenceType: "VENDOR_PAYMENT",
+            referenceId: payment.id,
+            status: CashierLedgerStatus.ACTIVE
+          }
+        });
+
+        if (cashierLedgerEntry) {
+          // Verify no previous reversal exists for this payment.id
+          const existingReversal = await tx.cashierLedger.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              cashierId: payment.cashierId,
+              transactionType: CashierLedgerTransactionType.VENDOR_PAYMENT_REVERSAL,
+              referenceType: "VENDOR_PAYMENT",
+              referenceId: payment.id
+            }
+          });
+
+          if (existingReversal) {
+            throw new AppError("Cashier transaction already reversed", 409, "CASHIER_TRANSACTION_ALREADY_REVERSED");
+          }
+
+          // Mark the original entry as REVERSED
+          await tx.cashierLedger.update({
+            where: { id: cashierLedgerEntry.id },
+            data: { status: CashierLedgerStatus.REVERSED }
+          });
+
+          // Create the credit reversal entry
+          await tx.cashierLedger.create({
+            data: {
+              tenantId: input.tenantId,
+              plantId: cashierLedgerEntry.plantId,
+              cashierId: payment.cashierId,
+              transactionType: CashierLedgerTransactionType.VENDOR_PAYMENT_REVERSAL,
+              referenceType: "VENDOR_PAYMENT",
+              referenceId: payment.id,
+              creditAmount: cashierLedgerEntry.debitAmount,
+              debitAmount: new Prisma.Decimal(0),
+              transactionDate: new Date(),
+              status: CashierLedgerStatus.REVERSED,
+              remarks: `Vendor payment reversal: ${input.reason}`,
+              createdBy: input.userId,
+              reversalOfLedgerId: cashierLedgerEntry.id,
+              idempotencyKey: `${input.tenantId}:VENDOR_PAYMENT:${payment.id}:REVERSE`
+            }
+          });
+
+          // Create audit log for cashier reversal
+          await tx.auditLog.create({
+            data: {
+              tenantId: input.tenantId,
+              userId: input.userId,
+              action: "VENDOR_PAYMENT_CASHIER_REVERSAL_POSTED",
+              entityType: "cashier_ledger",
+              entityId: payment.cashierId,
+              newValue: {
+                vendorPaymentId: payment.id,
+                vendorId: payment.vendorId,
+                cashierId: payment.cashierId,
+                amount: cashierLedgerEntry.debitAmount.toString(),
+                reason: input.reason
+              } as never,
+              ipAddress: input.ipAddress
+            }
+          });
+        }
       }
 
       // 5. Delete VendorLedger entry associated with the payment
