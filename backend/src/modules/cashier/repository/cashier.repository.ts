@@ -288,7 +288,8 @@ export class CashierRepository {
   }) {
     return prisma.$transaction(async (tx) => {
       const cashier = await tx.cashier.findFirst({
-        where: { id: input.cashierId, tenantId: input.tenantId }
+        where: { id: input.cashierId, tenantId: input.tenantId },
+        include: { user: true }
       });
       if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
       if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
@@ -322,6 +323,36 @@ export class CashierRepository {
           idempotencyKey: `${input.tenantId}:CASH_HANDOVER:${handover.id}`
         }
       });
+
+      // Check if the receiving user has an active cashier account for the same plant
+      const recipientCashier = await tx.cashier.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          userId: input.receivedByUserId,
+          plantId: cashier.plantId,
+          isActive: true
+        }
+      });
+
+      if (recipientCashier) {
+        await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: recipientCashier.id,
+            transactionType: CashierLedgerTransactionType.MANUAL_CREDIT,
+            referenceType: "CASH_HANDOVER",
+            referenceId: handover.id,
+            creditAmount: input.amount,
+            debitAmount: new Prisma.Decimal(0),
+            transactionDate: input.handoverDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: input.remarks ?? `Received cash handover from ${cashier.user?.fullName || "Cashier"}`,
+            createdBy: input.createdBy,
+            idempotencyKey: `${input.tenantId}:CASH_HANDOVER_RECEIVE:${handover.id}`
+          }
+        });
+      }
 
       return { handover, ledger };
     });

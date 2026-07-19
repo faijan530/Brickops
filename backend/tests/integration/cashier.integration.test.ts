@@ -421,16 +421,38 @@ test("integration: cashier hardening & regression", async () => {
     .set("Authorization", `Bearer ${token}`);
   assert.equal(Number(summaryRes2.body.data.currentBalance), 6500);
 
-  // 3. Cash Handover
+  // 3. Cash Handover to another cashier
+  const recipientUser = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "Mujahid Recipient",
+      mobile: "9" + Math.floor(100000000 + Math.random() * 900000000).toString(),
+      email: `recipient-${Date.now()}@example.com`,
+      passwordHash: "hash",
+      roleId: (await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Cashier" } })).id
+    }
+  });
+
+  const recipientCashier = await prisma.cashier.create({
+    data: {
+      tenantId,
+      userId: recipientUser.id,
+      plantId: plantA.id,
+      openingBalance: 0,
+      isActive: true,
+      createdBy: userId
+    }
+  });
+
   const handoverRes = await request
     .post("/api/v1/cashiers/handovers")
     .set("Authorization", `Bearer ${token}`)
     .send({
       cashierId,
       amount: 1500,
-      receivedByUserId: userId,
+      receivedByUserId: recipientUser.id,
       handoverDate: new Date().toISOString(),
-      remarks: "Owner took cash"
+      remarks: "Handover to Mujahid"
     });
   assert.equal(handoverRes.status, 201);
   const handoverId = handoverRes.body.data.id as string;
@@ -442,18 +464,31 @@ test("integration: cashier hardening & regression", async () => {
   assert.ok(handoverRecord);
   assert.equal(Number(handoverRecord.amount), 1500);
 
-  // Verify debit ledger entry exists
+  // Verify debit ledger entry exists on sender cashier
   const handoverLedger = await prisma.cashierLedger.findFirst({
     where: { tenantId, cashierId, referenceType: "CASH_HANDOVER", referenceId: handoverId }
   });
   assert.ok(handoverLedger);
   assert.equal(Number(handoverLedger.debitAmount), 1500);
 
-  // Balance: 6500 - 1500 = 5000
+  // Verify credit ledger entry exists on recipient cashier
+  const recipientLedger = await prisma.cashierLedger.findFirst({
+    where: { tenantId, cashierId: recipientCashier.id, referenceType: "CASH_HANDOVER", referenceId: handoverId }
+  });
+  assert.ok(recipientLedger);
+  assert.equal(Number(recipientLedger.creditAmount), 1500);
+
+  // Balance of sender: 6500 - 1500 = 5000
   const summaryRes3 = await request
     .get(`/api/v1/cashiers/${cashierId}/summary`)
     .set("Authorization", `Bearer ${token}`);
   assert.equal(Number(summaryRes3.body.data.currentBalance), 5000);
+
+  // Balance of recipient: 0 + 1500 = 1500
+  const recipientSummary = await request
+    .get(`/api/v1/cashiers/${recipientCashier.id}/summary`)
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(Number(recipientSummary.body.data.currentBalance), 1500);
 
   // 4. Accountant Role Access Verification
   const accountantRole = await prisma.role.findFirstOrThrow({

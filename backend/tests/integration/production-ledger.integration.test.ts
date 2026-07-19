@@ -12,9 +12,9 @@ async function seedLedger(tenantId: string, userId: string) {
   await prisma.finishedGoodsStock.create({ data: { tenantId, plantId: plant.id, brickSizeId: brick.id, availableQuantity: 100, damagedQuantity: 0 } });
 
   const createdAt = new Date();
-  const tail = Math.floor(Math.random() * 0xfff).toString(16).padStart(3, "0");
-  const lowId = `00000000-0000-4000-8000-00000000${tail}1`;
-  const highId = `00000000-0000-4000-8000-00000000${tail}2`;
+  const tail = Math.floor(Math.random() * 1e15).toString(16).padStart(11, "0").substring(0, 11);
+  const lowId = `00000000-0000-4000-8000-${tail}1`;
+  const highId = `00000000-0000-4000-8000-${tail}2`;
 
   await prisma.productionLedger.create({
     data: {
