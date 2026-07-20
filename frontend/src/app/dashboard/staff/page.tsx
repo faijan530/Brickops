@@ -10,8 +10,7 @@ import {
   useRoles,
   usePlants
 } from "@/modules/staff/hooks";
-import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
-import { ErrorState, RetryState } from "@/components/feedback";
+import { ErrorState, RetryState, EmptyState } from "@/components/feedback";
 import { ButtonLoader, TableSkeleton } from "@/components/ui/loading";
 import { errorMapper } from "@/utils/error";
 import { ShieldAlert, Plus, Search, Filter, ShieldUser, Users } from "lucide-react";
@@ -340,7 +339,6 @@ export default function StaffPage() {
         <EmptyState
           title="No staff members found"
           description="Create your first staff user to assign roles and manage plant access permissions."
-          icon={Users}
           actionLabel="Add Staff Member"
           onAction={() => setOpenAddModal(true)}
         />

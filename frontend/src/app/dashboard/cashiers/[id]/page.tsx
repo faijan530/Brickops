@@ -98,7 +98,7 @@ export default function CashierAccountPage() {
       setHandoverRemarks("");
       void refetch();
     } catch (err: any) {
-      setHandoverError(errorMapper(err));
+      setHandoverError(errorMapper(err).userMessage);
     } finally {
       setHandoverSubmitting(false);
     }
