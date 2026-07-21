@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { useBricks, useCreateCustomer, useCustomers } from "@/modules/master-dat
 import { useCreateSale, useFinishedStockAvailability } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
+import { useCashiers } from "@/modules/cashier/hooks";
 
 type PaymentMode = "PAID" | "PARTIAL" | "DUE";
 type SelectOption = { value: string; label: string };
@@ -36,6 +37,8 @@ export default function NewSalePage() {
   const [invoiceType, setInvoiceType] = useState<"GST" | "NON_GST">("NON_GST");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("DUE");
   const [receivedAmount, setReceivedAmount] = useState("0");
+  const [cashierId, setCashierId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
   const [error, setError] = useState<string | null>(null);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -43,6 +46,28 @@ export default function NewSalePage() {
   const [customerDistrict, setCustomerDistrict] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [customerError, setCustomerError] = useState<string | null>(null);
+
+  const { data: cashiers = [] } = useCashiers(activePlantId ? { plantId: activePlantId } : undefined);
+
+  useEffect(() => {
+    setCashierId("");
+  }, [activePlantId]);
+
+  useEffect(() => {
+    if (paymentMode === "DUE") {
+      setCashierId("");
+      setPaymentMethod("CASH");
+      setReceivedAmount("0");
+    } else if (paymentMode === "PAID") {
+      const materialTotal = Number(totalValue) || 0;
+      const transportation = Math.max(0, Number(transportCharge) || 0);
+      const taxableAmount = materialTotal + transportation;
+      const gstAmount = invoiceType === "GST" ? taxableAmount * 0.18 : 0;
+      const grandTotal = taxableAmount + gstAmount;
+      setReceivedAmount(grandTotal.toFixed(2));
+    }
+  }, [paymentMode, totalValue, transportCharge, invoiceType]);
+
   const quantityValue = Number(quantity);
   const rateValue = Number(rate);
   const totalValueNumber = Number(totalValue);
@@ -91,6 +116,7 @@ export default function NewSalePage() {
     if (Number(transportCharge || "0") < 0) return setError("Transportation charge cannot be negative.");
     if (calculation.paid > calculation.grandTotal) return setError("Paid amount cannot exceed grand total amount.");
     if (hasInsufficientStock) return setError(`Insufficient stock. Available ${availableQty}, requested ${requestedQty}.`);
+    if (paymentMode !== "DUE" && !cashierId) return setError("Cashier is required for Paid or Partial payment mode.");
 
     const payload = {
       plantId: activePlantId,
@@ -102,7 +128,8 @@ export default function NewSalePage() {
       idempotencyKey: crypto.randomUUID(),
       invoiceType,
       receivedAmount: paymentMode === "DUE" ? 0 : Number(receivedAmount || "0"),
-      items: [{ brickSizeId, quantity: Number(quantity), rate: Number(rate) }]
+      items: [{ brickSizeId, quantity: Number(quantity), rate: Number(rate) }],
+      ...(paymentMode !== "DUE" ? { cashierId, paymentMethod } : {})
     };
 
     try {
@@ -189,6 +216,16 @@ export default function NewSalePage() {
     { value: "PAID", label: "Fully Paid" },
     { value: "PARTIAL", label: "Partial" },
     { value: "DUE", label: "Due" }
+  ];
+  const cashierOptionsForSelect: SelectOption[] = useMemo(
+    () => [{ value: "", label: "Select cashier" }, ...(cashiers.map((c: any) => ({ value: c.id, label: `${c.user?.fullName || "No User"} (${c.plant?.name || "No Plant"})` })) as SelectOption[])],
+    [cashiers]
+  );
+  const paymentMethodOptions: SelectOption[] = [
+    { value: "CASH", label: "CASH" },
+    { value: "UPI", label: "UPI" },
+    { value: "BANK_TRANSFER", label: "BANK_TRANSFER" },
+    { value: "CHEQUE", label: "CHEQUE" }
   ];
 
   return (
@@ -280,7 +317,29 @@ export default function NewSalePage() {
             <span>Payment Mode</span>
             <InlineSelect value={paymentMode} onChange={(v) => setPaymentMode(v as PaymentMode)} options={paymentModeOptions} placeholder="Select payment mode" />
           </label>
-          {paymentMode !== "DUE" ? <label className="space-y-1 text-sm md:col-span-2"><span>Paid Amount</span><input inputMode="decimal" min={0} value={receivedAmount} onChange={(e) => setReceivedAmount(e.target.value)} /></label> : null}
+          {paymentMode !== "DUE" ? (
+            <>
+              <label className="space-y-1 text-sm">
+                <span>Paid Amount</span>
+                <input
+                  inputMode="decimal"
+                  min={0}
+                  value={receivedAmount}
+                  disabled={paymentMode === "PAID"}
+                  onChange={(e) => setReceivedAmount(e.target.value)}
+                  className={paymentMode === "PAID" ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}
+                />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Payment Method</span>
+                <InlineSelect value={paymentMethod} onChange={(v) => setPaymentMethod(v as any)} options={paymentMethodOptions} placeholder="Select Payment Method" />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Cashier</span>
+                <InlineSelect value={cashierId} onChange={(v) => setCashierId(v)} options={cashierOptionsForSelect} placeholder="Select Cashier" />
+              </label>
+            </>
+          ) : null}
           <label className="space-y-1 text-sm md:col-span-2"><span>Transportation Notes (Optional)</span><textarea value={transportNotes} onChange={(e) => setTransportNotes(e.target.value)} rows={2} maxLength={1000} /></label>
           <label className="space-y-1 text-sm md:col-span-2"><span>Notes</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} /></label>
         </div>

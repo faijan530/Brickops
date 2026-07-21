@@ -3,13 +3,27 @@ import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
 import { registerTenant } from "../helpers/vendor-test.utils";
 
-async function setupSalesContext(tenantId: string, userId: string) {
+async function setupSalesContext(tenantId: string, userId: string, request?: any, token?: string) {
   const plant = await prisma.plant.create({ data: { tenantId, name: `Sales Plant ${Date.now()}-${Math.random()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
   await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
   const brick = await prisma.brickSize.create({ data: { tenantId, name: `Sales Brick ${Date.now()}`, sizeLabel: "4x8", status: "ACTIVE" } });
   const customer = await prisma.customer.create({ data: { tenantId, name: `Sales Customer ${Date.now()}`, status: "ACTIVE" } });
   await prisma.finishedGoodsStock.create({ data: { tenantId, plantId: plant.id, brickSizeId: brick.id, availableQuantity: 100 } });
-  return { plant, brick, customer };
+
+  let cashierId: string | undefined;
+  if (request && token) {
+    const cashierRes = await request.post("/api/v1/cashiers")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        userId,
+        plantId: plant.id,
+        openingBalance: 5000,
+        isActive: true
+      });
+    cashierId = cashierRes.body.data.id;
+  }
+
+  return { plant, brick, customer, cashierId };
 }
 
 async function createSaleRecord(args: {
@@ -22,6 +36,7 @@ async function createSaleRecord(args: {
   receivedAmount?: number;
   quantity?: number;
   rate?: number;
+  cashierId?: string;
 }) {
   const created = await args.request
     .post("/api/v1/sales")
@@ -32,7 +47,8 @@ async function createSaleRecord(args: {
       salesDate: args.salesDate,
       idempotencyKey: `sale-filter-${Date.now()}-${Math.random()}`,
       receivedAmount: args.receivedAmount,
-      items: [{ brickSizeId: args.brickSizeId, quantity: args.quantity ?? 5, rate: args.rate ?? 10 }]
+      items: [{ brickSizeId: args.brickSizeId, quantity: args.quantity ?? 5, rate: args.rate ?? 10 }],
+      ...(args.receivedAmount && args.receivedAmount > 0 ? { paymentMethod: "CASH", cashierId: args.cashierId } : {})
     });
   assert.equal(created.status, 201);
   return created.body.data;
@@ -152,7 +168,7 @@ test("integration: sales list filters by date range inclusively", async () => {
 
 test("integration: sales list filters due and paid using outstanding amount and sorts due by outstanding descending", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+  const { plant, brick, customer, cashierId } = await setupSalesContext(tenantId, userId, request, token);
 
   const smallerDueSale = await createSaleRecord({
     request,
@@ -185,7 +201,8 @@ test("integration: sales list filters due and paid using outstanding amount and 
     salesDate: new Date("2026-06-16T10:00:00.000Z").toISOString(),
     receivedAmount: 59,
     quantity: 5,
-    rate: 10
+    rate: 10,
+    cashierId
   });
 
   const dueFiltered = await request.get("/api/v1/sales?paymentStatus=DUE&page=1&pageSize=20").set("Authorization", `Bearer ${token}`);
@@ -205,7 +222,7 @@ test("integration: sales list filters due and paid using outstanding amount and 
 
 test("integration: sales list summary totals use the same filtered dataset across pages", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+  const { plant, brick, customer, cashierId } = await setupSalesContext(tenantId, userId, request, token);
   const otherCustomer = await prisma.customer.create({ data: { tenantId, name: `Paged Customer ${Date.now()}`, status: "ACTIVE" } });
 
   await createSaleRecord({
@@ -228,7 +245,8 @@ test("integration: sales list summary totals use the same filtered dataset acros
     salesDate: "2026-06-12T10:00:00.000Z",
     receivedAmount: 59,
     quantity: 5,
-    rate: 10
+    rate: 10,
+    cashierId
   });
   const cancelled = await createSaleRecord({
     request,
@@ -271,7 +289,7 @@ test("integration: sales list summary totals use the same filtered dataset acros
 
 test("integration: sales pdf export uses filtered totals and excludes cancelled sales", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+  const { plant, brick, customer, cashierId } = await setupSalesContext(tenantId, userId, request, token);
 
   const smallerDueSale = await createSaleRecord({
     request,
@@ -304,7 +322,8 @@ test("integration: sales pdf export uses filtered totals and excludes cancelled 
     salesDate: "2026-06-18T10:00:00.000Z",
     receivedAmount: 59,
     quantity: 5,
-    rate: 10
+    rate: 10,
+    cashierId
   });
   const cancelledSale = await createSaleRecord({
     request,
@@ -410,7 +429,7 @@ test("integration: cancel sale is replay-safe and reverses stock", async () => {
 
 test("integration: sale with transportation persists deterministic totals and immutable snapshot fields", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+  const { plant, brick, customer, cashierId } = await setupSalesContext(tenantId, userId, request, token);
 
   const created = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
@@ -419,6 +438,8 @@ test("integration: sale with transportation persists deterministic totals and im
     idempotencyKey: `sale-transport-${Date.now()}`,
     invoiceType: "GST",
     receivedAmount: 100,
+    paymentMethod: "CASH",
+    cashierId,
     transportCharge: 50,
     transportNotes: "Local unloading by customer request",
     items: [{ brickSizeId: brick.id, quantity: 10, rate: 20 }]
@@ -443,4 +464,69 @@ test("integration: sale with transportation persists deterministic totals and im
   assert.equal(String(snapshot.gstAmount), "45");
   assert.equal(String(snapshot.totalAmount), "295");
   assert.equal(snapshot.transportNotes, "Local unloading by customer request");
+});
+
+test("integration: sale cashier integration validates cashier requirement, updates cashier balance, and blocks cancel when active payment exists", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const { plant, brick, customer } = await setupSalesContext(tenantId, userId);
+
+  // 1. Create a cashier
+  const cashierRes = await request.post("/api/v1/cashiers")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      userId,
+      plantId: plant.id,
+      openingBalance: 5000,
+      isActive: true
+    });
+  assert.equal(cashierRes.status, 201);
+  const cashierId = cashierRes.body.data.id;
+
+  // 2. Try to create paid sale without cashierId -> should fail validation (since receivedAmount > 0)
+  const badRes = await request.post("/api/v1/sales")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      customerId: customer.id,
+      salesDate: new Date().toISOString(),
+      idempotencyKey: `sale-bad-${Date.now()}`,
+      receivedAmount: 100,
+      paymentMethod: "CASH",
+      items: [{ brickSizeId: brick.id, quantity: 10, rate: 20 }]
+    });
+  assert.equal(badRes.status, 422);
+
+  // 3. Create paid sale with cashierId -> should succeed and update cashier balance
+  const key = `sale-cashier-${Date.now()}`;
+  const res = await request.post("/api/v1/sales")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      customerId: customer.id,
+      salesDate: new Date().toISOString(),
+      idempotencyKey: key,
+      receivedAmount: 100,
+      paymentMethod: "CASH",
+      cashierId,
+      items: [{ brickSizeId: brick.id, quantity: 10, rate: 20 }]
+    });
+  assert.equal(res.status, 201);
+
+  // 4. Verify cashier balance is incremented by 100 (money coming in - query computed summary from API)
+  const summaryRes = await request.get(`/api/v1/cashiers/${cashierId}/summary`).set("Authorization", `Bearer ${token}`);
+  assert.equal(summaryRes.status, 200);
+  assert.equal(String(summaryRes.body.data.currentBalance), "5100");
+
+  // 5. Verify cashier ledger entry is created (schema uses creditAmount / transactionType)
+  const ledger = await prisma.cashierLedger.findFirstOrThrow({ where: { tenantId, cashierId, transactionType: "CUSTOMER_PAYMENT" } });
+  assert.equal(String(ledger.creditAmount), "100");
+  assert.equal(ledger.transactionType, "CUSTOMER_PAYMENT");
+
+  // 6. Verify that cancelling the sale is restricted since there is an active payment allocation
+  const saleId = res.body.data.id;
+  const cancelRes = await request.post(`/api/v1/sales/${saleId}/cancel`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ idempotencyKey: `cancel-block-${Date.now()}` });
+  assert.equal(cancelRes.status, 400);
+  assert.match(cancelRes.body.error.message, /Reverse the payment before changing financial details/);
 });

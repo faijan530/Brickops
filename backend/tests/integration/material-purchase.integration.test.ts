@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
 import { registerTenant, createVendor } from "../helpers/vendor-test.utils";
 
-async function setupMaterialContext(tenantId: string, userId: string) {
+async function setupMaterialContext(tenantId: string, userId: string, request?: any, token?: string) {
   const plant = await prisma.plant.create({
     data: {
       tenantId,
@@ -25,7 +25,20 @@ async function setupMaterialContext(tenantId: string, userId: string) {
 
   await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
 
-  return { plant, unit, material };
+  let cashierId: string | undefined;
+  if (request && token) {
+    const cashierRes = await request.post("/api/v1/cashiers")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        userId,
+        plantId: plant.id,
+        openingBalance: 5000,
+        isActive: true
+      });
+    cashierId = cashierRes.body.data.id;
+  }
+
+  return { plant, unit, material, cashierId };
 }
 
 test("integration: material purchase full-paid updates stock, ledgers, and summary balances", async () => {
@@ -34,7 +47,7 @@ test("integration: material purchase full-paid updates stock, ledgers, and summa
   assert.equal(vendorResp.status, 201);
   const vendorId = vendorResp.body.data.id as string;
 
-  const { plant, material } = await setupMaterialContext(tenantId, userId);
+  const { plant, material, cashierId } = await setupMaterialContext(tenantId, userId, request, token);
 
   const payload = {
     plantId: plant.id,
@@ -47,7 +60,8 @@ test("integration: material purchase full-paid updates stock, ledgers, and summa
     paidAmount: 1050,
     paymentMethod: "CASH",
     purchaseDate: new Date().toISOString(),
-    idempotencyKey: `mp-full-${Date.now()}`
+    idempotencyKey: `mp-full-${Date.now()}`,
+    cashierId
   };
 
   const res = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(payload);
@@ -88,7 +102,7 @@ test("integration: material purchase partial and due status semantics are enforc
   const vendorResp = await createVendor(token, { name: `MP Vendor 2 ${Date.now()}` });
   assert.equal(vendorResp.status, 201);
   const vendorId = vendorResp.body.data.id as string;
-  const { plant, material } = await setupMaterialContext(tenantId, userId);
+  const { plant, material, cashierId } = await setupMaterialContext(tenantId, userId, request, token);
 
   const partial = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
@@ -100,7 +114,8 @@ test("integration: material purchase partial and due status semantics are enforc
     paidAmount: 100,
     paymentMethod: "UPI",
     purchaseDate: new Date().toISOString(),
-    idempotencyKey: `mp-partial-${Date.now()}`
+    idempotencyKey: `mp-partial-${Date.now()}`,
+    cashierId
   });
   assert.equal(partial.status, 201);
 
@@ -313,7 +328,7 @@ test("integration: replayed PAID purchase is idempotent and does not duplicate p
   const vendorResp = await createVendor(token, { name: `MP Vendor Replay ${Date.now()}` });
   assert.equal(vendorResp.status, 201);
   const vendorId = vendorResp.body.data.id as string;
-  const { plant, material } = await setupMaterialContext(tenantId, userId);
+  const { plant, material, cashierId } = await setupMaterialContext(tenantId, userId, request, token);
 
   const key = `mp-replay-paid-${Date.now()}`;
   const payload = {
@@ -326,7 +341,8 @@ test("integration: replayed PAID purchase is idempotent and does not duplicate p
     paidAmount: 300,
     paymentMethod: "UPI",
     purchaseDate: new Date().toISOString(),
-    idempotencyKey: key
+    idempotencyKey: key,
+    cashierId
   };
 
   const first = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(payload);
@@ -424,12 +440,12 @@ test("integration: material purchase deletion reverses unpaid purchase successfu
   assert.equal((audit.newValue as any).reason, "Accidental entry");
 });
 
-test("integration: material purchase deletion reverses paid purchase and deletes associated payment", async () => {
+test("integration: material purchase deletion is blocked when active payment exists and allowed when reversed", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
   const vendorResp = await createVendor(token, { name: `MP Vendor Del 2 ${Date.now()}` });
   assert.equal(vendorResp.status, 201);
   const vendorId = vendorResp.body.data.id as string;
-  const { plant, material } = await setupMaterialContext(tenantId, userId);
+  const { plant, material, cashierId } = await setupMaterialContext(tenantId, userId, request, token);
 
   // 1. Create fully paid purchase
   const key = `mp-del-paid-${Date.now()}`;
@@ -443,7 +459,8 @@ test("integration: material purchase deletion reverses paid purchase and deletes
     paidAmount: 500,
     paymentMethod: "CASH",
     purchaseDate: new Date().toISOString(),
-    idempotencyKey: key
+    idempotencyKey: key,
+    cashierId
   });
   assert.equal(res.status, 201);
   const purchaseId = res.body.data.id;
@@ -458,19 +475,23 @@ test("integration: material purchase deletion reverses paid purchase and deletes
   assert.equal(Number(summary.totalPaid), 500);
   assert.equal(Number(summary.currentOutstanding), 0);
 
-  // 2. Delete purchase
+  // 2. Try to delete purchase -> should fail with 400 because payment is active
+  const badDel = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "Direct deletion should fail" });
+  assert.equal(badDel.status, 400);
+
+  // 3. Reverse the payment
+  const revRes = await request.post(`/api/v1/vendor-payments/${payment.id}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "Operator mistake" });
+  assert.equal(revRes.status, 200);
+
+  // 4. Delete purchase -> should now succeed since payment is reversed
   const delRes = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
     .set("Authorization", `Bearer ${token}`)
     .send({ reason: "Reversal test" });
   assert.equal(delRes.status, 200);
-
-  // Verify payment deleted
-  const paymentAfter = await prisma.vendorPayment.findFirst({ where: { id: payment.id } });
-  assert.equal(paymentAfter, null);
-
-  // Verify payment ledger deleted
-  const paymentLedgers = await prisma.vendorLedger.findMany({ where: { referenceId: payment.id } });
-  assert.equal(paymentLedgers.length, 0);
 
   // Verify vendor summary totals reverted
   summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
@@ -571,5 +592,78 @@ test("integration: material purchase deletion restricts by role and tenant isola
     .set("Authorization", `Bearer ${otherToken}`)
     .send({ reason: "Cross tenant deletion" });
   assert.equal(delTenantB.status, 404);
+});
+
+test("integration: material purchase cashier integration validates cashier requirement and updates cashier balance", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `Cashier Vendor ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+  const { plant, material } = await setupMaterialContext(tenantId, userId);
+
+  // 1. Create a cashier
+  const cashierRes = await request.post("/api/v1/cashiers")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      userId,
+      plantId: plant.id,
+      openingBalance: 5000,
+      isActive: true
+    });
+  assert.equal(cashierRes.status, 201);
+  const cashierId = cashierRes.body.data.id;
+
+  // 2. Try to create paid purchase without cashierId -> should fail validation
+  const badRes = await request.post("/api/v1/material-purchases")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      vendorId,
+      materialId: material.id,
+      quantity: 10,
+      rate: 100,
+      paymentStatus: "PAID",
+      paidAmount: 1000,
+      paymentMethod: "CASH",
+      purchaseDate: new Date().toISOString(),
+      idempotencyKey: `mp-bad-${Date.now()}`
+    });
+  assert.equal(badRes.status, 422);
+
+  // 3. Create paid purchase with cashierId -> should succeed and update cashier balance
+  const key = `mp-cashier-${Date.now()}`;
+  const res = await request.post("/api/v1/material-purchases")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      vendorId,
+      materialId: material.id,
+      quantity: 10,
+      rate: 100,
+      paymentStatus: "PAID",
+      paidAmount: 1000,
+      paymentMethod: "CASH",
+      purchaseDate: new Date().toISOString(),
+      idempotencyKey: key,
+      cashierId
+    });
+  assert.equal(res.status, 201);
+
+  // 4. Verify cashier balance is decremented by 1000 (query computed summary from API)
+  const summaryRes = await request.get(`/api/v1/cashiers/${cashierId}/summary`).set("Authorization", `Bearer ${token}`);
+  assert.equal(summaryRes.status, 200);
+  assert.equal(String(summaryRes.body.data.currentBalance), "4000");
+
+  // 5. Verify cashier ledger entry is created (schema uses debitAmount / transactionType)
+  const ledger = await prisma.cashierLedger.findFirstOrThrow({ where: { tenantId, cashierId, transactionType: "VENDOR_PAYMENT" } });
+  assert.equal(String(ledger.debitAmount), "1000");
+  assert.equal(ledger.transactionType, "VENDOR_PAYMENT");
+
+  // 6. Verify that deletion of this purchase is restricted since it has active payments
+  const purchaseId = res.body.data.id;
+  const delRes = await request.delete(`/api/v1/material-purchases/${purchaseId}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "Restricted deletion" });
+  assert.equal(delRes.status, 400);
 });
 

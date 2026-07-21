@@ -22,12 +22,26 @@ const registerTenant = async () => {
   };
 };
 
-async function setupSalesContext(tenantId: string, userId: string) {
+async function setupSalesContext(tenantId: string, userId: string, request?: any, token?: string) {
   const plant = await prisma.plant.create({ data: { tenantId, name: `Customer Sales Plant ${Date.now()}-${Math.random()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
   await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
   const brick = await prisma.brickSize.create({ data: { tenantId, name: `Customer Sales Brick ${Date.now()}`, sizeLabel: "4x8", status: "ACTIVE" } });
   await prisma.finishedGoodsStock.create({ data: { tenantId, plantId: plant.id, brickSizeId: brick.id, availableQuantity: 500 } });
-  return { plant, brick };
+
+  let cashierId: string | undefined;
+  if (request && token) {
+    const cashierRes = await request.post("/api/v1/cashiers")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        userId,
+        plantId: plant.id,
+        openingBalance: 5000,
+        isActive: true
+      });
+    cashierId = cashierRes.body.data.id;
+  }
+
+  return { plant, brick, cashierId };
 }
 
 async function createSaleRecord(args: {
@@ -40,6 +54,7 @@ async function createSaleRecord(args: {
   receivedAmount?: number;
   quantity?: number;
   rate?: number;
+  cashierId?: string;
 }) {
   const created = await args.request
     .post("/api/v1/sales")
@@ -50,7 +65,8 @@ async function createSaleRecord(args: {
       salesDate: args.salesDate,
       idempotencyKey: `customer-receivables-${Date.now()}-${Math.random()}`,
       receivedAmount: args.receivedAmount,
-      items: [{ brickSizeId: args.brickSizeId, quantity: args.quantity ?? 5, rate: args.rate ?? 10 }]
+      items: [{ brickSizeId: args.brickSizeId, quantity: args.quantity ?? 5, rate: args.rate ?? 10 }],
+      ...(args.receivedAmount && args.receivedAmount > 0 ? { paymentMethod: "CASH", cashierId: args.cashierId } : {})
     });
   assert.equal(created.status, 201);
   return created.body.data;
@@ -197,7 +213,7 @@ test("integration: outstanding filters support search, location, range, overdue 
     plantId: plant.id,
     customerId,
     salesDate: oldDate,
-    receivedAmount: 20,
+    receivedAmount: 0,
     items: [{ brickSizeId: brick.id, quantity: 10, rate: 10 }],
     idempotencyKey: `sale-overdue-${Date.now()}`
   });
@@ -233,7 +249,7 @@ test("integration: outstanding filters support search, location, range, overdue 
 test("integration: customer receivables filter by sale dates, aggregate totals, sort due by outstanding, paginate, and export pdf", async () => {
   const { request, token, tenantId } = await registerTenant();
   const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
-  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+  const { plant, brick, cashierId } = await setupSalesContext(tenantId, user.id, request, token);
 
   const dueCustomer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({
     name: "Due Customer",
@@ -264,7 +280,8 @@ test("integration: customer receivables filter by sale dates, aggregate totals, 
     salesDate: "2026-06-15T10:00:00.000Z",
     receivedAmount: 20,
     quantity: 5,
-    rate: 10
+    rate: 10,
+    cashierId
   });
   await createSaleRecord({
     request,
@@ -286,7 +303,8 @@ test("integration: customer receivables filter by sale dates, aggregate totals, 
     salesDate: "2026-06-18T10:00:00.000Z",
     receivedAmount: 59,
     quantity: 5,
-    rate: 10
+    rate: 10,
+    cashierId
   });
   await createSaleRecord({
     request,
@@ -425,6 +443,17 @@ test("integration: /sales confirm and /customer-ledger/sales keep deterministic 
   const brick = await prisma.brickSize.create({ data: { tenantId, name: `Cross Brick ${Date.now()}`, sizeLabel: "4x8", status: "ACTIVE" } });
   await prisma.finishedGoodsStock.create({ data: { tenantId, plantId: plant.id, brickSizeId: brick.id, availableQuantity: 100 } });
 
+  const cashierRes = await request.post("/api/v1/cashiers")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      userId: user.id,
+      plantId: plant.id,
+      openingBalance: 5000,
+      isActive: true
+    });
+  assert.equal(cashierRes.status, 201);
+  const cashierId = cashierRes.body.data.id;
+
   const fromSalesModule = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
     customerId,
@@ -432,6 +461,8 @@ test("integration: /sales confirm and /customer-ledger/sales keep deterministic 
     idempotencyKey: `cross-sales-${Date.now()}`,
     invoiceType: "NON_GST",
     receivedAmount: 20,
+    paymentMethod: "CASH",
+    cashierId,
     items: [{ brickSizeId: brick.id, quantity: 10, rate: 10 }]
   });
   assert.equal(fromSalesModule.status, 201);
@@ -562,7 +593,7 @@ test("integration: financial transaction rollback prevents partial ledger/summar
 test("integration: customer payment allocation, overpayment prevention, and status update", async () => {
   const { request, token, tenantId } = await registerTenant();
   const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
-  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+  const { plant, brick, cashierId } = await setupSalesContext(tenantId, user.id, request, token);
 
   // Create a customer
   const customerRes = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Allocation Customer ${Date.now()}` });
@@ -577,6 +608,8 @@ test("integration: customer payment allocation, overpayment prevention, and stat
     idempotencyKey: `alloc-sale-1-${Date.now()}`,
     invoiceType: "NON_GST",
     receivedAmount: 100,
+    paymentMethod: "CASH",
+    cashierId,
     transportCharge: 0,
     items: [{ brickSizeId: brick.id, quantity: 50, rate: 10 }]
   });
@@ -663,7 +696,7 @@ test("integration: customer payment allocation, overpayment prevention, and stat
 test("integration: customer payment reversal updates payment status, invoice balances, dashboard, reports, and preserves history", async () => {
   const { request, token, tenantId } = await registerTenant();
   const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
-  const { plant, brick } = await setupSalesContext(tenantId, user.id);
+  const { plant, brick, cashierId } = await setupSalesContext(tenantId, user.id, request, token);
 
   const customerRes = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Reversal Customer ${Date.now()}` });
   assert.equal(customerRes.status, 201);
@@ -676,6 +709,8 @@ test("integration: customer payment reversal updates payment status, invoice bal
     idempotencyKey: `reverse-sale-1-${Date.now()}`,
     invoiceType: "NON_GST",
     receivedAmount: 100,
+    paymentMethod: "CASH",
+    cashierId,
     items: [{ brickSizeId: brick.id, quantity: 50, rate: 10 }]
   });
   assert.equal(sale1.status, 201);

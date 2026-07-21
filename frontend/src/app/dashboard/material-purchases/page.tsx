@@ -30,6 +30,7 @@ import { useCreateVendor, useMaterials, useVendors } from "@/modules/master-data
 import { useMasterCacheStore } from "@/modules/master-data/store";
 import { errorMapper } from "@/utils/error";
 import { getErrorMessage } from "@/utils/error";
+import { useCashiers } from "@/modules/cashier/hooks";
 
 type PaymentStatus = "PAID" | "PARTIAL" | "DUE";
 type SelectOption = { value: string; label: string };
@@ -52,6 +53,7 @@ type PurchaseRow = {
   invoiceNumber?: string | null;
   notes?: string | null;
   createdByUser?: { id: string; fullName: string };
+  cashier?: { id: string; name: string; user?: { id: string; fullName: string } } | null;
 };
 
 type PurchaseFormValues = {
@@ -69,6 +71,7 @@ type PurchaseFormValues = {
   paidAmount?: number;
   paymentMethod?: PaymentMethod | "";
   paymentNotes?: string;
+  cashierId?: string;
 };
 
 const paymentMethods: PaymentMethod[] = ["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"];
@@ -585,12 +588,19 @@ function PurchaseModal({
       paymentMethod: "",
       invoiceNumber: "",
       notes: "",
-      paymentNotes: ""
+      paymentNotes: "",
+      cashierId: ""
     }
   });
 
   const values = form.watch();
+  const selectedPlantId = values.plantId;
+  const { data: cashiers = [] } = useCashiers(selectedPlantId ? { plantId: selectedPlantId } : undefined);
   const vendorOptions = createdVendorOption && !vendors.some((vendor) => vendor.id === createdVendorOption.id) ? [createdVendorOption, ...vendors] : vendors;
+
+  useEffect(() => {
+    form.setValue("cashierId", "");
+  }, [selectedPlantId, form]);
 
   useEffect(() => {
     if (isOpen) return;
@@ -645,6 +655,7 @@ function PurchaseModal({
     form.setValue("paidAmount", 0, { shouldDirty: true, shouldValidate: true });
     form.setValue("paymentMethod", "", { shouldDirty: true, shouldValidate: true });
     form.setValue("paymentNotes", "", { shouldDirty: true, shouldValidate: true });
+    form.setValue("cashierId", "", { shouldDirty: true, shouldValidate: true });
   }, [form, values.paymentStatus]);
   const handleQtyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value;
@@ -721,6 +732,10 @@ function PurchaseModal({
     { value: "DUE", label: "Due" }
   ];
   const paymentMethodOptions: SelectOption[] = paymentMethods.map((method) => ({ value: method, label: method }));
+  const cashierOptions: SelectOption[] = (cashiers || []).map((c: any) => ({
+    value: c.id,
+    label: `${c.user?.fullName || "No User"} (${c.plant?.name || "No Plant"})`
+  }));
 
   const handleCreateVendor = async () => {
     setVendorError(null);
@@ -789,6 +804,10 @@ function PurchaseModal({
       setFormError(validationError);
       return;
     }
+    if ((input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL") && !input.cashierId) {
+      setFormError("Cashier is required for PAID or PARTIAL purchases.");
+      return;
+    }
 
     const payload = {
       plantId: input.plantId,
@@ -803,6 +822,7 @@ function PurchaseModal({
       ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentMethod: input.paymentMethod as PaymentMethod } : {}),
       ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentDate: new Date(input.purchaseDate).toISOString() } : {}),
       ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentNotes: input.paymentNotes?.trim() || undefined } : {}),
+      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { cashierId: input.cashierId || undefined } : {}),
       invoiceNumber: input.invoiceNumber?.trim() || undefined,
       purchaseDate: new Date(input.purchaseDate).toISOString(),
       notes: input.notes?.trim() || undefined
@@ -838,7 +858,8 @@ function PurchaseModal({
         paymentMethod: "",
         invoiceNumber: "",
         notes: "",
-        paymentNotes: ""
+        paymentNotes: "",
+        cashierId: ""
       });
       setQtyStr("");
       setRateStr("");
@@ -1065,6 +1086,31 @@ function PurchaseModal({
               <input key="payment-method-readonly" disabled value="Payment method not required for DUE" />
             </label>
           )}
+
+          {(values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL") ? (
+            <label className="space-y-1 text-sm">
+              <span>Cashier</span>
+              <Controller
+                control={form.control}
+                name="cashierId"
+                rules={{ required: "Cashier is required" }}
+                render={({ field }) => (
+                  <PurchaseInlineSelect
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    options={cashierOptions}
+                    placeholder="Select Cashier"
+                    required
+                  />
+                )}
+              />
+            </label>
+          ) : (
+            <label className="space-y-1 text-sm">
+              <span>Cashier</span>
+              <input key="cashier-readonly" disabled value="Cashier not required for DUE" />
+            </label>
+          )}
           <label className="space-y-1 text-sm md:col-span-2">
             <span>Notes</span>
             <textarea className="md:col-span-2" placeholder="Enter notes" {...form.register("notes")} />
@@ -1118,6 +1164,7 @@ function PurchaseDetailsDrawer({ purchase, onClose }: { purchase: PurchaseRow | 
           <DetailRow label="Status" value={purchase.paymentStatus} />
           <DetailRow label="Payment Method" value={purchase.paymentMethod ?? "-"} />
           <DetailRow label="Payment Timestamp" value={purchase.paymentDate ? `${formatDate(purchase.paymentDate)} ${formatTime(purchase.paymentDate)}` : "-"} />
+          <DetailRow label="Cashier" value={purchase.cashier ? `${purchase.cashier.name} (${purchase.cashier.user?.fullName || "No User"})` : "-"} />
           <DetailRow label="Recorded By" value={purchase.createdByUser?.fullName ?? "-"} />
           <DetailRow label="Created By" value={purchase.createdByUser?.fullName ?? "-"} />
           <DetailRow label="Created At" value={purchase.createdAt ? `${formatDate(purchase.createdAt)} ${formatTime(purchase.createdAt)}` : "-"} />

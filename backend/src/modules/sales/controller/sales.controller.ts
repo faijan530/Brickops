@@ -34,7 +34,9 @@ export class SalesController {
       receivedAmount: req.body.receivedAmount,
       transportCharge: req.body.transportCharge,
       items: req.body.items,
-      ipAddress: req.ip
+      ipAddress: req.ip,
+      paymentMethod: req.body.paymentMethod,
+      cashierId: req.body.cashierId
     });
     successResponse(res, result.reused ? "Sale already synced" : "Sale created", result.sale, result.reused ? StatusCodes.OK : StatusCodes.CREATED);
   };

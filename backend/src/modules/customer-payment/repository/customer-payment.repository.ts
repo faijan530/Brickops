@@ -291,242 +291,270 @@ export class CustomerPaymentRepository {
     cashierId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
-      if (input.idempotencyKey) {
-        const existing = await tx.customerPayment.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
-        if (existing) return { payment: existing, reused: true };
-      }
-
-      const customer = await tx.customer.findFirst({
-        where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null, status: "ACTIVE" }
-      });
-      if (!customer) {
-        throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
-      }
-
-      let cashier: any = null;
-      if (input.cashierId) {
-        cashier = await tx.cashier.findFirst({
-          where: { id: input.cashierId, tenantId: input.tenantId }
-        });
-        if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
-        if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
-
-        const userPlants = await tx.userPlant.findMany({
-          where: { tenantId: input.tenantId, userId: input.receivedByUserId, isActive: true }
-        });
-        if (userPlants.length > 0 && !userPlants.some((up) => up.plantId === cashier.plantId)) {
-          throw new AppError("You do not have access to this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-        }
-      }
-
-      const outstandingSales = await tx.sale.findMany({
-        where: {
-          tenantId: input.tenantId,
-          customerId: input.customerId,
-          salesStatus: SalesStatus.COMPLETED,
-          dueAmount: { gt: 0 },
-          ...(cashier ? { plantId: cashier.plantId } : {})
-        },
-        orderBy: this.saleSequenceOrderBy()
-      });
-
-      const ledgerAggBefore = await tx.customerLedger.aggregate({
-        where: { tenantId: input.tenantId, customerId: input.customerId },
-        _sum: { debit: true, credit: true }
-      });
-      const totalSalesBefore = ledgerAggBefore._sum.debit ?? new Prisma.Decimal(0);
-      const totalReceivedBefore = ledgerAggBefore._sum.credit ?? new Prisma.Decimal(0);
-      const currentOutstandingBefore = totalSalesBefore.sub(totalReceivedBefore);
-
-      const outstandingLimit = cashier
-        ? outstandingSales.reduce((sum, s) => sum.add(s.dueAmount), new Prisma.Decimal(0))
-        : currentOutstandingBefore;
-
-      if (input.amount.greaterThan(outstandingLimit)) {
-        throw new AppError("Payment amount exceeds outstanding balance", 400, "CUSTOMER_PAYMENT_OVERPAYMENT");
-      }
-
-      let remaining = new Prisma.Decimal(input.amount);
-      const allocations: Array<{ saleId: string; amount: Prisma.Decimal }> = [];
-      for (const sale of outstandingSales) {
-        if (remaining.equals(0)) break;
-        const allocated = Prisma.Decimal.min(sale.dueAmount, remaining);
-        const newPaidAmount = sale.paidAmount.add(allocated);
-        const newDueAmount = sale.dueAmount.sub(allocated);
-        const newPaymentStatus = newDueAmount.equals(0) ? SalesPaymentStatus.PAID : SalesPaymentStatus.PARTIAL;
-
-        await tx.sale.update({
-          where: { id: sale.id },
-          data: {
-            paidAmount: newPaidAmount,
-            dueAmount: newDueAmount,
-            paymentStatus: newPaymentStatus
-          }
-        });
-
-        await tx.invoiceSnapshot.updateMany({
-          where: { tenantId: input.tenantId, saleId: sale.id },
-          data: {
-            paidAmount: newPaidAmount,
-            dueAmount: newDueAmount
-          }
-        });
-
-        allocations.push({ saleId: sale.id, amount: allocated });
-        remaining = remaining.sub(allocated);
-      }
-
-      const payment = await tx.customerPayment.create({
-        data: {
-          tenantId: input.tenantId,
-          customerId: input.customerId,
-          amount: input.amount,
-          paymentMethod: input.paymentMethod,
-          paymentDate: input.paymentDate,
-          receivedByUserId: input.receivedByUserId,
-          notes: input.notes,
-          idempotencyKey: input.idempotencyKey,
-          cashierId: input.cashierId
-        }
-      });
-
-      if (cashier) {
-        await tx.cashierLedger.create({
-          data: {
-            tenantId: input.tenantId,
-            plantId: cashier.plantId,
-            cashierId: cashier.id,
-            transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT,
-            referenceType: "CUSTOMER_PAYMENT",
-            referenceId: payment.id,
-            creditAmount: input.amount,
-            debitAmount: new Prisma.Decimal(0),
-            transactionDate: input.paymentDate,
-            status: CashierLedgerStatus.ACTIVE,
-            remarks: input.notes ?? `Payment from customer: ${customer.name}`,
-            createdBy: input.receivedByUserId,
-            idempotencyKey: `${input.tenantId}:CUSTOMER_PAYMENT:${payment.id}:POST`
-          }
-        });
-
-        await tx.auditLog.create({
-          data: {
-            tenantId: input.tenantId,
-            userId: input.receivedByUserId,
-            action: "CASHIER_PAYMENT_CREDIT_POSTED",
-            entityType: "cashier_ledger",
-            entityId: cashier.id,
-            newValue: {
-              cashierId: cashier.id,
-              amount: input.amount.toString(),
-              referenceType: "CUSTOMER_PAYMENT",
-              referenceId: payment.id
-            } as never,
-            ipAddress: input.ipAddress
-          }
-        });
-      }
-
-      if (allocations.length) {
-        await tx.customerPaymentAllocation.createMany({
-          data: allocations.map((allocation) => ({
-            tenantId: input.tenantId,
-            paymentId: payment.id,
-            saleId: allocation.saleId,
-            amount: allocation.amount
-          }))
-        });
-      }
-
-      const nextBalance = currentOutstandingBefore.sub(input.amount);
-      await tx.customerLedger.create({
-        data: {
-          tenantId: input.tenantId,
-          customerId: input.customerId,
-          createdBy: input.receivedByUserId,
-          referenceId: payment.id,
-          referenceType: "PAYMENT",
-          entryType: CustomerLedgerEntryType.PAYMENT,
-          debit: new Prisma.Decimal(0),
-          credit: input.amount,
-          balanceAfter: nextBalance,
-          notes: input.notes
-        }
-      });
-
-      const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
-      if (existingSummary) {
-        await tx.customerAccountSummary.update({
-          where: { id: existingSummary.id },
-          data: {
-            totalReceived: { increment: input.amount },
-            currentOutstanding: { decrement: input.amount },
-            lastPaymentDate:
-              existingSummary.lastPaymentDate && existingSummary.lastPaymentDate > input.paymentDate
-                ? existingSummary.lastPaymentDate
-                : input.paymentDate
-          }
-        });
-      } else {
-        await tx.customerAccountSummary.create({
-          data: {
-            tenantId: input.tenantId,
-            customerId: input.customerId,
-            totalSales: totalSalesBefore,
-            totalReceived: input.amount,
-            currentOutstanding: totalSalesBefore.sub(input.amount),
-            lastPaymentDate: input.paymentDate
-          }
-        });
-      }
-
-      const updatedSummary = await tx.customerAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, customerId: input.customerId } });
-      assertOutstandingConsistent(updatedSummary);
-
-      await tx.dashboardCache.deleteMany({
-        where: { tenantId: input.tenantId }
-      });
-
-      await tx.auditLog.create({
-        data: {
-          tenantId: input.tenantId,
-          userId: input.receivedByUserId,
-          action: "CUSTOMER_PAYMENT_CREATED",
-          entityType: "customer_payment",
-          entityId: payment.id,
-          newValue: payment as never,
-          ipAddress: input.ipAddress
-        }
-      });
-
-      await tx.auditLog.create({
-        data: {
-          tenantId: input.tenantId,
-          userId: input.receivedByUserId,
-          action: "CUSTOMER_LEDGER_UPDATED",
-          entityType: "customer",
-          entityId: input.customerId,
-          newValue: { referenceId: payment.id, referenceType: "CUSTOMER_PAYMENT" } as never,
-          ipAddress: input.ipAddress
-        }
-      });
-
-      await tx.auditLog.create({
-        data: {
-          tenantId: input.tenantId,
-          userId: input.receivedByUserId,
-          action: "CUSTOMER_SUMMARY_UPDATED",
-          entityType: "customer",
-          entityId: input.customerId,
-          newValue: { currentOutstanding: nextBalance.toString(), referenceType: "PAYMENT", referenceId: payment.id } as never,
-          ipAddress: input.ipAddress
-        }
-      });
-
-      return { payment, reused: false };
+      return this.createPaymentWithLedgerAndSummaryTx(tx, input);
     }, {
       timeout: 15000
     });
+  }
+
+  async createPaymentWithLedgerAndSummaryTx(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      customerId: string;
+      amount: Prisma.Decimal;
+      paymentMethod: CustomerPaymentMethod;
+      paymentDate: Date;
+      receivedByUserId: string;
+      notes?: string;
+      idempotencyKey?: string;
+      ipAddress?: string;
+      cashierId?: string;
+      /** When set, this sale is prioritised first in the allocation order (e.g. immediate payment on a new sale). */
+      preferredSaleId?: string;
+    }
+  ) {
+    if (input.idempotencyKey) {
+      const existing = await tx.customerPayment.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
+      if (existing) return { payment: existing, reused: true };
+    }
+
+    const customer = await tx.customer.findFirst({
+      where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null, status: "ACTIVE" }
+    });
+    if (!customer) {
+      throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
+    }
+
+    let cashier: any = null;
+    if (input.cashierId) {
+      cashier = await tx.cashier.findFirst({
+        where: { id: input.cashierId, tenantId: input.tenantId }
+      });
+      if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+      if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
+
+      const userPlants = await tx.userPlant.findMany({
+        where: { tenantId: input.tenantId, userId: input.receivedByUserId, isActive: true }
+      });
+      if (userPlants.length > 0 && !userPlants.some((up) => up.plantId === cashier.plantId)) {
+        throw new AppError("You do not have access to this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      }
+    }
+
+    const outstandingSalesRaw = await tx.sale.findMany({
+      where: {
+        tenantId: input.tenantId,
+        customerId: input.customerId,
+        salesStatus: SalesStatus.COMPLETED,
+        dueAmount: { gt: 0 },
+        ...(cashier ? { plantId: cashier.plantId } : {})
+      },
+      orderBy: this.saleSequenceOrderBy()
+    });
+    // If a preferred sale is specified (e.g. immediate payment on new sale creation),
+    // move it to the front so it gets allocated first.
+    const outstandingSales = input.preferredSaleId
+      ? [
+          ...outstandingSalesRaw.filter((s) => s.id === input.preferredSaleId),
+          ...outstandingSalesRaw.filter((s) => s.id !== input.preferredSaleId)
+        ]
+      : outstandingSalesRaw;
+
+    const ledgerAggBefore = await tx.customerLedger.aggregate({
+      where: { tenantId: input.tenantId, customerId: input.customerId },
+      _sum: { debit: true, credit: true }
+    });
+    const totalSalesBefore = ledgerAggBefore._sum.debit ?? new Prisma.Decimal(0);
+    const totalReceivedBefore = ledgerAggBefore._sum.credit ?? new Prisma.Decimal(0);
+    const currentOutstandingBefore = totalSalesBefore.sub(totalReceivedBefore);
+
+    const outstandingLimit = cashier
+      ? outstandingSales.reduce((sum, s) => sum.add(s.dueAmount), new Prisma.Decimal(0))
+      : currentOutstandingBefore;
+
+    if (input.amount.greaterThan(outstandingLimit)) {
+      throw new AppError("Payment amount exceeds outstanding balance", 400, "CUSTOMER_PAYMENT_OVERPAYMENT");
+    }
+
+    let remaining = new Prisma.Decimal(input.amount);
+    const allocations: Array<{ saleId: string; amount: Prisma.Decimal }> = [];
+    for (const sale of outstandingSales) {
+      if (remaining.equals(0)) break;
+      const allocated = Prisma.Decimal.min(sale.dueAmount, remaining);
+      const newPaidAmount = sale.paidAmount.add(allocated);
+      const newDueAmount = sale.dueAmount.sub(allocated);
+      const newPaymentStatus = newDueAmount.equals(0) ? SalesPaymentStatus.PAID : SalesPaymentStatus.PARTIAL;
+
+      await tx.sale.update({
+        where: { id: sale.id },
+        data: {
+          paidAmount: newPaidAmount,
+          dueAmount: newDueAmount,
+          paymentStatus: newPaymentStatus
+        }
+      });
+
+      await tx.invoiceSnapshot.updateMany({
+        where: { tenantId: input.tenantId, saleId: sale.id },
+        data: {
+          paidAmount: newPaidAmount,
+          dueAmount: newDueAmount
+        }
+      });
+
+      allocations.push({ saleId: sale.id, amount: allocated });
+      remaining = remaining.sub(allocated);
+    }
+
+    const payment = await tx.customerPayment.create({
+      data: {
+        tenantId: input.tenantId,
+        customerId: input.customerId,
+        amount: input.amount,
+        paymentMethod: input.paymentMethod,
+        paymentDate: input.paymentDate,
+        receivedByUserId: input.receivedByUserId,
+        notes: input.notes,
+        idempotencyKey: input.idempotencyKey,
+        cashierId: input.cashierId
+      }
+    });
+
+    if (cashier) {
+      await tx.cashierLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: cashier.plantId,
+          cashierId: cashier.id,
+          transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT,
+          referenceType: "CUSTOMER_PAYMENT",
+          referenceId: payment.id,
+          creditAmount: input.amount,
+          debitAmount: new Prisma.Decimal(0),
+          transactionDate: input.paymentDate,
+          status: CashierLedgerStatus.ACTIVE,
+          remarks: input.notes ?? `Payment from customer: ${customer.name}`,
+          createdBy: input.receivedByUserId,
+          idempotencyKey: `${input.tenantId}:CUSTOMER_PAYMENT:${payment.id}:POST`
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.receivedByUserId,
+          action: "CASHIER_PAYMENT_CREDIT_POSTED",
+          entityType: "cashier_ledger",
+          entityId: cashier.id,
+          newValue: {
+            cashierId: cashier.id,
+            amount: input.amount.toString(),
+            referenceType: "CUSTOMER_PAYMENT",
+            referenceId: payment.id
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+    }
+
+    if (allocations.length) {
+      await tx.customerPaymentAllocation.createMany({
+        data: allocations.map((allocation) => ({
+          tenantId: input.tenantId,
+          paymentId: payment.id,
+          saleId: allocation.saleId,
+          amount: allocation.amount
+        }))
+      });
+    }
+
+    const nextBalance = currentOutstandingBefore.sub(input.amount);
+    await tx.customerLedger.create({
+      data: {
+        tenantId: input.tenantId,
+        customerId: input.customerId,
+        createdBy: input.receivedByUserId,
+        referenceId: payment.id,
+        referenceType: "PAYMENT",
+        entryType: CustomerLedgerEntryType.PAYMENT,
+        debit: new Prisma.Decimal(0),
+        credit: input.amount,
+        balanceAfter: nextBalance,
+        notes: input.notes
+      }
+    });
+
+    const existingSummary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+    if (existingSummary) {
+      await tx.customerAccountSummary.update({
+        where: { id: existingSummary.id },
+        data: {
+          totalReceived: { increment: input.amount },
+          currentOutstanding: { decrement: input.amount },
+          lastPaymentDate:
+            existingSummary.lastPaymentDate && existingSummary.lastPaymentDate > input.paymentDate
+              ? existingSummary.lastPaymentDate
+              : input.paymentDate
+        }
+      });
+    } else {
+      await tx.customerAccountSummary.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          totalSales: totalSalesBefore,
+          totalReceived: input.amount,
+          currentOutstanding: totalSalesBefore.sub(input.amount),
+          lastPaymentDate: input.paymentDate
+        }
+      });
+    }
+
+    const updatedSummary = await tx.customerAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+    assertOutstandingConsistent(updatedSummary);
+
+    await tx.dashboardCache.deleteMany({
+      where: { tenantId: input.tenantId }
+    });
+
+    await tx.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.receivedByUserId,
+        action: "CUSTOMER_PAYMENT_CREATED",
+        entityType: "customer_payment",
+        entityId: payment.id,
+        newValue: payment as never,
+        ipAddress: input.ipAddress
+      }
+    });
+
+    await tx.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.receivedByUserId,
+        action: "CUSTOMER_LEDGER_UPDATED",
+        entityType: "customer",
+        entityId: input.customerId,
+        newValue: { referenceId: payment.id, referenceType: "CUSTOMER_PAYMENT" } as never,
+        ipAddress: input.ipAddress
+      }
+    });
+
+    await tx.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.receivedByUserId,
+        action: "CUSTOMER_SUMMARY_UPDATED",
+        entityType: "customer",
+        entityId: input.customerId,
+        newValue: { currentOutstanding: nextBalance.toString(), referenceType: "PAYMENT", referenceId: payment.id } as never,
+        ipAddress: input.ipAddress
+      }
+    });
+
+    return { payment, reused: false };
   }
 
   reverseWithFinancials(input: {

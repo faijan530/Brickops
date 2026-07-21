@@ -27,6 +27,8 @@ export class SalesService {
     transportCharge?: number;
     items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
     ipAddress?: string;
+    paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+    cashierId?: string;
   }) {
     if (!input.items.length) throw new AppError("At least one sale item is required", 400, "SALE_ITEMS_REQUIRED");
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "SALE_IDEMPOTENCY_REQUIRED");
@@ -59,7 +61,9 @@ export class SalesService {
         receivedAmount: input.receivedAmount ?? 0,
         transportCharge: input.transportCharge ?? 0,
         items: input.items,
-        ipAddress: input.ipAddress
+        ipAddress: input.ipAddress,
+        paymentMethod: input.paymentMethod,
+        cashierId: input.cashierId
       });
     } catch (error: any) {
       if (error.message?.includes("Insufficient finished stock")) {

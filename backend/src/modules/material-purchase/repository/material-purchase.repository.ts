@@ -1,8 +1,11 @@
 import { Prisma, VendorLedgerEntryType } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { VendorPaymentRepository } from "../../vendor-payment/repository/vendor-payment.repository";
 
 export class MaterialPurchaseRepository {
+  private readonly vendorPaymentRepo = new VendorPaymentRepository();
+
   findVendor(tenantId: string, vendorId: string) { return prisma.vendor.findFirst({ where: { tenantId, id: vendorId, deletedAt: null, status: "ACTIVE" } }); }
   findMaterial(tenantId: string, materialId: string) { return prisma.materialType.findFirst({ where: { tenantId, id: materialId, deletedAt: null, status: "ACTIVE" }, include: { unit: true } }); }
   findPlant(tenantId: string, plantId: string) { return prisma.plant.findFirst({ where: { tenantId, id: plantId, deletedAt: null, status: "ACTIVE" } }); }
@@ -12,25 +15,84 @@ export class MaterialPurchaseRepository {
       select: { plantId: true }
     });
   }
-  list(tenantId: string, page = 1, pageSize = 50, plantId?: string, plantIds?: string[]) {
+  async list(tenantId: string, page = 1, pageSize = 50, plantId?: string, plantIds?: string[]) {
     const where = {
       tenantId,
       ...(plantId ? { plantId } : {}),
       ...(plantIds && !plantId ? { plantId: { in: plantIds } } : {})
     };
-    return prisma.materialPurchase.findMany({ where, include: { vendor: true, material: { include: { unit: true } }, plant: true, createdByUser: { select: { id: true, fullName: true } } }, orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize });
+    const purchases = await prisma.materialPurchase.findMany({
+      where,
+      include: { vendor: true, material: { include: { unit: true } }, plant: true, createdByUser: { select: { id: true, fullName: true } } },
+      orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize
+    });
+
+    const idempotencyKeys = purchases.map(p => `${p.idempotencyKey}:pay`).filter(Boolean);
+    const payments = idempotencyKeys.length > 0
+      ? await prisma.vendorPayment.findMany({
+          where: { tenantId, idempotencyKey: { in: idempotencyKeys } },
+          include: { cashier: { include: { user: { select: { fullName: true } } } } }
+        })
+      : [];
+
+    return purchases.map(purchase => {
+      const payment = payments.find(p => p.idempotencyKey === `${purchase.idempotencyKey}:pay`);
+      return {
+        ...purchase,
+        cashier: payment?.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName, user: payment.cashier.user } : null
+      };
+    });
   }
-  findById(tenantId: string, id: string) {
-    return prisma.materialPurchase.findFirst({
+  async findById(tenantId: string, id: string) {
+    const purchase = await prisma.materialPurchase.findFirst({
       where: { tenantId, id },
       include: { vendor: true, material: { include: { unit: true } }, plant: true, createdByUser: { select: { id: true, fullName: true } } }
     });
+    if (!purchase) return null;
+
+    const payment = purchase.idempotencyKey
+      ? await prisma.vendorPayment.findFirst({
+          where: { tenantId, idempotencyKey: `${purchase.idempotencyKey}:pay` },
+          include: { cashier: { include: { user: { select: { fullName: true } } } } }
+        })
+      : null;
+
+    return {
+      ...purchase,
+      cashier: payment?.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName, user: payment.cashier.user } : null
+    };
   }
-  createWithFinancials(input: { tenantId: string; plantId: string; vendorId: string; materialId: string; unitId: string; quantity: Prisma.Decimal; rate: Prisma.Decimal; materialAmount: Prisma.Decimal; transportCost: Prisma.Decimal; totalAmount: Prisma.Decimal; paymentStatus: "PAID" | "PARTIAL" | "DUE"; paidAmount: Prisma.Decimal; dueAmount: Prisma.Decimal; paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate?: Date; paymentNotes?: string; invoiceNumber?: string; purchaseDate: Date; notes?: string; idempotencyKey: string; createdBy: string; ipAddress?: string; }) {
+  createWithFinancials(input: {
+    tenantId: string;
+    plantId: string;
+    vendorId: string;
+    materialId: string;
+    unitId: string;
+    quantity: Prisma.Decimal;
+    rate: Prisma.Decimal;
+    materialAmount: Prisma.Decimal;
+    transportCost: Prisma.Decimal;
+    totalAmount: Prisma.Decimal;
+    paymentStatus: "PAID" | "PARTIAL" | "DUE";
+    paidAmount: Prisma.Decimal;
+    dueAmount: Prisma.Decimal;
+    paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+    paymentDate?: Date;
+    paymentNotes?: string;
+    invoiceNumber?: string;
+    purchaseDate: Date;
+    notes?: string;
+    idempotencyKey: string;
+    createdBy: string;
+    ipAddress?: string;
+    cashierId?: string;
+  }) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.materialPurchase.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
       if (existing) return { purchase: existing, reused: true };
-      const { ipAddress, ...purchaseData } = input;
+      const { ipAddress, cashierId, ...purchaseData } = input;
       const purchase = await tx.materialPurchase.create({ data: purchaseData });
       const stockKey = { tenantId_plantId_materialId: { tenantId: input.tenantId, plantId: input.plantId, materialId: input.materialId } } as const;
       let nextStock;
@@ -89,18 +151,24 @@ export class MaterialPurchaseRepository {
       let paymentAuditRefId: string | undefined;
       let outstandingAfterPayment: Prisma.Decimal | undefined;
       if (input.paidAmount.greaterThan(0)) {
-        const payment = await tx.vendorPayment.create({ data: { tenantId: input.tenantId, vendorId: input.vendorId, amount: input.paidAmount, paymentMethod: input.paymentMethod!, paymentDate: input.paymentDate ?? input.purchaseDate, paidByUserId: input.createdBy, notes: input.paymentNotes ?? input.notes, idempotencyKey: `${input.idempotencyKey}:pay` } });
-        const summaryAfterPayment = await tx.vendorAccountSummary.update({
-          where: { id: summaryAfterPurchase.id },
-          data: {
-            totalPaid: { increment: input.paidAmount },
-            currentOutstanding: { decrement: input.paidAmount },
-            lastPaymentDate: input.paymentDate ?? input.purchaseDate
-          }
+        const paymentResult = await this.vendorPaymentRepo.createPaymentWithLedgerAndSummaryTx(tx, {
+          tenantId: input.tenantId,
+          vendorId: input.vendorId,
+          amount: input.paidAmount,
+          paymentMethod: input.paymentMethod ?? "CASH",
+          paymentDate: input.paymentDate ?? input.purchaseDate,
+          paidByUserId: input.createdBy,
+          notes: input.paymentNotes ?? input.notes,
+          idempotencyKey: `${input.idempotencyKey}:pay`,
+          cashierId: input.cashierId,
+          plantId: input.plantId,
+          ipAddress: input.ipAddress
         });
-        paymentAuditRefId = payment.id;
-        outstandingAfterPayment = summaryAfterPayment.currentOutstanding;
-        await tx.vendorLedger.create({ data: { tenantId: input.tenantId, vendorId: input.vendorId, createdBy: input.createdBy, referenceType: "PAYMENT", referenceId: payment.id, entryType: VendorLedgerEntryType.PAYMENT, debit: 0, credit: input.paidAmount, balanceAfter: summaryAfterPayment.currentOutstanding, notes: input.paymentNotes ?? input.notes } });
+        paymentAuditRefId = paymentResult.payment.id;
+        const updatedSummary = await tx.vendorAccountSummary.findFirstOrThrow({
+          where: { tenantId: input.tenantId, vendorId: input.vendorId }
+        });
+        outstandingAfterPayment = updatedSummary.currentOutstanding;
       }
 
       await tx.auditLog.create({
@@ -148,38 +216,6 @@ export class MaterialPurchaseRepository {
           ipAddress
         }
       });
-      if (input.paidAmount.greaterThan(0) && paymentAuditRefId && outstandingAfterPayment) {
-        await tx.auditLog.create({
-          data: {
-            tenantId: input.tenantId,
-            userId: input.createdBy,
-            action: "VENDOR_LEDGER_UPDATED",
-            entityType: "vendor",
-            entityId: input.vendorId,
-            newValue: {
-              referenceType: "PAYMENT",
-              referenceId: paymentAuditRefId,
-              entryType: "PAYMENT"
-            } as never,
-            ipAddress
-          }
-        });
-        await tx.auditLog.create({
-          data: {
-            tenantId: input.tenantId,
-            userId: input.createdBy,
-            action: "VENDOR_OUTSTANDING_UPDATED",
-            entityType: "vendor",
-            entityId: input.vendorId,
-            newValue: {
-              currentOutstanding: outstandingAfterPayment.toString(),
-              referenceType: "PAYMENT",
-              referenceId: paymentAuditRefId
-            } as never,
-            ipAddress
-          }
-        });
-      }
       await tx.auditLog.create({
         data: {
           tenantId: input.tenantId,
@@ -209,6 +245,17 @@ export class MaterialPurchaseRepository {
       });
       if (!purchase) {
         throw new AppError("Material purchase not found", 404, "MATERIAL_PURCHASE_NOT_FOUND");
+      }
+
+      // 1.5 Safety Check: Reject if active payment exists
+      if (purchase.idempotencyKey) {
+        const paymentKey = `${purchase.idempotencyKey}:pay`;
+        const payment = await tx.vendorPayment.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: paymentKey }
+        });
+        if (payment) {
+          throw new AppError("This transaction has an active payment. Reverse the payment before changing financial details.", 400, "PURCHASE_HAS_ACTIVE_PAYMENT");
+        }
       }
 
       // 2. Safety Check: Verify stock won't become negative

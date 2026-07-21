@@ -5,7 +5,7 @@ import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
 import { registerTenant, createVendor, ensureVendorSummaryWithOutstanding } from "../helpers/vendor-test.utils";
 
-async function setupMaterialContext(tenantId: string, userId: string) {
+async function setupMaterialContext(tenantId: string, userId: string, request?: any, token?: string) {
   const plant = await prisma.plant.create({
     data: {
       tenantId,
@@ -27,7 +27,20 @@ async function setupMaterialContext(tenantId: string, userId: string) {
 
   await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
 
-  return { plant, unit, material };
+  let cashierId: string | undefined;
+  if (request && token) {
+    const cashierRes = await request.post("/api/v1/cashiers")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        userId,
+        plantId: plant.id,
+        openingBalance: 5000,
+        isActive: true
+      });
+    cashierId = cashierRes.body.data.id;
+  }
+
+  return { plant, unit, material, cashierId };
 }
 
 test("integration: unallocated payment reversal reduces totalPaid, increases outstanding, and deletes ledger entry", async () => {
@@ -91,7 +104,7 @@ test("integration: purchase-allocated payment reversal updates purchase dueAmoun
   assert.equal(vendorResp.status, 201);
   const vendorId = vendorResp.body.data.id as string;
 
-  const { plant, material } = await setupMaterialContext(tenantId, userId);
+  const { plant, material, cashierId } = await setupMaterialContext(tenantId, userId, request, token);
 
   const purchaseKey = `purchase-rev-key-${Date.now()}`;
   const purchasePayload = {
@@ -105,7 +118,8 @@ test("integration: purchase-allocated payment reversal updates purchase dueAmoun
     paidAmount: 1050,
     paymentMethod: "CASH",
     purchaseDate: new Date().toISOString(),
-    idempotencyKey: purchaseKey
+    idempotencyKey: purchaseKey,
+    cashierId
   };
 
   const purchaseRes = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(purchasePayload);
@@ -144,7 +158,7 @@ test("integration: payment reversal fails for wrong tenant or unauthorized plant
   assert.equal(vendorResp.status, 201);
   const vendorId = vendorResp.body.data.id as string;
 
-  const { plant, material } = await setupMaterialContext(tenantIdA, userIdA);
+  const { plant, material, cashierId } = await setupMaterialContext(tenantIdA, userIdA, requestA, tokenA);
 
   const purchaseKey = `purchase-multi-${Date.now()}`;
   const purchasePayload = {
@@ -158,7 +172,8 @@ test("integration: payment reversal fails for wrong tenant or unauthorized plant
     paidAmount: 1000,
     paymentMethod: "CASH",
     purchaseDate: new Date().toISOString(),
-    idempotencyKey: purchaseKey
+    idempotencyKey: purchaseKey,
+    cashierId
   };
 
   const purchaseRes = await requestA.post("/api/v1/material-purchases").set("Authorization", `Bearer ${tokenA}`).send(purchasePayload);

@@ -1,14 +1,17 @@
-import { Prisma, ProductionLedgerType, ProductionReferenceType, SalesLedgerType, SalesPaymentStatus, SalesStatus } from "@prisma/client";
+import { Prisma, ProductionLedgerType, ProductionReferenceType, SalesLedgerType, SalesPaymentStatus, SalesStatus, CustomerPaymentMethod, CustomerPaymentStatus } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { calculateSaleTotals } from "../service/sales-calculation";
 import { aggregateSaleItemQuantities, hasProjectedNegativeStock } from "../service/sales-stock";
 import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
 import { randomUUID } from "node:crypto";
+import { CustomerPaymentRepository } from "../../customer-payment/repository/customer-payment.repository";
+import { AppError } from "../../../core/exceptions/app-error";
 
 const asMoney = (value: number | Prisma.Decimal) => new Prisma.Decimal(value).toDecimalPlaces(2);
 const asQty = (value: number | Prisma.Decimal) => new Prisma.Decimal(value).toDecimalPlaces(0);
 
 export class SalesRepository {
+  private readonly customerPaymentRepo = new CustomerPaymentRepository();
   private buildListWhere(input: {
     tenantId: string;
     plantIds?: string[];
@@ -108,8 +111,24 @@ export class SalesRepository {
       })
     ]);
 
+    const idempotencyKeys = rows.map(r => `${r.idempotencyKey ?? r.id}:sale-pay`).filter(Boolean);
+    const payments = idempotencyKeys.length > 0
+      ? await prisma.customerPayment.findMany({
+          where: { tenantId: input.tenantId, idempotencyKey: { in: idempotencyKeys } },
+          include: { cashier: { include: { user: { select: { fullName: true } } } } }
+        })
+      : [];
+
+    const rowsWithCashier = rows.map(sale => {
+      const payment = payments.find(p => p.idempotencyKey === `${sale.idempotencyKey ?? sale.id}:sale-pay`);
+      return {
+        ...sale,
+        cashier: payment?.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName, user: payment.cashier.user } : null
+      };
+    });
+
     return {
-      rows,
+      rows: rowsWithCashier,
       total,
       page,
       pageSize,
@@ -160,8 +179,19 @@ export class SalesRepository {
     };
   }
 
-  findById(tenantId: string, id: string) {
-    return prisma.sale.findFirst({ where: { tenantId, id }, include: { items: true, customer: true, plant: true, ledgers: { orderBy: { createdAt: "asc" } } } });
+  async findById(tenantId: string, id: string) {
+    const sale = await prisma.sale.findFirst({ where: { tenantId, id }, include: { items: true, customer: true, plant: true, ledgers: { orderBy: { createdAt: "asc" } } } });
+    if (!sale) return null;
+
+    const payment = await prisma.customerPayment.findFirst({
+      where: { tenantId, idempotencyKey: `${sale.idempotencyKey ?? sale.id}:sale-pay` },
+      include: { cashier: { include: { user: { select: { fullName: true } } } } }
+    });
+
+    return {
+      ...sale,
+      cashier: payment?.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName, user: payment.cashier.user } : null
+    };
   }
 
   private paymentStatusFor(total: Prisma.Decimal, paid: Prisma.Decimal): SalesPaymentStatus {
@@ -204,13 +234,15 @@ export class SalesRepository {
     transportCharge: number;
     items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
     ipAddress?: string;
+    paymentMethod?: CustomerPaymentMethod;
+    cashierId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.sale.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }, include: { items: true } });
       if (existing) return { sale: existing, reused: true };
 
       const subtotalBase = input.items.reduce((sum, row) => sum + row.quantity * row.rate, 0);
-      const { subtotal, transportCharge, taxableAmount, gstAmount, totalAmount, paidAmount, dueAmount } = calculateSaleTotals({
+      const { subtotal, transportCharge, taxableAmount, gstAmount, totalAmount, paidAmount } = calculateSaleTotals({
         quantity: 1,
         rate: subtotalBase,
         transportCharge: input.transportCharge,
@@ -225,7 +257,7 @@ export class SalesRepository {
           plantId: input.plantId,
           customerId: input.customerId,
           salesStatus: SalesStatus.COMPLETED,
-          paymentStatus: this.paymentStatusFor(totalAmount, paidAmount),
+          paymentStatus: SalesPaymentStatus.DUE,
           invoiceType: input.invoiceType,
           invoiceNumber,
           salesDate: input.salesDate,
@@ -234,8 +266,8 @@ export class SalesRepository {
           taxableAmount,
           gstAmount,
           totalAmount,
-          paidAmount,
-          dueAmount,
+          paidAmount: new Prisma.Decimal(0),
+          dueAmount: totalAmount,
           transportNotes: input.transportNotes,
           notes: input.notes,
           idempotencyKey: input.idempotencyKey,
@@ -300,50 +332,25 @@ export class SalesRepository {
         }
       });
 
-      if (sale.paidAmount.greaterThan(0)) {
-        const payment = await tx.customerPayment.create({
-          data: {
-            tenantId: input.tenantId,
-            customerId: sale.customerId,
-            paymentMethod: "CASH",
-            amount: sale.paidAmount,
-            paymentDate: sale.salesDate,
-            receivedByUserId: input.userId,
-            notes: `Settlement for sale ${sale.id}`,
-            idempotencyKey: `${sale.idempotencyKey ?? sale.id}:sale-pay`
-          }
-        });
-
-        await tx.customerPaymentAllocation.create({
-          data: {
-            tenantId: input.tenantId,
-            paymentId: payment.id,
-            saleId: sale.id,
-            amount: sale.paidAmount
-          }
-        });
-
-        const updatedSummary = await tx.customerAccountSummary.update({
-          where: { id: summaryAfterSale.id },
-          data: { totalReceived: { increment: sale.paidAmount }, currentOutstanding: { decrement: sale.paidAmount }, lastPaymentDate: sale.salesDate }
-        });
-        assertOutstandingConsistent(updatedSummary);
-
-        await tx.customerLedger.create({
-          data: {
-            tenantId: input.tenantId,
-            customerId: sale.customerId,
-            createdBy: input.userId,
-            referenceType: "PAYMENT",
-            referenceId: payment.id,
-            entryType: "PAYMENT",
-            debit: new Prisma.Decimal(0),
-            credit: sale.paidAmount,
-            balanceAfter: updatedSummary.currentOutstanding,
-            notes: `Settlement for sale ${sale.id}`
-          }
+      if (paidAmount.greaterThan(0)) {
+        await this.customerPaymentRepo.createPaymentWithLedgerAndSummaryTx(tx, {
+          tenantId: input.tenantId,
+          customerId: sale.customerId,
+          amount: paidAmount,
+          paymentMethod: input.paymentMethod ?? "CASH",
+          paymentDate: sale.salesDate,
+          receivedByUserId: input.userId,
+          notes: `Settlement for sale ${sale.id}`,
+          idempotencyKey: `${input.idempotencyKey ?? sale.id}:sale-pay`,
+          cashierId: input.cashierId,
+          preferredSaleId: sale.id
         });
       }
+
+      const finalSale = await tx.sale.findUniqueOrThrow({
+        where: { id: sale.id },
+        include: { customer: true, items: { include: { brickSize: true } } }
+      });
 
       await tx.salesLedger.createMany({
         data: [
@@ -370,8 +377,8 @@ export class SalesRepository {
           taxableAmount: sale.taxableAmount,
           gstAmount: sale.gstAmount,
           totalAmount: sale.totalAmount,
-          paidAmount: sale.paidAmount,
-          dueAmount: sale.dueAmount,
+          paidAmount: finalSale.paidAmount,
+          dueAmount: finalSale.dueAmount,
           transportNotes: sale.transportNotes,
           items: {
             create: sale.items.map((row) => ({
@@ -389,13 +396,13 @@ export class SalesRepository {
 
       await tx.auditLog.createMany({
         data: [
-          { tenantId: input.tenantId, userId: input.userId, action: "SALE_CREATED", entityType: "sale", entityId: sale.id, newValue: sale as never, ipAddress: input.ipAddress },
+          { tenantId: input.tenantId, userId: input.userId, action: "SALE_CREATED", entityType: "sale", entityId: sale.id, newValue: finalSale as never, ipAddress: input.ipAddress },
           { tenantId: input.tenantId, userId: input.userId, action: "STOCK_DEDUCTED", entityType: "sale", entityId: sale.id, newValue: { saleId: sale.id } as never, ipAddress: input.ipAddress },
           { tenantId: input.tenantId, userId: input.userId, action: "INVOICE_GENERATED", entityType: "sale", entityId: sale.id, newValue: { invoiceNumber } as never, ipAddress: input.ipAddress }
         ]
       });
 
-      return { sale, reused: false };
+      return { sale: finalSale, reused: false };
     });
   }
 
@@ -403,6 +410,20 @@ export class SalesRepository {
     return prisma.$transaction(async (tx) => {
       const sale = await tx.sale.findFirst({ where: { tenantId: input.tenantId, id: input.saleId }, include: { items: true } });
       if (!sale) return null;
+
+      // Safety check: Reject cancellation if there are active payments allocated to this sale
+      const activeAllocationsCount = await tx.customerPaymentAllocation.count({
+        where: {
+          tenantId: input.tenantId,
+          saleId: sale.id,
+          payment: {
+            status: CustomerPaymentStatus.ACTIVE
+          }
+        }
+      });
+      if (activeAllocationsCount > 0) {
+        throw new AppError("This transaction has an active payment. Reverse the payment before changing financial details.", 400, "SALE_HAS_ACTIVE_PAYMENT");
+      }
 
       const replay = await tx.salesLedger.findFirst({
         where: { tenantId: input.tenantId, saleId: sale.id, ledgerType: SalesLedgerType.SALE_CANCELLED, notes: `cancel-idem:${input.idempotencyKey}` }

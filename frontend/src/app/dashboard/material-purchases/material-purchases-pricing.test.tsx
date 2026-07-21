@@ -3,6 +3,11 @@ import MaterialPurchasesPage from "./page";
 import * as inventoryHooks from "@/modules/inventory/hooks";
 import * as authHooks from "@/modules/auth/hooks";
 import * as masterDataHooks from "@/modules/master-data/hooks";
+import * as cashierHooks from "@/modules/cashier/hooks";
+
+vi.mock("@/modules/cashier/hooks", () => ({
+  useCashiers: vi.fn(() => ({ data: [], isLoading: false }))
+}));
 
 vi.mock("@/modules/auth/hooks", () => ({
   usePlants: vi.fn()

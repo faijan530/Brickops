@@ -16,20 +16,35 @@ export const createMaterialPurchaseSchema = z.object({
     invoiceNumber: z.string().max(120).optional(),
     purchaseDate: z.string().datetime(),
     notes: z.string().max(1000).optional(),
-    idempotencyKey: z.string().min(8).max(128)
+    idempotencyKey: z.string().min(8).max(128),
+    cashierId: z.string().uuid().optional()
   }).superRefine((body, ctx) => {
-    if (body.paymentStatus !== "DUE") return;
-    if (body.paidAmount !== 0) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paidAmount"], message: "For DUE purchases, paid amount must be 0" });
-    }
-    if (body.paymentMethod !== undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method must be omitted for DUE purchases" });
-    }
-    if (body.paymentDate !== undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentDate"], message: "Payment date must be omitted for DUE purchases" });
-    }
-    if (body.paymentNotes !== undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentNotes"], message: "Payment notes must be omitted for DUE purchases" });
+    if (body.paymentStatus === "DUE") {
+      if (body.paidAmount !== 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paidAmount"], message: "For DUE purchases, paid amount must be 0" });
+      }
+      if (body.paymentMethod !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method must be omitted for DUE purchases" });
+      }
+      if (body.paymentDate !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentDate"], message: "Payment date must be omitted for DUE purchases" });
+      }
+      if (body.paymentNotes !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentNotes"], message: "Payment notes must be omitted for DUE purchases" });
+      }
+      if (body.cashierId !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier must be omitted for DUE purchases" });
+      }
+    } else {
+      if (body.paidAmount <= 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paidAmount"], message: "For PAID or PARTIAL purchases, paid amount must be greater than 0" });
+      }
+      if (!body.paymentMethod) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method is required for paid or partial purchases" });
+      }
+      if (!body.cashierId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier is required for paid or partial purchases" });
+      }
     }
   }),
   params: z.object({}),

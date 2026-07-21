@@ -231,6 +231,7 @@ export default function SaleDetailPage() {
           <p>Material Total: <strong>{formatCurrency(summary.materialTotal)}</strong></p>
           <p>Transportation: <strong>{summary.transportation > 0 ? formatCurrency(summary.transportation) : "-"}</strong></p>
           <p>Grand Total: <strong>{formatCurrency(summary.grandTotal)}</strong></p>
+          {row?.cashier ? <p>Cashier: <strong>{row.cashier.name} ({row.cashier.user?.fullName || "No User"})</strong></p> : null}
         </div>
       </section>
 

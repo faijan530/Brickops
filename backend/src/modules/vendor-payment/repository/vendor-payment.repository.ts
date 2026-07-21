@@ -59,174 +59,193 @@ export class VendorPaymentRepository {
     plantId?: string;
   }) {
     return prisma.$transaction(async (tx) => {
-      if (input.idempotencyKey) {
-        const existing = await tx.vendorPayment.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
-        if (existing) return { payment: existing, reused: true };
-      }
-
-      // Backend verification of cashier selection rules if cashierId is provided
-      let cashier = null;
-      if (input.cashierId) {
-        cashier = await tx.cashier.findFirst({
-          where: {
-            tenantId: input.tenantId,
-            id: input.cashierId,
-            isActive: true
-          },
-          include: {
-            user: true
-          }
-        });
-
-        if (!cashier) {
-          throw new AppError("Active cashier not found", 404, "CASHIER_NOT_FOUND");
-        }
-
-        if (!cashier.user || cashier.user.deletedAt !== null || cashier.user.status !== "ACTIVE") {
-          throw new AppError("Cashier user is inactive or deleted", 400, "CASHIER_USER_INACTIVE");
-        }
-
-        if (input.plantId && cashier.plantId !== input.plantId) {
-          throw new AppError("Selected cashier is not assigned to the resolved plant", 400, "CASHIER_PLANT_MISMATCH");
-        }
-
-        // Verify current user has access to cashier's plant
-        const userPlant = await tx.userPlant.findFirst({
-          where: {
-            tenantId: input.tenantId,
-            userId: input.paidByUserId,
-            plantId: cashier.plantId,
-            isActive: true
-          }
-        });
-        if (!userPlant) {
-          throw new AppError("You do not have access to this cashier's plant", 403, "PLANT_ACCESS_FORBIDDEN");
-        }
-      }
-
-      const existingSummary = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
-
-      const payment = await tx.vendorPayment.create({
-        data: {
-          tenantId: input.tenantId,
-          vendorId: input.vendorId,
-          amount: input.amount,
-          paymentMethod: input.paymentMethod,
-          paymentDate: input.paymentDate,
-          paidByUserId: input.paidByUserId,
-          notes: input.notes,
-          idempotencyKey: input.idempotencyKey,
-          cashierId: input.cashierId || null,
-          plantId: input.plantId || null
-        }
-      });
-
-      let nextBalance: Prisma.Decimal;
-      if (existingSummary) {
-        await tx.vendorAccountSummary.update({
-          where: { id: existingSummary.id },
-          data: {
-            totalPaid: { increment: input.amount },
-            currentOutstanding: { decrement: input.amount },
-            lastPaymentDate: input.paymentDate
-          }
-        });
-        const updatedSummary = await tx.vendorAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
-        nextBalance = updatedSummary.currentOutstanding;
-      } else {
-        const createdSummary = await tx.vendorAccountSummary.create({
-          data: {
-            tenantId: input.tenantId,
-            vendorId: input.vendorId,
-            totalPurchase: new Prisma.Decimal(0),
-            totalPaid: input.amount,
-            currentOutstanding: new Prisma.Decimal(0).sub(input.amount),
-            lastPaymentDate: input.paymentDate
-          }
-        });
-        nextBalance = createdSummary.currentOutstanding;
-      }
-
-      await tx.vendorLedger.create({
-        data: {
-          tenantId: input.tenantId,
-          vendorId: input.vendorId,
-          createdBy: input.paidByUserId,
-          referenceId: payment.id,
-          referenceType: "PAYMENT",
-          entryType: VendorLedgerEntryType.PAYMENT,
-          debit: new Prisma.Decimal(0),
-          credit: input.amount,
-          balanceAfter: nextBalance,
-          notes: input.notes
-        }
-      });
-
-      if (cashier) {
-        await tx.cashierLedger.create({
-          data: {
-            tenantId: input.tenantId,
-            plantId: cashier.plantId,
-            cashierId: cashier.id,
-            transactionType: CashierLedgerTransactionType.VENDOR_PAYMENT,
-            referenceType: "VENDOR_PAYMENT",
-            referenceId: payment.id,
-            creditAmount: new Prisma.Decimal(0),
-            debitAmount: input.amount,
-            transactionDate: input.paymentDate,
-            status: CashierLedgerStatus.ACTIVE,
-            remarks: input.notes ?? `Vendor Payment: ${payment.id}`,
-            createdBy: input.paidByUserId,
-            idempotencyKey: `${input.tenantId}:VENDOR_PAYMENT:${payment.id}:POST`
-          }
-        });
-
-        await tx.auditLog.create({
-          data: {
-            tenantId: input.tenantId,
-            userId: input.paidByUserId,
-            action: "VENDOR_PAYMENT_CASHIER_DEBIT_POSTED",
-            entityType: "cashier_ledger",
-            entityId: cashier.id,
-            newValue: {
-              vendorPaymentId: payment.id,
-              vendorId: input.vendorId,
-              cashierId: cashier.id,
-              amount: input.amount.toString(),
-              paymentMethod: input.paymentMethod,
-              plantId: cashier.plantId
-            } as never,
-            ipAddress: input.ipAddress
-          }
-        });
-      }
-
-      await tx.auditLog.create({
-        data: {
-          tenantId: input.tenantId,
-          userId: input.paidByUserId,
-          action: "VENDOR_PAYMENT_CREATED",
-          entityType: "vendor_payment",
-          entityId: payment.id,
-          newValue: payment as never,
-          ipAddress: input.ipAddress
-        }
-      });
-
-      await tx.auditLog.create({
-        data: {
-          tenantId: input.tenantId,
-          userId: input.paidByUserId,
-          action: "VENDOR_LEDGER_UPDATED",
-          entityType: "vendor",
-          entityId: input.vendorId,
-          newValue: { referenceId: payment.id, referenceType: "VENDOR_PAYMENT" } as never,
-          ipAddress: input.ipAddress
-        }
-      });
-
-      return { payment, reused: false };
+      return this.createPaymentWithLedgerAndSummaryTx(tx, input);
     });
+  }
+
+  async createPaymentWithLedgerAndSummaryTx(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      vendorId: string;
+      amount: Prisma.Decimal;
+      paymentMethod: VendorPaymentMethod;
+      paymentDate: Date;
+      paidByUserId: string;
+      notes?: string;
+      idempotencyKey?: string;
+      ipAddress?: string;
+      cashierId?: string;
+      plantId?: string;
+    }
+  ) {
+    if (input.idempotencyKey) {
+      const existing = await tx.vendorPayment.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
+      if (existing) return { payment: existing, reused: true };
+    }
+
+    // Backend verification of cashier selection rules if cashierId is provided
+    let cashier = null;
+    if (input.cashierId) {
+      cashier = await tx.cashier.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          id: input.cashierId,
+          isActive: true
+        },
+        include: {
+          user: true
+        }
+      });
+
+      if (!cashier) {
+        throw new AppError("Active cashier not found", 404, "CASHIER_NOT_FOUND");
+      }
+
+      if (!cashier.user || cashier.user.deletedAt !== null || cashier.user.status !== "ACTIVE") {
+        throw new AppError("Cashier user is inactive or deleted", 400, "CASHIER_USER_INACTIVE");
+      }
+
+      if (input.plantId && cashier.plantId !== input.plantId) {
+        throw new AppError("Selected cashier is not assigned to the resolved plant", 400, "CASHIER_PLANT_MISMATCH");
+      }
+
+      // Verify current user has access to cashier's plant
+      const userPlant = await tx.userPlant.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          userId: input.paidByUserId,
+          plantId: cashier.plantId,
+          isActive: true
+        }
+      });
+      if (!userPlant) {
+        throw new AppError("You do not have access to this cashier's plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      }
+    }
+
+    const existingSummary = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
+
+    const payment = await tx.vendorPayment.create({
+      data: {
+        tenantId: input.tenantId,
+        vendorId: input.vendorId,
+        amount: input.amount,
+        paymentMethod: input.paymentMethod,
+        paymentDate: input.paymentDate,
+        paidByUserId: input.paidByUserId,
+        notes: input.notes,
+        idempotencyKey: input.idempotencyKey,
+        cashierId: input.cashierId || null,
+        plantId: input.plantId || null
+      }
+    });
+
+    let nextBalance: Prisma.Decimal;
+    if (existingSummary) {
+      await tx.vendorAccountSummary.update({
+        where: { id: existingSummary.id },
+        data: {
+          totalPaid: { increment: input.amount },
+          currentOutstanding: { decrement: input.amount },
+          lastPaymentDate: input.paymentDate
+        }
+      });
+      const updatedSummary = await tx.vendorAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+      nextBalance = updatedSummary.currentOutstanding;
+    } else {
+      const createdSummary = await tx.vendorAccountSummary.create({
+        data: {
+          tenantId: input.tenantId,
+          vendorId: input.vendorId,
+          totalPurchase: new Prisma.Decimal(0),
+          totalPaid: input.amount,
+          currentOutstanding: new Prisma.Decimal(0).sub(input.amount),
+          lastPaymentDate: input.paymentDate
+        }
+      });
+      nextBalance = createdSummary.currentOutstanding;
+    }
+
+    await tx.vendorLedger.create({
+      data: {
+        tenantId: input.tenantId,
+        vendorId: input.vendorId,
+        createdBy: input.paidByUserId,
+        referenceId: payment.id,
+        referenceType: "PAYMENT",
+        entryType: VendorLedgerEntryType.PAYMENT,
+        debit: new Prisma.Decimal(0),
+        credit: input.amount,
+        balanceAfter: nextBalance,
+        notes: input.notes
+      }
+    });
+
+    if (cashier) {
+      await tx.cashierLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: cashier.plantId,
+          cashierId: cashier.id,
+          transactionType: CashierLedgerTransactionType.VENDOR_PAYMENT,
+          referenceType: "VENDOR_PAYMENT",
+          referenceId: payment.id,
+          creditAmount: new Prisma.Decimal(0),
+          debitAmount: input.amount,
+          transactionDate: input.paymentDate,
+          status: CashierLedgerStatus.ACTIVE,
+          remarks: input.notes ?? `Vendor Payment: ${payment.id}`,
+          createdBy: input.paidByUserId,
+          idempotencyKey: `${input.tenantId}:VENDOR_PAYMENT:${payment.id}:POST`
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.paidByUserId,
+          action: "VENDOR_PAYMENT_CASHIER_DEBIT_POSTED",
+          entityType: "cashier_ledger",
+          entityId: cashier.id,
+          newValue: {
+            vendorPaymentId: payment.id,
+            vendorId: input.vendorId,
+            cashierId: cashier.id,
+            amount: input.amount.toString(),
+            paymentMethod: input.paymentMethod,
+            plantId: cashier.plantId
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.paidByUserId,
+        action: "VENDOR_PAYMENT_CREATED",
+        entityType: "vendor_payment",
+        entityId: payment.id,
+        newValue: payment as never,
+        ipAddress: input.ipAddress
+      }
+    });
+
+    await tx.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.paidByUserId,
+        action: "VENDOR_LEDGER_UPDATED",
+        entityType: "vendor",
+        entityId: input.vendorId,
+        newValue: { referenceId: payment.id, referenceType: "VENDOR_PAYMENT" } as never,
+        ipAddress: input.ipAddress
+      }
+    });
+
+    return { payment, reused: false };
   }
 
   reverseWithFinancials(input: {

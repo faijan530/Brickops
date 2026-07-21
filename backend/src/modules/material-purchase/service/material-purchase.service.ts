@@ -27,7 +27,27 @@ export class MaterialPurchaseService {
     return row;
   }
 
-  async create(input: { tenantId: string; userId: string; plantId: string; vendorId: string; materialId: string; quantity: number; rate: number; transportCost?: number; paymentStatus: "PAID" | "PARTIAL" | "DUE"; paidAmount?: number; paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate?: string; paymentNotes?: string; invoiceNumber?: string; purchaseDate: string; notes?: string; idempotencyKey: string; ipAddress?: string; }) {
+  async create(input: {
+    tenantId: string;
+    userId: string;
+    plantId: string;
+    vendorId: string;
+    materialId: string;
+    quantity: number;
+    rate: number;
+    transportCost?: number;
+    paymentStatus: "PAID" | "PARTIAL" | "DUE";
+    paidAmount?: number;
+    paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+    paymentDate?: string;
+    paymentNotes?: string;
+    invoiceNumber?: string;
+    purchaseDate: string;
+    notes?: string;
+    idempotencyKey: string;
+    ipAddress?: string;
+    cashierId?: string;
+  }) {
     const [vendor, material, plant] = await Promise.all([this.repo.findVendor(input.tenantId, input.vendorId), this.repo.findMaterial(input.tenantId, input.materialId), this.repo.findPlant(input.tenantId, input.plantId)]);
     if (!vendor) throw new AppError("Vendor not found", 404, "VENDOR_NOT_FOUND");
     if (!material) throw new AppError("Material not found", 404, "MATERIAL_NOT_FOUND");
@@ -49,6 +69,7 @@ export class MaterialPurchaseService {
     if (input.paymentStatus === "PAID") {
       if (!paidAmount.equals(totalAmount)) throw new AppError("For PAID purchases, paid amount must equal total amount", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
       if (!input.paymentMethod) throw new AppError("Payment method is required for PAID purchases", 400, "MATERIAL_PURCHASE_PAYMENT_METHOD_REQUIRED");
+      if (!input.cashierId) throw new AppError("Cashier is required for PAID purchases", 400, "MATERIAL_PURCHASE_CASHIER_REQUIRED");
     }
 
     if (input.paymentStatus === "PARTIAL") {
@@ -56,6 +77,7 @@ export class MaterialPurchaseService {
         throw new AppError("For PARTIAL purchases, paid amount must be greater than 0 and less than total amount", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
       }
       if (!input.paymentMethod) throw new AppError("Payment method is required for PARTIAL purchases", 400, "MATERIAL_PURCHASE_PAYMENT_METHOD_REQUIRED");
+      if (!input.cashierId) throw new AppError("Cashier is required for PARTIAL purchases", 400, "MATERIAL_PURCHASE_CASHIER_REQUIRED");
     }
 
     if (input.paymentStatus === "DUE") {
@@ -63,10 +85,35 @@ export class MaterialPurchaseService {
       if (input.paymentMethod) throw new AppError("Payment method must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
       if (input.paymentDate) throw new AppError("Payment date must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
       if (input.paymentNotes) throw new AppError("Payment notes must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
+      if (input.cashierId) throw new AppError("Cashier must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
     }
 
     const dueAmount = totalAmount.sub(paidAmount);
-    return this.repo.createWithFinancials({ tenantId: input.tenantId, plantId: input.plantId, vendorId: input.vendorId, materialId: input.materialId, unitId: material.unitId, quantity, rate, materialAmount, transportCost, totalAmount, paymentStatus: input.paymentStatus, paidAmount, dueAmount, paymentMethod: input.paymentMethod, paymentDate: input.paymentDate ? new Date(input.paymentDate) : undefined, paymentNotes: input.paymentNotes, invoiceNumber: input.invoiceNumber, purchaseDate: new Date(input.purchaseDate), notes: input.notes, idempotencyKey: input.idempotencyKey, createdBy: input.userId, ipAddress: input.ipAddress });
+    return this.repo.createWithFinancials({
+      tenantId: input.tenantId,
+      plantId: input.plantId,
+      vendorId: input.vendorId,
+      materialId: input.materialId,
+      unitId: material.unitId,
+      quantity,
+      rate,
+      materialAmount,
+      transportCost,
+      totalAmount,
+      paymentStatus: input.paymentStatus,
+      paidAmount,
+      dueAmount,
+      paymentMethod: input.paymentMethod,
+      paymentDate: input.paymentDate ? new Date(input.paymentDate) : undefined,
+      paymentNotes: input.paymentNotes,
+      invoiceNumber: input.invoiceNumber,
+      purchaseDate: new Date(input.purchaseDate),
+      notes: input.notes,
+      idempotencyKey: input.idempotencyKey,
+      createdBy: input.userId,
+      ipAddress: input.ipAddress,
+      cashierId: input.cashierId
+    });
   }
 
   async delete(input: { tenantId: string; purchaseId: string; userId: string; reason: string; ipAddress?: string; }) {

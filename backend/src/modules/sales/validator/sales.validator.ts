@@ -27,7 +27,26 @@ export const createSaleSchema = z.object({
     invoiceType: z.enum(["GST", "NON_GST"]).optional(),
     receivedAmount: z.coerce.number().min(0).optional(),
     transportCharge: z.coerce.number().min(0).optional(),
-    items: z.array(z.object({ brickSizeId: z.string().uuid(), quantity: z.coerce.number().positive(), rate: z.coerce.number().nonnegative() })).min(1)
+    items: z.array(z.object({ brickSizeId: z.string().uuid(), quantity: z.coerce.number().positive(), rate: z.coerce.number().nonnegative() })).min(1),
+    paymentMethod: z.enum(["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"]).optional(),
+    cashierId: z.string().uuid().optional()
+  }).superRefine((body, ctx) => {
+    const hasReceived = body.receivedAmount && body.receivedAmount > 0;
+    if (hasReceived) {
+      if (!body.paymentMethod) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method is required when receivedAmount is greater than 0" });
+      }
+      if (!body.cashierId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier is required when receivedAmount is greater than 0" });
+      }
+    } else {
+      if (body.paymentMethod !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method must be omitted when no amount is received" });
+      }
+      if (body.cashierId !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier must be omitted when no amount is received" });
+      }
+    }
   }),
   params: z.object({}),
   query: z.object({})
