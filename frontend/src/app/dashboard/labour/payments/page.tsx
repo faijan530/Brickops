@@ -498,15 +498,15 @@ export default function LabourPaymentsPage() {
 
       {/* Record Payment Modal */}
       {showPayModal ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-150">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-lg font-bold text-slate-900">Record Labour Payment</h2>
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">Record Labour Payment</h2>
               <button onClick={() => setShowPayModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handlePaySubmit} className="p-6 space-y-4">
+            <form onSubmit={handlePaySubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {modalError ? (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -636,8 +636,8 @@ export default function LabourPaymentsPage() {
 
       {/* Reversal Confirmation Modal */}
       {reversalTarget ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200 animate-in fade-in zoom-in duration-150">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] overflow-y-auto">
             <h2 className="text-base font-bold text-slate-900 mb-2">Reverse Labour Payment</h2>
             <p className="text-xs text-slate-500 mb-4">
               Reversing will reinstate the labour outstanding balance and create counter-entries in both Labour and Cashier ledgers.

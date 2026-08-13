@@ -615,18 +615,18 @@ export default function LabourAccountDetailPage() {
 
       {/* Quick Add Work Modal */}
       {showWorkModal ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-150">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Add Work Entry for {labour.name}</h2>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">Add Work Entry for {labour.name}</h2>
                 <p className="text-xs text-slate-500">Select entry mode</p>
               </div>
               <button onClick={() => setShowWorkModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleWorkSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleWorkSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {modalError ? (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
@@ -780,15 +780,15 @@ export default function LabourAccountDetailPage() {
 
       {/* Quick Record Payment Modal */}
       {showPayModal ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-150">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-lg font-bold text-slate-900">Record Payment to {labour.name}</h2>
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">Record Payment to {labour.name}</h2>
               <button onClick={() => setShowPayModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handlePaySubmit} className="p-6 space-y-4">
+            <form onSubmit={handlePaySubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {modalError ? (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
