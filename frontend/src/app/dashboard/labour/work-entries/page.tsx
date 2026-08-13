@@ -472,7 +472,13 @@ export default function LabourWorkEntriesPage() {
             </div>
             <select
               value={selectedCategoryId}
-              onChange={(e) => setSelectedCategoryId(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value === "__ADD_NEW__") {
+                  setShowAddCategoryModal(true);
+                } else {
+                  setSelectedCategoryId(e.target.value);
+                }
+              }}
               className="w-full h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
             >
               {categories.map((c) => (
@@ -480,6 +486,7 @@ export default function LabourWorkEntriesPage() {
                   {c.name}
                 </option>
               ))}
+              <option value="__ADD_NEW__">+ Add New Category...</option>
             </select>
           </div>
         </div>
