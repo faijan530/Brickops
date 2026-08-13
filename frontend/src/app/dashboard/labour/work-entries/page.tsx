@@ -52,13 +52,13 @@ export default function LabourWorkEntriesPage() {
 
   // Single Work Form state
   const [entryMode, setEntryMode] = useState<LabourEntryMode>("DAY_WISE");
-  const [customWorkAmount, setCustomWorkAmount] = useState("1200");
+  const [customWorkAmount, setCustomWorkAmount] = useState("");
   const [singleForm, setSingleForm] = useState({
     labourId: "",
     workType: "FULL_DAY" as LabourWorkType,
-    rate: "800",
-    calculatedAmount: "800",
-    finalAmount: "800",
+    rate: "",
+    calculatedAmount: "",
+    finalAmount: "",
     remarks: ""
   });
 
@@ -157,12 +157,13 @@ export default function LabourWorkEntriesPage() {
         const items: LabourDto[] = res.data.items || [];
         setLabours(items);
         if (items.length > 0) {
+          const rateVal = items[0].defaultDailyRate ? String(items[0].defaultDailyRate) : "";
           setSingleForm((prev) => ({
             ...prev,
             labourId: items[0].id,
-            rate: String(items[0].defaultDailyRate || 800),
-            calculatedAmount: String(items[0].defaultDailyRate || 800),
-            finalAmount: String(items[0].defaultDailyRate || 800)
+            rate: rateVal,
+            calculatedAmount: rateVal,
+            finalAmount: rateVal
           }));
         }
 

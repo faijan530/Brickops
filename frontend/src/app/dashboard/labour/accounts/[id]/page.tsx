@@ -87,12 +87,12 @@ export default function LabourAccountDetailPage() {
 
   const [workForm, setWorkForm] = useState({
     entryMode: "DAY_WISE" as LabourEntryMode,
-    customWorkAmount: "1200",
+    customWorkAmount: "",
     categoryId: "",
     workType: "FULL_DAY" as "FULL_DAY" | "HALF_DAY" | "QUARTER_DAY" | "CUSTOM",
-    rate: "800",
-    calculatedAmount: "800",
-    finalAmount: "800",
+    rate: "",
+    calculatedAmount: "",
+    finalAmount: "",
     remarks: "",
     workDate: new Date().toISOString().split("T")[0]
   });

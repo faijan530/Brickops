@@ -913,7 +913,7 @@ export class LabourRepository {
         include: {
           createdByUser: { select: { id: true, fullName: true } }
         },
-        orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
+        orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
         skip: (input.page - 1) * input.pageSize,
         take: input.pageSize
       }),
