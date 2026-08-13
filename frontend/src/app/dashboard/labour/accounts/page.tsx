@@ -576,7 +576,7 @@ export default function LabourAccountsPage() {
 
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1 min-h-[20px]">
-                    <label className="block text-xs font-semibold text-slate-700 truncate">Default Work Category</label>
+                    <label className="block text-xs font-semibold text-slate-700">Work Category</label>
                     <button
                       type="button"
                       onClick={() => setShowAddCategoryModal(true)}
