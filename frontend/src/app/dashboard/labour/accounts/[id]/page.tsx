@@ -61,6 +61,7 @@ export default function LabourAccountDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+  const [ledgerFilter, setLedgerFilter] = useState<"ALL" | "WORK" | "PAYMENT">("ALL");
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -262,6 +263,16 @@ export default function LabourAccountDetailPage() {
 
   const summary = labour.accountSummary;
 
+  const filteredLedger = ledger.filter((item) => {
+    if (ledgerFilter === "WORK") {
+      return item.entryType === "WORK" || item.entryType === "WORK_REVERSAL";
+    }
+    if (ledgerFilter === "PAYMENT") {
+      return item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL";
+    }
+    return true;
+  });
+
   return (
     <div className="p-6 space-y-6">
       {/* Back Link */}
@@ -360,33 +371,46 @@ export default function LabourAccountDetailPage() {
             <p className="text-xs text-slate-500">Chronological list of all work entries, payments and balance updates</p>
           </div>
 
-          {/* Cards vs Table Switcher Toggle */}
-          <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setViewMode("CARD")}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-                viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-              }`}
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            {/* Entry Type Filter */}
+            <select
+              value={ledgerFilter}
+              onChange={(e) => setLedgerFilter(e.target.value as "ALL" | "WORK" | "PAYMENT")}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]"
             >
-              Cards
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("TABLE")}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-                viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Table
-            </button>
+              <option value="ALL">Show View All</option>
+              <option value="WORK">Work Done Entries</option>
+              <option value="PAYMENT">Payment Done Entries</option>
+            </select>
+
+            {/* Cards vs Table Switcher Toggle */}
+            <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setViewMode("CARD")}
+                className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                  viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("TABLE")}
+                className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                  viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Table
+              </button>
+            </div>
           </div>
         </div>
 
         {viewMode === "CARD" ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {ledger.length > 0 ? (
-              ledger.map((item) => {
+            {filteredLedger.length > 0 ? (
+              filteredLedger.map((item) => {
                 const bal = formatLabourBalance(item.balanceAfter);
                 const workAmt = parseFloat(String(item.workAmount)) || 0;
                 const paidAmt = parseFloat(String(item.paidAmount)) || 0;
@@ -434,7 +458,7 @@ export default function LabourAccountDetailPage() {
               })
             ) : (
               <div className="col-span-full py-8 text-center text-slate-400 text-sm">
-                No ledger transactions recorded yet.
+                No transactions found for the selected filter.
               </div>
             )}
           </div>
@@ -453,8 +477,8 @@ export default function LabourAccountDetailPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {ledger.length > 0 ? (
-                  ledger.map((item) => (
+                {filteredLedger.length > 0 ? (
+                  filteredLedger.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition">
                       <td className="py-3 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
                       <td className="py-3 px-4">
