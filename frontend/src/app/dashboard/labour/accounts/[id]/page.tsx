@@ -284,30 +284,22 @@ export default function LabourAccountDetailPage() {
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/labour/accounts"
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-slate-900">{labour.name}</h1>
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                  labour.status === "ACTIVE"
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                    : "bg-slate-100 text-slate-600 border border-slate-200"
-                }`}
-              >
-                {labour.status}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Mobile: {labour.mobile || "N/A"} • Default Rate: {formatCurrency(labour.defaultDailyRate)}/day
-            </p>
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-slate-900">{labour.name}</h1>
+            <span
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                labour.status === "ACTIVE"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-slate-100 text-slate-600 border border-slate-200"
+              }`}
+            >
+              {labour.status}
+            </span>
           </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Mobile: {labour.mobile || "N/A"} • Default Rate: {formatCurrency(labour.defaultDailyRate)}/day
+          </p>
         </div>
 
         <div className="flex items-center gap-3">
