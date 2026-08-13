@@ -79,6 +79,7 @@ export default function LabourWorkEntriesPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyViewMode, setHistoryViewMode] = useState<"CARD" | "TABLE">("CARD");
 
   // Status & Notifications
   const [loading, setLoading] = useState(true);
@@ -755,94 +756,182 @@ export default function LabourWorkEntriesPage() {
         </div>
       ) : null}
 
-      {/* TAB 3: WORK HISTORY TABLE */}
+      {/* TAB 3: WORK HISTORY TABLE & CARDS */}
       {activeTab === "HISTORY" ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Work Entries History</h2>
-              <p className="text-xs text-slate-500">Historical list of recorded work entries</p>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">Work Entries History</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Historical list of recorded work entries</p>
+            </div>
+
+            {/* Cards vs Table Switcher Toggle */}
+            <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setHistoryViewMode("CARD")}
+                className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                  historyViewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryViewMode("TABLE")}
+                className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                  historyViewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Table
+              </button>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Labourer</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4 text-right">Rate (₹)</th>
-                  <th className="py-3 px-4 text-right">Final Amount (₹)</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {historyLoading ? (
-                  [...Array(5)].map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td colSpan={8} className="py-4 px-4"><div className="h-4 bg-slate-200 rounded"></div></td>
-                    </tr>
-                  ))
-                ) : historyEntries.length > 0 ? (
-                  historyEntries.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3 px-4 font-medium text-slate-900">{formatDate(entry.workDate)}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-900">{entry.labour?.name || "-"}</td>
-                      <td className="py-3 px-4 text-slate-600">{entry.category?.name || "-"}</td>
-                      <td className="py-3 px-4">
+          {historyViewMode === "CARD" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {historyLoading ? (
+                [...Array(6)].map((_, i) => (
+                  <div key={i} className="p-4 bg-white rounded-2xl border border-slate-200 animate-pulse space-y-2">
+                    <div className="h-4 bg-slate-200 rounded w-1/2"></div>
+                    <div className="h-4 bg-slate-200 rounded w-1/3"></div>
+                  </div>
+                ))
+              ) : historyEntries.length > 0 ? (
+                historyEntries.map((entry) => (
+                  <div key={entry.id} className="p-4 bg-slate-50/70 hover:bg-slate-50 rounded-2xl border border-slate-200 space-y-3 transition flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900 text-sm">{entry.labour?.name || "Labourer"}</span>
+                        <span className="text-xs font-semibold text-slate-500">{formatDate(entry.workDate)}</span>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap text-xs">
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-medium text-slate-700">
+                          {entry.category?.name || "Uncategorized"}
+                        </span>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                             entry.entryMode === "CUSTOM_WORK"
-                              ? "bg-amber-50 text-amber-800 border border-amber-200"
-                              : "bg-slate-100 text-slate-700"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-slate-200 text-slate-800"
                           }`}
                         >
                           {entry.entryMode === "CUSTOM_WORK" ? "Custom Work" : entry.workType === "CUSTOM" ? "Other" : entry.workType.replace("_", " ")}
                         </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-medium text-slate-600">
-                        {entry.entryMode === "CUSTOM_WORK" ? "-" : formatCurrency(entry.rate)}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900">{formatCurrency(entry.finalAmount)}</td>
-                      <td className="py-3 px-4 text-center">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                            entry.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
-                          }`}
+                      </div>
+
+                      {entry.remarks ? <p className="text-xs text-slate-600 bg-white p-2 rounded-lg border border-slate-100">{entry.remarks}</p> : null}
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+                      <div>
+                        <span className="text-[11px] text-slate-500 block">Work Amount</span>
+                        <span className="text-base font-bold text-slate-900">{formatCurrency(entry.finalAmount)}</span>
+                      </div>
+
+                      {entry.status === "ACTIVE" ? (
+                        <button
+                          onClick={() => {
+                            setReversalTarget(entry);
+                            setReversalReason("");
+                          }}
+                          className="px-3 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition"
                         >
-                          {entry.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        {entry.status === "ACTIVE" ? (
-                          <button
-                            onClick={() => {
-                              setReversalTarget(entry);
-                              setReversalReason("");
-                            }}
-                            className="inline-flex items-center px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition"
+                          Reverse
+                        </button>
+                      ) : (
+                        <span className="text-xs font-semibold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full">Reversed</span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="col-span-full py-8 text-center text-slate-400 text-sm">
+                  No work entries found.
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Labourer</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Type</th>
+                    <th className="py-3 px-4 text-right">Rate (₹)</th>
+                    <th className="py-3 px-4 text-right">Final Amount (₹)</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {historyLoading ? (
+                    [...Array(5)].map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td colSpan={8} className="py-4 px-4"><div className="h-4 bg-slate-200 rounded"></div></td>
+                      </tr>
+                    ))
+                  ) : historyEntries.length > 0 ? (
+                    historyEntries.map((entry) => (
+                      <tr key={entry.id} className="hover:bg-slate-50/80 transition">
+                        <td className="py-3 px-4 font-medium text-slate-900">{formatDate(entry.workDate)}</td>
+                        <td className="py-3 px-4 font-semibold text-slate-900">{entry.labour?.name || "-"}</td>
+                        <td className="py-3 px-4 text-slate-600">{entry.category?.name || "-"}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                              entry.entryMode === "CUSTOM_WORK"
+                                ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
                           >
-                            Reverse
-                          </button>
-                        ) : (
-                          <span className="text-xs text-slate-400">-</span>
-                        )}
+                            {entry.entryMode === "CUSTOM_WORK" ? "Custom Work" : entry.workType === "CUSTOM" ? "Other" : entry.workType.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-medium text-slate-600">
+                          {entry.entryMode === "CUSTOM_WORK" ? "-" : formatCurrency(entry.rate)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-bold text-slate-900">{formatCurrency(entry.finalAmount)}</td>
+                        <td className="py-3 px-4 text-center">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                              entry.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+                            }`}
+                          >
+                            {entry.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          {entry.status === "ACTIVE" ? (
+                            <button
+                              onClick={() => {
+                                setReversalTarget(entry);
+                                setReversalReason("");
+                              }}
+                              className="inline-flex items-center px-2.5 py-1 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition"
+                            >
+                              Reverse
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                        No work entries found.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-400">
-                      No work entries found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       ) : null}
 

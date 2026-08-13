@@ -160,6 +160,8 @@ export default function LabourAccountsPage() {
     }
   };
 
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("CARD");
+
   const totalWork = labours.reduce((acc, l) => {
     const opBal = parseFloat(String(l.openingBalance || 0)) || 0;
     const workAmt = parseFloat(String(l.accountSummary?.totalWorkAmount || 0)) || 0;
@@ -227,8 +229,8 @@ export default function LabourAccountsPage() {
         </div>
       </div>
 
-      {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Filters & View Mode Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -243,7 +245,8 @@ export default function LabourAccountsPage() {
           />
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
+          {/* Status Filter */}
           <div className="flex items-center gap-2">
             <Filter className="h-4 w-4 text-slate-400" />
             <select
@@ -271,6 +274,28 @@ export default function LabourAccountsPage() {
           >
             <RotateCcw className="h-4 w-4" />
           </button>
+
+          {/* Cards vs Table View Mode Switcher */}
+          <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setViewMode("CARD")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
+                viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Table
+            </button>
+          </div>
         </div>
       </div>
 
@@ -281,87 +306,162 @@ export default function LabourAccountsPage() {
         </div>
       ) : null}
 
-      {/* Labour Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
-                <th className="py-3.5 px-4">Labourer</th>
-                <th className="py-3.5 px-4">Mobile</th>
-                <th className="py-3.5 px-4 text-center">Opening Balance (₹)</th>
-                <th className="py-3.5 px-4">Default Category</th>
-                <th className="py-3.5 px-4 text-right">Work Amount (₹)</th>
-                <th className="py-3.5 px-4 text-right">Paid Amount (₹)</th>
-                <th className="py-3.5 px-4 text-right">Outstanding (₹)</th>
-                <th className="py-3.5 px-4 text-center">Status</th>
-                <th className="py-3.5 px-4 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {loading ? (
-                [...Array(5)].map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={9} className="py-4 px-4"><div className="h-4 bg-slate-200 rounded"></div></td>
-                  </tr>
-                ))
-              ) : labours.length > 0 ? (
-                labours.map((labour) => (
-                  <tr key={labour.id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">
-                      <Link href={`/dashboard/labour/accounts/${labour.id}`} className="hover:underline text-[#7A1F2B]">
-                        {labour.name}
-                      </Link>
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600">{labour.mobile || "-"}</td>
-                    <td className="py-3.5 px-4 text-center font-medium text-slate-900">
-                      {formatCurrency(labour.openingBalance)}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-600">{labour.defaultCategory?.name || "-"}</td>
-                    <td className="py-3.5 px-4 text-right font-semibold text-slate-900">
-                      {formatCurrency((parseFloat(String(labour.openingBalance || 0)) || 0) + (parseFloat(String(labour.accountSummary?.totalWorkAmount || 0)) || 0))}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-medium text-emerald-600">
-                      {formatCurrency(labour.accountSummary?.totalPaidAmount)}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-bold">
-                      {(() => {
-                        const bal = formatLabourBalance(labour.accountSummary?.currentOutstanding);
-                        return <span className={bal.colorClass}>{bal.text}</span>;
-                      })()}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                          labour.status === "ACTIVE"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-slate-100 text-slate-600 border border-slate-200"
-                        }`}
-                      >
+      {/* VIEW MODE 1: PREMIUM CARDS VIEW */}
+      {viewMode === "CARD" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {loading ? (
+            [...Array(6)].map((_, i) => (
+              <div key={i} className="p-5 bg-white rounded-2xl border border-slate-200 animate-pulse space-y-3">
+                <div className="h-5 bg-slate-200 rounded w-1/2"></div>
+                <div className="h-4 bg-slate-200 rounded w-1/3"></div>
+                <div className="h-12 bg-slate-100 rounded"></div>
+              </div>
+            ))
+          ) : labours.length > 0 ? (
+            labours.map((labour) => {
+              const opBal = parseFloat(String(labour.openingBalance || 0)) || 0;
+              const workVal = parseFloat(String(labour.accountSummary?.totalWorkAmount || 0)) || 0;
+              const totWork = opBal + workVal;
+              const bal = formatLabourBalance(labour.accountSummary?.currentOutstanding);
+
+              return (
+                <div key={labour.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col justify-between space-y-4">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <Link href={`/dashboard/labour/accounts/${labour.id}`} className="text-base font-bold text-slate-900 hover:underline text-[#7A1F2B]">
+                          {labour.name}
+                        </Link>
+                        <p className="text-xs text-slate-500 mt-0.5">{labour.mobile ? `📱 ${labour.mobile}` : "No Mobile"}</p>
+                      </div>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${labour.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600 border border-slate-200"}`}>
                         {labour.status}
                       </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <Link
-                        href={`/dashboard/labour/accounts/${labour.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> View Account
-                      </Link>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl text-xs">
+                      <div>
+                        <span className="text-slate-500 block">Opening Bal</span>
+                        <span className="font-semibold text-slate-900">{formatCurrency(labour.openingBalance)}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Category</span>
+                        <span className="font-semibold text-slate-900">{labour.defaultCategory?.name || "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Total Work</span>
+                        <span className="font-semibold text-slate-900">{formatCurrency(totWork)}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Total Paid</span>
+                        <span className="font-semibold text-emerald-600">{formatCurrency(labour.accountSummary?.totalPaidAmount)}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-500">Current Outstanding</span>
+                      <span className={`text-base font-bold ${bal.colorClass}`}>{bal.text}</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/dashboard/labour/accounts/${labour.id}`}
+                    className="w-full py-2 px-4 text-xs font-bold text-center text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition flex items-center justify-center gap-1.5"
+                  >
+                    <Eye className="h-3.5 w-3.5" /> View Account Statement
+                  </Link>
+                </div>
+              );
+            })
+          ) : (
+            <div className="col-span-full p-12 bg-white rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">
+              No labour accounts found. Click "+ Add Labourer" to create one.
+            </div>
+          )}
+        </div>
+      ) : (
+        /* VIEW MODE 2: TABLE VIEW */
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
+                  <th className="py-3.5 px-4">Labourer</th>
+                  <th className="py-3.5 px-4">Mobile</th>
+                  <th className="py-3.5 px-4 text-center">Opening Balance (₹)</th>
+                  <th className="py-3.5 px-4">Default Category</th>
+                  <th className="py-3.5 px-4 text-right">Work Amount (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Paid Amount (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Outstanding (₹)</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
+                  <th className="py-3.5 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {loading ? (
+                  [...Array(5)].map((_, i) => (
+                    <tr key={i} className="animate-pulse">
+                      <td colSpan={9} className="py-4 px-4"><div className="h-4 bg-slate-200 rounded"></div></td>
+                    </tr>
+                  ))
+                ) : labours.length > 0 ? (
+                  labours.map((labour) => (
+                    <tr key={labour.id} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3.5 px-4 font-semibold text-slate-900">
+                        <Link href={`/dashboard/labour/accounts/${labour.id}`} className="hover:underline text-[#7A1F2B]">
+                          {labour.name}
+                        </Link>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-600">{labour.mobile || "-"}</td>
+                      <td className="py-3.5 px-4 text-center font-medium text-slate-900">
+                        {formatCurrency(labour.openingBalance)}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-600">{labour.defaultCategory?.name || "-"}</td>
+                      <td className="py-3.5 px-4 text-right font-semibold text-slate-900">
+                        {formatCurrency((parseFloat(String(labour.openingBalance || 0)) || 0) + (parseFloat(String(labour.accountSummary?.totalWorkAmount || 0)) || 0))}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-medium text-emerald-600">
+                        {formatCurrency(labour.accountSummary?.totalPaidAmount)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-bold">
+                        {(() => {
+                          const bal = formatLabourBalance(labour.accountSummary?.currentOutstanding);
+                          return <span className={bal.colorClass}>{bal.text}</span>;
+                        })()}
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
+                            labour.status === "ACTIVE"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-slate-100 text-slate-600 border border-slate-200"
+                          }`}
+                        >
+                          {labour.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <Link
+                          href={`/dashboard/labour/accounts/${labour.id}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> View Account
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-slate-400">
+                      No labour accounts found. Click "+ Add Labourer" to create one.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    No labour accounts found. Click "+ Add Labourer" to create one.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Add Labour Modal */}
       {showAddModal ? (

@@ -60,6 +60,7 @@ export default function LabourAccountDetailPage() {
   const [ledger, setLedger] = useState<LabourLedgerDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("CARD");
 
   const [showWorkModal, setShowWorkModal] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
@@ -262,24 +263,30 @@ export default function LabourAccountDetailPage() {
         <ArrowLeft className="h-4 w-4" /> Back to Labour Accounts
       </Link>
 
-      {/* Header Profile Card */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-start gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-[#7A1F2B] text-white flex items-center justify-center text-xl font-bold uppercase shadow-sm">
-            {labour.name[0]}
-          </div>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/dashboard/labour/accounts"
+            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-slate-900">{labour.name}</h1>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${labour.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`}>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                  labour.status === "ACTIVE"
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    : "bg-slate-100 text-slate-600 border border-slate-200"
+                }`}
+              >
                 {labour.status}
               </span>
             </div>
-            <p className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-4">
-              <span>Plant: {labour.plant?.name}</span>
-              {labour.mobile ? <span>Mobile: {labour.mobile}</span> : null}
-              {labour.defaultCategory ? <span>Default Category: {labour.defaultCategory.name}</span> : null}
-              {labour.defaultDailyRate ? <span>Default Rate: {formatCurrency(labour.defaultDailyRate)}/day</span> : null}
+            <p className="text-xs text-slate-500 mt-0.5">
+              Mobile: {labour.mobile || "N/A"} • Default Rate: {formatCurrency(labour.defaultDailyRate)}/day
             </p>
           </div>
         </div>
@@ -341,74 +348,153 @@ export default function LabourAccountDetailPage() {
 
       {/* Account Ledger Statement */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">Account Ledger Statement</h2>
             <p className="text-xs text-slate-500">Chronological list of all work entries, payments and balance updates</p>
           </div>
+
+          {/* Cards vs Table Switcher Toggle */}
+          <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode("CARD")}
+              className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Table
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Type</th>
-                <th className="py-3 px-4">Details</th>
-                <th className="py-3 px-4 text-right">Work Amount (₹)</th>
-                <th className="py-3 px-4 text-right">Paid Amount (₹)</th>
-                <th className="py-3 px-4 text-right">Balance (₹)</th>
-                <th className="py-3 px-4 text-right">Created By</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {ledger.length > 0 ? (
-                ledger.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                          item.entryType === "WORK"
-                            ? "bg-blue-50 text-blue-700"
-                            : item.entryType === "PAYMENT"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : item.entryType === "OPENING_BALANCE"
-                            ? "bg-purple-50 text-purple-700"
-                            : "bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        {item.entryType.replace("_", " ")}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-slate-700">{item.remarks || "-"}</td>
-                    <td className="py-3 px-4 text-right font-medium text-slate-900">
-                      {parseFloat(String(item.workAmount)) > 0 ? formatCurrency(item.workAmount) : "-"}
-                    </td>
-                    <td className="py-3 px-4 text-right font-medium text-emerald-600">
-                      {parseFloat(String(item.paidAmount)) > 0 ? formatCurrency(item.paidAmount) : "-"}
-                    </td>
-                    <td className="py-3 px-4 text-right font-bold">
-                      {(() => {
-                        const bal = formatLabourBalance(item.balanceAfter);
-                        return <span className={bal.colorClass}>{bal.text}</span>;
-                      })()}
-                    </td>
-                    <td className="py-3 px-4 text-right text-xs text-slate-500">
-                      {item.createdByUser?.fullName || "-"}
+        {viewMode === "CARD" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {ledger.length > 0 ? (
+              ledger.map((item) => {
+                const bal = formatLabourBalance(item.balanceAfter);
+                const workAmt = parseFloat(String(item.workAmount)) || 0;
+                const paidAmt = parseFloat(String(item.paidAmount)) || 0;
+
+                return (
+                  <div key={item.id} className="p-4 bg-slate-50/70 hover:bg-slate-50 rounded-xl border border-slate-200 space-y-2.5 transition">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-900">{formatDate(item.transactionDate)}</span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
+                            item.entryType === "WORK"
+                              ? "bg-blue-100 text-blue-800"
+                              : item.entryType === "PAYMENT"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : item.entryType === "OPENING_BALANCE"
+                              ? "bg-purple-100 text-purple-800"
+                              : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {item.entryType.replace("_", " ")}
+                        </span>
+                      </div>
+                      <span className="text-xs text-slate-500">By {item.createdByUser?.fullName || "-"}</span>
+                    </div>
+
+                    {item.remarks ? <p className="text-xs text-slate-700 bg-white p-2 rounded-lg border border-slate-100">{item.remarks}</p> : null}
+
+                    <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+                      <div>
+                        <span className="text-slate-500 block">Work</span>
+                        <span className="font-semibold text-slate-900">{workAmt > 0 ? formatCurrency(workAmt) : "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Paid</span>
+                        <span className="font-semibold text-emerald-600">{paidAmt > 0 ? formatCurrency(paidAmt) : "-"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Balance</span>
+                        <span className={`font-bold ${bal.colorClass}`}>{bal.text}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="col-span-full py-8 text-center text-slate-400 text-sm">
+                No ledger transactions recorded yet.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Type</th>
+                  <th className="py-3 px-4">Details</th>
+                  <th className="py-3 px-4 text-right">Work Amount (₹)</th>
+                  <th className="py-3 px-4 text-right">Paid Amount (₹)</th>
+                  <th className="py-3 px-4 text-right">Balance (₹)</th>
+                  <th className="py-3 px-4 text-right">Created By</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {ledger.length > 0 ? (
+                  ledger.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                      <td className="py-3 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                            item.entryType === "WORK"
+                              ? "bg-blue-50 text-blue-700"
+                              : item.entryType === "PAYMENT"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : item.entryType === "OPENING_BALANCE"
+                              ? "bg-purple-50 text-purple-700"
+                              : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {item.entryType.replace("_", " ")}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-700">{item.remarks || "-"}</td>
+                      <td className="py-3 px-4 text-right font-medium text-slate-900">
+                        {parseFloat(String(item.workAmount)) > 0 ? formatCurrency(item.workAmount) : "-"}
+                      </td>
+                      <td className="py-3 px-4 text-right font-medium text-emerald-600">
+                        {parseFloat(String(item.paidAmount)) > 0 ? formatCurrency(item.paidAmount) : "-"}
+                      </td>
+                      <td className="py-3 px-4 text-right font-bold">
+                        {(() => {
+                          const bal = formatLabourBalance(item.balanceAfter);
+                          return <span className={bal.colorClass}>{bal.text}</span>;
+                        })()}
+                      </td>
+                      <td className="py-3 px-4 text-right text-xs text-slate-500">
+                        {item.createdByUser?.fullName || "-"}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
+                      No ledger transactions recorded yet.
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    No ledger transactions recorded yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Quick Add Work Modal */}
