@@ -60,7 +60,13 @@ export default function LabourAccountDetailPage() {
   const [ledger, setLedger] = useState<LabourLedgerDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("CARD");
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
 
   const [showWorkModal, setShowWorkModal] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);

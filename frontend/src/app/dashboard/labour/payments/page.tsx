@@ -182,7 +182,13 @@ export default function LabourPaymentsPage() {
     }
   };
 
-  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("CARD");
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
 
   return (
     <div className="p-6 space-y-6">

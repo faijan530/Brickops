@@ -79,7 +79,13 @@ export default function LabourWorkEntriesPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotal, setHistoryTotal] = useState(0);
-  const [historyViewMode, setHistoryViewMode] = useState<"CARD" | "TABLE">("CARD");
+  const [historyViewMode, setHistoryViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setHistoryViewMode("CARD");
+    }
+  }, []);
 
   // Status & Notifications
   const [loading, setLoading] = useState(true);

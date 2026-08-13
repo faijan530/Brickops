@@ -160,7 +160,13 @@ export default function LabourAccountsPage() {
     }
   };
 
-  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("CARD");
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
 
   const totalWork = labours.reduce((acc, l) => {
     const opBal = parseFloat(String(l.openingBalance || 0)) || 0;
