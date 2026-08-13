@@ -790,17 +790,17 @@ export default function LabourWorkEntriesPage() {
               <p className="text-xs text-slate-500 mt-0.5">Historical list of recorded work entries</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-full flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
               {/* Plant Filter */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-                <Building2 className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+              <div className="relative w-full sm:w-auto inline-flex items-center">
+                <Building2 className="absolute left-3 h-4 w-4 text-slate-400 pointer-events-none" />
                 <select
                   value={historyPlantId}
                   onChange={(e) => {
                     setHistoryPlantId(e.target.value);
                     setHistoryPage(1);
                   }}
-                  className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
+                  className="w-full sm:w-auto h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B] cursor-pointer transition"
                 >
                   <option value="">All Plants</option>
                   {plants.map((p) => (
@@ -810,15 +810,15 @@ export default function LabourWorkEntriesPage() {
               </div>
 
               {/* Category Filter */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-                <Filter className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+              <div className="relative w-full sm:w-auto inline-flex items-center">
+                <Filter className="absolute left-3 h-4 w-4 text-slate-400 pointer-events-none" />
                 <select
                   value={historyCategoryId}
                   onChange={(e) => {
                     setHistoryCategoryId(e.target.value);
                     setHistoryPage(1);
                   }}
-                  className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
+                  className="w-full sm:w-auto h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B] cursor-pointer transition"
                 >
                   <option value="">All Categories</option>
                   {categories.map((c) => (
@@ -828,12 +828,12 @@ export default function LabourWorkEntriesPage() {
               </div>
 
               {/* Date Range Selector */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-                <Calendar className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+              <div className="relative w-full sm:w-auto inline-flex items-center">
+                <Calendar className="absolute left-3 h-4 w-4 text-slate-400 pointer-events-none" />
                 <select
                   value={datePreset}
                   onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                  className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
+                  className="w-full sm:w-auto h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B] cursor-pointer transition"
                 >
                   <option value="ALL">All Time</option>
                   <option value="TODAY">Today</option>
@@ -844,40 +844,42 @@ export default function LabourWorkEntriesPage() {
               </div>
 
               {datePreset === "CUSTOM" ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <div className="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 text-xs">
                   <input
                     type="date"
                     value={customStartDate}
                     onChange={(e) => setCustomStartDate(e.target.value)}
-                    className="px-2 py-1 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+                    className="w-full sm:w-auto h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 hover:bg-white focus:ring-2 focus:ring-[#7A1F2B] outline-none transition"
                   />
-                  <span className="text-slate-400 font-medium">to</span>
+                  <span className="text-slate-400 font-medium text-xs text-center">to</span>
                   <input
                     type="date"
                     value={customEndDate}
                     onChange={(e) => setCustomEndDate(e.target.value)}
-                    className="px-2 py-1 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+                    className="w-full sm:w-auto h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 hover:bg-white focus:ring-2 focus:ring-[#7A1F2B] outline-none transition"
                   />
                 </div>
               ) : null}
 
               {/* Show Reversed Checkbox Toggle */}
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showReversed}
-                  onChange={(e) => setShowReversed(e.target.checked)}
-                  className="rounded border-slate-300 text-[#7A1F2B] focus:ring-[#7A1F2B] h-3.5 w-3.5 cursor-pointer"
-                />
-                <span>Show Reversed</span>
+              <label className="w-full sm:w-auto h-10 px-3.5 inline-flex items-center justify-between sm:justify-start gap-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-white hover:border-slate-300 transition cursor-pointer select-none">
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={showReversed}
+                    onChange={(e) => setShowReversed(e.target.checked)}
+                    className="rounded border-slate-300 text-[#7A1F2B] focus:ring-[#7A1F2B] h-4 w-4 cursor-pointer"
+                  />
+                  <span>Show Reversed</span>
+                </span>
               </label>
 
               {/* Cards vs Table Switcher Toggle */}
-              <div className="inline-flex p-0.5 bg-slate-100 rounded-xl border border-slate-200 flex-shrink-0">
+              <div className="w-full sm:w-auto h-10 p-1 inline-flex items-center bg-slate-100/80 border border-slate-200 rounded-xl flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setHistoryViewMode("CARD")}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                  className={`flex-1 sm:flex-none h-full px-4 text-xs font-bold rounded-lg transition ${
                     historyViewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -886,7 +888,7 @@ export default function LabourWorkEntriesPage() {
                 <button
                   type="button"
                   onClick={() => setHistoryViewMode("TABLE")}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
+                  className={`flex-1 sm:flex-none h-full px-4 text-xs font-bold rounded-lg transition ${
                     historyViewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
