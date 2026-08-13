@@ -10,7 +10,9 @@ describe("productionSchema", () => {
   };
 
   it("rejects future production date", () => {
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const tomorrowDate = new Date();
+    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+    const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, "0")}-${String(tomorrowDate.getDate()).padStart(2, "0")}`;
     const parsed = productionSchema.safeParse({ ...base, productionDate: tomorrow });
     expect(parsed.success).toBe(false);
   });

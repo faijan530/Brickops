@@ -11,6 +11,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { labourApi } from "@/modules/labour/api";
+import { formatLabourBalance } from "@/modules/labour/utils";
 
 function formatCurrency(amount: string | number | undefined | null) {
   if (amount === undefined || amount === null) return "₹0";
@@ -147,7 +148,12 @@ export default function LabourReportsPage() {
                         <td className="py-3.5 px-4 text-slate-600">{row.plant?.name || "-"}</td>
                         <td className="py-3.5 px-4 text-right font-medium text-slate-800">{formatCurrency(row.totalWorkAmount)}</td>
                         <td className="py-3.5 px-4 text-right font-medium text-emerald-600">{formatCurrency(row.totalPaidAmount)}</td>
-                        <td className="py-3.5 px-4 text-right font-bold text-rose-700">{formatCurrency(row.currentOutstanding)}</td>
+                        <td className="py-3.5 px-4 text-right font-bold">
+                          {(() => {
+                            const bal = formatLabourBalance(row.currentOutstanding);
+                            return <span className={bal.colorClass}>{bal.text}</span>;
+                          })()}
+                        </td>
                       </tr>
                     ))
                   ) : (

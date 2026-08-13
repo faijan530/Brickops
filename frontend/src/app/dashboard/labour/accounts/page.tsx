@@ -17,6 +17,7 @@ import {
   BadgeIndianRupee
 } from "lucide-react";
 import { labourApi, LabourDto } from "@/modules/labour/api";
+import { formatLabourBalance } from "@/modules/labour/utils";
 import { apiClient } from "@/services/api/client";
 
 function formatCurrency(amount: string | number | undefined | null) {
@@ -317,8 +318,11 @@ export default function LabourAccountsPage() {
                     <td className="py-3.5 px-4 text-right font-medium text-emerald-600">
                       {formatCurrency(labour.accountSummary?.totalPaidAmount)}
                     </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-rose-700">
-                      {formatCurrency(labour.accountSummary?.currentOutstanding)}
+                    <td className="py-3.5 px-4 text-right font-bold">
+                      {(() => {
+                        const bal = formatLabourBalance(labour.accountSummary?.currentOutstanding);
+                        return <span className={bal.colorClass}>{bal.text}</span>;
+                      })()}
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <span

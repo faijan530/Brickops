@@ -14,6 +14,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { labourApi, LabourOverviewDto } from "@/modules/labour/api";
+import { formatLabourBalance } from "@/modules/labour/utils";
 
 function formatCurrency(amount: string | number) {
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
@@ -161,18 +162,23 @@ export default function LabourOverviewPage() {
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Outstanding</span>
-            <div className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <AlertCircle className="h-5 w-5" />
+        {(() => {
+          const bal = formatLabourBalance(overview?.totalOutstanding ?? 0);
+          return (
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">{bal.type === "ADVANCE" ? "Total Advance" : "Total Outstanding"}</span>
+                <div className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <AlertCircle className="h-5 w-5" />
+                </div>
+              </div>
+              <div className="mt-3">
+                <p className={`text-2xl font-bold ${bal.colorClass}`}>{bal.text}</p>
+                <p className="text-xs text-slate-500 mt-0.5">Across All Labourers</p>
+              </div>
             </div>
-          </div>
-          <div className="mt-3">
-            <p className="text-2xl font-bold text-rose-700">{formatCurrency(overview?.totalOutstanding ?? 0)}</p>
-            <p className="text-xs text-slate-500 mt-0.5">Across All Labourers</p>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       {/* Main Grid: Recent Work Entries & Recent Payments */}
@@ -313,7 +319,12 @@ export default function LabourOverviewPage() {
                     </td>
                     <td className="py-3 px-4 text-right font-medium text-slate-700">{formatCurrency(summary.totalWorkAmount)}</td>
                     <td className="py-3 px-4 text-right font-medium text-emerald-600">{formatCurrency(summary.totalPaidAmount)}</td>
-                    <td className="py-3 px-4 text-right font-bold text-rose-700">{formatCurrency(summary.currentOutstanding)}</td>
+                    <td className="py-3 px-4 text-right font-bold">
+                      {(() => {
+                        const bal = formatLabourBalance(summary.currentOutstanding);
+                        return <span className={bal.colorClass}>{bal.text}</span>;
+                      })()}
+                    </td>
                     <td className="py-3 px-4 text-center">
                       <Link
                         href={`/dashboard/labour/accounts/${summary.labourId}`}

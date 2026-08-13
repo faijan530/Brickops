@@ -21,6 +21,18 @@ export class LabourRepository {
     });
   }
 
+  findWorkEntryById(tenantId: string, id: string) {
+    return prisma.labourWorkEntry.findFirst({
+      where: { tenantId, id }
+    });
+  }
+
+  findPaymentById(tenantId: string, id: string) {
+    return prisma.labourPayment.findFirst({
+      where: { tenantId, id }
+    });
+  }
+
   listUserPlants(tenantId: string, userId: string) {
     return prisma.userPlant.findMany({
       where: { tenantId, userId, isActive: true },

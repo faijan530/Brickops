@@ -16,6 +16,7 @@ import {
   FileText
 } from "lucide-react";
 import { labourApi, LabourDto, LabourLedgerDto } from "@/modules/labour/api";
+import { formatLabourBalance } from "@/modules/labour/utils";
 import { apiClient } from "@/services/api/client";
 
 function formatCurrency(amount: string | number | undefined | null) {
@@ -38,24 +39,24 @@ function formatDate(dateStr?: string) {
 export default function LabourAccountDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const id = typeof params.id === "string" ? params.id : Array.isArray(params.id) ? params.id[0] : "";
+  const labourId = params.id as string;
 
   const [labour, setLabour] = useState<LabourDto | null>(null);
   const [ledger, setLedger] = useState<LabourLedgerDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Quick Action Modal states
   const [showWorkModal, setShowWorkModal] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Form states
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
   const [cashiers, setCashiers] = useState<Array<{ id: string; user?: { fullName: string } }>>([]);
 
   const [workForm, setWorkForm] = useState({
     categoryId: "",
-    workType: "FULL_DAY" as const,
+    workType: "FULL_DAY" as "FULL_DAY" | "HALF_DAY" | "QUARTER_DAY" | "CUSTOM",
     rate: "800",
     calculatedAmount: "800",
     finalAmount: "800",
@@ -71,15 +72,12 @@ export default function LabourAccountDetailPage() {
     paymentDate: new Date().toISOString().split("T")[0]
   });
 
-  const [submitting, setSubmitting] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
-
   useEffect(() => {
-    if (id) {
+    if (labourId) {
       fetchLabourDetails();
       fetchAuxiliaryData();
     }
-  }, [id]);
+  }, [labourId]);
 
   const fetchAuxiliaryData = async () => {
     try {
@@ -105,8 +103,8 @@ export default function LabourAccountDetailPage() {
     setError(null);
     try {
       const [labourRes, ledgerRes] = await Promise.all([
-        labourApi.getLabourById(id),
-        labourApi.getLedger(id, { page: 1, pageSize: 100 })
+        labourApi.getLabourById(labourId),
+        labourApi.getLedger(labourId, { page: 1, pageSize: 100 })
       ]);
 
       if (labourRes.success && labourRes.data) {
@@ -182,6 +180,10 @@ export default function LabourAccountDetailPage() {
       setModalError("Payment amount must be greater than 0.");
       return;
     }
+    if (!payForm.cashierId) {
+      setModalError("Please select a cashier.");
+      return;
+    }
     setSubmitting(true);
     setModalError(null);
     try {
@@ -191,7 +193,7 @@ export default function LabourAccountDetailPage() {
         paymentDate: payForm.paymentDate,
         amount: amt,
         paymentMethod: payForm.paymentMethod,
-        cashierId: payForm.paymentMethod === "CASH" ? payForm.cashierId || undefined : undefined,
+        cashierId: payForm.cashierId || undefined,
         remarks: payForm.remarks || undefined
       });
       if (res.success) {
@@ -300,10 +302,15 @@ export default function LabourAccountDetailPage() {
           <p className="text-xl font-bold text-emerald-600 mt-1">{formatCurrency(summary?.totalPaidAmount)}</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-xs font-semibold uppercase text-slate-500">Outstanding Balance</p>
-          <p className="text-xl font-bold text-rose-700 mt-1">{formatCurrency(summary?.currentOutstanding)}</p>
-        </div>
+        {(() => {
+          const bal = formatLabourBalance(summary?.currentOutstanding);
+          return (
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+              <p className="text-xs font-semibold uppercase text-slate-500">{bal.type === "ADVANCE" ? "Advance Balance" : bal.type === "SETTLED" ? "Account Status" : "Outstanding Balance"}</p>
+              <p className={`text-xl font-bold mt-1 ${bal.colorClass}`}>{bal.text}</p>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Account Ledger Statement */}
@@ -355,8 +362,11 @@ export default function LabourAccountDetailPage() {
                     <td className="py-3 px-4 text-right font-medium text-emerald-600">
                       {parseFloat(String(item.paidAmount)) > 0 ? formatCurrency(item.paidAmount) : "-"}
                     </td>
-                    <td className="py-3 px-4 text-right font-bold text-slate-900">
-                      {formatCurrency(item.balanceAfter)}
+                    <td className="py-3 px-4 text-right font-bold">
+                      {(() => {
+                        const bal = formatLabourBalance(item.balanceAfter);
+                        return <span className={bal.colorClass}>{bal.text}</span>;
+                      })()}
                     </td>
                     <td className="py-3 px-4 text-right text-xs text-slate-500">
                       {item.createdByUser?.fullName || "-"}
@@ -555,24 +565,23 @@ export default function LabourAccountDetailPage() {
                 </select>
               </div>
 
-              {payForm.paymentMethod === "CASH" ? (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cashier Account</label>
-                  <select
-                    value={payForm.cashierId}
-                    onChange={(e) => setPayForm({ ...payForm, cashierId: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  >
-                    <option value="">Select Cashier Account...</option>
-                    {cashiers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.user?.fullName || `Cashier ${c.id.slice(0, 6)}`}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-[11px] text-slate-400 mt-1">Posts automatic Cashier Debit entry if selected.</p>
-                </div>
-              ) : null}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Cashier Account *</label>
+                <select
+                  value={payForm.cashierId}
+                  onChange={(e) => setPayForm({ ...payForm, cashierId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  required
+                >
+                  <option value="">Select Cashier Account...</option>
+                  {cashiers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.user?.fullName || `Cashier ${c.id.slice(0, 6)}`}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-400 mt-1">Cashier selection is required for recording payments.</p>
+              </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>

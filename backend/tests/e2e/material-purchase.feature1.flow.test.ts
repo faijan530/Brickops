@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
 import { registerTenant, createVendor } from "../helpers/vendor-test.utils";
@@ -8,7 +8,8 @@ async function seedForPurchase(tenantId: string, userId: string) {
   await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
   const unit = await prisma.unit.create({ data: { tenantId, name: `E2E Unit ${Date.now()}`, code: `EU${Math.floor(Math.random() * 9999)}`, status: "ACTIVE" } });
   const material = await prisma.materialType.create({ data: { tenantId, name: `E2E Material ${Date.now()}`, unitId: unit.id, status: "ACTIVE" } });
-  return { plant, material };
+  const cashier = await prisma.cashier.create({ data: { tenantId, plantId: plant.id, userId, createdBy: userId, openingBalance: 0 } });
+  return { plant, material, cashier };
 }
 
 test("e2e: create full paid, partial, and due purchases", async () => {
@@ -16,17 +17,17 @@ test("e2e: create full paid, partial, and due purchases", async () => {
   const vendor = await createVendor(token, { name: `E2E MP Vendor ${Date.now()}` });
   assert.equal(vendor.status, 201);
   const vendorId = vendor.body.data.id as string;
-  const { plant, material } = await seedForPurchase(tenantId, userId);
+  const { plant, material, cashier } = await seedForPurchase(tenantId, userId);
 
   const full = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id, vendorId, materialId: material.id, quantity: 2, rate: 100, transportCost: 0,
-    paymentStatus: "PAID", paidAmount: 200, paymentMethod: "CASH", purchaseDate: new Date().toISOString(), idempotencyKey: `e2e-full-${Date.now()}`
+    paymentStatus: "PAID", paidAmount: 200, paymentMethod: "CASH", cashierId: cashier.id, purchaseDate: new Date().toISOString(), idempotencyKey: `e2e-full-${Date.now()}`
   });
   assert.equal(full.status, 201);
 
   const partial = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id, vendorId, materialId: material.id, quantity: 2, rate: 100, transportCost: 0,
-    paymentStatus: "PARTIAL", paidAmount: 50, paymentMethod: "UPI", purchaseDate: new Date().toISOString(), idempotencyKey: `e2e-partial-${Date.now()}`
+    paymentStatus: "PARTIAL", paidAmount: 50, paymentMethod: "UPI", cashierId: cashier.id, purchaseDate: new Date().toISOString(), idempotencyKey: `e2e-partial-${Date.now()}`
   });
   assert.equal(partial.status, 201);
 

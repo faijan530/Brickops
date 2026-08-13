@@ -3,7 +3,11 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { LabourRepository } from "../repository/labour.repository";
 
 export class LabourService {
-  private readonly repo = new LabourRepository();
+  private readonly repo: LabourRepository;
+
+  constructor(repo: LabourRepository = new LabourRepository()) {
+    this.repo = repo;
+  }
 
   private async checkPlantAccess(tenantId: string, userId: string, targetPlantId?: string): Promise<string[] | undefined> {
     const userPlants = await this.repo.listUserPlants(tenantId, userId);
@@ -209,6 +213,9 @@ export class LabourService {
     reason: string;
     ipAddress?: string;
   }) {
+    const entry = await this.repo.findWorkEntryById(input.tenantId, input.workEntryId);
+    if (!entry) throw new AppError("Labour work entry not found", 404, "WORK_ENTRY_NOT_FOUND");
+    await this.checkPlantAccess(input.tenantId, input.userId, entry.plantId);
     return this.repo.reverseWorkEntry(input);
   }
 
@@ -264,6 +271,9 @@ export class LabourService {
     reason: string;
     ipAddress?: string;
   }) {
+    const payment = await this.repo.findPaymentById(input.tenantId, input.paymentId);
+    if (!payment) throw new AppError("Labour payment not found", 404, "PAYMENT_NOT_FOUND");
+    await this.checkPlantAccess(input.tenantId, input.userId, payment.plantId);
     return this.repo.reversePayment(input);
   }
 

@@ -22,8 +22,10 @@ export const validateRequest =
       throw new ValidationError(issue?.message ?? "Validation failed", issue?.path?.join("."), mapIssueToUserMessage(issue));
     }
 
-    req.body = parsed.data.body;
-    req.params = parsed.data.params as Record<string, string>;
-    req.query = parsed.data.query as Record<string, string>;
+    if (parsed.data && typeof parsed.data === "object") {
+      if ("body" in parsed.data && parsed.data.body !== undefined) req.body = parsed.data.body;
+      if ("params" in parsed.data && parsed.data.params !== undefined) req.params = parsed.data.params as Record<string, string>;
+      if ("query" in parsed.data && parsed.data.query !== undefined) req.query = parsed.data.query as Record<string, string>;
+    }
     next();
   };

@@ -1599,6 +1599,7 @@ model LabourLedger {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, transactionDate])
   @@index([tenantId, labourId, createdAt])
+  @@index([tenantId, labourId, transactionDate])
   @@index([tenantId, referenceType, referenceId])
 }
 

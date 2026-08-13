@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { MaterialPurchaseService } from "../../src/modules/material-purchase/service/material-purchase.service";
 import { AppError } from "../../src/core/exceptions/app-error";
@@ -59,7 +59,7 @@ test("unit: material purchase DUE requires paidAmount 0 and no payment method", 
 
 test("unit: material purchase computes totals and allows valid PAID", async () => {
   const service = mockService();
-  const result = await service.create({ ...baseInput, paymentStatus: "PAID", paidAmount: 1050, paymentMethod: "CASH" });
+  const result = await service.create({ ...baseInput, paymentStatus: "PAID", paidAmount: 1050, paymentMethod: "CASH", cashierId: "c1" });
   assert.equal((result as any).purchase.id, "mp1");
 });
 

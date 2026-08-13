@@ -45,13 +45,19 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
   assert.equal(availability.status, 200);
   assert.ok(Number(availability.body.data[0].availableQuantity) >= 200);
 
+  const cashier = await prisma.cashier.create({
+    data: { tenantId, plantId, userId, createdBy: userId, openingBalance: 0 }
+  });
+
   const salePayload = {
     plantId,
     customerId,
+    cashierId: cashier.id,
     salesDate: new Date().toISOString(),
     idempotencyKey: `m54-sale-${Date.now()}`,
     invoiceType: "NON_GST",
     receivedAmount: 30,
+    paymentMethod: "CASH",
     transportCharge: 40,
     transportNotes: "Manual loading support",
     items: [{ brickSizeId, quantity: 50, rate: 10 }]

@@ -24,28 +24,39 @@ async function seedLabourContext(tenantId: string, userId: string) {
 
 test("e2e: labour replay with same idempotency key is duplicate-safe and production-linked", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, production } = await seedLabourContext(tenantId, userId);
+  const { plant } = await seedLabourContext(tenantId, userId);
+
+  const labourRes = await request.post("/api/v1/labour/master").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id, name: "Apex Worker", defaultDailyRate: 800, openingBalance: 0
+  });
+  assert.equal(labourRes.status, 201);
+  const labourId = labourRes.body.data.labour.id;
+
+  const catRes = await request.post("/api/v1/expense-categories").set("Authorization", `Bearer ${token}`).send({ name: "Labour Expense" });
+  assert.equal(catRes.status, 201);
+  const categoryId = catRes.body.data.id;
 
   const key = `e2e-lab-replay-${Date.now()}`;
   const payload = {
     plantId: plant.id,
-    productionId: production.id,
-    contractorName: "Apex",
-    labourGroupName: "Group E2E",
-    workerCount: 6,
-    workDate: new Date().toISOString(),
-    wageAmount: 2800,
+    labourId,
+    categoryId,
+    workDate: new Date().toISOString().slice(0, 10),
+    workType: "FULL_DAY",
+    rate: 800,
+    calculatedAmount: 800,
+    finalAmount: 800,
     idempotencyKey: key
   };
 
-  const first = await request.post("/api/v1/labour-entries").set("Authorization", `Bearer ${token}`).send(payload);
-  const replay = await request.post("/api/v1/labour-entries").set("Authorization", `Bearer ${token}`).send(payload);
+  const first = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send(payload);
+  const replay = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send(payload);
   assert.equal(first.status, 201);
   assert.equal(replay.status, 200);
 
-  const rows = await prisma.labourEntry.findMany({ where: { tenantId, idempotencyKey: key } });
+  const rows = await prisma.labourWorkEntry.findMany({ where: { tenantId, idempotencyKey: key } });
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].productionId, production.id);
+  assert.equal(rows[0].labourId, labourId);
 });
 
 test("e2e: adjustment replay remains duplicate-safe and ledger-consistent", async () => {

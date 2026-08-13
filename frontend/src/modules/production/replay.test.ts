@@ -80,7 +80,7 @@ describe("replayQueue", () => {
 
     await replayQueue({
       queue,
-      shouldReplay: (q) =>
+      shouldReplay: (q: any) =>
         (q.meta.state === "pending" || q.meta.state === "failed") &&
         q.replayContext?.tenantId === "t1" &&
         q.replayContext?.userId === "u1" &&
