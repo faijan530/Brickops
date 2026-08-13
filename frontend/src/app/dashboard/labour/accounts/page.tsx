@@ -528,11 +528,13 @@ export default function LabourAccountsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Plant *</label>
+                  <div className="flex items-center justify-between mb-1 min-h-[20px]">
+                    <label className="block text-xs font-semibold text-slate-700">Plant *</label>
+                  </div>
                   <select
                     value={formData.plantId}
                     onChange={(e) => setFormData({ ...formData, plantId: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                     required
                   >
                     {plants.map((p) => (
@@ -544,13 +546,15 @@ export default function LabourAccountsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Labourer Name *</label>
+                  <div className="flex items-center justify-between mb-1 min-h-[20px]">
+                    <label className="block text-xs font-semibold text-slate-700">Labourer Name *</label>
+                  </div>
                   <input
                     type="text"
                     placeholder="e.g. Ramesh Kumar"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                     required
                   />
                 </div>
@@ -558,23 +562,25 @@ export default function LabourAccountsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Mobile (Optional)</label>
+                  <div className="flex items-center justify-between mb-1 min-h-[20px]">
+                    <label className="block text-xs font-semibold text-slate-700">Mobile (Optional)</label>
+                  </div>
                   <input
                     type="text"
                     placeholder="e.g. 9876543210"
                     value={formData.mobile}
                     onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                   />
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700">Default Work Category</label>
+                  <div className="flex items-center justify-between gap-1 mb-1 min-h-[20px]">
+                    <label className="block text-xs font-semibold text-slate-700 truncate">Default Work Category</label>
                     <button
                       type="button"
                       onClick={() => setShowAddCategoryModal(true)}
-                      className="text-[11px] font-semibold text-[#7A1F2B] hover:underline"
+                      className="text-[11px] font-bold text-[#7A1F2B] hover:text-[#621822] whitespace-nowrap flex-shrink-0 hover:underline"
                     >
                       + New Category
                     </button>
@@ -588,7 +594,7 @@ export default function LabourAccountsPage() {
                         setFormData({ ...formData, defaultCategoryId: e.target.value });
                       }
                     }}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                   >
                     <option value="">None (Select at work entry)</option>
                     {categories.map((c) => (
