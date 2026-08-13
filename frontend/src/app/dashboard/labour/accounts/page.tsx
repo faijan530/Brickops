@@ -587,13 +587,7 @@ export default function LabourAccountsPage() {
                   </div>
                   <select
                     value={formData.defaultCategoryId}
-                    onChange={(e) => {
-                      if (e.target.value === "__ADD_NEW__") {
-                        setShowAddCategoryModal(true);
-                      } else {
-                        setFormData({ ...formData, defaultCategoryId: e.target.value });
-                      }
-                    }}
+                    onChange={(e) => setFormData({ ...formData, defaultCategoryId: e.target.value })}
                     className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                   >
                     <option value="">None (Select at work entry)</option>
@@ -602,7 +596,6 @@ export default function LabourAccountsPage() {
                         {c.name}
                       </option>
                     ))}
-                    <option value="__ADD_NEW__">+ Add New Category...</option>
                   </select>
                 </div>
               </div>
