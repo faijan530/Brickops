@@ -91,7 +91,8 @@ const groups: NavGroup[] = [
       { id: "labour-accounts", label: "Labour Accounts", href: "/dashboard/labour/accounts", icon: Users },
       { id: "labour-work", label: "Work Entries", href: "/dashboard/labour/work-entries", icon: Receipt },
       { id: "labour-payments", label: "Payments", href: "/dashboard/labour/payments", icon: BadgeIndianRupee },
-      { id: "labour-reports", label: "Reports", href: "/dashboard/labour/reports", icon: LayoutDashboard }
+      { id: "labour-reports", label: "Reports", href: "/dashboard/labour/reports", icon: LayoutDashboard },
+      { id: "labour-categories", label: "Categories", href: "/dashboard/labour/categories", icon: Settings2 }
     ]
   },
   {

@@ -16,7 +16,7 @@ import {
   Building2,
   ChevronDown
 } from "lucide-react";
-import { labourApi, LabourDto, LabourWorkEntryDto, LabourWorkType, LabourEntryMode } from "@/modules/labour/api";
+import { labourApi, labourCategoryApi, extractCategoryList, LabourDto, LabourWorkEntryDto, LabourWorkType, LabourEntryMode } from "@/modules/labour/api";
 import { DatePreset, isDateInPresetRange } from "@/modules/labour/utils";
 import { apiClient } from "@/services/api/client";
 
@@ -44,6 +44,7 @@ export default function LabourWorkEntriesPage() {
   const [plants, setPlants] = useState<Array<{ id: string; name: string }>>([]);
   const [labours, setLabours] = useState<LabourDto[]>([]);
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [catModalError, setCatModalError] = useState<string | null>(null);
 
   // Common Selection
   const [selectedPlantId, setSelectedPlantId] = useState("");
@@ -82,6 +83,8 @@ export default function LabourWorkEntriesPage() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [historyViewMode, setHistoryViewMode] = useState<"CARD" | "TABLE">("TABLE");
+  const [historyPlantId, setHistoryPlantId] = useState("");
+  const [historyCategoryId, setHistoryCategoryId] = useState("");
   const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
@@ -121,30 +124,36 @@ export default function LabourWorkEntriesPage() {
     if (activeTab === "HISTORY") {
       fetchHistory();
     }
-  }, [activeTab, historyPage, selectedPlantId, selectedCategoryId]);
+  }, [activeTab, historyPage, historyPlantId, historyCategoryId]);
 
   const fetchAuxiliaryData = async () => {
     setLoading(true);
     try {
-      const [plantsRes, catRes] = await Promise.all([
-        apiClient.get("/plants"),
-        apiClient.get("/expense-categories")
-      ]);
-      if (plantsRes.data?.data) {
-        const plantList = Array.isArray(plantsRes.data.data) ? plantsRes.data.data : plantsRes.data.data.items || [];
-        setPlants(plantList);
-        if (plantList.length > 0) {
-          setSelectedPlantId(plantList[0].id);
+      // 1. Fetch plants independently
+      try {
+        const plantsRes = await apiClient.get("/plants");
+        if (plantsRes.data?.data) {
+          const plantList = Array.isArray(plantsRes.data.data) ? plantsRes.data.data : plantsRes.data.data.items || [];
+          setPlants(plantList);
+          if (plantList.length > 0) {
+            setSelectedPlantId((prev) => prev || plantList[0].id);
+          }
         }
+      } catch (err) {
+        console.error("Failed to fetch plants:", err);
       }
-      if (catRes.data?.data) {
-        const catList = Array.isArray(catRes.data.data) ? catRes.data.data : catRes.data.data.items || [];
+
+      // 2. Fetch categories independently (Strict LabourCategory only)
+      try {
+        const catRes = await labourCategoryApi.listCategories({ status: "ACTIVE", pageSize: 200 });
+        const catList = extractCategoryList(catRes);
         setCategories(catList);
         if (catList.length > 0) {
-          setSelectedCategoryId(catList[0].id);
+          setSelectedCategoryId((prev) => prev || catList[0].id);
         }
+      } catch (err) {
+        console.error("Failed to load labour categories:", err);
       }
-    } catch (_e) {
     } finally {
       setLoading(false);
     }
@@ -158,6 +167,7 @@ export default function LabourWorkEntriesPage() {
         setLabours(items);
         if (items.length > 0) {
           const rateVal = items[0].defaultDailyRate ? String(items[0].defaultDailyRate) : "";
+          const defCatId = items[0].defaultLabourCategoryId || items[0].defaultCategoryId;
           setSingleForm((prev) => ({
             ...prev,
             labourId: items[0].id,
@@ -165,6 +175,9 @@ export default function LabourWorkEntriesPage() {
             calculatedAmount: rateVal,
             finalAmount: rateVal
           }));
+          if (defCatId) {
+            setSelectedCategoryId(defCatId);
+          }
         }
 
         // Initialize bulk grid rows
@@ -192,8 +205,8 @@ export default function LabourWorkEntriesPage() {
       const res = await labourApi.listWorkEntries({
         page: historyPage,
         pageSize: 20,
-        plantId: selectedPlantId || undefined,
-        categoryId: selectedCategoryId || undefined
+        plantId: historyPlantId || undefined,
+        categoryId: historyCategoryId || undefined
       });
       if (res.success && res.data) {
         setHistoryEntries(res.data.items || []);
@@ -322,16 +335,18 @@ export default function LabourWorkEntriesPage() {
     e.preventDefault();
     if (!newCatName.trim()) return;
     try {
-      const res = await apiClient.post("/expense-categories", { name: newCatName.trim() });
-      if (res.data?.data) {
-        const newCat = res.data.data;
+      setCatModalError(null);
+      const res = await labourCategoryApi.createCategory({ name: newCatName.trim() });
+      if (res.success && res.data) {
+        const newCat = res.data;
         setCategories((prev) => [...prev, newCat]);
         setSelectedCategoryId(newCat.id);
         setShowAddCategoryModal(false);
         setNewCatName("");
+        setCatModalError(null);
       }
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to create category");
+      setCatModalError(err?.userMessage || err?.response?.data?.message || err?.message || "Failed to create category");
     }
   };
 
@@ -645,6 +660,10 @@ export default function LabourWorkEntriesPage() {
                     calculatedAmount: calc,
                     finalAmount: calc
                   });
+                  const defCatId = selectedLab?.defaultLabourCategoryId || selectedLab?.defaultCategoryId;
+                  if (defCatId) {
+                    setSelectedCategoryId(defCatId);
+                  }
                 }}
                 className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                 required
@@ -772,6 +791,42 @@ export default function LabourWorkEntriesPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {/* Plant Filter */}
+              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+                <Building2 className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+                <select
+                  value={historyPlantId}
+                  onChange={(e) => {
+                    setHistoryPlantId(e.target.value);
+                    setHistoryPage(1);
+                  }}
+                  className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
+                >
+                  <option value="">All Plants</option>
+                  {plants.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Category Filter */}
+              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+                <Filter className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+                <select
+                  value={historyCategoryId}
+                  onChange={(e) => {
+                    setHistoryCategoryId(e.target.value);
+                    setHistoryPage(1);
+                  }}
+                  className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
+                >
+                  <option value="">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
               {/* Date Range Selector */}
               <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
                 <Calendar className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
@@ -867,7 +922,7 @@ export default function LabourWorkEntriesPage() {
 
                         <div className="flex items-center gap-2 flex-wrap text-xs">
                           <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-medium text-slate-700">
-                            {entry.category?.name || "Uncategorized"}
+                            {entry.labourCategory?.name || entry.category?.name || "Uncategorized"}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-bold ${entry.entryMode === "CUSTOM_WORK"
@@ -937,7 +992,7 @@ export default function LabourWorkEntriesPage() {
                         <tr key={entry.id} className="hover:bg-slate-50/80 transition">
                           <td className="py-3 px-4 font-medium text-slate-900">{formatDate(entry.workDate)}</td>
                           <td className="py-3 px-4 font-semibold text-slate-900">{entry.labour?.name || "-"}</td>
-                          <td className="py-3 px-4 text-slate-600">{entry.category?.name || "-"}</td>
+                          <td className="py-3 px-4 text-slate-600">{entry.labourCategory?.name || entry.category?.name || "-"}</td>
                           <td className="py-3 px-4">
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${entry.entryMode === "CUSTOM_WORK"
@@ -996,7 +1051,15 @@ export default function LabourWorkEntriesPage() {
       {showAddCategoryModal ? (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200 animate-in fade-in zoom-in duration-150">
-            <h2 className="text-base font-bold text-slate-900 mb-3">Add New Expense Category</h2>
+            <h2 className="text-base font-bold text-slate-900 mb-3">Add New Labour Category</h2>
+            {catModalError ? (
+              <div className="p-3 mb-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between shadow-sm">
+                <span>{catModalError}</span>
+                <button onClick={() => setCatModalError(null)} className="text-red-600 hover:text-red-800">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
             <form onSubmit={handleAddCategorySubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Category Name *</label>

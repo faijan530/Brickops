@@ -16,7 +16,7 @@ import {
   Building2,
   BadgeIndianRupee
 } from "lucide-react";
-import { labourApi, LabourDto } from "@/modules/labour/api";
+import { labourApi, labourCategoryApi, extractCategoryList, LabourDto } from "@/modules/labour/api";
 import { formatLabourBalance } from "@/modules/labour/utils";
 import { apiClient } from "@/services/api/client";
 
@@ -72,21 +72,22 @@ export default function LabourAccountsPage() {
 
   const fetchAuxiliaryData = async () => {
     try {
-      const [plantsRes, catRes] = await Promise.all([
-        apiClient.get("/plants"),
-        apiClient.get("/expense-categories")
-      ]);
-      if (plantsRes.data?.data) {
-        const plantList = Array.isArray(plantsRes.data.data) ? plantsRes.data.data : plantsRes.data.data.items || [];
-        setPlants(plantList);
-        if (plantList.length > 0) {
-          setFormData((prev) => ({ ...prev, plantId: plantList[0].id }));
+      try {
+        const plantsRes = await apiClient.get("/plants");
+        if (plantsRes.data?.data) {
+          const plantList = Array.isArray(plantsRes.data.data) ? plantsRes.data.data : plantsRes.data.data.items || [];
+          setPlants(plantList);
+          if (plantList.length > 0) {
+            setFormData((prev) => ({ ...prev, plantId: prev.plantId || plantList[0].id }));
+          }
         }
-      }
-      if (catRes.data?.data) {
-        const catList = Array.isArray(catRes.data.data) ? catRes.data.data : catRes.data.data.items || [];
+      } catch (_e) {}
+
+      try {
+        const catRes = await labourCategoryApi.listCategories({ status: "ACTIVE", pageSize: 200 });
+        const catList = extractCategoryList(catRes);
         setCategories(catList);
-      }
+      } catch (_e) { }
     } catch (_e) {}
   };
 

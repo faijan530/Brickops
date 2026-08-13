@@ -21,3 +21,4 @@ import "./vendor-payment.service.test";
 import "./vendor.validators.test";
 import "./invoice-ledger.validator.test";
 import "./labour-calc.test";
+import "./labour-category.test";

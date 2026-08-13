@@ -16,8 +16,13 @@ const mapIssueToUserMessage = (issue?: { message?: string; path?: Array<string |
 export const validateRequest =
   (schema: ZodSchema) =>
   (req: Request, _res: Response, next: NextFunction): void => {
-    const parsed = schema.safeParse({ body: req.body, params: req.params, query: req.query });
+    let parsed = schema.safeParse({ body: req.body, params: req.params, query: req.query });
     if (!parsed.success) {
+      const directBody = schema.safeParse(req.body);
+      if (directBody.success) {
+        req.body = directBody.data;
+        return next();
+      }
       const issue = parsed.error.issues[0];
       throw new ValidationError(issue?.message ?? "Validation failed", issue?.path?.join("."), mapIssueToUserMessage(issue));
     }

@@ -32,7 +32,7 @@ test("e2e: labour replay with same idempotency key is duplicate-safe and product
   assert.equal(labourRes.status, 201);
   const labourId = labourRes.body.data.labour.id;
 
-  const catRes = await request.post("/api/v1/expense-categories").set("Authorization", `Bearer ${token}`).send({ name: "Labour Expense" });
+  const catRes = await request.post("/api/v1/labour-categories").set("Authorization", `Bearer ${token}`).send({ name: "Labour Expense" });
   assert.equal(catRes.status, 201);
   const categoryId = catRes.body.data.id;
 

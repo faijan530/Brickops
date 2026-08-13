@@ -18,7 +18,7 @@ import {
   ChevronDown,
   Calendar
 } from "lucide-react";
-import { labourApi, LabourDto, LabourLedgerDto, LabourEntryMode } from "@/modules/labour/api";
+import { labourApi, labourCategoryApi, extractCategoryList, LabourDto, LabourLedgerDto, LabourEntryMode } from "@/modules/labour/api";
 import { DatePreset, isDateInPresetRange } from "@/modules/labour/utils";
 import { apiClient } from "@/services/api/client";
 
@@ -114,20 +114,21 @@ export default function LabourAccountDetailPage() {
 
   const fetchAuxiliaryData = async () => {
     try {
-      const [catRes, cashRes] = await Promise.all([
-        apiClient.get("/expense-categories"),
-        apiClient.get("/cashiers")
-      ]);
-      if (catRes.data?.data) {
-        const catList = Array.isArray(catRes.data.data) ? catRes.data.data : catRes.data.data.items || [];
+      try {
+        const catRes = await labourCategoryApi.listCategories({ status: "ACTIVE", pageSize: 200 });
+        const catList = extractCategoryList(catRes);
         setCategories(catList);
-        if (catList.length > 0) setWorkForm((prev) => ({ ...prev, categoryId: catList[0].id }));
-      }
-      if (cashRes.data?.data) {
-        const cashList = Array.isArray(cashRes.data.data) ? cashRes.data.data : cashRes.data.data.items || [];
-        setCashiers(cashList);
-        if (cashList.length > 0) setPayForm((prev) => ({ ...prev, cashierId: cashList[0].id }));
-      }
+        if (catList.length > 0) setWorkForm((prev) => ({ ...prev, categoryId: prev.categoryId || catList[0].id }));
+      } catch (_e) { }
+
+      try {
+        const cashRes = await apiClient.get("/cashiers");
+        if (cashRes.data?.data) {
+          const cashList = Array.isArray(cashRes.data.data) ? cashRes.data.data : cashRes.data.data.items || [];
+          setCashiers(cashList);
+          if (cashList.length > 0) setPayForm((prev) => ({ ...prev, cashierId: prev.cashierId || cashList[0].id }));
+        }
+      } catch (_e) {}
     } catch (_e) { }
   };
 
@@ -142,8 +143,9 @@ export default function LabourAccountDetailPage() {
 
       if (labourRes.success && labourRes.data) {
         setLabour(labourRes.data);
-        if (labourRes.data.defaultCategoryId) {
-          setWorkForm((prev) => ({ ...prev, categoryId: labourRes.data.defaultCategoryId }));
+        const defCatId = labourRes.data.defaultLabourCategoryId || labourRes.data.defaultCategoryId;
+        if (defCatId) {
+          setWorkForm((prev) => ({ ...prev, categoryId: defCatId }));
         }
         if (labourRes.data.defaultDailyRate) {
           const rateVal = String(labourRes.data.defaultDailyRate);

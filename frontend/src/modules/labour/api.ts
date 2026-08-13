@@ -1,5 +1,45 @@
 import { apiClient } from "@/services/api/client";
 
+export interface LabourCategoryDto {
+  id: string;
+  tenantId: string;
+  name: string;
+  description?: string | null;
+  status: "ACTIVE" | "INACTIVE";
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function extractCategoryList(res: any): any[] {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res.data)) return res.data;
+  if (Array.isArray(res.data?.data)) return res.data.data;
+  if (Array.isArray(res.data?.items)) return res.data.items;
+  if (Array.isArray(res.data?.data?.items)) return res.data.data.items;
+  if (Array.isArray(res.items)) return res.items;
+  return [];
+}
+
+export const labourCategoryApi = {
+  async listCategories(params?: { status?: string; search?: string; page?: number; pageSize?: number }) {
+    const res = await apiClient.get("/labour-categories", { params });
+    return res.data as { success: boolean; data: { items: LabourCategoryDto[]; total: number } };
+  },
+  async createCategory(payload: { name: string; description?: string }) {
+    const res = await apiClient.post("/labour-categories", payload);
+    return res.data as { success: boolean; data: LabourCategoryDto };
+  },
+  async updateCategory(id: string, payload: { name?: string; description?: string }) {
+    const res = await apiClient.patch(`/labour-categories/${id}`, payload);
+    return res.data as { success: boolean; data: LabourCategoryDto };
+  },
+  async updateStatus(id: string, status: "ACTIVE" | "INACTIVE") {
+    const res = await apiClient.patch(`/labour-categories/${id}/status`, { status });
+    return res.data as { success: boolean; data: LabourCategoryDto };
+  }
+};
 export type LabourEntryMode = "DAY_WISE" | "CUSTOM_WORK";
 export type LabourWorkType = "FULL_DAY" | "HALF_DAY" | "QUARTER_DAY" | "CUSTOM";
 export type LabourLedgerEntryType = "OPENING_BALANCE" | "WORK" | "PAYMENT" | "WORK_REVERSAL" | "PAYMENT_REVERSAL" | "ADJUSTMENT";
@@ -28,6 +68,7 @@ export interface LabourDto {
   name: string;
   mobile?: string | null;
   defaultCategoryId?: string | null;
+  defaultLabourCategoryId?: string | null;
   defaultDailyRate?: string | number | null;
   openingBalance: string | number;
   joiningDate?: string | null;
@@ -39,6 +80,7 @@ export interface LabourDto {
   updatedAt: string;
   plant?: { id: string; name: string };
   defaultCategory?: { id: string; name: string };
+  defaultLabourCategory?: { id: string; name: string };
   createdByUser?: { id: string; fullName: string };
   accountSummary?: LabourAccountSummaryDto | null;
 }
@@ -49,7 +91,8 @@ export interface LabourWorkEntryDto {
   plantId: string;
   labourId: string;
   workDate: string;
-  categoryId: string;
+  categoryId?: string | null;
+  labourCategoryId?: string | null;
   entryMode?: LabourEntryMode;
   workType: LabourWorkType;
   rate: string | number;
@@ -64,6 +107,7 @@ export interface LabourWorkEntryDto {
   labour?: { id: string; name: string; mobile?: string | null };
   plant?: { id: string; name: string };
   category?: { id: string; name: string };
+  labourCategory?: { id: string; name: string };
   createdByUser?: { id: string; fullName: string };
 }
 

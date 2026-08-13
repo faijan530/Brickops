@@ -183,25 +183,40 @@ test("integration: labour list filters are plant-scoped and summary totals are c
   assert.equal(summary._sum.workerCount, 8);
 });
 
-test("integration: labour work entry supports DAY_WISE and CUSTOM_WORK entry modes with reversal and ledger consistency", async () => {
+test("integration: labour work entry supports DAY_WISE and CUSTOM_WORK entry modes with reversal and ledger consistency using LabourCategory", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
   const plant = await prisma.plant.create({ data: { tenantId, name: `Mode Plant ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
   await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
 
-  const catRes = await request.post("/api/v1/expense-categories").set("Authorization", `Bearer ${token}`).send({ name: "Brick Loading" });
+  // 1. Create a dedicated LabourCategory
+  const catRes = await request.post("/api/v1/labour-categories").set("Authorization", `Bearer ${token}`).send({ name: "Brick Loading" });
   assert.equal(catRes.status, 201);
   const categoryId = catRes.body.data.id;
+
+  // Also create an ExpenseCategory to test rejection
+  const expCatRes = await request.post("/api/v1/expense-categories").set("Authorization", `Bearer ${token}`).send({ name: "Direct Fuel Expense" });
+  assert.equal(expCatRes.status, 201);
+  const expenseCategoryId = expCatRes.body.data.id;
 
   const labourRes = await request.post("/api/v1/labour/master").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
     name: "Ramesh Loader",
     defaultDailyRate: 800,
-    openingBalance: 0
+    openingBalance: 0,
+    defaultCategoryId: categoryId
   });
   assert.equal(labourRes.status, 201);
   const labourId = labourRes.body.data.labour.id;
 
-  // 1. Omitted entryMode defaults to DAY_WISE
+  // 2. Reject ExpenseCategory in Labour Master creation/update
+  const invalidMaster = await request.post("/api/v1/labour/master").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    name: "Suresh Loader",
+    defaultCategoryId: expenseCategoryId
+  });
+  assert.equal(invalidMaster.status, 404);
+
+  // 3. Omitted entryMode defaults to DAY_WISE (using LabourCategory)
   const dayWiseRes = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
     labourId,
@@ -215,8 +230,19 @@ test("integration: labour work entry supports DAY_WISE and CUSTOM_WORK entry mod
   });
   assert.equal(dayWiseRes.status, 201);
   assert.equal(dayWiseRes.body.data.entry.entryMode, "DAY_WISE");
+  assert.equal(dayWiseRes.body.data.entry.labourCategoryId, categoryId);
 
-  // 2. Explicit CUSTOM_WORK mode (e.g. Tractor loading ₹1,200)
+  // 4. Reject ExpenseCategory in single work entry
+  const invalidWork = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    labourId,
+    workDate: new Date().toISOString().split("T")[0],
+    categoryId: expenseCategoryId,
+    finalAmount: 800
+  });
+  assert.equal(invalidWork.status, 404);
+
+  // 5. Explicit CUSTOM_WORK mode with LabourCategory
   const customWorkRes = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
     labourId,
@@ -230,12 +256,21 @@ test("integration: labour work entry supports DAY_WISE and CUSTOM_WORK entry mod
   assert.equal(customWorkRes.body.data.entry.entryMode, "CUSTOM_WORK");
   assert.equal(Number(customWorkRes.body.data.entry.finalAmount), 1200);
 
+  // 6. Reject ExpenseCategory in Bulk Work Entry
+  const invalidBulk = await request.post("/api/v1/labour/work/bulk").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    workDate: new Date().toISOString().split("T")[0],
+    categoryId: expenseCategoryId,
+    entries: [{ labourId, finalAmount: 800 }]
+  });
+  assert.equal(invalidBulk.status, 404);
+
   // Verify Account Summary after ₹800 + ₹1,200 = ₹2,000 outstanding
   const masterRes = await request.get(`/api/v1/labour/master/${labourId}`).set("Authorization", `Bearer ${token}`);
   assert.equal(masterRes.status, 200);
   assert.equal(Number(masterRes.body.data.accountSummary.currentOutstanding), 2000);
 
-  // 3. Reverse Custom Work entry (₹1,200 reversal)
+  // 7. Reverse Custom Work entry (₹1,200 reversal)
   const customWorkId = customWorkRes.body.data.entry.id;
   const reverseRes = await request.post(`/api/v1/labour/work/${customWorkId}/reverse`).set("Authorization", `Bearer ${token}`).send({
     reason: "Incorrect tractor count recorded"

@@ -9,6 +9,7 @@ export class LabourRepository {
       include: {
         plant: { select: { id: true, name: true } },
         defaultCategory: { select: { id: true, name: true } },
+        defaultLabourCategory: { select: { id: true, name: true } },
         createdByUser: { select: { id: true, fullName: true } },
         accountSummary: true
       }
@@ -16,7 +17,7 @@ export class LabourRepository {
   }
 
   findCategoryById(tenantId: string, categoryId: string) {
-    return prisma.expenseCategory.findFirst({
+    return prisma.labourCategory.findFirst({
       where: { tenantId, id: categoryId, deletedAt: null, status: "ACTIVE" }
     });
   }
@@ -70,6 +71,7 @@ export class LabourRepository {
         include: {
           plant: { select: { id: true, name: true } },
           defaultCategory: { select: { id: true, name: true } },
+          defaultLabourCategory: { select: { id: true, name: true } },
           accountSummary: true
         },
         orderBy: [{ name: "asc" }, { createdAt: "desc" }],
@@ -97,13 +99,26 @@ export class LabourRepository {
     ipAddress?: string;
   }) {
     return prisma.$transaction(async (tx) => {
+      let targetLabourCategoryId: string | null = null;
+
+      if (input.defaultCategoryId) {
+        const labourCat = await tx.labourCategory.findFirst({
+          where: { tenantId: input.tenantId, id: input.defaultCategoryId, deletedAt: null }
+        });
+        if (!labourCat) {
+          throw new AppError("Selected default work category not found", 404, "CATEGORY_NOT_FOUND");
+        }
+        targetLabourCategoryId = labourCat.id;
+      }
+
       const labour = await tx.labour.create({
         data: {
           tenantId: input.tenantId,
           plantId: input.plantId,
           name: input.name,
           mobile: input.mobile || null,
-          defaultCategoryId: input.defaultCategoryId || null,
+          defaultCategoryId: null,
+          defaultLabourCategoryId: targetLabourCategoryId,
           defaultDailyRate: input.defaultDailyRate || null,
           openingBalance: input.openingBalance,
           joiningDate: input.joiningDate || null,
@@ -182,12 +197,28 @@ export class LabourRepository {
       });
       if (!existing) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
 
+      let targetLabourCategoryId: string | null | undefined = undefined;
+
+      if (input.defaultCategoryId !== undefined) {
+        if (!input.defaultCategoryId) {
+          targetLabourCategoryId = null;
+        } else {
+          const labourCat = await tx.labourCategory.findFirst({
+            where: { tenantId: input.tenantId, id: input.defaultCategoryId, deletedAt: null }
+          });
+          if (!labourCat) {
+            throw new AppError("Selected default work category not found", 404, "CATEGORY_NOT_FOUND");
+          }
+          targetLabourCategoryId = labourCat.id;
+        }
+      }
+
       const updated = await tx.labour.update({
         where: { id: existing.id },
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.mobile !== undefined ? { mobile: input.mobile } : {}),
-          ...(input.defaultCategoryId !== undefined ? { defaultCategoryId: input.defaultCategoryId } : {}),
+          ...(targetLabourCategoryId !== undefined ? { defaultLabourCategoryId: targetLabourCategoryId, defaultCategoryId: targetLabourCategoryId ? null : undefined } : {}),
           ...(input.defaultDailyRate !== undefined ? { defaultDailyRate: input.defaultDailyRate } : {}),
           ...(input.joiningDate !== undefined ? { joiningDate: input.joiningDate } : {}),
           ...(input.address !== undefined ? { address: input.address } : {}),
@@ -244,10 +275,10 @@ export class LabourRepository {
       if (labour.status !== "ACTIVE") throw new AppError("Labourer is inactive", 400, "LABOUR_INACTIVE");
       if (labour.plantId !== input.plantId) throw new AppError("Labourer plant mismatch", 400, "LABOUR_PLANT_MISMATCH");
 
-      const category = await tx.expenseCategory.findFirst({
+      const category = await tx.labourCategory.findFirst({
         where: { tenantId: input.tenantId, id: input.categoryId, deletedAt: null, status: "ACTIVE" }
       });
-      if (!category) throw new AppError("Expense category not found or inactive", 404, "CATEGORY_NOT_FOUND");
+      if (!category) throw new AppError("Labour category not found or inactive", 404, "CATEGORY_NOT_FOUND");
 
       const mode = input.entryMode || LabourEntryMode.DAY_WISE;
       const entry = await tx.labourWorkEntry.create({
@@ -256,7 +287,8 @@ export class LabourRepository {
           plantId: input.plantId,
           labourId: input.labourId,
           workDate: input.workDate,
-          categoryId: input.categoryId,
+          labourCategoryId: category.id,
+          categoryId: null,
           entryMode: mode,
           workType: input.workType,
           rate: input.rate,
@@ -350,10 +382,13 @@ export class LabourRepository {
         if (existing) return { count: input.entries.length, reused: true };
       }
 
-      const category = await tx.expenseCategory.findFirst({
-        where: { tenantId: input.tenantId, id: input.categoryId, deletedAt: null, status: "ACTIVE" }
+      const labourCat = await tx.labourCategory.findFirst({
+        where: { tenantId: input.tenantId, id: input.categoryId, deletedAt: null }
       });
-      if (!category) throw new AppError("Expense category not found or inactive", 404, "CATEGORY_NOT_FOUND");
+      if (!labourCat) throw new AppError("Selected Labour Category was not found.", 404, "CATEGORY_NOT_FOUND");
+      if (labourCat.status !== "ACTIVE") throw new AppError("Selected Labour Category is inactive.", 400, "CATEGORY_INACTIVE");
+
+      const targetLabourCategoryId = labourCat.id;
 
       const createdEntries = [];
       for (let i = 0; i < input.entries.length; i++) {
@@ -373,7 +408,8 @@ export class LabourRepository {
             plantId: input.plantId,
             labourId: item.labourId,
             workDate: input.workDate,
-            categoryId: input.categoryId,
+            categoryId: null,
+            labourCategoryId: targetLabourCategoryId,
             entryMode: rowMode,
             workType: item.workType,
             rate: item.rate,
@@ -405,7 +441,8 @@ export class LabourRepository {
           }
         });
 
-        const rowRemarks = item.remarks || (rowMode === LabourEntryMode.CUSTOM_WORK ? `${category.name} - Custom Work` : `${category.name} - ${item.workType}`);
+        const catName = labourCat?.name || "Labour Work";
+        const rowRemarks = item.remarks || (rowMode === LabourEntryMode.CUSTOM_WORK ? `${catName} - Custom Work` : `${catName} - ${item.workType}`);
 
         await tx.labourLedger.create({
           data: {
@@ -527,7 +564,7 @@ export class LabourRepository {
       tenantId: input.tenantId,
       ...(input.plantId ? { plantId: input.plantId } : input.allowedPlantIds ? { plantId: { in: input.allowedPlantIds } } : {}),
       ...(input.labourId ? { labourId: input.labourId } : {}),
-      ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+      ...(input.categoryId ? { OR: [{ labourCategoryId: input.categoryId }, { categoryId: input.categoryId }] } : {}),
       ...(input.entryMode ? { entryMode: input.entryMode } : {}),
       ...(input.fromDate || input.toDate
         ? {
@@ -546,6 +583,7 @@ export class LabourRepository {
           labour: { select: { id: true, name: true, mobile: true } },
           plant: { select: { id: true, name: true } },
           category: { select: { id: true, name: true } },
+          labourCategory: { select: { id: true, name: true } },
           createdByUser: { select: { id: true, fullName: true } }
         },
         orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
@@ -976,6 +1014,7 @@ export class LabourRepository {
         where: { tenantId, ...plantWhere },
         include: {
           labour: { select: { id: true, name: true } },
+          labourCategory: { select: { id: true, name: true } },
           category: { select: { id: true, name: true } }
         },
         orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
@@ -1040,25 +1079,38 @@ export class LabourRepository {
     };
 
     const group = await prisma.labourWorkEntry.groupBy({
-      by: ["categoryId"],
+      by: ["labourCategoryId", "categoryId"],
       where,
       _sum: { finalAmount: true },
       _count: { id: true }
     });
 
-    const categoryIds = group.map((g) => g.categoryId);
-    const categories = await prisma.expenseCategory.findMany({
-      where: { tenantId, id: { in: categoryIds } },
-      select: { id: true, name: true }
+    const labourCatIds = Array.from(new Set(group.map((g) => g.labourCategoryId).filter(Boolean))) as string[];
+    const expCatIds = Array.from(new Set(group.map((g) => g.categoryId).filter(Boolean))) as string[];
+
+    const [labourCats, expCats] = await Promise.all([
+      prisma.labourCategory.findMany({
+        where: { tenantId, id: { in: labourCatIds } },
+        select: { id: true, name: true }
+      }),
+      prisma.expenseCategory.findMany({
+        where: { tenantId, id: { in: expCatIds } },
+        select: { id: true, name: true }
+      })
+    ]);
+
+    const categoryMap = new Map<string, string>();
+    expCats.forEach((c) => categoryMap.set(c.id, c.name));
+    labourCats.forEach((c) => categoryMap.set(c.id, c.name));
+
+    return group.map((g) => {
+      const catId = g.labourCategoryId || g.categoryId || "";
+      return {
+        categoryId: catId,
+        categoryName: categoryMap.get(catId) || "Unknown",
+        totalAmount: g._sum.finalAmount ? Number(g._sum.finalAmount) : 0,
+        workCount: g._count.id
+      };
     });
-
-    const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
-
-    return group.map((g) => ({
-      categoryId: g.categoryId,
-      categoryName: categoryMap.get(g.categoryId) || "Unknown",
-      totalAmount: g._sum.finalAmount ? Number(g._sum.finalAmount) : 0,
-      workCount: g._count.id
-    }));
   }
 }

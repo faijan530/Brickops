@@ -247,7 +247,7 @@ export default function LabourOverviewPage() {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-900 truncate">{entry.labour?.name || "Labourer"}</p>
                       <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                        <span>{entry.category?.name || "Work"}</span>
+                        <span>{entry.labourCategory?.name || entry.category?.name || "Work"}</span>
                         <span>•</span>
                         <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700">
                           {entry.workType.replace("_", " ")}

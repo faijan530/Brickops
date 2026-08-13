@@ -31,6 +31,17 @@ const mapValidationMessage = (message?: string): string => {
   return "Please check the form fields and try again.";
 };
 
+const sanitizeUserMessage = (msg?: string): string => {
+  if (!msg) return DEFAULT_MESSAGE;
+  if (msg.includes("Foreign key constraint") || msg.includes("DB_FK_CONSTRAINT")) {
+    return "Selected category, plant, or record was not found. Please refresh and try again.";
+  }
+  if (msg.includes("Unique constraint violation") || msg.includes("DB_DUPLICATE")) {
+    return "A record with the same details already exists.";
+  }
+  return msg;
+};
+
 export const errorMapper = (error: unknown): AppClientError => {
   if (typeof error === "object" && error !== null && "userMessage" in error) {
     const typed = error as Partial<AppClientError>;
@@ -112,11 +123,12 @@ export const errorMapper = (error: unknown): AppClientError => {
       };
     }
 
+
     return {
       code,
       statusCode,
       message: errorData?.message ?? backendPayload.message ?? DEFAULT_MESSAGE,
-      userMessage: errorData?.userMessage ?? backendPayload.message ?? DEFAULT_MESSAGE,
+      userMessage: errorData?.userMessage ?? sanitizeUserMessage(backendPayload.message),
       field: errorData?.field
     };
   }

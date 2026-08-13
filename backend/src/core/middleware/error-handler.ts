@@ -31,7 +31,7 @@ export const errorHandler = (err: Error, req: Request, res: Response, _next: Nex
       return;
     }
     if (err.code === "P2003") {
-      const fkError = new ConflictError("Foreign key constraint failed", "DB_FK_CONSTRAINT", "A referenced record was not found.");
+      const fkError = new ConflictError("Selected record or category was not found.", "DB_FK_CONSTRAINT", "The selected category, plant, or referenced record was not found. Please refresh and try again.");
       res.locals.errorCode = fkError.code;
       errorResponse(res, fkError);
       return;
