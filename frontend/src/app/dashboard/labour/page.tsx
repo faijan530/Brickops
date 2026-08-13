@@ -11,10 +11,11 @@ import {
   TrendingUp,
   Clock,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Calendar
 } from "lucide-react";
 import { labourApi, LabourOverviewDto } from "@/modules/labour/api";
-import { formatLabourBalance } from "@/modules/labour/utils";
+import { formatLabourBalance, DatePreset, isDateInPresetRange } from "@/modules/labour/utils";
 
 function formatCurrency(amount: string | number) {
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
@@ -36,6 +37,9 @@ export default function LabourOverviewPage() {
   const [overview, setOverview] = useState<LabourOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
 
   useEffect(() => {
     fetchOverview();
@@ -83,7 +87,41 @@ export default function LabourOverviewPage() {
           <h1 className="text-2xl font-bold text-slate-900">Labour Overview</h1>
           <p className="text-sm text-slate-500 mt-1">Summary of labour activities, payments and outstanding balances.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Date Range Selector */}
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            <Calendar className="h-4 w-4 text-slate-400 flex-shrink-0" />
+            <select
+              value={datePreset}
+              onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+              className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">All Time</option>
+              <option value="TODAY">Today</option>
+              <option value="THIS_WEEK">This Week</option>
+              <option value="THIS_MONTH">This Month</option>
+              <option value="CUSTOM">Custom Range</option>
+            </select>
+          </div>
+
+          {datePreset === "CUSTOM" ? (
+            <div className="flex items-center gap-1.5 text-xs">
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+              />
+              <span className="text-slate-400 font-medium">to</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+              />
+            </div>
+          ) : null}
+
           <Link
             href="/dashboard/labour/work-entries"
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition"
@@ -199,28 +237,33 @@ export default function LabourOverviewPage() {
           </div>
 
           <div className="divide-y divide-slate-100 overflow-x-auto">
-            {overview?.recentWorkEntries && overview.recentWorkEntries.length > 0 ? (
-              overview.recentWorkEntries.map((entry) => (
-                <div key={entry.id} className="p-4 hover:bg-slate-50 transition flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{entry.labour?.name || "Labourer"}</p>
-                    <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                      <span>{entry.category?.name || "Work"}</span>
-                      <span>•</span>
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700">
-                        {entry.workType.replace("_", " ")}
-                      </span>
-                    </p>
+            {(() => {
+              const list = (overview?.recentWorkEntries || []).filter((entry) =>
+                isDateInPresetRange(entry.workDate, datePreset, customStartDate, customEndDate)
+              );
+              return list.length > 0 ? (
+                list.map((entry) => (
+                  <div key={entry.id} className="p-4 hover:bg-slate-50 transition flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{entry.labour?.name || "Labourer"}</p>
+                      <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                        <span>{entry.category?.name || "Work"}</span>
+                        <span>•</span>
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700">
+                          {entry.workType.replace("_", " ")}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-sm font-bold text-slate-900">{formatCurrency(entry.finalAmount)}</p>
+                      <p className="text-xs text-slate-400">{formatDate(entry.workDate)}</p>
+                    </div>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold text-slate-900">{formatCurrency(entry.finalAmount)}</p>
-                    <p className="text-xs text-slate-400">{formatDate(entry.workDate)}</p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-slate-400 text-sm">No recent work entries found</div>
-            )}
+                ))
+              ) : (
+                <div className="p-8 text-center text-slate-400 text-sm">No recent work entries found</div>
+              );
+            })()}
           </div>
 
           <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">
@@ -246,32 +289,37 @@ export default function LabourOverviewPage() {
           </div>
 
           <div className="divide-y divide-slate-100 overflow-x-auto">
-            {overview?.recentPayments && overview.recentPayments.length > 0 ? (
-              overview.recentPayments.map((pay) => (
-                <div key={pay.id} className="p-4 hover:bg-slate-50 transition flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{pay.labour?.name || "Labourer"}</p>
-                    <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700">
-                        {pay.paymentMethod}
-                      </span>
-                      {pay.cashier?.user ? (
-                        <>
-                          <span>•</span>
-                          <span>Cashier: {pay.cashier.user.fullName}</span>
-                        </>
-                      ) : null}
-                    </p>
+            {(() => {
+              const list = (overview?.recentPayments || []).filter((pay) =>
+                isDateInPresetRange(pay.paymentDate, datePreset, customStartDate, customEndDate)
+              );
+              return list.length > 0 ? (
+                list.map((pay) => (
+                  <div key={pay.id} className="p-4 hover:bg-slate-50 transition flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{pay.labour?.name || "Labourer"}</p>
+                      <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700">
+                          {pay.paymentMethod}
+                        </span>
+                        {pay.cashier?.user ? (
+                          <>
+                            <span>•</span>
+                            <span>Cashier: {pay.cashier.user.fullName}</span>
+                          </>
+                        ) : null}
+                      </p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-sm font-bold text-emerald-600">{formatCurrency(pay.amount)}</p>
+                      <p className="text-xs text-slate-400">{formatDate(pay.paymentDate)}</p>
+                    </div>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-bold text-emerald-600">{formatCurrency(pay.amount)}</p>
-                    <p className="text-xs text-slate-400">{formatDate(pay.paymentDate)}</p>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-slate-400 text-sm">No recent payments found</div>
-            )}
+                ))
+              ) : (
+                <div className="p-8 text-center text-slate-400 text-sm">No recent payments found</div>
+              );
+            })()}
           </div>
 
           <div className="p-3 bg-slate-50 border-t border-slate-100 text-center">

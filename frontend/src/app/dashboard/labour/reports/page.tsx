@@ -8,10 +8,11 @@ import {
   Filter,
   RotateCcw,
   Download,
-  AlertCircle
+  AlertCircle,
+  Calendar
 } from "lucide-react";
 import { labourApi } from "@/modules/labour/api";
-import { formatLabourBalance } from "@/modules/labour/utils";
+import { formatLabourBalance, DatePreset, isDateInPresetRange } from "@/modules/labour/utils";
 
 function formatCurrency(amount: string | number | undefined | null) {
   if (amount === undefined || amount === null) return "₹0";
@@ -34,6 +35,9 @@ export default function LabourReportsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -90,17 +94,15 @@ export default function LabourReportsPage() {
         <div className="grid grid-cols-2 w-full sm:w-auto p-1 bg-slate-100 rounded-xl border border-slate-200">
           <button
             onClick={() => setActiveTab("OUTSTANDING")}
-            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center ${
-              activeTab === "OUTSTANDING" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center ${activeTab === "OUTSTANDING" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Labour Outstanding
           </button>
           <button
             onClick={() => setActiveTab("CATEGORY_COST")}
-            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center ${
-              activeTab === "CATEGORY_COST" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center ${activeTab === "CATEGORY_COST" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Category Cost
           </button>
@@ -140,26 +142,62 @@ export default function LabourReportsPage() {
                 <p className="text-xs text-slate-500 mt-0.5">Overview of opening balances, work entries, payments and net outstanding</p>
               </div>
 
-              {/* View Switcher Toggle */}
-              <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("CARD")}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-                    viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Cards
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("TABLE")}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-                    viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Table
-                </button>
+              <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+                {/* Date Range Selector */}
+                <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+                    <Calendar className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+                    <select
+                      value={datePreset}
+                      onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+                      className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer"
+                    >
+                      <option value="ALL">All Time</option>
+                      <option value="TODAY">Today</option>
+                      <option value="THIS_WEEK">This Week</option>
+                      <option value="THIS_MONTH">This Month</option>
+                      <option value="CUSTOM">Custom Range</option>
+                    </select>
+                  </div>
+
+                  {datePreset === "CUSTOM" ? (
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <input
+                        type="date"
+                        value={customStartDate}
+                        onChange={(e) => setCustomStartDate(e.target.value)}
+                        className="px-2 py-1 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+                      />
+                      <span className="text-slate-400 font-medium">to</span>
+                      <input
+                        type="date"
+                        value={customEndDate}
+                        onChange={(e) => setCustomEndDate(e.target.value)}
+                        className="px-2 py-1 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* View Switcher Toggle */}
+                <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("CARD")}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition ${viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Cards
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("TABLE")}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition ${viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Table
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -286,18 +324,16 @@ export default function LabourReportsPage() {
                 <button
                   type="button"
                   onClick={() => setViewMode("CARD")}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-                    viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Cards
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode("TABLE")}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-                    viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition ${viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Table
                 </button>

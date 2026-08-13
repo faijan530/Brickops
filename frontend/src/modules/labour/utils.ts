@@ -42,3 +42,53 @@ export function formatLabourBalance(amount: string | number | null | undefined) 
     colorClass: "text-rose-700 font-bold"
   };
 }
+
+export type DatePreset = "ALL" | "TODAY" | "THIS_WEEK" | "THIS_MONTH" | "CUSTOM";
+
+export function isDateInPresetRange(
+  dateStr: string | Date | undefined | null,
+  preset: DatePreset,
+  customStartDate?: string,
+  customEndDate?: string
+): boolean {
+  if (!dateStr || preset === "ALL") return true;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return true;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  if (preset === "TODAY") {
+    return d >= startOfToday && d <= endOfToday;
+  }
+
+  if (preset === "THIS_WEEK") {
+    const startOfWeek = new Date(startOfToday);
+    const day = startOfWeek.getDay();
+    const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+    startOfWeek.setDate(diff);
+    return d >= startOfWeek && d <= endOfToday;
+  }
+
+  if (preset === "THIS_MONTH") {
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    return d >= startOfMonth && d <= endOfToday;
+  }
+
+  if (preset === "CUSTOM") {
+    if (customStartDate) {
+      const start = new Date(customStartDate);
+      start.setHours(0, 0, 0, 0);
+      if (d < start) return false;
+    }
+    if (customEndDate) {
+      const end = new Date(customEndDate);
+      end.setHours(23, 59, 59, 999);
+      if (d > end) return false;
+    }
+    return true;
+  }
+
+  return true;
+}

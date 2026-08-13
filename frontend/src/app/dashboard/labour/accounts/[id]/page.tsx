@@ -15,9 +15,11 @@ import {
   X,
   FileText,
   Filter,
-  ChevronDown
+  ChevronDown,
+  Calendar
 } from "lucide-react";
 import { labourApi, LabourDto, LabourLedgerDto, LabourEntryMode } from "@/modules/labour/api";
+import { DatePreset, isDateInPresetRange } from "@/modules/labour/utils";
 import { apiClient } from "@/services/api/client";
 
 function formatCurrency(amount: string | number | undefined | null) {
@@ -41,7 +43,7 @@ function formatLabourBalance(amount: string | number | undefined | null) {
   if (amount === undefined || amount === null) return { text: "₹0", isAdvance: false, type: "SETTLED" as const, colorClass: "text-slate-900" };
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
   if (isNaN(num)) return { text: "₹0", isAdvance: false, type: "SETTLED" as const, colorClass: "text-slate-900" };
-  
+
   if (num < 0) {
     const absVal = Math.abs(num);
     const formatted = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(absVal);
@@ -64,6 +66,10 @@ export default function LabourAccountDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
   const [ledgerFilter, setLedgerFilter] = useState<"ALL" | "WORK" | "PAYMENT">("ALL");
+  const [datePreset, setDatePreset] = useState<DatePreset>("ALL");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
+  const [showReversed, setShowReversed] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -122,7 +128,7 @@ export default function LabourAccountDetailPage() {
         setCashiers(cashList);
         if (cashList.length > 0) setPayForm((prev) => ({ ...prev, cashierId: cashList[0].id }));
       }
-    } catch (_e) {}
+    } catch (_e) { }
   };
 
   const fetchLabourDetails = async () => {
@@ -265,14 +271,29 @@ export default function LabourAccountDetailPage() {
 
   const summary = labour.accountSummary;
 
+  const reversedRefIds = new Set(
+    ledger
+      .filter((i) => i.entryType === "WORK_REVERSAL" || i.entryType === "PAYMENT_REVERSAL")
+      .map((i) => i.referenceId)
+      .filter(Boolean)
+  );
+
   const filteredLedger = ledger.filter((item) => {
-    if (ledgerFilter === "WORK") {
-      return item.entryType === "WORK" || item.entryType === "WORK_REVERSAL";
+    if (!showReversed) {
+      if (item.entryType === "WORK_REVERSAL" || item.entryType === "PAYMENT_REVERSAL") {
+        return false;
+      }
+      if (item.referenceId && reversedRefIds.has(item.referenceId)) {
+        return false;
+      }
     }
-    if (ledgerFilter === "PAYMENT") {
-      return item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL";
+    if (ledgerFilter === "WORK" && item.entryType !== "WORK" && item.entryType !== "WORK_REVERSAL") {
+      return false;
     }
-    return true;
+    if (ledgerFilter === "PAYMENT" && item.entryType !== "PAYMENT" && item.entryType !== "PAYMENT_REVERSAL") {
+      return false;
+    }
+    return isDateInPresetRange(item.transactionDate, datePreset, customStartDate, customEndDate);
   });
 
   return (
@@ -288,11 +309,10 @@ export default function LabourAccountDetailPage() {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold text-slate-900">{labour.name}</h1>
             <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                labour.status === "ACTIVE"
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  : "bg-slate-100 text-slate-600 border border-slate-200"
-              }`}
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${labour.status === "ACTIVE"
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-slate-100 text-slate-600 border border-slate-200"
+                }`}
             >
               {labour.status}
             </span>
@@ -358,27 +378,72 @@ export default function LabourAccountDetailPage() {
       </div>
 
       {/* Account Ledger Statement */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900">Account Ledger Statement</h2>
             <p className="text-xs text-slate-500 mt-0.5">Chronological list of all work entries, payments and balance updates</p>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto flex-nowrap">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Date Range Selector */}
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+              <Calendar className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+              <select
+                value={datePreset}
+                onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
+              >
+                <option value="ALL">All Time</option>
+                <option value="TODAY">Today</option>
+                <option value="THIS_WEEK">This Week</option>
+                <option value="THIS_MONTH">This Month</option>
+                <option value="CUSTOM">Custom Range</option>
+              </select>
+            </div>
+
+            {datePreset === "CUSTOM" ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  className="px-2 py-1 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+                />
+                <span className="text-slate-400 font-medium">to</span>
+                <input
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  className="px-2 py-1 bg-white border border-slate-200 rounded-xl text-slate-700 focus:ring-2 focus:ring-[#7A1F2B] outline-none"
+                />
+              </div>
+            ) : null}
+
             {/* Entry Type Filter */}
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-slate-400 flex-shrink-0" />
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+              <Filter className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
               <select
                 value={ledgerFilter}
                 onChange={(e) => setLedgerFilter(e.target.value as "ALL" | "WORK" | "PAYMENT")}
-                className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]"
+                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs"
               >
                 <option value="ALL">All Transactions</option>
                 <option value="WORK">Work Entries Only</option>
                 <option value="PAYMENT">Payment Entries Only</option>
               </select>
             </div>
+
+            {/* Show Reversed Checkbox Toggle */}
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showReversed}
+                onChange={(e) => setShowReversed(e.target.checked)}
+                className="rounded border-slate-300 text-[#7A1F2B] focus:ring-[#7A1F2B] h-3.5 w-3.5 cursor-pointer"
+              />
+              <span>Show Reversed</span>
+            </label>
 
             {/* Cards vs Table Switcher Toggle */}
             <div className="inline-flex p-0.5 bg-slate-100 rounded-xl border border-slate-200 flex-shrink-0">
@@ -418,15 +483,14 @@ export default function LabourAccountDetailPage() {
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-900">{formatDate(item.transactionDate)}</span>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
-                            item.entryType === "WORK"
-                              ? "bg-blue-100 text-blue-800"
-                              : item.entryType === "PAYMENT"
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${item.entryType === "WORK"
+                            ? "bg-blue-100 text-blue-800"
+                            : item.entryType === "PAYMENT"
                               ? "bg-emerald-100 text-emerald-800"
                               : item.entryType === "OPENING_BALANCE"
-                              ? "bg-purple-100 text-purple-800"
-                              : "bg-rose-100 text-rose-800"
-                          }`}
+                                ? "bg-purple-100 text-purple-800"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
                         >
                           {item.entryType.replace("_", " ")}
                         </span>
@@ -445,11 +509,15 @@ export default function LabourAccountDetailPage() {
                     <div className="grid grid-cols-3 gap-2 text-xs pt-1 border-t border-slate-200/60">
                       <div>
                         <span className="text-slate-500 block">Work</span>
-                        <span className="font-semibold text-slate-900">{workAmt > 0 ? formatCurrency(workAmt) : "-"}</span>
+                        <span className={workAmt < 0 ? "font-bold text-rose-600" : "font-semibold text-slate-900"}>
+                          {workAmt !== 0 ? formatCurrency(workAmt) : "-"}
+                        </span>
                       </div>
                       <div>
                         <span className="text-slate-500 block">Paid</span>
-                        <span className="font-semibold text-emerald-600">{paidAmt > 0 ? formatCurrency(paidAmt) : "-"}</span>
+                        <span className={paidAmt < 0 ? "font-bold text-rose-600" : "font-semibold text-emerald-600"}>
+                          {paidAmt !== 0 ? formatCurrency(paidAmt) : "-"}
+                        </span>
                       </div>
                       <div>
                         <span className="text-slate-500 block">Balance</span>
@@ -487,15 +555,14 @@ export default function LabourAccountDetailPage() {
                       <td className="py-3.5 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                            item.entryType === "WORK"
-                              ? "bg-blue-50 text-blue-700"
-                              : item.entryType === "PAYMENT"
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${item.entryType === "WORK"
+                            ? "bg-blue-50 text-blue-700"
+                            : item.entryType === "PAYMENT"
                               ? "bg-emerald-50 text-emerald-700"
                               : item.entryType === "OPENING_BALANCE"
-                              ? "bg-purple-50 text-purple-700"
-                              : "bg-rose-50 text-rose-700"
-                          }`}
+                                ? "bg-purple-50 text-purple-700"
+                                : "bg-rose-50 text-rose-700"
+                            }`}
                         >
                           {item.entryType.replace("_", " ")}
                         </span>
@@ -504,11 +571,19 @@ export default function LabourAccountDetailPage() {
                       <td className="py-3.5 px-4 text-slate-600 font-medium text-xs">
                         {item.cashierName || (item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL" ? "Direct / Admin" : "-")}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-medium text-slate-900">
-                        {parseFloat(String(item.workAmount)) > 0 ? formatCurrency(item.workAmount) : "-"}
+                      <td className="py-3.5 px-4 text-right font-medium">
+                        {(() => {
+                          const amt = parseFloat(String(item.workAmount || 0));
+                          if (amt === 0) return "-";
+                          return <span className={amt < 0 ? "text-rose-600 font-bold" : "text-slate-900"}>{formatCurrency(amt)}</span>;
+                        })()}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-medium text-emerald-600">
-                        {parseFloat(String(item.paidAmount)) > 0 ? formatCurrency(item.paidAmount) : "-"}
+                      <td className="py-3.5 px-4 text-right font-medium">
+                        {(() => {
+                          const amt = parseFloat(String(item.paidAmount || 0));
+                          if (amt === 0) return "-";
+                          return <span className={amt < 0 ? "text-rose-600 font-bold" : "text-emerald-600"}>{formatCurrency(amt)}</span>;
+                        })()}
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold">
                         {(() => {
@@ -560,18 +635,16 @@ export default function LabourAccountDetailPage() {
                 <button
                   type="button"
                   onClick={() => setWorkForm((prev) => ({ ...prev, entryMode: "DAY_WISE" }))}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
-                    workForm.entryMode === "DAY_WISE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${workForm.entryMode === "DAY_WISE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Day Wise
                 </button>
                 <button
                   type="button"
                   onClick={() => setWorkForm((prev) => ({ ...prev, entryMode: "CUSTOM_WORK" }))}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
-                    workForm.entryMode === "CUSTOM_WORK" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${workForm.entryMode === "CUSTOM_WORK" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Custom Work
                 </button>
@@ -612,11 +685,10 @@ export default function LabourAccountDetailPage() {
                           key={type}
                           type="button"
                           onClick={() => handleWorkTypeChange(type, workForm.rate)}
-                          className={`py-2 text-xs font-semibold rounded-xl border transition ${
-                            workForm.workType === type
-                              ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
-                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                          }`}
+                          className={`py-2 text-xs font-semibold rounded-xl border transition ${workForm.workType === type
+                            ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                            }`}
                         >
                           {type === "CUSTOM" ? "Other" : type.replace("_", " ")}
                         </button>
