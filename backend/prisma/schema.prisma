@@ -213,6 +213,11 @@ model Tenant {
   cashiers                       Cashier[]
   cashierLedgers                 CashierLedger[]
   cashHandovers                  CashHandover[]
+  labours                        Labour[]
+  labourWorkEntries              LabourWorkEntry[]
+  labourPayments                 LabourPayment[]
+  labourLedgers                  LabourLedger[]
+  labourAccountSummaries         LabourAccountSummary[]
 
   @@index([createdAt])
 }
@@ -260,6 +265,10 @@ model User {
   cashierLedgersCreated          CashierLedger[]            @relation("CashierLedgerCreatedByUser")
   handoversReceived              CashHandover[]             @relation("HandoverReceivedByUser")
   handoversCreated               CashHandover[]             @relation("HandoverCreatedByUser")
+  laboursCreated                 Labour[]                   @relation("LabourCreatedByUser")
+  labourWorkCreated              LabourWorkEntry[]          @relation("LabourWorkCreatedByUser")
+  labourPaymentsCreated          LabourPayment[]            @relation("LabourPaymentCreatedByUser")
+  labourLedgersCreated           LabourLedger[]             @relation("LabourLedgerCreatedByUser")
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -314,6 +323,11 @@ model Plant {
   cashiers                       Cashier[]
   cashierLedgers                 CashierLedger[]
   vendorPayments                 VendorPayment[]
+  labours                        Labour[]
+  labourWorkEntries              LabourWorkEntry[]
+  labourPayments                 LabourPayment[]
+  labourLedgers                  LabourLedger[]
+  labourAccountSummaries         LabourAccountSummary[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -453,6 +467,8 @@ model ExpenseCategory {
   expenses    Expense[]
   ledgers     ExpenseLedger[]
   dailySummaries ExpenseDailySummary[]
+  labours        Labour[]
+  labourWorkEntries LabourWorkEntry[]
 
   @@unique([tenantId, name])
   @@index([tenantId, status])
@@ -1347,6 +1363,8 @@ enum CashierLedgerTransactionType {
   MANUAL_DEBIT
   VENDOR_PAYMENT
   VENDOR_PAYMENT_REVERSAL
+  LABOUR_PAYMENT
+  LABOUR_PAYMENT_REVERSAL
 }
 
 enum CashierLedgerStatus {
@@ -1373,6 +1391,7 @@ model Cashier {
   expenses         Expense[]
   handovers        CashHandover[]
   vendorPayments   VendorPayment[]
+  labourPayments   LabourPayment[]
 
   @@unique([tenantId, plantId, userId])
   @@index([tenantId])
@@ -1432,3 +1451,175 @@ model CashHandover {
   @@index([tenantId, cashierId])
   @@index([tenantId, handoverDate])
 }
+
+enum LabourWorkType {
+  FULL_DAY
+  HALF_DAY
+  QUARTER_DAY
+  CUSTOM
+}
+
+enum LabourLedgerEntryType {
+  OPENING_BALANCE
+  WORK
+  PAYMENT
+  WORK_REVERSAL
+  PAYMENT_REVERSAL
+  ADJUSTMENT
+}
+
+enum LabourWorkStatus {
+  ACTIVE
+  REVERSED
+}
+
+enum LabourPaymentStatus {
+  ACTIVE
+  REVERSED
+}
+
+model Labour {
+  id                String                 @id @default(uuid()) @db.Uuid
+  tenantId          String                 @db.Uuid
+  plantId           String                 @db.Uuid
+  name              String
+  mobile            String?
+  defaultCategoryId String?                @db.Uuid
+  defaultDailyRate  Decimal?               @db.Decimal(14, 2)
+  openingBalance    Decimal                @default(0) @db.Decimal(14, 2)
+  joiningDate       DateTime?
+  address           String?
+  remarks           String?
+  status            EntityStatus           @default(ACTIVE)
+  createdBy         String                 @db.Uuid
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  deletedAt         DateTime?
+
+  tenant            Tenant                 @relation(fields: [tenantId], references: [id])
+  plant             Plant                  @relation(fields: [plantId], references: [id])
+  defaultCategory   ExpenseCategory?       @relation(fields: [defaultCategoryId], references: [id])
+  createdByUser     User                   @relation("LabourCreatedByUser", fields: [createdBy], references: [id])
+  workEntries       LabourWorkEntry[]
+  payments          LabourPayment[]
+  ledgers           LabourLedger[]
+  accountSummary    LabourAccountSummary?
+
+  @@index([tenantId, plantId, status])
+  @@index([tenantId, name])
+  @@index([tenantId, mobile])
+}
+
+model LabourWorkEntry {
+  id               String               @id @default(uuid()) @db.Uuid
+  tenantId         String               @db.Uuid
+  plantId          String               @db.Uuid
+  labourId         String               @db.Uuid
+  workDate         DateTime
+  categoryId       String               @db.Uuid
+  workType         LabourWorkType       @default(FULL_DAY)
+  rate             Decimal              @db.Decimal(14, 2)
+  calculatedAmount Decimal              @db.Decimal(14, 2)
+  finalAmount      Decimal              @db.Decimal(14, 2)
+  remarks          String?
+  status           LabourWorkStatus     @default(ACTIVE)
+  idempotencyKey   String?
+  createdBy        String               @db.Uuid
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  tenant        Tenant          @relation(fields: [tenantId], references: [id])
+  plant         Plant           @relation(fields: [plantId], references: [id])
+  labour        Labour          @relation(fields: [labourId], references: [id])
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  createdByUser User            @relation("LabourWorkCreatedByUser", fields: [createdBy], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, workDate])
+  @@index([tenantId, labourId, workDate])
+  @@index([tenantId, categoryId, workDate])
+}
+
+model LabourPayment {
+  id                  String               @id @default(uuid()) @db.Uuid
+  tenantId            String               @db.Uuid
+  plantId             String               @db.Uuid
+  labourId            String               @db.Uuid
+  paymentDate         DateTime
+  amount              Decimal              @db.Decimal(14, 2)
+  paymentMethod       ExpensePaymentMethod
+  cashierId           String?              @db.Uuid
+  remarks             String?
+  status              LabourPaymentStatus  @default(ACTIVE)
+  reversalOfPaymentId String?              @db.Uuid
+  idempotencyKey      String?
+  createdBy           String               @db.Uuid
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  tenant            Tenant         @relation(fields: [tenantId], references: [id])
+  plant             Plant          @relation(fields: [plantId], references: [id])
+  labour            Labour         @relation(fields: [labourId], references: [id])
+  cashier           Cashier?       @relation(fields: [cashierId], references: [id])
+  createdByUser     User           @relation("LabourPaymentCreatedByUser", fields: [createdBy], references: [id])
+  reversalOfPayment LabourPayment? @relation("LabourPaymentReversals", fields: [reversalOfPaymentId], references: [id])
+  reversals         LabourPayment[] @relation("LabourPaymentReversals")
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, paymentDate])
+  @@index([tenantId, labourId, paymentDate])
+  @@index([tenantId, cashierId, paymentDate])
+}
+
+model LabourLedger {
+  id                 String                @id @default(uuid()) @db.Uuid
+  tenantId           String                @db.Uuid
+  plantId            String                @db.Uuid
+  labourId           String                @db.Uuid
+  entryType          LabourLedgerEntryType
+  referenceType      String
+  referenceId        String?               @db.Uuid
+  workAmount         Decimal               @default(0) @db.Decimal(14, 2)
+  paidAmount         Decimal               @default(0) @db.Decimal(14, 2)
+  balanceAfter       Decimal               @db.Decimal(14, 2)
+  transactionDate    DateTime
+  remarks            String?
+  reversalOfLedgerId String?               @db.Uuid
+  idempotencyKey     String?
+  createdBy          String                @db.Uuid
+  createdAt          DateTime              @default(now())
+
+  tenant           Tenant        @relation(fields: [tenantId], references: [id])
+  plant            Plant         @relation(fields: [plantId], references: [id])
+  labour           Labour        @relation(fields: [labourId], references: [id])
+  createdByUser    User          @relation("LabourLedgerCreatedByUser", fields: [createdBy], references: [id])
+  reversalOfLedger LabourLedger? @relation("LabourLedgerReversals", fields: [reversalOfLedgerId], references: [id])
+  reversals        LabourLedger[] @relation("LabourLedgerReversals")
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, plantId, transactionDate])
+  @@index([tenantId, labourId, createdAt])
+  @@index([tenantId, referenceType, referenceId])
+}
+
+model LabourAccountSummary {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @db.Uuid
+  plantId            String    @db.Uuid
+  labourId           String    @unique @db.Uuid
+  openingBalance     Decimal   @default(0) @db.Decimal(14, 2)
+  totalWorkAmount    Decimal   @default(0) @db.Decimal(14, 2)
+  totalPaidAmount    Decimal   @default(0) @db.Decimal(14, 2)
+  currentOutstanding Decimal   @default(0) @db.Decimal(14, 2)
+  lastWorkDate       DateTime?
+  lastPaymentDate    DateTime?
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  plant  Plant  @relation(fields: [plantId], references: [id])
+  labour Labour @relation(fields: [labourId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, plantId, currentOutstanding])
+  @@index([tenantId, updatedAt])
+}
+

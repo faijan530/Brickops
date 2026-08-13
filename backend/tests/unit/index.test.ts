@@ -1,4 +1,4 @@
-﻿import "./app-error.test";
+import "./app-error.test";
 import "./customer-payment.service.test";
 import "./customer-reconciliation.test";
 import "./customer-outstanding-report-pdf.test";
@@ -20,3 +20,4 @@ import "./vendor-ledger.service.test";
 import "./vendor-payment.service.test";
 import "./vendor.validators.test";
 import "./invoice-ledger.validator.test";
+import "./labour-calc.test";

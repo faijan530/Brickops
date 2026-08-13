@@ -131,6 +131,7 @@ app.use("/api/v1/productions", productionRoutes);
 app.use("/api/v1/finished-stock", finishedStockRoutes);
 app.use("/api/v1/production-ledger", productionLedgerRoutes);
 app.use("/api/v1/labour-entries", labourRoutes);
+app.use("/api/v1/labour", labourRoutes);
 app.use("/api/v1/damaged-bricks", damageEntryRoutes);
 app.use("/api/v1/production-dashboard", productionDashboardRoutes);
 app.use("/api/v1/production-recipes", productionRecipeRoutes);

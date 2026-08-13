@@ -83,6 +83,18 @@ const groups: NavGroup[] = [
     ]
   },
   {
+    id: "labour",
+    label: "Labour",
+    icon: Users,
+    items: [
+      { id: "labour-overview", label: "Overview", href: "/dashboard/labour", icon: LayoutDashboard },
+      { id: "labour-accounts", label: "Labour Accounts", href: "/dashboard/labour/accounts", icon: Users },
+      { id: "labour-work", label: "Work Entries", href: "/dashboard/labour/work-entries", icon: Receipt },
+      { id: "labour-payments", label: "Payments", href: "/dashboard/labour/payments", icon: BadgeIndianRupee },
+      { id: "labour-reports", label: "Reports", href: "/dashboard/labour/reports", icon: LayoutDashboard }
+    ]
+  },
+  {
     id: "pricing",
     label: "Pricing",
     icon: BadgeIndianRupee,
@@ -120,6 +132,7 @@ const groups: NavGroup[] = [
 const defaultGroupState: Record<string, boolean> = {
   operations: true,
   management: true,
+  labour: true,
   pricing: false,
   configuration: true,
   settings: true

@@ -1,82 +1,317 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, LabourWorkType, ExpensePaymentMethod } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { LabourRepository } from "../repository/labour.repository";
-import { prisma } from "../../../core/prisma/client";
 
 export class LabourService {
   private readonly repo = new LabourRepository();
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string, code = "PLANT_ACCESS_FORBIDDEN") {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access labour for this plant", 403, code);
+  private async checkPlantAccess(tenantId: string, userId: string, targetPlantId?: string): Promise<string[] | undefined> {
+    const userPlants = await this.repo.listUserPlants(tenantId, userId);
+    if (userPlants.length === 0) return undefined; // Admin/Owner with global access
+    const allowedPlantIds = userPlants.map((p) => p.plantId);
+
+    if (targetPlantId && !allowedPlantIds.includes(targetPlantId)) {
+      throw new AppError("You are not authorized for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
     }
+
+    return allowedPlantIds;
   }
 
-  async list(input: {
+  async listLabours(input: {
     tenantId: string;
     userId: string;
-    page?: number;
-    pageSize?: number;
+    page: number;
+    pageSize: number;
     plantId?: string;
-    contractorName?: string;
-    productionId?: string;
+    status?: string;
     search?: string;
   }) {
-    const { tenantId, userId, page, pageSize, plantId, contractorName, productionId, search } = input;
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    if (plantId) this.ensurePlantAccess(userPlants, plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
-    return this.repo.list({ tenantId, page, pageSize, plantId, plantIds: scopedPlantIds, contractorName, productionId, search });
+    const allowedPlantIds = await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+    return this.repo.listLabours({ ...input, allowedPlantIds });
   }
 
-  async summary(input: { tenantId: string; userId: string; plantId?: string; contractorName?: string; productionId?: string }) {
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
-    return this.repo.summary({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scopedPlantIds, contractorName: input.contractorName, productionId: input.productionId });
+  async getLabourById(tenantId: string, userId: string, id: string) {
+    const labour = await this.repo.findLabourById(tenantId, id);
+    if (!labour) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+    await this.checkPlantAccess(tenantId, userId, labour.plantId);
+    return labour;
   }
 
-  async create(input: {
+  async createLabour(input: {
     tenantId: string;
     userId: string;
     plantId: string;
-    productionId?: string;
-    contractorName?: string;
-    labourGroupName: string;
-    workerCount: number;
-    workDate: string;
-    wageAmount: number;
-    notes?: string;
-    idempotencyKey: string;
+    name: string;
+    mobile?: string | null;
+    defaultCategoryId?: string | null;
+    defaultDailyRate?: number | null;
+    openingBalance?: number;
+    joiningDate?: string | null;
+    address?: string | null;
+    remarks?: string | null;
     ipAddress?: string;
   }) {
-    const [plant, production] = await Promise.all([
-      prisma.plant.findFirst({ where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null } }),
-      input.productionId ? prisma.production.findFirst({ where: { tenantId: input.tenantId, id: input.productionId } }) : Promise.resolve(null)
-    ]);
-    if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
-    if (input.productionId && !production) throw new AppError("Production not found", 404, "PRODUCTION_NOT_FOUND");
-    if (input.productionId && production!.plantId !== input.plantId) {
-      throw new AppError("Production does not belong to selected plant", 400, "LABOUR_PRODUCTION_PLANT_MISMATCH");
+    await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+
+    if (input.defaultCategoryId) {
+      const cat = await this.repo.findCategoryById(input.tenantId, input.defaultCategoryId);
+      if (!cat) throw new AppError("Expense category not found", 404, "CATEGORY_NOT_FOUND");
     }
-    if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "LABOUR_IDEMPOTENCY_REQUIRED");
 
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, input.plantId);
-
-    return this.repo.create({
+    return this.repo.createLabour({
       tenantId: input.tenantId,
       plantId: input.plantId,
-      productionId: input.productionId,
-      contractorName: input.contractorName,
-      labourGroupName: input.labourGroupName,
-      workerCount: input.workerCount,
-      workDate: new Date(input.workDate),
-      wageAmount: new Prisma.Decimal(input.wageAmount),
-      notes: input.notes,
-      idempotencyKey: input.idempotencyKey,
-      createdBy: input.userId,
+      name: input.name,
+      mobile: input.mobile,
+      defaultCategoryId: input.defaultCategoryId,
+      defaultDailyRate: input.defaultDailyRate !== undefined && input.defaultDailyRate !== null ? new Prisma.Decimal(input.defaultDailyRate) : null,
+      openingBalance: new Prisma.Decimal(input.openingBalance || 0),
+      joiningDate: input.joiningDate ? new Date(input.joiningDate) : null,
+      address: input.address,
+      remarks: input.remarks,
+      userId: input.userId,
       ipAddress: input.ipAddress
     });
+  }
+
+  async updateLabour(input: {
+    tenantId: string;
+    userId: string;
+    id: string;
+    name?: string;
+    mobile?: string | null;
+    defaultCategoryId?: string | null;
+    defaultDailyRate?: number | null;
+    joiningDate?: string | null;
+    address?: string | null;
+    remarks?: string | null;
+    status?: "ACTIVE" | "INACTIVE";
+    ipAddress?: string;
+  }) {
+    const existing = await this.repo.findLabourById(input.tenantId, input.id);
+    if (!existing) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+    await this.checkPlantAccess(input.tenantId, input.userId, existing.plantId);
+
+    if (input.defaultCategoryId) {
+      const cat = await this.repo.findCategoryById(input.tenantId, input.defaultCategoryId);
+      if (!cat) throw new AppError("Expense category not found", 404, "CATEGORY_NOT_FOUND");
+    }
+
+    return this.repo.updateLabour({
+      tenantId: input.tenantId,
+      id: input.id,
+      name: input.name,
+      mobile: input.mobile,
+      defaultCategoryId: input.defaultCategoryId,
+      defaultDailyRate: input.defaultDailyRate !== undefined && input.defaultDailyRate !== null ? new Prisma.Decimal(input.defaultDailyRate) : undefined,
+      joiningDate: input.joiningDate ? new Date(input.joiningDate) : undefined,
+      address: input.address,
+      remarks: input.remarks,
+      status: input.status,
+      userId: input.userId,
+      ipAddress: input.ipAddress
+    });
+  }
+
+  static calculateWorkAmount(workType: LabourWorkType, rate: number): number {
+    switch (workType) {
+      case "FULL_DAY":
+        return rate;
+      case "HALF_DAY":
+        return Number((rate * 0.5).toFixed(2));
+      case "QUARTER_DAY":
+        return Number((rate * 0.25).toFixed(2));
+      case "CUSTOM":
+        return rate;
+      default:
+        return rate;
+    }
+  }
+
+  async createWorkEntry(input: {
+    tenantId: string;
+    userId: string;
+    plantId: string;
+    labourId: string;
+    workDate: string;
+    categoryId: string;
+    workType: LabourWorkType;
+    rate: number;
+    calculatedAmount: number;
+    finalAmount: number;
+    remarks?: string | null;
+    idempotencyKey?: string | null;
+    ipAddress?: string;
+  }) {
+    await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+
+    return this.repo.createWorkEntry({
+      tenantId: input.tenantId,
+      plantId: input.plantId,
+      labourId: input.labourId,
+      workDate: new Date(input.workDate),
+      categoryId: input.categoryId,
+      workType: input.workType,
+      rate: new Prisma.Decimal(input.rate),
+      calculatedAmount: new Prisma.Decimal(input.calculatedAmount),
+      finalAmount: new Prisma.Decimal(input.finalAmount),
+      remarks: input.remarks,
+      idempotencyKey: input.idempotencyKey,
+      userId: input.userId,
+      ipAddress: input.ipAddress
+    });
+  }
+
+  async createBulkWorkEntries(input: {
+    tenantId: string;
+    userId: string;
+    plantId: string;
+    workDate: string;
+    categoryId: string;
+    entries: Array<{
+      labourId: string;
+      workType: LabourWorkType;
+      rate: number;
+      calculatedAmount: number;
+      finalAmount: number;
+      remarks?: string | null;
+    }>;
+    idempotencyKey?: string | null;
+    ipAddress?: string;
+  }) {
+    await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+
+    const convertedEntries = input.entries.map((e) => ({
+      labourId: e.labourId,
+      workType: e.workType,
+      rate: new Prisma.Decimal(e.rate),
+      calculatedAmount: new Prisma.Decimal(e.calculatedAmount),
+      finalAmount: new Prisma.Decimal(e.finalAmount),
+      remarks: e.remarks
+    }));
+
+    return this.repo.createBulkWorkEntries({
+      tenantId: input.tenantId,
+      plantId: input.plantId,
+      workDate: new Date(input.workDate),
+      categoryId: input.categoryId,
+      entries: convertedEntries,
+      idempotencyKey: input.idempotencyKey,
+      userId: input.userId,
+      ipAddress: input.ipAddress
+    });
+  }
+
+  async reverseWorkEntry(input: {
+    tenantId: string;
+    userId: string;
+    workEntryId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    return this.repo.reverseWorkEntry(input);
+  }
+
+  async listWorkEntries(input: {
+    tenantId: string;
+    userId: string;
+    page: number;
+    pageSize: number;
+    plantId?: string;
+    labourId?: string;
+    categoryId?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) {
+    const allowedPlantIds = await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+    return this.repo.listWorkEntries({ ...input, allowedPlantIds });
+  }
+
+  async createPayment(input: {
+    tenantId: string;
+    userId: string;
+    plantId: string;
+    labourId: string;
+    paymentDate: string;
+    amount: number;
+    paymentMethod: ExpensePaymentMethod;
+    cashierId?: string | null;
+    remarks?: string | null;
+    idempotencyKey?: string | null;
+    ipAddress?: string;
+  }) {
+    await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+
+    return this.repo.createPayment({
+      tenantId: input.tenantId,
+      plantId: input.plantId,
+      labourId: input.labourId,
+      paymentDate: new Date(input.paymentDate),
+      amount: new Prisma.Decimal(input.amount),
+      paymentMethod: input.paymentMethod,
+      cashierId: input.cashierId,
+      remarks: input.remarks,
+      idempotencyKey: input.idempotencyKey,
+      userId: input.userId,
+      ipAddress: input.ipAddress
+    });
+  }
+
+  async reversePayment(input: {
+    tenantId: string;
+    userId: string;
+    paymentId: string;
+    reason: string;
+    ipAddress?: string;
+  }) {
+    return this.repo.reversePayment(input);
+  }
+
+  async listPayments(input: {
+    tenantId: string;
+    userId: string;
+    page: number;
+    pageSize: number;
+    plantId?: string;
+    labourId?: string;
+    paymentMethod?: ExpensePaymentMethod;
+    cashierId?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) {
+    const allowedPlantIds = await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
+    return this.repo.listPayments({ ...input, allowedPlantIds });
+  }
+
+  async getLedger(input: {
+    tenantId: string;
+    userId: string;
+    labourId: string;
+    page: number;
+    pageSize: number;
+    fromDate?: string;
+    toDate?: string;
+    entryType?: string;
+  }) {
+    const labour = await this.repo.findLabourById(input.tenantId, input.labourId);
+    if (!labour) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+    await this.checkPlantAccess(input.tenantId, input.userId, labour.plantId);
+
+    return this.repo.getLedger(input);
+  }
+
+  async getOverview(tenantId: string, userId: string, plantId?: string) {
+    const allowedPlantIds = await this.checkPlantAccess(tenantId, userId, plantId);
+    return this.repo.getOverview(tenantId, plantId, allowedPlantIds);
+  }
+
+  async getOutstandingReport(tenantId: string, userId: string, plantId?: string) {
+    const allowedPlantIds = await this.checkPlantAccess(tenantId, userId, plantId);
+    return this.repo.getOutstandingReport(tenantId, plantId, allowedPlantIds);
+  }
+
+  async getCategoryCostReport(tenantId: string, userId: string, plantId?: string, fromDate?: string, toDate?: string) {
+    const allowedPlantIds = await this.checkPlantAccess(tenantId, userId, plantId);
+    return this.repo.getCategoryCostReport(tenantId, plantId, fromDate, toDate, allowedPlantIds);
   }
 }

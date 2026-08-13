@@ -1,106 +1,1018 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, LabourWorkType, LabourLedgerEntryType, ExpensePaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus, LabourWorkStatus, LabourPaymentStatus } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
+import { AppError } from "../../../core/exceptions/app-error";
 
 export class LabourRepository {
+  findLabourById(tenantId: string, id: string) {
+    return prisma.labour.findFirst({
+      where: { tenantId, id, deletedAt: null },
+      include: {
+        plant: { select: { id: true, name: true } },
+        defaultCategory: { select: { id: true, name: true } },
+        createdByUser: { select: { id: true, fullName: true } },
+        accountSummary: true
+      }
+    });
+  }
+
+  findCategoryById(tenantId: string, categoryId: string) {
+    return prisma.expenseCategory.findFirst({
+      where: { tenantId, id: categoryId, deletedAt: null, status: "ACTIVE" }
+    });
+  }
+
   listUserPlants(tenantId: string, userId: string) {
     return prisma.userPlant.findMany({
-      where: { tenantId, userId },
+      where: { tenantId, userId, isActive: true },
       select: { plantId: true }
     });
   }
 
-  list(input: {
+  async listLabours(input: {
     tenantId: string;
-    page?: number;
-    pageSize?: number;
+    page: number;
+    pageSize: number;
     plantId?: string;
-    plantIds?: string[];
-    contractorName?: string;
-    productionId?: string;
+    status?: string;
     search?: string;
+    allowedPlantIds?: string[];
   }) {
-    const page = input.page ?? 1;
-    const pageSize = input.pageSize ?? 50;
-    const where: Prisma.LabourEntryWhereInput = {
+    const where: Prisma.LabourWhereInput = {
       tenantId: input.tenantId,
-      ...(input.plantId ? { plantId: input.plantId } : {}),
-      ...(input.plantIds && !input.plantId ? { plantId: { in: input.plantIds } } : {}),
-      ...(input.contractorName ? { contractorName: { contains: input.contractorName, mode: "insensitive" } } : {}),
-      ...(input.productionId ? { productionId: input.productionId } : {}),
+      deletedAt: null,
+      ...(input.plantId ? { plantId: input.plantId } : input.allowedPlantIds ? { plantId: { in: input.allowedPlantIds } } : {}),
+      ...(input.status === "ACTIVE" ? { status: "ACTIVE" } : input.status === "INACTIVE" ? { status: "INACTIVE" } : {}),
       ...(input.search
         ? {
             OR: [
-              { labourGroupName: { contains: input.search, mode: "insensitive" } },
-              { contractorName: { contains: input.search, mode: "insensitive" } },
-              { createdByUser: { is: { fullName: { contains: input.search, mode: "insensitive" } } } },
-              { notes: { contains: input.search, mode: "insensitive" } }
+              { name: { contains: input.search, mode: "insensitive" } },
+              { mobile: { contains: input.search, mode: "insensitive" } }
             ]
           }
         : {})
     };
-    return prisma.labourEntry.findMany({
-      where,
-      include: {
-        plant: true,
-        production: { select: { id: true, productionDate: true, quantityProduced: true, brickSizeId: true } },
-        createdByUser: { select: { id: true, fullName: true } }
-      },
-      orderBy: [{ workDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      skip: (page - 1) * pageSize,
-      take: pageSize
-    });
+
+    const [items, total] = await Promise.all([
+      prisma.labour.findMany({
+        where,
+        include: {
+          plant: { select: { id: true, name: true } },
+          defaultCategory: { select: { id: true, name: true } },
+          accountSummary: true
+        },
+        orderBy: [{ name: "asc" }, { createdAt: "desc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize
+      }),
+      prisma.labour.count({ where })
+    ]);
+
+    return { items, total, page: input.page, pageSize: input.pageSize, totalPages: Math.ceil(total / input.pageSize) };
   }
 
-  summary(input: { tenantId: string; plantId?: string; plantIds?: string[]; contractorName?: string; productionId?: string }) {
-    const where: Prisma.LabourEntryWhereInput = {
-      tenantId: input.tenantId,
-      ...(input.plantId ? { plantId: input.plantId } : {}),
-      ...(input.plantIds && !input.plantId ? { plantId: { in: input.plantIds } } : {}),
-      ...(input.contractorName ? { contractorName: { contains: input.contractorName, mode: "insensitive" } } : {}),
-      ...(input.productionId ? { productionId: input.productionId } : {})
-    };
-
-    return prisma.labourEntry.aggregate({
-      where,
-      _count: { _all: true },
-      _sum: { wageAmount: true, workerCount: true }
-    });
-  }
-
-  create(input: {
+  async createLabour(input: {
     tenantId: string;
     plantId: string;
-    productionId?: string;
-    contractorName?: string;
-    labourGroupName: string;
-    workerCount: number;
-    workDate: Date;
-    wageAmount: Prisma.Decimal;
-    notes?: string;
-    idempotencyKey: string;
-    createdBy: string;
+    name: string;
+    mobile?: string | null;
+    defaultCategoryId?: string | null;
+    defaultDailyRate?: Prisma.Decimal | null;
+    openingBalance: Prisma.Decimal;
+    joiningDate?: Date | null;
+    address?: string | null;
+    remarks?: string | null;
+    userId: string;
     ipAddress?: string;
   }) {
     return prisma.$transaction(async (tx) => {
-      const existing = await tx.labourEntry.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
-      if (existing) return { entry: existing, reused: true };
+      const labour = await tx.labour.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          name: input.name,
+          mobile: input.mobile || null,
+          defaultCategoryId: input.defaultCategoryId || null,
+          defaultDailyRate: input.defaultDailyRate || null,
+          openingBalance: input.openingBalance,
+          joiningDate: input.joiningDate || null,
+          address: input.address || null,
+          remarks: input.remarks || null,
+          status: "ACTIVE",
+          createdBy: input.userId
+        }
+      });
 
-      const { ipAddress, ...data } = input;
-      const entry = await tx.labourEntry.create({ data });
+      const accountSummary = await tx.labourAccountSummary.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: labour.id,
+          openingBalance: input.openingBalance,
+          totalWorkAmount: new Prisma.Decimal(0),
+          totalPaidAmount: new Prisma.Decimal(0),
+          currentOutstanding: input.openingBalance
+        }
+      });
+
+      if (input.openingBalance.gt(0)) {
+        await tx.labourLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: input.plantId,
+            labourId: labour.id,
+            entryType: LabourLedgerEntryType.OPENING_BALANCE,
+            referenceType: "LABOUR_MASTER",
+            referenceId: labour.id,
+            workAmount: input.openingBalance,
+            paidAmount: new Prisma.Decimal(0),
+            balanceAfter: input.openingBalance,
+            transactionDate: input.joiningDate || new Date(),
+            remarks: input.remarks ? `Opening Balance - ${input.remarks}` : "Opening Balance",
+            createdBy: input.userId,
+            idempotencyKey: `${input.tenantId}:LABOUR_OPENING_BALANCE:${labour.id}`
+          }
+        });
+      }
 
       await tx.auditLog.create({
         data: {
           tenantId: input.tenantId,
-          userId: input.createdBy,
-          action: "LABOUR_ENTRY_CREATED",
-          entityType: "labour_entry",
-          entityId: entry.id,
-          newValue: entry as never,
-          ipAddress
+          userId: input.userId,
+          action: "LABOUR_CREATED",
+          entityType: "labour",
+          entityId: labour.id,
+          newValue: labour as never,
+          ipAddress: input.ipAddress
         }
       });
 
-      return { entry, reused: false };
+      return { labour, accountSummary };
     });
+  }
+
+  async updateLabour(input: {
+    tenantId: string;
+    id: string;
+    name?: string;
+    mobile?: string | null;
+    defaultCategoryId?: string | null;
+    defaultDailyRate?: Prisma.Decimal | null;
+    joiningDate?: Date | null;
+    address?: string | null;
+    remarks?: string | null;
+    status?: "ACTIVE" | "INACTIVE";
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.labour.findFirst({
+        where: { tenantId: input.tenantId, id: input.id, deletedAt: null }
+      });
+      if (!existing) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+
+      const updated = await tx.labour.update({
+        where: { id: existing.id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.mobile !== undefined ? { mobile: input.mobile } : {}),
+          ...(input.defaultCategoryId !== undefined ? { defaultCategoryId: input.defaultCategoryId } : {}),
+          ...(input.defaultDailyRate !== undefined ? { defaultDailyRate: input.defaultDailyRate } : {}),
+          ...(input.joiningDate !== undefined ? { joiningDate: input.joiningDate } : {}),
+          ...(input.address !== undefined ? { address: input.address } : {}),
+          ...(input.remarks !== undefined ? { remarks: input.remarks } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {})
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "LABOUR_UPDATED",
+          entityType: "labour",
+          entityId: updated.id,
+          oldValue: existing as never,
+          newValue: updated as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return updated;
+    });
+  }
+
+  async createWorkEntry(input: {
+    tenantId: string;
+    plantId: string;
+    labourId: string;
+    workDate: Date;
+    categoryId: string;
+    workType: LabourWorkType;
+    rate: Prisma.Decimal;
+    calculatedAmount: Prisma.Decimal;
+    finalAmount: Prisma.Decimal;
+    remarks?: string | null;
+    idempotencyKey?: string | null;
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      if (input.idempotencyKey) {
+        const existing = await tx.labourWorkEntry.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }
+        });
+        if (existing) return { entry: existing, reused: true };
+      }
+
+      const labour = await tx.labour.findFirst({
+        where: { tenantId: input.tenantId, id: input.labourId, deletedAt: null }
+      });
+      if (!labour) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+      if (labour.status !== "ACTIVE") throw new AppError("Labourer is inactive", 400, "LABOUR_INACTIVE");
+      if (labour.plantId !== input.plantId) throw new AppError("Labourer plant mismatch", 400, "LABOUR_PLANT_MISMATCH");
+
+      const category = await tx.expenseCategory.findFirst({
+        where: { tenantId: input.tenantId, id: input.categoryId, deletedAt: null, status: "ACTIVE" }
+      });
+      if (!category) throw new AppError("Expense category not found or inactive", 404, "CATEGORY_NOT_FOUND");
+
+      const entry = await tx.labourWorkEntry.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: input.labourId,
+          workDate: input.workDate,
+          categoryId: input.categoryId,
+          workType: input.workType,
+          rate: input.rate,
+          calculatedAmount: input.calculatedAmount,
+          finalAmount: input.finalAmount,
+          remarks: input.remarks || null,
+          status: "ACTIVE",
+          idempotencyKey: input.idempotencyKey || null,
+          createdBy: input.userId
+        }
+      });
+
+      const summary = await tx.labourAccountSummary.upsert({
+        where: { labourId: input.labourId },
+        create: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: input.labourId,
+          openingBalance: new Prisma.Decimal(0),
+          totalWorkAmount: input.finalAmount,
+          totalPaidAmount: new Prisma.Decimal(0),
+          currentOutstanding: input.finalAmount,
+          lastWorkDate: input.workDate
+        },
+        update: {
+          totalWorkAmount: { increment: input.finalAmount },
+          currentOutstanding: { increment: input.finalAmount },
+          lastWorkDate: input.workDate
+        }
+      });
+
+      const ledger = await tx.labourLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: input.labourId,
+          entryType: LabourLedgerEntryType.WORK,
+          referenceType: "LABOUR_WORK",
+          referenceId: entry.id,
+          workAmount: input.finalAmount,
+          paidAmount: new Prisma.Decimal(0),
+          balanceAfter: summary.currentOutstanding,
+          transactionDate: input.workDate,
+          remarks: input.remarks || `${category.name} - ${input.workType}`,
+          createdBy: input.userId,
+          idempotencyKey: input.idempotencyKey ? `${input.idempotencyKey}:ledger` : `${input.tenantId}:WORK:${entry.id}:POST`
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "LABOUR_WORK_ENTRY_CREATED",
+          entityType: "labour_work_entry",
+          entityId: entry.id,
+          newValue: entry as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { entry, ledger, summary, reused: false };
+    });
+  }
+
+  async createBulkWorkEntries(input: {
+    tenantId: string;
+    plantId: string;
+    workDate: Date;
+    categoryId: string;
+    entries: Array<{
+      labourId: string;
+      workType: LabourWorkType;
+      rate: Prisma.Decimal;
+      calculatedAmount: Prisma.Decimal;
+      finalAmount: Prisma.Decimal;
+      remarks?: string | null;
+    }>;
+    idempotencyKey?: string | null;
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      if (input.idempotencyKey) {
+        const existing = await tx.labourWorkEntry.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: `${input.idempotencyKey}:0` }
+        });
+        if (existing) return { count: input.entries.length, reused: true };
+      }
+
+      const category = await tx.expenseCategory.findFirst({
+        where: { tenantId: input.tenantId, id: input.categoryId, deletedAt: null, status: "ACTIVE" }
+      });
+      if (!category) throw new AppError("Expense category not found or inactive", 404, "CATEGORY_NOT_FOUND");
+
+      const createdEntries = [];
+      for (let i = 0; i < input.entries.length; i++) {
+        const item = input.entries[i];
+        const labour = await tx.labour.findFirst({
+          where: { tenantId: input.tenantId, id: item.labourId, deletedAt: null }
+        });
+        if (!labour) throw new AppError(`Labourer not found for ID ${item.labourId}`, 404, "LABOUR_NOT_FOUND");
+        if (labour.status !== "ACTIVE") throw new AppError(`Labourer ${labour.name} is inactive`, 400, "LABOUR_INACTIVE");
+        if (labour.plantId !== input.plantId) throw new AppError(`Labourer ${labour.name} plant mismatch`, 400, "LABOUR_PLANT_MISMATCH");
+
+        const rowKey = input.idempotencyKey ? `${input.idempotencyKey}:${i}` : null;
+        const entry = await tx.labourWorkEntry.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: input.plantId,
+            labourId: item.labourId,
+            workDate: input.workDate,
+            categoryId: input.categoryId,
+            workType: item.workType,
+            rate: item.rate,
+            calculatedAmount: item.calculatedAmount,
+            finalAmount: item.finalAmount,
+            remarks: item.remarks || null,
+            status: "ACTIVE",
+            idempotencyKey: rowKey,
+            createdBy: input.userId
+          }
+        });
+
+        const summary = await tx.labourAccountSummary.upsert({
+          where: { labourId: item.labourId },
+          create: {
+            tenantId: input.tenantId,
+            plantId: input.plantId,
+            labourId: item.labourId,
+            openingBalance: new Prisma.Decimal(0),
+            totalWorkAmount: item.finalAmount,
+            totalPaidAmount: new Prisma.Decimal(0),
+            currentOutstanding: item.finalAmount,
+            lastWorkDate: input.workDate
+          },
+          update: {
+            totalWorkAmount: { increment: item.finalAmount },
+            currentOutstanding: { increment: item.finalAmount },
+            lastWorkDate: input.workDate
+          }
+        });
+
+        await tx.labourLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: input.plantId,
+            labourId: item.labourId,
+            entryType: LabourLedgerEntryType.WORK,
+            referenceType: "LABOUR_WORK",
+            referenceId: entry.id,
+            workAmount: item.finalAmount,
+            paidAmount: new Prisma.Decimal(0),
+            balanceAfter: summary.currentOutstanding,
+            transactionDate: input.workDate,
+            remarks: item.remarks || `${category.name} - ${item.workType}`,
+            createdBy: input.userId,
+            idempotencyKey: rowKey ? `${rowKey}:ledger` : `${input.tenantId}:WORK:${entry.id}:POST`
+          }
+        });
+
+        createdEntries.push(entry);
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "LABOUR_BULK_WORK_ENTRY_CREATED",
+          entityType: "labour_work_entry",
+          entityId: createdEntries[0]?.id || null,
+          newValue: { count: createdEntries.length, categoryId: input.categoryId, plantId: input.plantId } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { count: createdEntries.length, reused: false };
+    });
+  }
+
+  async reverseWorkEntry(input: {
+    tenantId: string;
+    workEntryId: string;
+    reason: string;
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const entry = await tx.labourWorkEntry.findFirst({
+        where: { tenantId: input.tenantId, id: input.workEntryId }
+      });
+      if (!entry) throw new AppError("Labour work entry not found", 404, "WORK_ENTRY_NOT_FOUND");
+      if (entry.status === "REVERSED") throw new AppError("Work entry is already reversed", 409, "TRANSACTION_ALREADY_REVERSED");
+
+      const summary = await tx.labourAccountSummary.findUnique({
+        where: { labourId: entry.labourId }
+      });
+      if (!summary) throw new AppError("Labour account summary not found", 404, "SUMMARY_NOT_FOUND");
+
+      const updatedSummary = await tx.labourAccountSummary.update({
+        where: { id: summary.id },
+        data: {
+          totalWorkAmount: { decrement: entry.finalAmount },
+          currentOutstanding: { decrement: entry.finalAmount }
+        }
+      });
+
+      await tx.labourWorkEntry.update({
+        where: { id: entry.id },
+        data: { status: "REVERSED" }
+      });
+
+      const ledger = await tx.labourLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: entry.plantId,
+          labourId: entry.labourId,
+          entryType: LabourLedgerEntryType.WORK_REVERSAL,
+          referenceType: "LABOUR_WORK",
+          referenceId: entry.id,
+          workAmount: new Prisma.Decimal(0).sub(entry.finalAmount),
+          paidAmount: new Prisma.Decimal(0),
+          balanceAfter: updatedSummary.currentOutstanding,
+          transactionDate: new Date(),
+          remarks: `Reversal: ${input.reason}`,
+          createdBy: input.userId,
+          idempotencyKey: `${input.tenantId}:WORK_REVERSAL:${entry.id}`
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "LABOUR_WORK_ENTRY_REVERSED",
+          entityType: "labour_work_entry",
+          entityId: entry.id,
+          oldValue: entry as never,
+          newValue: { reason: input.reason, reversedBy: input.userId } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { success: true, ledger };
+    });
+  }
+
+  async listWorkEntries(input: {
+    tenantId: string;
+    page: number;
+    pageSize: number;
+    plantId?: string;
+    labourId?: string;
+    categoryId?: string;
+    fromDate?: string;
+    toDate?: string;
+    allowedPlantIds?: string[];
+  }) {
+    const where: Prisma.LabourWorkEntryWhereInput = {
+      tenantId: input.tenantId,
+      ...(input.plantId ? { plantId: input.plantId } : input.allowedPlantIds ? { plantId: { in: input.allowedPlantIds } } : {}),
+      ...(input.labourId ? { labourId: input.labourId } : {}),
+      ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+      ...(input.fromDate || input.toDate
+        ? {
+            workDate: {
+              ...(input.fromDate ? { gte: new Date(input.fromDate) } : {}),
+              ...(input.toDate ? { lte: new Date(input.toDate) } : {})
+            }
+          }
+        : {})
+    };
+
+    const [items, total] = await Promise.all([
+      prisma.labourWorkEntry.findMany({
+        where,
+        include: {
+          labour: { select: { id: true, name: true, mobile: true } },
+          plant: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true } },
+          createdByUser: { select: { id: true, fullName: true } }
+        },
+        orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize
+      }),
+      prisma.labourWorkEntry.count({ where })
+    ]);
+
+    return { items, total, page: input.page, pageSize: input.pageSize, totalPages: Math.ceil(total / input.pageSize) };
+  }
+
+  async createPayment(input: {
+    tenantId: string;
+    plantId: string;
+    labourId: string;
+    paymentDate: Date;
+    amount: Prisma.Decimal;
+    paymentMethod: ExpensePaymentMethod;
+    cashierId?: string | null;
+    remarks?: string | null;
+    idempotencyKey?: string | null;
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      if (input.idempotencyKey) {
+        const existing = await tx.labourPayment.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }
+        });
+        if (existing) return { payment: existing, reused: true };
+      }
+
+      const labour = await tx.labour.findFirst({
+        where: { tenantId: input.tenantId, id: input.labourId, deletedAt: null }
+      });
+      if (!labour) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+      if (labour.status !== "ACTIVE") throw new AppError("Labourer is inactive", 400, "LABOUR_INACTIVE");
+      if (labour.plantId !== input.plantId) throw new AppError("Labourer plant mismatch", 400, "LABOUR_PLANT_MISMATCH");
+
+      let cashier = null;
+      if (input.cashierId) {
+        cashier = await tx.cashier.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            id: input.cashierId,
+            isActive: true
+          },
+          include: { user: true }
+        });
+
+        if (!cashier) throw new AppError("Active cashier not found", 404, "CASHIER_NOT_FOUND");
+        if (!cashier.user || cashier.user.deletedAt !== null || cashier.user.status !== "ACTIVE") {
+          throw new AppError("Cashier user is inactive or deleted", 400, "CASHIER_USER_INACTIVE");
+        }
+        if (cashier.plantId !== input.plantId) {
+          throw new AppError("Selected cashier is not assigned to this plant", 400, "CASHIER_PLANT_MISMATCH");
+        }
+      }
+
+      const payment = await tx.labourPayment.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: input.labourId,
+          paymentDate: input.paymentDate,
+          amount: input.amount,
+          paymentMethod: input.paymentMethod,
+          cashierId: input.cashierId || null,
+          remarks: input.remarks || null,
+          status: "ACTIVE",
+          idempotencyKey: input.idempotencyKey || null,
+          createdBy: input.userId
+        }
+      });
+
+      const summary = await tx.labourAccountSummary.upsert({
+        where: { labourId: input.labourId },
+        create: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: input.labourId,
+          openingBalance: new Prisma.Decimal(0),
+          totalWorkAmount: new Prisma.Decimal(0),
+          totalPaidAmount: input.amount,
+          currentOutstanding: new Prisma.Decimal(0).sub(input.amount),
+          lastPaymentDate: input.paymentDate
+        },
+        update: {
+          totalPaidAmount: { increment: input.amount },
+          currentOutstanding: { decrement: input.amount },
+          lastPaymentDate: input.paymentDate
+        }
+      });
+
+      const ledger = await tx.labourLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          labourId: input.labourId,
+          entryType: LabourLedgerEntryType.PAYMENT,
+          referenceType: "LABOUR_PAYMENT",
+          referenceId: payment.id,
+          workAmount: new Prisma.Decimal(0),
+          paidAmount: input.amount,
+          balanceAfter: summary.currentOutstanding,
+          transactionDate: input.paymentDate,
+          remarks: input.remarks || `Labour Payment - ${input.paymentMethod}`,
+          createdBy: input.userId,
+          idempotencyKey: input.idempotencyKey ? `${input.idempotencyKey}:ledger` : `${input.tenantId}:PAYMENT:${payment.id}:POST`
+        }
+      });
+
+      if (cashier) {
+        await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: cashier.id,
+            transactionType: CashierLedgerTransactionType.LABOUR_PAYMENT,
+            referenceType: "LABOUR_PAYMENT",
+            referenceId: payment.id,
+            creditAmount: new Prisma.Decimal(0),
+            debitAmount: input.amount,
+            transactionDate: input.paymentDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: input.remarks ?? `Labour Payment: ${labour.name}`,
+            createdBy: input.userId,
+            idempotencyKey: `${input.tenantId}:LABOUR_PAYMENT:${payment.id}:POST`
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            action: "LABOUR_PAYMENT_CASHIER_DEBIT_POSTED",
+            entityType: "cashier_ledger",
+            entityId: cashier.id,
+            newValue: {
+              labourPaymentId: payment.id,
+              labourId: input.labourId,
+              cashierId: cashier.id,
+              amount: input.amount.toString(),
+              paymentMethod: input.paymentMethod,
+              plantId: cashier.plantId
+            } as never,
+            ipAddress: input.ipAddress
+          }
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "LABOUR_PAYMENT_CREATED",
+          entityType: "labour_payment",
+          entityId: payment.id,
+          newValue: payment as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { payment, ledger, summary, reused: false };
+    });
+  }
+
+  async reversePayment(input: {
+    tenantId: string;
+    paymentId: string;
+    reason: string;
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const payment = await tx.labourPayment.findFirst({
+        where: { tenantId: input.tenantId, id: input.paymentId }
+      });
+      if (!payment) throw new AppError("Labour payment not found", 404, "PAYMENT_NOT_FOUND");
+      if (payment.status === "REVERSED") throw new AppError("Payment is already reversed", 409, "TRANSACTION_ALREADY_REVERSED");
+
+      const summary = await tx.labourAccountSummary.findUnique({
+        where: { labourId: payment.labourId }
+      });
+      if (!summary) throw new AppError("Labour account summary not found", 404, "SUMMARY_NOT_FOUND");
+
+      const updatedSummary = await tx.labourAccountSummary.update({
+        where: { id: summary.id },
+        data: {
+          totalPaidAmount: { decrement: payment.amount },
+          currentOutstanding: { increment: payment.amount }
+        }
+      });
+
+      await tx.labourPayment.update({
+        where: { id: payment.id },
+        data: { status: "REVERSED" }
+      });
+
+      const ledger = await tx.labourLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: payment.plantId,
+          labourId: payment.labourId,
+          entryType: LabourLedgerEntryType.PAYMENT_REVERSAL,
+          referenceType: "LABOUR_PAYMENT",
+          referenceId: payment.id,
+          workAmount: new Prisma.Decimal(0),
+          paidAmount: new Prisma.Decimal(0).sub(payment.amount),
+          balanceAfter: updatedSummary.currentOutstanding,
+          transactionDate: new Date(),
+          remarks: `Payment Reversal: ${input.reason}`,
+          createdBy: input.userId,
+          idempotencyKey: `${input.tenantId}:PAYMENT_REVERSAL:${payment.id}`
+        }
+      });
+
+      if (payment.cashierId) {
+        const cashierLedgerEntry = await tx.cashierLedger.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            cashierId: payment.cashierId,
+            referenceType: "LABOUR_PAYMENT",
+            referenceId: payment.id,
+            status: CashierLedgerStatus.ACTIVE
+          }
+        });
+
+        if (cashierLedgerEntry) {
+          await tx.cashierLedger.update({
+            where: { id: cashierLedgerEntry.id },
+            data: { status: CashierLedgerStatus.REVERSED }
+          });
+
+          await tx.cashierLedger.create({
+            data: {
+              tenantId: input.tenantId,
+              plantId: cashierLedgerEntry.plantId,
+              cashierId: payment.cashierId,
+              transactionType: CashierLedgerTransactionType.LABOUR_PAYMENT_REVERSAL,
+              referenceType: "LABOUR_PAYMENT",
+              referenceId: payment.id,
+              creditAmount: cashierLedgerEntry.debitAmount,
+              debitAmount: new Prisma.Decimal(0),
+              transactionDate: new Date(),
+              status: CashierLedgerStatus.REVERSED,
+              remarks: `Labour payment reversal: ${input.reason}`,
+              createdBy: input.userId,
+              reversalOfLedgerId: cashierLedgerEntry.id,
+              idempotencyKey: `${input.tenantId}:LABOUR_PAYMENT:${payment.id}:REVERSE`
+            }
+          });
+
+          await tx.auditLog.create({
+            data: {
+              tenantId: input.tenantId,
+              userId: input.userId,
+              action: "LABOUR_PAYMENT_CASHIER_REVERSAL_POSTED",
+              entityType: "cashier_ledger",
+              entityId: payment.cashierId,
+              newValue: {
+                labourPaymentId: payment.id,
+                labourId: payment.labourId,
+                cashierId: payment.cashierId,
+                amount: cashierLedgerEntry.debitAmount.toString(),
+                reason: input.reason
+              } as never,
+              ipAddress: input.ipAddress
+            }
+          });
+        }
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "LABOUR_PAYMENT_REVERSED",
+          entityType: "labour_payment",
+          entityId: payment.id,
+          oldValue: payment as never,
+          newValue: { reason: input.reason, reversedBy: input.userId } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { success: true, ledger };
+    });
+  }
+
+  async listPayments(input: {
+    tenantId: string;
+    page: number;
+    pageSize: number;
+    plantId?: string;
+    labourId?: string;
+    paymentMethod?: ExpensePaymentMethod;
+    cashierId?: string;
+    fromDate?: string;
+    toDate?: string;
+    allowedPlantIds?: string[];
+  }) {
+    const where: Prisma.LabourPaymentWhereInput = {
+      tenantId: input.tenantId,
+      ...(input.plantId ? { plantId: input.plantId } : input.allowedPlantIds ? { plantId: { in: input.allowedPlantIds } } : {}),
+      ...(input.labourId ? { labourId: input.labourId } : {}),
+      ...(input.paymentMethod ? { paymentMethod: input.paymentMethod } : {}),
+      ...(input.cashierId ? { cashierId: input.cashierId } : {}),
+      ...(input.fromDate || input.toDate
+        ? {
+            paymentDate: {
+              ...(input.fromDate ? { gte: new Date(input.fromDate) } : {}),
+              ...(input.toDate ? { lte: new Date(input.toDate) } : {})
+            }
+          }
+        : {})
+    };
+
+    const [items, total] = await Promise.all([
+      prisma.labourPayment.findMany({
+        where,
+        include: {
+          labour: { select: { id: true, name: true, mobile: true } },
+          plant: { select: { id: true, name: true } },
+          cashier: { include: { user: { select: { id: true, fullName: true } } } },
+          createdByUser: { select: { id: true, fullName: true } }
+        },
+        orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize
+      }),
+      prisma.labourPayment.count({ where })
+    ]);
+
+    return { items, total, page: input.page, pageSize: input.pageSize, totalPages: Math.ceil(total / input.pageSize) };
+  }
+
+  async getLedger(input: {
+    tenantId: string;
+    labourId: string;
+    page: number;
+    pageSize: number;
+    fromDate?: string;
+    toDate?: string;
+    entryType?: string;
+  }) {
+    const where: Prisma.LabourLedgerWhereInput = {
+      tenantId: input.tenantId,
+      labourId: input.labourId,
+      ...(input.entryType ? { entryType: input.entryType as LabourLedgerEntryType } : {}),
+      ...(input.fromDate || input.toDate
+        ? {
+            transactionDate: {
+              ...(input.fromDate ? { gte: new Date(input.fromDate) } : {}),
+              ...(input.toDate ? { lte: new Date(input.toDate) } : {})
+            }
+          }
+        : {})
+    };
+
+    const [items, total] = await Promise.all([
+      prisma.labourLedger.findMany({
+        where,
+        include: {
+          createdByUser: { select: { id: true, fullName: true } }
+        },
+        orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize
+      }),
+      prisma.labourLedger.count({ where })
+    ]);
+
+    return { items, total, page: input.page, pageSize: input.pageSize, totalPages: Math.ceil(total / input.pageSize) };
+  }
+
+  async getOverview(tenantId: string, plantId?: string, allowedPlantIds?: string[]) {
+    const plantWhere = plantId ? { plantId } : allowedPlantIds ? { plantId: { in: allowedPlantIds } } : {};
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const [activeCount, todayWorkAgg, todayWorkCount, todayPaymentAgg, totalOutstandingAgg, recentWork, recentPayments, topOutstanding] = await Promise.all([
+      prisma.labour.count({
+        where: { tenantId, deletedAt: null, status: "ACTIVE", ...plantWhere }
+      }),
+      prisma.labourWorkEntry.aggregate({
+        where: { tenantId, status: "ACTIVE", workDate: { gte: todayStart, lte: todayEnd }, ...plantWhere },
+        _sum: { finalAmount: true }
+      }),
+      prisma.labourWorkEntry.count({
+        where: { tenantId, status: "ACTIVE", workDate: { gte: todayStart, lte: todayEnd }, ...plantWhere }
+      }),
+      prisma.labourPayment.aggregate({
+        where: { tenantId, status: "ACTIVE", paymentDate: { gte: todayStart, lte: todayEnd }, ...plantWhere },
+        _sum: { amount: true }
+      }),
+      prisma.labourAccountSummary.aggregate({
+        where: { tenantId, ...plantWhere },
+        _sum: { currentOutstanding: true }
+      }),
+      prisma.labourWorkEntry.findMany({
+        where: { tenantId, ...plantWhere },
+        include: {
+          labour: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true } }
+        },
+        orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
+        take: 5
+      }),
+      prisma.labourPayment.findMany({
+        where: { tenantId, ...plantWhere },
+        include: {
+          labour: { select: { id: true, name: true } },
+          cashier: { include: { user: { select: { id: true, fullName: true } } } }
+        },
+        orderBy: [{ paymentDate: "desc" }, { createdAt: "desc" }],
+        take: 5
+      }),
+      prisma.labourAccountSummary.findMany({
+        where: { tenantId, ...plantWhere },
+        include: {
+          labour: { select: { id: true, name: true, mobile: true, status: true } }
+        },
+        orderBy: { currentOutstanding: "desc" },
+        take: 5
+      })
+    ]);
+
+    return {
+      activeLabourCount: activeCount,
+      todayWorkedCount: todayWorkCount,
+      todayWorkAmount: todayWorkAgg._sum.finalAmount ? Number(todayWorkAgg._sum.finalAmount) : 0,
+      todayPaymentsAmount: todayPaymentAgg._sum.amount ? Number(todayPaymentAgg._sum.amount) : 0,
+      totalOutstanding: totalOutstandingAgg._sum.currentOutstanding ? Number(totalOutstandingAgg._sum.currentOutstanding) : 0,
+      recentWorkEntries: recentWork,
+      recentPayments: recentPayments,
+      highestOutstandingAccounts: topOutstanding
+    };
+  }
+
+  async getOutstandingReport(tenantId: string, plantId?: string, allowedPlantIds?: string[]) {
+    const plantWhere = plantId ? { plantId } : allowedPlantIds ? { plantId: { in: allowedPlantIds } } : {};
+    return prisma.labourAccountSummary.findMany({
+      where: { tenantId, ...plantWhere },
+      include: {
+        labour: { select: { id: true, name: true, mobile: true, status: true } },
+        plant: { select: { id: true, name: true } }
+      },
+      orderBy: { currentOutstanding: "desc" }
+    });
+  }
+
+  async getCategoryCostReport(tenantId: string, plantId?: string, fromDate?: string, toDate?: string, allowedPlantIds?: string[]) {
+    const where: Prisma.LabourWorkEntryWhereInput = {
+      tenantId,
+      status: "ACTIVE",
+      ...(plantId ? { plantId } : allowedPlantIds ? { plantId: { in: allowedPlantIds } } : {}),
+      ...(fromDate || toDate
+        ? {
+            workDate: {
+              ...(fromDate ? { gte: new Date(fromDate) } : {}),
+              ...(toDate ? { lte: new Date(toDate) } : {})
+            }
+          }
+        : {})
+    };
+
+    const group = await prisma.labourWorkEntry.groupBy({
+      by: ["categoryId"],
+      where,
+      _sum: { finalAmount: true },
+      _count: { id: true }
+    });
+
+    const categoryIds = group.map((g) => g.categoryId);
+    const categories = await prisma.expenseCategory.findMany({
+      where: { tenantId, id: { in: categoryIds } },
+      select: { id: true, name: true }
+    });
+
+    const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
+
+    return group.map((g) => ({
+      categoryId: g.categoryId,
+      categoryName: categoryMap.get(g.categoryId) || "Unknown",
+      totalAmount: g._sum.finalAmount ? Number(g._sum.finalAmount) : 0,
+      workCount: g._count.id
+    }));
   }
 }

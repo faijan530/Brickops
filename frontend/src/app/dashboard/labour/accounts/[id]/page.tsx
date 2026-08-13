@@ -1,0 +1,610 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Users,
+  BadgeIndianRupee,
+  Receipt,
+  Plus,
+  Edit,
+  AlertCircle,
+  CheckCircle,
+  X,
+  FileText
+} from "lucide-react";
+import { labourApi, LabourDto, LabourLedgerDto } from "@/modules/labour/api";
+import { apiClient } from "@/services/api/client";
+
+function formatCurrency(amount: string | number | undefined | null) {
+  if (amount === undefined || amount === null) return "₹0";
+  const num = typeof amount === "string" ? parseFloat(amount) : amount;
+  if (isNaN(num)) return "₹0";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0
+  }).format(num);
+}
+
+function formatDate(dateStr?: string) {
+  if (!dateStr) return "-";
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+export default function LabourAccountDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const id = typeof params.id === "string" ? params.id : Array.isArray(params.id) ? params.id[0] : "";
+
+  const [labour, setLabour] = useState<LabourDto | null>(null);
+  const [ledger, setLedger] = useState<LabourLedgerDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Quick Action Modal states
+  const [showWorkModal, setShowWorkModal] = useState(false);
+  const [showPayModal, setShowPayModal] = useState(false);
+
+  // Form states
+  const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [cashiers, setCashiers] = useState<Array<{ id: string; user?: { fullName: string } }>>([]);
+
+  const [workForm, setWorkForm] = useState({
+    categoryId: "",
+    workType: "FULL_DAY" as const,
+    rate: "800",
+    calculatedAmount: "800",
+    finalAmount: "800",
+    remarks: "",
+    workDate: new Date().toISOString().split("T")[0]
+  });
+
+  const [payForm, setPayForm] = useState({
+    amount: "",
+    paymentMethod: "CASH" as const,
+    cashierId: "",
+    remarks: "",
+    paymentDate: new Date().toISOString().split("T")[0]
+  });
+
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (id) {
+      fetchLabourDetails();
+      fetchAuxiliaryData();
+    }
+  }, [id]);
+
+  const fetchAuxiliaryData = async () => {
+    try {
+      const [catRes, cashRes] = await Promise.all([
+        apiClient.get("/expense-categories"),
+        apiClient.get("/cashiers")
+      ]);
+      if (catRes.data?.data) {
+        const catList = Array.isArray(catRes.data.data) ? catRes.data.data : catRes.data.data.items || [];
+        setCategories(catList);
+        if (catList.length > 0) setWorkForm((prev) => ({ ...prev, categoryId: catList[0].id }));
+      }
+      if (cashRes.data?.data) {
+        const cashList = Array.isArray(cashRes.data.data) ? cashRes.data.data : cashRes.data.data.items || [];
+        setCashiers(cashList);
+        if (cashList.length > 0) setPayForm((prev) => ({ ...prev, cashierId: cashList[0].id }));
+      }
+    } catch (_e) {}
+  };
+
+  const fetchLabourDetails = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [labourRes, ledgerRes] = await Promise.all([
+        labourApi.getLabourById(id),
+        labourApi.getLedger(id, { page: 1, pageSize: 100 })
+      ]);
+
+      if (labourRes.success && labourRes.data) {
+        setLabour(labourRes.data);
+        if (labourRes.data.defaultCategoryId) {
+          setWorkForm((prev) => ({ ...prev, categoryId: labourRes.data.defaultCategoryId }));
+        }
+        if (labourRes.data.defaultDailyRate) {
+          const rateVal = String(labourRes.data.defaultDailyRate);
+          setWorkForm((prev) => ({ ...prev, rate: rateVal, calculatedAmount: rateVal, finalAmount: rateVal }));
+        }
+      }
+      if (ledgerRes.success && ledgerRes.data) {
+        setLedger(ledgerRes.data.items || []);
+      }
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err?.message || "Failed to load labour account");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleWorkTypeChange = (type: "FULL_DAY" | "HALF_DAY" | "QUARTER_DAY" | "CUSTOM", rateStr: string) => {
+    const rate = parseFloat(rateStr) || 0;
+    let calc = rate;
+    if (type === "HALF_DAY") calc = rate * 0.5;
+    else if (type === "QUARTER_DAY") calc = rate * 0.25;
+    const calcStr = calc.toFixed(2);
+    setWorkForm((prev) => ({
+      ...prev,
+      workType: type,
+      rate: rateStr,
+      calculatedAmount: calcStr,
+      finalAmount: calcStr
+    }));
+  };
+
+  const handleWorkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workForm.categoryId) {
+      setModalError("Please select a work category.");
+      return;
+    }
+    setSubmitting(true);
+    setModalError(null);
+    try {
+      const res = await labourApi.createWorkEntry({
+        plantId: labour!.plantId,
+        labourId: labour!.id,
+        workDate: workForm.workDate,
+        categoryId: workForm.categoryId,
+        workType: workForm.workType,
+        rate: parseFloat(workForm.rate) || 0,
+        calculatedAmount: parseFloat(workForm.calculatedAmount) || 0,
+        finalAmount: parseFloat(workForm.finalAmount) || 0,
+        remarks: workForm.remarks || undefined
+      });
+      if (res.success) {
+        setShowWorkModal(false);
+        fetchLabourDetails();
+      }
+    } catch (err: any) {
+      setModalError(err?.response?.data?.message || err?.message || "Failed to create work entry.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePaySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(payForm.amount);
+    if (!amt || amt <= 0) {
+      setModalError("Payment amount must be greater than 0.");
+      return;
+    }
+    setSubmitting(true);
+    setModalError(null);
+    try {
+      const res = await labourApi.createPayment({
+        plantId: labour!.plantId,
+        labourId: labour!.id,
+        paymentDate: payForm.paymentDate,
+        amount: amt,
+        paymentMethod: payForm.paymentMethod,
+        cashierId: payForm.paymentMethod === "CASH" ? payForm.cashierId || undefined : undefined,
+        remarks: payForm.remarks || undefined
+      });
+      if (res.success) {
+        setShowPayModal(false);
+        setPayForm((prev) => ({ ...prev, amount: "", remarks: "" }));
+        fetchLabourDetails();
+      }
+    } catch (err: any) {
+      setModalError(err?.response?.data?.message || err?.message || "Failed to record payment.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-6 space-y-6 animate-pulse">
+        <div className="h-6 w-36 bg-slate-200 rounded"></div>
+        <div className="h-32 bg-slate-200 rounded-2xl"></div>
+        <div className="h-64 bg-slate-200 rounded-2xl"></div>
+      </div>
+    );
+  }
+
+  if (error || !labour) {
+    return (
+      <div className="p-6">
+        <Link href="/dashboard/labour/accounts" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 mb-4">
+          <ArrowLeft className="h-4 w-4" /> Back to Labour Accounts
+        </Link>
+        <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm flex items-center gap-2">
+          <AlertCircle className="h-5 w-5 flex-shrink-0" />
+          <span>{error || "Labourer not found"}</span>
+        </div>
+      </div>
+    );
+  }
+
+  const summary = labour.accountSummary;
+
+  return (
+    <div className="p-6 space-y-6">
+      {/* Back Link */}
+      <Link href="/dashboard/labour/accounts" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition">
+        <ArrowLeft className="h-4 w-4" /> Back to Labour Accounts
+      </Link>
+
+      {/* Header Profile Card */}
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-start gap-4">
+          <div className="h-14 w-14 rounded-2xl bg-[#7A1F2B] text-white flex items-center justify-center text-xl font-bold uppercase shadow-sm">
+            {labour.name[0]}
+          </div>
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-slate-900">{labour.name}</h1>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${labour.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`}>
+                {labour.status}
+              </span>
+            </div>
+            <p className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-4">
+              <span>Plant: {labour.plant?.name}</span>
+              {labour.mobile ? <span>Mobile: {labour.mobile}</span> : null}
+              {labour.defaultCategory ? <span>Default Category: {labour.defaultCategory.name}</span> : null}
+              {labour.defaultDailyRate ? <span>Default Rate: {formatCurrency(labour.defaultDailyRate)}/day</span> : null}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => {
+              setModalError(null);
+              setShowWorkModal(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition"
+          >
+            <Plus className="h-4 w-4" /> Add Work Entry
+          </button>
+          <button
+            onClick={() => {
+              setModalError(null);
+              setShowPayModal(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl shadow-sm transition"
+          >
+            <BadgeIndianRupee className="h-4 w-4 text-emerald-600" /> Record Payment
+          </button>
+        </div>
+      </div>
+
+      {/* Account Financial Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p className="text-xs font-semibold uppercase text-slate-500">Opening Balance</p>
+          <p className="text-xl font-bold text-slate-900 mt-1">{formatCurrency(summary?.openingBalance || labour.openingBalance)}</p>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p className="text-xs font-semibold uppercase text-slate-500">Total Work Amount</p>
+          <p className="text-xl font-bold text-slate-900 mt-1">{formatCurrency(summary?.totalWorkAmount)}</p>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p className="text-xs font-semibold uppercase text-slate-500">Total Paid Amount</p>
+          <p className="text-xl font-bold text-emerald-600 mt-1">{formatCurrency(summary?.totalPaidAmount)}</p>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p className="text-xs font-semibold uppercase text-slate-500">Outstanding Balance</p>
+          <p className="text-xl font-bold text-rose-700 mt-1">{formatCurrency(summary?.currentOutstanding)}</p>
+        </div>
+      </div>
+
+      {/* Account Ledger Statement */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Account Ledger Statement</h2>
+            <p className="text-xs text-slate-500">Chronological list of all work entries, payments and balance updates</p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
+                <th className="py-3 px-4">Date</th>
+                <th className="py-3 px-4">Type</th>
+                <th className="py-3 px-4">Details</th>
+                <th className="py-3 px-4 text-right">Work Amount (₹)</th>
+                <th className="py-3 px-4 text-right">Paid Amount (₹)</th>
+                <th className="py-3 px-4 text-right">Balance (₹)</th>
+                <th className="py-3 px-4 text-right">Created By</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {ledger.length > 0 ? (
+                ledger.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                          item.entryType === "WORK"
+                            ? "bg-blue-50 text-blue-700"
+                            : item.entryType === "PAYMENT"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : item.entryType === "OPENING_BALANCE"
+                            ? "bg-purple-50 text-purple-700"
+                            : "bg-rose-50 text-rose-700"
+                        }`}
+                      >
+                        {item.entryType.replace("_", " ")}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-slate-700">{item.remarks || "-"}</td>
+                    <td className="py-3 px-4 text-right font-medium text-slate-900">
+                      {parseFloat(String(item.workAmount)) > 0 ? formatCurrency(item.workAmount) : "-"}
+                    </td>
+                    <td className="py-3 px-4 text-right font-medium text-emerald-600">
+                      {parseFloat(String(item.paidAmount)) > 0 ? formatCurrency(item.paidAmount) : "-"}
+                    </td>
+                    <td className="py-3 px-4 text-right font-bold text-slate-900">
+                      {formatCurrency(item.balanceAfter)}
+                    </td>
+                    <td className="py-3 px-4 text-right text-xs text-slate-500">
+                      {item.createdByUser?.fullName || "-"}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                    No ledger transactions recorded yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Quick Add Work Modal */}
+      {showWorkModal ? (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-150">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <h2 className="text-lg font-bold text-slate-900">Add Work Entry for {labour.name}</h2>
+              <button onClick={() => setShowWorkModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleWorkSubmit} className="p-6 space-y-4">
+              {modalError ? (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+              ) : null}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Work Date *</label>
+                <input
+                  type="date"
+                  value={workForm.workDate}
+                  onChange={(e) => setWorkForm({ ...workForm, workDate: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Work Category *</label>
+                <select
+                  value={workForm.categoryId}
+                  onChange={(e) => setWorkForm({ ...workForm, categoryId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  required
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Work Type *</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => handleWorkTypeChange(type, workForm.rate)}
+                      className={`py-2 text-xs font-semibold rounded-xl border transition ${
+                        workForm.workType === type
+                          ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {type.replace("_", " ")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Rate (₹/Day) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={workForm.rate}
+                    onChange={(e) => handleWorkTypeChange(workForm.workType, e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Final Amount (₹) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={workForm.finalAmount}
+                    onChange={(e) => setWorkForm({ ...workForm, finalAmount: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
+                <input
+                  type="text"
+                  placeholder="Optional remarks..."
+                  value={workForm.remarks}
+                  onChange={(e) => setWorkForm({ ...workForm, remarks: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                />
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowWorkModal(false)}
+                  className="px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm disabled:opacity-50"
+                >
+                  {submitting ? "Saving..." : "Save Work Entry"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Quick Record Payment Modal */}
+      {showPayModal ? (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-150">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <h2 className="text-lg font-bold text-slate-900">Record Payment to {labour.name}</h2>
+              <button onClick={() => setShowPayModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handlePaySubmit} className="p-6 space-y-4">
+              {modalError ? (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+              ) : null}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Date *</label>
+                <input
+                  type="date"
+                  value={payForm.paymentDate}
+                  onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Amount (₹) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  placeholder="e.g. 1500"
+                  value={payForm.amount}
+                  onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Method *</label>
+                <select
+                  value={payForm.paymentMethod}
+                  onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as any })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  required
+                >
+                  <option value="CASH">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="CHEQUE">Cheque</option>
+                </select>
+              </div>
+
+              {payForm.paymentMethod === "CASH" ? (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cashier Account</label>
+                  <select
+                    value={payForm.cashierId}
+                    onChange={(e) => setPayForm({ ...payForm, cashierId: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  >
+                    <option value="">Select Cashier Account...</option>
+                    {cashiers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.user?.fullName || `Cashier ${c.id.slice(0, 6)}`}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-400 mt-1">Posts automatic Cashier Debit entry if selected.</p>
+                </div>
+              ) : null}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
+                <input
+                  type="text"
+                  placeholder="Optional notes..."
+                  value={payForm.remarks}
+                  onChange={(e) => setPayForm({ ...payForm, remarks: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                />
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowPayModal(false)}
+                  className="px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm disabled:opacity-50"
+                >
+                  {submitting ? "Saving..." : "Record Payment"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
