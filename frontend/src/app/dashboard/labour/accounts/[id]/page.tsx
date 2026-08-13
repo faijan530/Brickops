@@ -13,7 +13,9 @@ import {
   AlertCircle,
   CheckCircle,
   X,
-  FileText
+  FileText,
+  Filter,
+  ChevronDown
 } from "lucide-react";
 import { labourApi, LabourDto, LabourLedgerDto, LabourEntryMode } from "@/modules/labour/api";
 import { apiClient } from "@/services/api/client";
@@ -43,10 +45,10 @@ function formatLabourBalance(amount: string | number | undefined | null) {
   if (num < 0) {
     const absVal = Math.abs(num);
     const formatted = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(absVal);
-    return { text: `Advance ${formatted}`, isAdvance: true, type: "ADVANCE" as const, colorClass: "text-emerald-700 font-bold" };
+    return { text: `Adv ${formatted}`, isAdvance: true, type: "ADVANCE" as const, colorClass: "text-emerald-700 font-bold" };
   } else if (num > 0) {
     const formatted = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(num);
-    return { text: `Outstanding ${formatted}`, isAdvance: false, type: "OUTSTANDING" as const, colorClass: "text-rose-700 font-bold" };
+    return { text: formatted, isAdvance: false, type: "OUTSTANDING" as const, colorClass: "text-rose-700 font-bold" };
   }
   return { text: "₹0", isAdvance: false, type: "SETTLED" as const, colorClass: "text-slate-900 font-bold" };
 }
@@ -367,24 +369,27 @@ export default function LabourAccountDetailPage() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Account Ledger Statement</h2>
-            <p className="text-xs text-slate-500">Chronological list of all work entries, payments and balance updates</p>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Account Ledger Statement</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Chronological list of all work entries, payments and balance updates</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <div className="flex items-center gap-2.5 self-start sm:self-auto flex-nowrap">
             {/* Entry Type Filter */}
-            <select
-              value={ledgerFilter}
-              onChange={(e) => setLedgerFilter(e.target.value as "ALL" | "WORK" | "PAYMENT")}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]"
-            >
-              <option value="ALL">Show View All</option>
-              <option value="WORK">Work Done Entries</option>
-              <option value="PAYMENT">Payment Done Entries</option>
-            </select>
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-slate-400 flex-shrink-0" />
+              <select
+                value={ledgerFilter}
+                onChange={(e) => setLedgerFilter(e.target.value as "ALL" | "WORK" | "PAYMENT")}
+                className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]"
+              >
+                <option value="ALL">All Transactions</option>
+                <option value="WORK">Work Entries Only</option>
+                <option value="PAYMENT">Payment Entries Only</option>
+              </select>
+            </div>
 
             {/* Cards vs Table Switcher Toggle */}
-            <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <div className="inline-flex p-0.5 bg-slate-100 rounded-xl border border-slate-200 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode("CARD")}
@@ -439,7 +444,13 @@ export default function LabourAccountDetailPage() {
 
                     {item.remarks ? <p className="text-xs text-slate-700 bg-white p-2 rounded-lg border border-slate-100">{item.remarks}</p> : null}
 
-                    <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+                    {item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL" ? (
+                      <p className="text-xs text-slate-600">
+                        <span className="font-semibold text-slate-500">Cashier:</span> {item.cashierName || "Direct / Admin"}
+                      </p>
+                    ) : null}
+
+                    <div className="grid grid-cols-3 gap-2 text-xs pt-1 border-t border-slate-200/60">
                       <div>
                         <span className="text-slate-500 block">Work</span>
                         <span className="font-semibold text-slate-900">{workAmt > 0 ? formatCurrency(workAmt) : "-"}</span>
@@ -467,21 +478,22 @@ export default function LabourAccountDetailPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Details</th>
-                  <th className="py-3 px-4 text-right">Work Amount (₹)</th>
-                  <th className="py-3 px-4 text-right">Paid Amount (₹)</th>
-                  <th className="py-3 px-4 text-right">Balance (₹)</th>
-                  <th className="py-3 px-4 text-right">Created By</th>
+                  <th className="py-3.5 px-4">Date</th>
+                  <th className="py-3.5 px-4">Type</th>
+                  <th className="py-3.5 px-4">Details</th>
+                  <th className="py-3.5 px-4">Cashier</th>
+                  <th className="py-3.5 px-4 text-right">Work Amount (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Paid Amount (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Balance (₹)</th>
+                  <th className="py-3.5 px-4 text-right">Created By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredLedger.length > 0 ? (
                   filteredLedger.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
+                      <td className="py-3.5 px-4">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
                             item.entryType === "WORK"
@@ -496,27 +508,30 @@ export default function LabourAccountDetailPage() {
                           {item.entryType.replace("_", " ")}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-slate-700">{item.remarks || "-"}</td>
-                      <td className="py-3 px-4 text-right font-medium text-slate-900">
+                      <td className="py-3.5 px-4 text-slate-700">{item.remarks || "-"}</td>
+                      <td className="py-3.5 px-4 text-slate-600 font-medium text-xs">
+                        {item.cashierName || (item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL" ? "Direct / Admin" : "-")}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-medium text-slate-900">
                         {parseFloat(String(item.workAmount)) > 0 ? formatCurrency(item.workAmount) : "-"}
                       </td>
-                      <td className="py-3 px-4 text-right font-medium text-emerald-600">
+                      <td className="py-3.5 px-4 text-right font-medium text-emerald-600">
                         {parseFloat(String(item.paidAmount)) > 0 ? formatCurrency(item.paidAmount) : "-"}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold">
+                      <td className="py-3.5 px-4 text-right font-bold">
                         {(() => {
                           const bal = formatLabourBalance(item.balanceAfter);
                           return <span className={bal.colorClass}>{bal.text}</span>;
                         })()}
                       </td>
-                      <td className="py-3 px-4 text-right text-xs text-slate-500">
+                      <td className="py-3.5 px-4 text-right text-xs text-slate-500">
                         {item.createdByUser?.fullName || "-"}
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400">
+                    <td colSpan={8} className="py-8 text-center text-slate-400">
                       No ledger transactions recorded yet.
                     </td>
                   </tr>

@@ -106,6 +106,7 @@ export interface LabourLedgerDto {
   idempotencyKey?: string | null;
   createdBy: string;
   createdAt: string;
+  cashierName?: string | null;
   createdByUser?: { id: string; fullName: string };
 }
 

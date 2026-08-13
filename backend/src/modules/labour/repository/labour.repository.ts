@@ -920,7 +920,29 @@ export class LabourRepository {
       prisma.labourLedger.count({ where })
     ]);
 
-    return { items, total, page: input.page, pageSize: input.pageSize, totalPages: Math.ceil(total / input.pageSize) };
+    const paymentIds = items
+      .filter((i) => i.referenceType === "LABOUR_PAYMENT" && i.referenceId)
+      .map((i) => i.referenceId as string);
+
+    let paymentCashierMap: Record<string, string> = {};
+    if (paymentIds.length > 0) {
+      const payments = await prisma.labourPayment.findMany({
+        where: { id: { in: paymentIds } },
+        include: { cashier: { include: { user: { select: { fullName: true } } } } }
+      });
+      for (const p of payments) {
+        if (p.cashier?.user?.fullName) {
+          paymentCashierMap[p.id] = p.cashier.user.fullName;
+        }
+      }
+    }
+
+    const enrichedItems = items.map((item) => ({
+      ...item,
+      cashierName: item.referenceType === "LABOUR_PAYMENT" && item.referenceId ? (paymentCashierMap[item.referenceId] || null) : null
+    }));
+
+    return { items: enrichedItems, total, page: input.page, pageSize: input.pageSize, totalPages: Math.ceil(total / input.pageSize) };
   }
 
   async getOverview(tenantId: string, plantId?: string, allowedPlantIds?: string[]) {
