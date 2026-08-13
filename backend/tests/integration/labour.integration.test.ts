@@ -182,3 +182,69 @@ test("integration: labour list filters are plant-scoped and summary totals are c
   assert.equal(summary._count._all, 2);
   assert.equal(summary._sum.workerCount, 8);
 });
+
+test("integration: labour work entry supports DAY_WISE and CUSTOM_WORK entry modes with reversal and ledger consistency", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const plant = await prisma.plant.create({ data: { tenantId, name: `Mode Plant ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
+  await prisma.userPlant.create({ data: { tenantId, userId, plantId: plant.id, isActive: true } });
+
+  const catRes = await request.post("/api/v1/expense-categories").set("Authorization", `Bearer ${token}`).send({ name: "Brick Loading" });
+  assert.equal(catRes.status, 201);
+  const categoryId = catRes.body.data.id;
+
+  const labourRes = await request.post("/api/v1/labour/master").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    name: "Ramesh Loader",
+    defaultDailyRate: 800,
+    openingBalance: 0
+  });
+  assert.equal(labourRes.status, 201);
+  const labourId = labourRes.body.data.labour.id;
+
+  // 1. Omitted entryMode defaults to DAY_WISE
+  const dayWiseRes = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    labourId,
+    workDate: new Date().toISOString().split("T")[0],
+    categoryId,
+    workType: "FULL_DAY",
+    rate: 800,
+    calculatedAmount: 800,
+    finalAmount: 800,
+    remarks: "Full day production"
+  });
+  assert.equal(dayWiseRes.status, 201);
+  assert.equal(dayWiseRes.body.data.entry.entryMode, "DAY_WISE");
+
+  // 2. Explicit CUSTOM_WORK mode (e.g. Tractor loading ₹1,200)
+  const customWorkRes = await request.post("/api/v1/labour/work").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    labourId,
+    workDate: new Date().toISOString().split("T")[0],
+    categoryId,
+    entryMode: "CUSTOM_WORK",
+    finalAmount: 1200,
+    remarks: "Loaded 3 tractors @ ₹400 each"
+  });
+  assert.equal(customWorkRes.status, 201);
+  assert.equal(customWorkRes.body.data.entry.entryMode, "CUSTOM_WORK");
+  assert.equal(Number(customWorkRes.body.data.entry.finalAmount), 1200);
+
+  // Verify Account Summary after ₹800 + ₹1,200 = ₹2,000 outstanding
+  const masterRes = await request.get(`/api/v1/labour/master/${labourId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(masterRes.status, 200);
+  assert.equal(Number(masterRes.body.data.accountSummary.currentOutstanding), 2000);
+
+  // 3. Reverse Custom Work entry (₹1,200 reversal)
+  const customWorkId = customWorkRes.body.data.entry.id;
+  const reverseRes = await request.post(`/api/v1/labour/work/${customWorkId}/reverse`).set("Authorization", `Bearer ${token}`).send({
+    reason: "Incorrect tractor count recorded"
+  });
+  assert.equal(reverseRes.status, 200);
+
+  // Verify Account Summary restored to ₹800 outstanding
+  const masterAfterRev = await request.get(`/api/v1/labour/master/${labourId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(masterAfterRev.status, 200);
+  assert.equal(Number(masterAfterRev.body.data.accountSummary.currentOutstanding), 800);
+});
+

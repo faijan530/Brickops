@@ -15,7 +15,7 @@ import {
   Trash2,
   Building2
 } from "lucide-react";
-import { labourApi, LabourDto, LabourWorkEntryDto, LabourWorkType } from "@/modules/labour/api";
+import { labourApi, LabourDto, LabourWorkEntryDto, LabourWorkType, LabourEntryMode } from "@/modules/labour/api";
 import { apiClient } from "@/services/api/client";
 
 function formatCurrency(amount: string | number | undefined | null) {
@@ -49,6 +49,8 @@ export default function LabourWorkEntriesPage() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
 
   // Single Work Form state
+  const [entryMode, setEntryMode] = useState<LabourEntryMode>("DAY_WISE");
+  const [customWorkAmount, setCustomWorkAmount] = useState("1200");
   const [singleForm, setSingleForm] = useState({
     labourId: "",
     workType: "FULL_DAY" as LabourWorkType,
@@ -216,20 +218,26 @@ export default function LabourWorkEntriesPage() {
     setError(null);
     setSuccessMsg(null);
     try {
+      const isCustom = entryMode === "CUSTOM_WORK";
+      const finalVal = isCustom ? parseFloat(customWorkAmount) || 0 : parseFloat(singleForm.finalAmount) || 0;
+
       const res = await labourApi.createWorkEntry({
         plantId: selectedPlantId,
         labourId: singleForm.labourId,
         workDate: selectedDate,
         categoryId: selectedCategoryId,
-        workType: singleForm.workType,
-        rate: parseFloat(singleForm.rate) || 0,
-        calculatedAmount: parseFloat(singleForm.calculatedAmount) || 0,
-        finalAmount: parseFloat(singleForm.finalAmount) || 0,
+        entryMode,
+        workType: isCustom ? "CUSTOM" : singleForm.workType,
+        rate: isCustom ? 0 : parseFloat(singleForm.rate) || 0,
+        calculatedAmount: isCustom ? finalVal : parseFloat(singleForm.calculatedAmount) || 0,
+        finalAmount: finalVal,
         remarks: singleForm.remarks || undefined
       });
       if (res.success) {
-        setSuccessMsg("Labour work entry recorded successfully!");
+        setSuccessMsg(isCustom ? "Custom work entry recorded successfully!" : "Labour work entry recorded successfully!");
         setSingleForm((prev) => ({ ...prev, remarks: "" }));
+        setActiveTab("HISTORY");
+        fetchHistory();
       }
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || "Failed to record work entry.");
@@ -333,25 +341,25 @@ export default function LabourWorkEntriesPage() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Labour Work Entries</h1>
-          <p className="text-sm text-slate-500 mt-1">Record daily work performed by plant labourers.</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Labour Work Entries</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Record daily work performed by plant labourers.</p>
         </div>
 
-        {/* Tabs */}
-        <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+        {/* Tabs - Full width grid on mobile */}
+        <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full md:w-auto">
           <button
             onClick={() => setActiveTab("BULK")}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition ${
+            className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center truncate ${
               activeTab === "BULK" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Bulk Daily Work Entry
+            Bulk Daily Entry
           </button>
           <button
             onClick={() => setActiveTab("SINGLE")}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition ${
+            className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center truncate ${
               activeTab === "SINGLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -359,7 +367,7 @@ export default function LabourWorkEntriesPage() {
           </button>
           <button
             onClick={() => setActiveTab("HISTORY")}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition ${
+            className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg transition text-center truncate ${
               activeTab === "HISTORY" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -370,7 +378,7 @@ export default function LabourWorkEntriesPage() {
 
       {/* Notifications */}
       {successMsg ? (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between">
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2">
             <CheckCircle className="h-5 w-5 text-emerald-600 flex-shrink-0" />
             <span>{successMsg}</span>
@@ -382,7 +390,7 @@ export default function LabourWorkEntriesPage() {
       ) : null}
 
       {error ? (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
             <span>{error}</span>
@@ -393,15 +401,17 @@ export default function LabourWorkEntriesPage() {
         </div>
       ) : null}
 
-      {/* Top Common Controls Bar (Plant, Date, Work Category) */}
+      {/* Top Common Controls Bar (Plant, Date, Work Category) - Perfectly aligned on Desktop */}
       {activeTab !== "HISTORY" ? (
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Plant *</label>
+            <div className="min-h-[20px] mb-1 flex items-center">
+              <label className="block text-xs font-semibold text-slate-700">Plant *</label>
+            </div>
             <select
               value={selectedPlantId}
               onChange={(e) => setSelectedPlantId(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
+              className="w-full h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
             >
               {plants.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -412,17 +422,19 @@ export default function LabourWorkEntriesPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Work Date *</label>
+            <div className="min-h-[20px] mb-1 flex items-center">
+              <label className="block text-xs font-semibold text-slate-700">Work Date *</label>
+            </div>
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
+              className="w-full h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="min-h-[20px] mb-1 flex items-center justify-between">
               <label className="block text-xs font-semibold text-slate-700">Work Category *</label>
               <button
                 type="button"
@@ -435,7 +447,7 @@ export default function LabourWorkEntriesPage() {
             <select
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
+              className="w-full h-10 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#7A1F2B]"
             >
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -451,12 +463,13 @@ export default function LabourWorkEntriesPage() {
       {activeTab === "BULK" ? (
         <form onSubmit={handleBulkSubmit} className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            {/* Header - Responsive Layout */}
+            <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">Bulk Daily Work Grid</h2>
+                <h2 className="text-sm font-bold text-slate-900">Bulk Daily Work Grid</h2>
                 <p className="text-xs text-slate-500">Record work for active labourers on {formatDate(selectedDate)}</p>
               </div>
-              <span className="text-xs text-slate-500 font-medium">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 self-start sm:self-auto">
                 {bulkRows.filter((r) => r.included).length} labourers selected
               </span>
             </div>
@@ -550,10 +563,11 @@ export default function LabourWorkEntriesPage() {
               </table>
             </div>
 
-            <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-medium">
+            {/* Footer - Stacked on Mobile to Prevent Overlap */}
+            <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <span className="text-xs text-slate-600 font-medium">
                 Total Accrued Amount:{" "}
-                <span className="font-bold text-slate-900 text-sm">
+                <span className="font-bold text-slate-900 text-sm sm:text-base ml-1">
                   {formatCurrency(
                     bulkRows
                       .filter((r) => r.included)
@@ -565,7 +579,7 @@ export default function LabourWorkEntriesPage() {
               <button
                 type="submit"
                 disabled={submitting || bulkRows.filter((r) => r.included).length === 0}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 {submitting ? "Saving All..." : "Save All Work Entries"}
@@ -577,8 +591,36 @@ export default function LabourWorkEntriesPage() {
 
       {/* TAB 2: SINGLE WORK ENTRY FORM */}
       {activeTab === "SINGLE" ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 max-w-2xl">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">Record Single Work Entry</h2>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-md p-5 sm:p-7 max-w-2xl mx-auto">
+          <div className="flex flex-col gap-3 mb-5 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">Record Single Work Entry</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Choose Day Wise for daily rate calculation or Custom Work for task-based amounts.</p>
+            </div>
+
+            {/* Mode Selector Toggle */}
+            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto min-w-[200px]">
+              <button
+                type="button"
+                onClick={() => setEntryMode("DAY_WISE")}
+                className={`py-2 px-3 text-xs font-bold rounded-lg transition text-center whitespace-nowrap ${
+                  entryMode === "DAY_WISE" ? "bg-white text-[#7A1F2B] shadow-sm border border-slate-200/60" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Day Wise
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryMode("CUSTOM_WORK")}
+                className={`py-2 px-3 text-xs font-bold rounded-lg transition text-center whitespace-nowrap ${
+                  entryMode === "CUSTOM_WORK" ? "bg-white text-[#7A1F2B] shadow-sm border border-slate-200/60" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Custom Work
+              </button>
+            </div>
+          </div>
+
           <form onSubmit={handleSingleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Labourer *</label>
@@ -596,7 +638,7 @@ export default function LabourWorkEntriesPage() {
                     finalAmount: calc
                   });
                 }}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                 required
               >
                 {labours.map((l) => (
@@ -607,75 +649,96 @@ export default function LabourWorkEntriesPage() {
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Work Type *</label>
-              <div className="grid grid-cols-4 gap-3">
-                {(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"] as const).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => handleSingleWorkTypeChange(type)}
-                    className={`py-2.5 text-xs font-semibold rounded-xl border transition ${
-                      singleForm.workType === type
-                        ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    {type.replace("_", " ")}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {entryMode === "DAY_WISE" ? (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Work Type *</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+                    {(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"] as const).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => handleSingleWorkTypeChange(type)}
+                        className={`py-2.5 px-2 text-xs font-semibold rounded-xl border transition text-center truncate ${
+                          singleForm.workType === type
+                            ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {type === "CUSTOM" ? "Other" : type.replace("_", " ")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Rate (₹/Day) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={singleForm.rate}
+                      onChange={(e) => {
+                        const calc = calculateAmount(singleForm.workType, e.target.value);
+                        setSingleForm({ ...singleForm, rate: e.target.value, calculatedAmount: calc, finalAmount: calc });
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Calculated Suggestion</label>
+                    <input
+                      type="text"
+                      disabled
+                      value={formatCurrency(singleForm.calculatedAmount)}
+                      className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Final Work Amount (₹) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={singleForm.finalAmount}
+                      onChange={(e) => setSingleForm({ ...singleForm, finalAmount: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 font-bold text-slate-900 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Rate (₹/Day) *</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Work Amount (₹) *</label>
                 <input
                   type="number"
                   step="0.01"
-                  min="0"
-                  value={singleForm.rate}
-                  onChange={(e) => {
-                    const calc = calculateAmount(singleForm.workType, e.target.value);
-                    setSingleForm({ ...singleForm, rate: e.target.value, calculatedAmount: calc, finalAmount: calc });
-                  }}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  min="0.01"
+                  placeholder="e.g. 1200"
+                  value={customWorkAmount}
+                  onChange={(e) => setCustomWorkAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-300 font-bold text-slate-900 rounded-xl text-base focus:ring-2 focus:ring-[#7A1F2B]"
                   required
                 />
+                <p className="text-[11px] text-slate-500 mt-1">Direct task-based payable amount (e.g. tractor loading or challi stacking).</p>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Calculated Suggestion</label>
-                <input
-                  type="text"
-                  disabled
-                  value={formatCurrency(singleForm.calculatedAmount)}
-                  className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Final Work Amount (₹) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={singleForm.finalAmount}
-                  onChange={(e) => setSingleForm({ ...singleForm, finalAmount: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 font-bold text-slate-900 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                />
-              </div>
-            </div>
+            )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {entryMode === "CUSTOM_WORK" ? "Description / Work Details" : "Remarks"}
+              </label>
               <textarea
                 rows={2}
-                placeholder="Optional work details..."
+                placeholder={entryMode === "CUSTOM_WORK" ? "e.g. Loaded 3 tractors @ ₹400 each or 15 patra challi" : "Optional work details..."}
                 value={singleForm.remarks}
                 onChange={(e) => setSingleForm({ ...singleForm, remarks: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
               ></textarea>
             </div>
 
@@ -683,7 +746,7 @@ export default function LabourWorkEntriesPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition disabled:opacity-50"
+                className="w-full sm:w-auto px-6 py-2.5 text-sm font-bold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {submitting ? "Saving..." : "Save Work Entry"}
               </button>
@@ -730,11 +793,19 @@ export default function LabourWorkEntriesPage() {
                       <td className="py-3 px-4 font-semibold text-slate-900">{entry.labour?.name || "-"}</td>
                       <td className="py-3 px-4 text-slate-600">{entry.category?.name || "-"}</td>
                       <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">
-                          {entry.workType.replace("_", " ")}
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                            entry.entryMode === "CUSTOM_WORK"
+                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {entry.entryMode === "CUSTOM_WORK" ? "Custom Work" : entry.workType === "CUSTOM" ? "Other" : entry.workType.replace("_", " ")}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-medium text-slate-600">{formatCurrency(entry.rate)}</td>
+                      <td className="py-3 px-4 text-right font-medium text-slate-600">
+                        {entry.entryMode === "CUSTOM_WORK" ? "-" : formatCurrency(entry.rate)}
+                      </td>
                       <td className="py-3 px-4 text-right font-bold text-slate-900">{formatCurrency(entry.finalAmount)}</td>
                       <td className="py-3 px-4 text-center">
                         <span

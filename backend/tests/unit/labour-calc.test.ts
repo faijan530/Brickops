@@ -38,7 +38,7 @@ test("unit: labour master validator checks required fields", () => {
   assert.equal(invalid.success, false);
 });
 
-test("unit: work entry validator enforces positive amounts", () => {
+test("unit: work entry validator enforces positive amounts and supports CUSTOM_WORK entryMode", () => {
   const valid = createWorkEntrySchema.safeParse({
     body: {
       plantId: "123e4567-e89b-12d3-a456-426614174000",
@@ -52,6 +52,28 @@ test("unit: work entry validator enforces positive amounts", () => {
     }
   });
   assert.equal(valid.success, true);
+  if (valid.success) {
+    assert.equal(valid.data.body.entryMode, "DAY_WISE");
+  }
+
+  const customWorkValid = createWorkEntrySchema.safeParse({
+    body: {
+      plantId: "123e4567-e89b-12d3-a456-426614174000",
+      labourId: "123e4567-e89b-12d3-a456-426614174001",
+      categoryId: "123e4567-e89b-12d3-a456-426614174002",
+      workDate: "2026-08-14",
+      entryMode: "CUSTOM_WORK",
+      finalAmount: 1200,
+      remarks: "Loaded 3 tractors @ ₹400 each"
+    }
+  });
+  assert.equal(customWorkValid.success, true);
+  if (customWorkValid.success) {
+    assert.equal(customWorkValid.data.body.entryMode, "CUSTOM_WORK");
+    assert.equal(customWorkValid.data.body.finalAmount, 1200);
+    assert.equal(customWorkValid.data.body.workType, "FULL_DAY");
+    assert.equal(customWorkValid.data.body.rate, 0);
+  }
 
   const invalid = createWorkEntrySchema.safeParse({
     body: {

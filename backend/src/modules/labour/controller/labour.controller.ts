@@ -118,6 +118,7 @@ export class LabourController {
     const plantId = typeof req.query.plantId === "string" ? req.query.plantId : undefined;
     const labourId = typeof req.query.labourId === "string" ? req.query.labourId : undefined;
     const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+    const entryMode = typeof req.query.entryMode === "string" ? (req.query.entryMode as never) : undefined;
     const fromDate = typeof req.query.fromDate === "string" ? req.query.fromDate : undefined;
     const toDate = typeof req.query.toDate === "string" ? req.query.toDate : undefined;
 
@@ -129,6 +130,7 @@ export class LabourController {
       plantId,
       labourId,
       categoryId,
+      entryMode,
       fromDate,
       toDate
     });

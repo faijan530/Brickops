@@ -48,9 +48,10 @@ export const createWorkEntrySchema = z.object({
     labourId: uuidSchema,
     workDate: z.string().min(1, "Work date is required"),
     categoryId: uuidSchema,
-    workType: z.enum(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"]),
-    rate: z.number().min(0, "Rate must be >= 0"),
-    calculatedAmount: z.number().min(0, "Calculated amount must be >= 0"),
+    entryMode: z.enum(["DAY_WISE", "CUSTOM_WORK"]).optional().default("DAY_WISE"),
+    workType: z.enum(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"]).optional().default("FULL_DAY"),
+    rate: z.number().min(0, "Rate must be >= 0").optional().default(0),
+    calculatedAmount: z.number().min(0, "Calculated amount must be >= 0").optional().default(0),
     finalAmount: z.number().min(0, "Final amount must be >= 0"),
     remarks: z.string().max(500).optional().nullable(),
     idempotencyKey: z.string().max(100).optional().nullable()
@@ -59,9 +60,10 @@ export const createWorkEntrySchema = z.object({
 
 export const bulkWorkEntryItemSchema = z.object({
   labourId: uuidSchema,
-  workType: z.enum(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"]),
-  rate: z.number().min(0, "Rate must be >= 0"),
-  calculatedAmount: z.number().min(0, "Calculated amount must be >= 0"),
+  entryMode: z.enum(["DAY_WISE", "CUSTOM_WORK"]).optional().default("DAY_WISE"),
+  workType: z.enum(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"]).optional().default("FULL_DAY"),
+  rate: z.number().min(0, "Rate must be >= 0").optional().default(0),
+  calculatedAmount: z.number().min(0, "Calculated amount must be >= 0").optional().default(0),
   finalAmount: z.number().min(0, "Final amount must be >= 0"),
   remarks: z.string().max(500).optional().nullable()
 });
@@ -83,6 +85,7 @@ export const listWorkEntriesSchema = z.object({
     plantId: uuidSchema.optional(),
     labourId: uuidSchema.optional(),
     categoryId: uuidSchema.optional(),
+    entryMode: z.enum(["DAY_WISE", "CUSTOM_WORK"]).optional(),
     fromDate: z.string().optional(),
     toDate: z.string().optional()
   })

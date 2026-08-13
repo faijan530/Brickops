@@ -1,5 +1,6 @@
 import { apiClient } from "@/services/api/client";
 
+export type LabourEntryMode = "DAY_WISE" | "CUSTOM_WORK";
 export type LabourWorkType = "FULL_DAY" | "HALF_DAY" | "QUARTER_DAY" | "CUSTOM";
 export type LabourLedgerEntryType = "OPENING_BALANCE" | "WORK" | "PAYMENT" | "WORK_REVERSAL" | "PAYMENT_REVERSAL" | "ADJUSTMENT";
 export type LabourWorkStatus = "ACTIVE" | "REVERSED";
@@ -49,6 +50,7 @@ export interface LabourWorkEntryDto {
   labourId: string;
   workDate: string;
   categoryId: string;
+  entryMode?: LabourEntryMode;
   workType: LabourWorkType;
   rate: string | number;
   calculatedAmount: string | number;
@@ -146,9 +148,10 @@ export interface CreateWorkEntryInput {
   labourId: string;
   workDate: string;
   categoryId: string;
-  workType: LabourWorkType;
-  rate: number;
-  calculatedAmount: number;
+  entryMode?: LabourEntryMode;
+  workType?: LabourWorkType;
+  rate?: number;
+  calculatedAmount?: number;
   finalAmount: number;
   remarks?: string;
   idempotencyKey?: string;
@@ -160,9 +163,10 @@ export interface BulkWorkEntryInput {
   categoryId: string;
   entries: Array<{
     labourId: string;
-    workType: LabourWorkType;
-    rate: number;
-    calculatedAmount: number;
+    entryMode?: LabourEntryMode;
+    workType?: LabourWorkType;
+    rate?: number;
+    calculatedAmount?: number;
     finalAmount: number;
     remarks?: string;
   }>;

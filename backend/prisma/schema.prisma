@@ -1452,6 +1452,11 @@ model CashHandover {
   @@index([tenantId, handoverDate])
 }
 
+enum LabourEntryMode {
+  DAY_WISE
+  CUSTOM_WORK
+}
+
 enum LabourWorkType {
   FULL_DAY
   HALF_DAY
@@ -1517,6 +1522,7 @@ model LabourWorkEntry {
   labourId         String               @db.Uuid
   workDate         DateTime
   categoryId       String               @db.Uuid
+  entryMode        LabourEntryMode      @default(DAY_WISE)
   workType         LabourWorkType       @default(FULL_DAY)
   rate             Decimal              @db.Decimal(14, 2)
   calculatedAmount Decimal              @db.Decimal(14, 2)

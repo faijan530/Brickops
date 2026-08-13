@@ -1,4 +1,4 @@
-import { Prisma, LabourWorkType, ExpensePaymentMethod } from "@prisma/client";
+import { Prisma, LabourWorkType, LabourEntryMode, ExpensePaymentMethod } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { LabourRepository } from "../repository/labour.repository";
 
@@ -139,9 +139,10 @@ export class LabourService {
     labourId: string;
     workDate: string;
     categoryId: string;
-    workType: LabourWorkType;
-    rate: number;
-    calculatedAmount: number;
+    entryMode?: LabourEntryMode;
+    workType?: LabourWorkType;
+    rate?: number;
+    calculatedAmount?: number;
     finalAmount: number;
     remarks?: string | null;
     idempotencyKey?: string | null;
@@ -149,15 +150,21 @@ export class LabourService {
   }) {
     await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
 
+    const mode = input.entryMode || LabourEntryMode.DAY_WISE;
+    const workType = input.workType || (mode === LabourEntryMode.CUSTOM_WORK ? LabourWorkType.CUSTOM : LabourWorkType.FULL_DAY);
+    const rateVal = input.rate !== undefined ? input.rate : 0;
+    const calcVal = input.calculatedAmount !== undefined ? input.calculatedAmount : (mode === LabourEntryMode.CUSTOM_WORK ? input.finalAmount : rateVal);
+
     return this.repo.createWorkEntry({
       tenantId: input.tenantId,
       plantId: input.plantId,
       labourId: input.labourId,
       workDate: new Date(input.workDate),
       categoryId: input.categoryId,
-      workType: input.workType,
-      rate: new Prisma.Decimal(input.rate),
-      calculatedAmount: new Prisma.Decimal(input.calculatedAmount),
+      entryMode: mode,
+      workType,
+      rate: new Prisma.Decimal(rateVal),
+      calculatedAmount: new Prisma.Decimal(calcVal),
       finalAmount: new Prisma.Decimal(input.finalAmount),
       remarks: input.remarks,
       idempotencyKey: input.idempotencyKey,
@@ -174,9 +181,10 @@ export class LabourService {
     categoryId: string;
     entries: Array<{
       labourId: string;
-      workType: LabourWorkType;
-      rate: number;
-      calculatedAmount: number;
+      entryMode?: LabourEntryMode;
+      workType?: LabourWorkType;
+      rate?: number;
+      calculatedAmount?: number;
       finalAmount: number;
       remarks?: string | null;
     }>;
@@ -185,14 +193,22 @@ export class LabourService {
   }) {
     await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
 
-    const convertedEntries = input.entries.map((e) => ({
-      labourId: e.labourId,
-      workType: e.workType,
-      rate: new Prisma.Decimal(e.rate),
-      calculatedAmount: new Prisma.Decimal(e.calculatedAmount),
-      finalAmount: new Prisma.Decimal(e.finalAmount),
-      remarks: e.remarks
-    }));
+    const convertedEntries = input.entries.map((e) => {
+      const mode = e.entryMode || LabourEntryMode.DAY_WISE;
+      const workType = e.workType || (mode === LabourEntryMode.CUSTOM_WORK ? LabourWorkType.CUSTOM : LabourWorkType.FULL_DAY);
+      const rateVal = e.rate !== undefined ? e.rate : 0;
+      const calcVal = e.calculatedAmount !== undefined ? e.calculatedAmount : (mode === LabourEntryMode.CUSTOM_WORK ? e.finalAmount : rateVal);
+
+      return {
+        labourId: e.labourId,
+        entryMode: mode,
+        workType,
+        rate: new Prisma.Decimal(rateVal),
+        calculatedAmount: new Prisma.Decimal(calcVal),
+        finalAmount: new Prisma.Decimal(e.finalAmount),
+        remarks: e.remarks
+      };
+    });
 
     return this.repo.createBulkWorkEntries({
       tenantId: input.tenantId,
@@ -227,6 +243,7 @@ export class LabourService {
     plantId?: string;
     labourId?: string;
     categoryId?: string;
+    entryMode?: LabourEntryMode;
     fromDate?: string;
     toDate?: string;
   }) {

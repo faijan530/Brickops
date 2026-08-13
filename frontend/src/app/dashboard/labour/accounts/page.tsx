@@ -160,9 +160,13 @@ export default function LabourAccountsPage() {
     }
   };
 
-  const totalWork = labours.reduce((acc, l) => acc + parseFloat(String(l.accountSummary?.totalWorkAmount || 0)), 0);
-  const totalPaid = labours.reduce((acc, l) => acc + parseFloat(String(l.accountSummary?.totalPaidAmount || 0)), 0);
-  const totalOutstanding = labours.reduce((acc, l) => acc + parseFloat(String(l.accountSummary?.currentOutstanding || 0)), 0);
+  const totalWork = labours.reduce((acc, l) => {
+    const opBal = parseFloat(String(l.openingBalance || 0)) || 0;
+    const workAmt = parseFloat(String(l.accountSummary?.totalWorkAmount || 0)) || 0;
+    return acc + opBal + workAmt;
+  }, 0);
+  const totalPaid = labours.reduce((acc, l) => acc + (parseFloat(String(l.accountSummary?.totalPaidAmount || 0)) || 0), 0);
+  const totalOutstanding = labours.reduce((acc, l) => acc + (parseFloat(String(l.accountSummary?.currentOutstanding || 0)) || 0), 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -285,7 +289,7 @@ export default function LabourAccountsPage() {
               <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
                 <th className="py-3.5 px-4">Labourer</th>
                 <th className="py-3.5 px-4">Mobile</th>
-                <th className="py-3.5 px-4">Plant</th>
+                <th className="py-3.5 px-4 text-center">Opening Balance (₹)</th>
                 <th className="py-3.5 px-4">Default Category</th>
                 <th className="py-3.5 px-4 text-right">Work Amount (₹)</th>
                 <th className="py-3.5 px-4 text-right">Paid Amount (₹)</th>
@@ -310,10 +314,12 @@ export default function LabourAccountsPage() {
                       </Link>
                     </td>
                     <td className="py-3.5 px-4 text-slate-600">{labour.mobile || "-"}</td>
-                    <td className="py-3.5 px-4 text-slate-600">{labour.plant?.name || "-"}</td>
+                    <td className="py-3.5 px-4 text-center font-medium text-slate-900">
+                      {formatCurrency(labour.openingBalance)}
+                    </td>
                     <td className="py-3.5 px-4 text-slate-600">{labour.defaultCategory?.name || "-"}</td>
-                    <td className="py-3.5 px-4 text-right font-medium text-slate-800">
-                      {formatCurrency(labour.accountSummary?.totalWorkAmount)}
+                    <td className="py-3.5 px-4 text-right font-semibold text-slate-900">
+                      {formatCurrency((parseFloat(String(labour.openingBalance || 0)) || 0) + (parseFloat(String(labour.accountSummary?.totalWorkAmount || 0)) || 0))}
                     </td>
                     <td className="py-3.5 px-4 text-right font-medium text-emerald-600">
                       {formatCurrency(labour.accountSummary?.totalPaidAmount)}

@@ -187,32 +187,32 @@ export default function LabourPaymentsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Labour Payment History</h1>
-          <p className="text-sm text-slate-500 mt-1">View and record payments made to plant labourers.</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Labour Payment History</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">View and record payments made to plant labourers.</p>
         </div>
         <button
           onClick={() => {
             setModalError(null);
             setShowPayModal(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition"
         >
           <BadgeIndianRupee className="h-4 w-4" /> Record Labour Payment
         </button>
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="grid grid-cols-1 sm:flex sm:items-center gap-3 w-full sm:w-auto">
           <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-slate-400" />
+            <Filter className="h-4 w-4 text-slate-400 flex-shrink-0" />
             <select
               value={selectedMethod}
               onChange={(e) => {
                 setSelectedMethod(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none"
+              className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none"
             >
               <option value="">All Payment Methods</option>
               <option value="CASH">Cash</option>
@@ -229,7 +229,7 @@ export default function LabourPaymentsPage() {
                 setSelectedCashierId(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none"
+              className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none"
             >
               <option value="">All Cashiers</option>
               {cashiers.map((c) => (
@@ -247,7 +247,7 @@ export default function LabourPaymentsPage() {
             setSelectedCashierId("");
             setPage(1);
           }}
-          className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition"
+          className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition self-end sm:self-auto"
           title="Reset Filters"
         >
           <RotateCcw className="h-4 w-4" />
@@ -261,15 +261,70 @@ export default function LabourPaymentsPage() {
         </div>
       ) : null}
 
-      {/* Payment Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      {/* Mobile Card List View (Visible on small screens) */}
+      <div className="block md:hidden space-y-3">
+        {loading ? (
+          [...Array(3)].map((_, i) => (
+            <div key={i} className="p-4 bg-white rounded-2xl border border-slate-200 animate-pulse space-y-2">
+              <div className="h-4 bg-slate-200 rounded w-1/3"></div>
+              <div className="h-4 bg-slate-200 rounded w-1/2"></div>
+            </div>
+          ))
+        ) : payments.length > 0 ? (
+          payments.map((pay) => (
+            <div key={pay.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Link href={`/dashboard/labour/accounts/${pay.labourId}`} className="font-bold text-slate-900 text-base hover:underline text-[#7A1F2B]">
+                    {pay.labour?.name || "Labourer"}
+                  </Link>
+                  <p className="text-xs text-slate-500 mt-0.5">{formatDate(pay.paymentDate)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-lg font-bold text-emerald-600">{formatCurrency(pay.amount)}</p>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 mt-0.5">
+                    {pay.paymentMethod}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                <span>Cashier: {pay.cashier?.user?.fullName || (pay.cashierId ? "Cashier Account" : "Not Assigned")}</span>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${pay.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                  {pay.status}
+                </span>
+              </div>
+
+              {pay.remarks ? <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg">{pay.remarks}</p> : null}
+
+              {pay.status === "ACTIVE" ? (
+                <button
+                  onClick={() => {
+                    setReversalTarget(pay);
+                    setReversalReason("");
+                  }}
+                  className="w-full py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition text-center"
+                >
+                  Reverse Payment
+                </button>
+              ) : null}
+            </div>
+          ))
+        ) : (
+          <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">
+            No labour payments recorded. Click "Record Labour Payment" to create one.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Table View (Visible on medium+ screens) */}
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
                 <th className="py-3.5 px-4">Date</th>
                 <th className="py-3.5 px-4">Labourer</th>
-                <th className="py-3.5 px-4">Plant</th>
                 <th className="py-3.5 px-4">Payment Method</th>
                 <th className="py-3.5 px-4">Cashier</th>
                 <th className="py-3.5 px-4 text-right">Amount (₹)</th>
@@ -282,7 +337,7 @@ export default function LabourPaymentsPage() {
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td colSpan={9} className="py-4 px-4"><div className="h-4 bg-slate-200 rounded"></div></td>
+                    <td colSpan={8} className="py-4 px-4"><div className="h-4 bg-slate-200 rounded"></div></td>
                   </tr>
                 ))
               ) : payments.length > 0 ? (
@@ -294,7 +349,6 @@ export default function LabourPaymentsPage() {
                         {pay.labour?.name || "Labourer"}
                       </Link>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-600">{pay.plant?.name || "-"}</td>
                     <td className="py-3.5 px-4">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700">
                         {pay.paymentMethod}
@@ -333,7 +387,7 @@ export default function LabourPaymentsPage() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     No labour payments recorded. Click "Record Labour Payment" to create one.
                   </td>
                 </tr>

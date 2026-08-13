@@ -1,4 +1,4 @@
-import { Prisma, LabourWorkType, LabourLedgerEntryType, ExpensePaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus, LabourWorkStatus, LabourPaymentStatus } from "@prisma/client";
+import { Prisma, LabourEntryMode, LabourWorkType, LabourLedgerEntryType, ExpensePaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus, LabourWorkStatus, LabourPaymentStatus } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 
@@ -219,6 +219,7 @@ export class LabourRepository {
     labourId: string;
     workDate: Date;
     categoryId: string;
+    entryMode?: LabourEntryMode;
     workType: LabourWorkType;
     rate: Prisma.Decimal;
     calculatedAmount: Prisma.Decimal;
@@ -248,6 +249,7 @@ export class LabourRepository {
       });
       if (!category) throw new AppError("Expense category not found or inactive", 404, "CATEGORY_NOT_FOUND");
 
+      const mode = input.entryMode || LabourEntryMode.DAY_WISE;
       const entry = await tx.labourWorkEntry.create({
         data: {
           tenantId: input.tenantId,
@@ -255,6 +257,7 @@ export class LabourRepository {
           labourId: input.labourId,
           workDate: input.workDate,
           categoryId: input.categoryId,
+          entryMode: mode,
           workType: input.workType,
           rate: input.rate,
           calculatedAmount: input.calculatedAmount,
@@ -285,6 +288,8 @@ export class LabourRepository {
         }
       });
 
+      const ledgerRemarks = input.remarks || (mode === LabourEntryMode.CUSTOM_WORK ? `${category.name} - Custom Work` : `${category.name} - ${input.workType}`);
+
       const ledger = await tx.labourLedger.create({
         data: {
           tenantId: input.tenantId,
@@ -297,7 +302,7 @@ export class LabourRepository {
           paidAmount: new Prisma.Decimal(0),
           balanceAfter: summary.currentOutstanding,
           transactionDate: input.workDate,
-          remarks: input.remarks || `${category.name} - ${input.workType}`,
+          remarks: ledgerRemarks,
           createdBy: input.userId,
           idempotencyKey: input.idempotencyKey ? `${input.idempotencyKey}:ledger` : `${input.tenantId}:WORK:${entry.id}:POST`
         }
@@ -326,6 +331,7 @@ export class LabourRepository {
     categoryId: string;
     entries: Array<{
       labourId: string;
+      entryMode?: LabourEntryMode;
       workType: LabourWorkType;
       rate: Prisma.Decimal;
       calculatedAmount: Prisma.Decimal;
@@ -359,6 +365,7 @@ export class LabourRepository {
         if (labour.status !== "ACTIVE") throw new AppError(`Labourer ${labour.name} is inactive`, 400, "LABOUR_INACTIVE");
         if (labour.plantId !== input.plantId) throw new AppError(`Labourer ${labour.name} plant mismatch`, 400, "LABOUR_PLANT_MISMATCH");
 
+        const rowMode = item.entryMode || LabourEntryMode.DAY_WISE;
         const rowKey = input.idempotencyKey ? `${input.idempotencyKey}:${i}` : null;
         const entry = await tx.labourWorkEntry.create({
           data: {
@@ -367,6 +374,7 @@ export class LabourRepository {
             labourId: item.labourId,
             workDate: input.workDate,
             categoryId: input.categoryId,
+            entryMode: rowMode,
             workType: item.workType,
             rate: item.rate,
             calculatedAmount: item.calculatedAmount,
@@ -397,6 +405,8 @@ export class LabourRepository {
           }
         });
 
+        const rowRemarks = item.remarks || (rowMode === LabourEntryMode.CUSTOM_WORK ? `${category.name} - Custom Work` : `${category.name} - ${item.workType}`);
+
         await tx.labourLedger.create({
           data: {
             tenantId: input.tenantId,
@@ -409,7 +419,7 @@ export class LabourRepository {
             paidAmount: new Prisma.Decimal(0),
             balanceAfter: summary.currentOutstanding,
             transactionDate: input.workDate,
-            remarks: item.remarks || `${category.name} - ${item.workType}`,
+            remarks: rowRemarks,
             createdBy: input.userId,
             idempotencyKey: rowKey ? `${rowKey}:ledger` : `${input.tenantId}:WORK:${entry.id}:POST`
           }
@@ -508,6 +518,7 @@ export class LabourRepository {
     plantId?: string;
     labourId?: string;
     categoryId?: string;
+    entryMode?: LabourEntryMode;
     fromDate?: string;
     toDate?: string;
     allowedPlantIds?: string[];
@@ -517,6 +528,7 @@ export class LabourRepository {
       ...(input.plantId ? { plantId: input.plantId } : input.allowedPlantIds ? { plantId: { in: input.allowedPlantIds } } : {}),
       ...(input.labourId ? { labourId: input.labourId } : {}),
       ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+      ...(input.entryMode ? { entryMode: input.entryMode } : {}),
       ...(input.fromDate || input.toDate
         ? {
             workDate: {

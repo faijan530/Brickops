@@ -11,7 +11,7 @@ export function formatCurrency(amount: string | number) {
 export function formatLabourBalance(amount: string | number | null | undefined) {
   if (amount === null || amount === undefined) {
     return {
-      text: "Settled",
+      text: "₹0",
       amountStr: "₹0",
       type: "SETTLED",
       colorClass: "text-slate-600 font-semibold"
@@ -20,7 +20,7 @@ export function formatLabourBalance(amount: string | number | null | undefined) 
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
   if (isNaN(num) || num === 0) {
     return {
-      text: "Settled",
+      text: "₹0",
       amountStr: "₹0",
       type: "SETTLED",
       colorClass: "text-slate-600 font-semibold"
@@ -29,14 +29,14 @@ export function formatLabourBalance(amount: string | number | null | undefined) 
   if (num < 0) {
     const absVal = Math.abs(num);
     return {
-      text: `Advance ${formatCurrency(absVal)}`,
+      text: `Adv ${formatCurrency(absVal)}`,
       amountStr: formatCurrency(absVal),
       type: "ADVANCE",
       colorClass: "text-emerald-700 font-bold"
     };
   }
   return {
-    text: `Outstanding ${formatCurrency(num)}`,
+    text: formatCurrency(num),
     amountStr: formatCurrency(num),
     type: "OUTSTANDING",
     colorClass: "text-rose-700 font-bold"
