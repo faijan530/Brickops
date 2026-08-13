@@ -334,12 +334,12 @@ export default function LabourAccountDetailPage() {
 
       {/* Account Financial Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-purple-600 shadow-sm hover:shadow-md transition">
           <p className="text-xs font-semibold uppercase text-slate-500">Opening Balance</p>
           <p className="text-xl font-bold text-slate-900 mt-1">{formatCurrency(summary?.openingBalance || labour.openingBalance)}</p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 shadow-sm hover:shadow-md transition">
           <p className="text-xs font-semibold uppercase text-slate-500">Total Work Amount</p>
           <p className="text-xl font-bold text-slate-900 mt-1">
             {formatCurrency(
@@ -349,7 +349,7 @@ export default function LabourAccountDetailPage() {
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-emerald-600 shadow-sm hover:shadow-md transition">
           <p className="text-xs font-semibold uppercase text-slate-500">Total Paid Amount</p>
           <p className="text-xl font-bold text-emerald-600 mt-1">{formatCurrency(summary?.totalPaidAmount)}</p>
         </div>
@@ -357,7 +357,7 @@ export default function LabourAccountDetailPage() {
         {(() => {
           const bal = formatLabourBalance(summary?.currentOutstanding);
           return (
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-rose-600 shadow-sm hover:shadow-md transition">
               <p className="text-xs font-semibold uppercase text-slate-500">{bal.type === "ADVANCE" ? "Advance Balance" : bal.type === "SETTLED" ? "Account Status" : "Outstanding Balance"}</p>
               <p className={`text-xl font-bold mt-1 ${bal.colorClass}`}>{bal.text}</p>
             </div>
@@ -421,7 +421,7 @@ export default function LabourAccountDetailPage() {
                 const paidAmt = parseFloat(String(item.paidAmount)) || 0;
 
                 return (
-                  <div key={item.id} className="p-4 bg-slate-50/70 hover:bg-slate-50 rounded-xl border border-slate-200 space-y-2.5 transition">
+                  <div key={item.id} className="p-4 bg-white hover:bg-slate-50/70 rounded-xl border border-slate-200 border-l-4 border-l-[#7A1F2B] shadow-sm hover:shadow-md space-y-2.5 transition">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-900">{formatDate(item.transactionDate)}</span>

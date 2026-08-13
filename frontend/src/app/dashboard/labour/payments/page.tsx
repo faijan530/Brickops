@@ -305,7 +305,7 @@ export default function LabourPaymentsPage() {
             ))
           ) : payments.length > 0 ? (
             payments.map((pay) => (
-              <div key={pay.id} className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+              <div key={pay.id} className="p-5 bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-600 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>

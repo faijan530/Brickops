@@ -194,7 +194,7 @@ export default function LabourAccountsPage() {
 
       {/* Summary Row */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-purple-600 shadow-sm hover:shadow-md transition flex items-center gap-3">
           <div className="p-3 rounded-xl bg-purple-50 text-purple-600">
             <Users className="h-5 w-5" />
           </div>
@@ -204,7 +204,7 @@ export default function LabourAccountsPage() {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-blue-600 shadow-sm hover:shadow-md transition flex items-center gap-3">
           <div className="p-3 rounded-xl bg-blue-50 text-blue-600">
             <BadgeIndianRupee className="h-5 w-5" />
           </div>
@@ -214,7 +214,7 @@ export default function LabourAccountsPage() {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-emerald-600 shadow-sm hover:shadow-md transition flex items-center gap-3">
           <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600">
             <BadgeIndianRupee className="h-5 w-5" />
           </div>
@@ -224,7 +224,7 @@ export default function LabourAccountsPage() {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 border-l-4 border-l-rose-600 shadow-sm hover:shadow-md transition flex items-center gap-3">
           <div className="p-3 rounded-xl bg-rose-50 text-rose-600">
             <BadgeIndianRupee className="h-5 w-5" />
           </div>
@@ -331,7 +331,7 @@ export default function LabourAccountsPage() {
               const bal = formatLabourBalance(labour.accountSummary?.currentOutstanding);
 
               return (
-                <div key={labour.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col justify-between space-y-4">
+                <div key={labour.id} className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-[#7A1F2B] shadow-sm hover:shadow-md transition p-5 flex flex-col justify-between space-y-4">
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>

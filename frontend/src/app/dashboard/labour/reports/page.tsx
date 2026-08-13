@@ -119,15 +119,15 @@ export default function LabourReportsPage() {
         <div className="space-y-6">
           {/* Summary Row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-blue-600 shadow-sm hover:shadow-md transition">
               <p className="text-xs font-semibold uppercase text-slate-500">Total Accrued Work</p>
               <p className="text-2xl font-bold text-slate-900 mt-1">{formatCurrency(totalWorkAmount)}</p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-emerald-600 shadow-sm hover:shadow-md transition">
               <p className="text-xs font-semibold uppercase text-slate-500">Total Settled Payments</p>
               <p className="text-2xl font-bold text-emerald-600 mt-1">{formatCurrency(totalPaidAmount)}</p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-rose-600 shadow-sm hover:shadow-md transition">
               <p className="text-xs font-semibold uppercase text-slate-500">Net Labour Outstanding</p>
               <p className="text-2xl font-bold text-rose-700 mt-1">{formatCurrency(totalOutstanding)}</p>
             </div>
@@ -180,7 +180,7 @@ export default function LabourReportsPage() {
                     const bal = formatLabourBalance(row.currentOutstanding);
 
                     return (
-                      <div key={row.id} className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                      <div key={row.id} className="p-5 bg-white rounded-2xl border border-slate-200 border-l-4 border-l-[#7A1F2B] shadow-sm hover:shadow-md transition space-y-3">
                         <div className="flex items-center justify-between">
                           <h3 className="font-bold text-slate-900 text-base">{row.labour?.name || "Labourer"}</h3>
                           <span className="text-xs text-slate-500">{row.labour?.mobile ? `📱 ${row.labour.mobile}` : ""}</span>
@@ -269,7 +269,7 @@ export default function LabourReportsPage() {
       {/* CATEGORY COST TAB */}
       {activeTab === "CATEGORY_COST" ? (
         <div className="space-y-6">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm max-w-sm">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-purple-600 shadow-sm hover:shadow-md transition max-w-sm">
             <p className="text-xs font-semibold uppercase text-slate-500">Total Accrued Labour Cost</p>
             <p className="text-2xl font-bold text-slate-900 mt-1">{formatCurrency(grandCategoryCost)}</p>
           </div>
@@ -317,7 +317,7 @@ export default function LabourReportsPage() {
                   categoryCostData.map((row) => {
                     const pct = grandCategoryCost > 0 ? ((row.totalAmount / grandCategoryCost) * 100).toFixed(1) : "0";
                     return (
-                      <div key={row.categoryId} className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                      <div key={row.categoryId} className="p-5 bg-white rounded-2xl border border-slate-200 border-l-4 border-l-purple-600 shadow-sm hover:shadow-md transition space-y-3">
                         <div className="flex items-center justify-between">
                           <h3 className="font-bold text-slate-900 text-base">{row.categoryName}</h3>
                           <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">{pct}%</span>

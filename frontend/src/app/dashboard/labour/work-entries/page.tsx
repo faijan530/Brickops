@@ -805,7 +805,7 @@ export default function LabourWorkEntriesPage() {
                 ))
               ) : historyEntries.length > 0 ? (
                 historyEntries.map((entry) => (
-                  <div key={entry.id} className="p-4 bg-slate-50/70 hover:bg-slate-50 rounded-2xl border border-slate-200 space-y-3 transition flex flex-col justify-between">
+                  <div key={entry.id} className="p-4 bg-white hover:bg-slate-50/80 rounded-2xl border border-slate-200 border-l-4 border-l-[#7A1F2B] shadow-sm hover:shadow-md space-y-3 transition flex flex-col justify-between">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 text-sm">{entry.labour?.name || "Labourer"}</span>
