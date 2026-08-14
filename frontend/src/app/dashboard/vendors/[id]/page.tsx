@@ -335,26 +335,55 @@ export default function VendorAccountPage() {
               </div>
             ))}
           </div>
-          <div className="space-y-2 p-3 md:hidden">
-            {purchaseRows.length === 0 ? <p className="text-sm text-slate-500">No purchase entries found.</p> : null}
+          <div className="space-y-3 p-3.5 md:hidden">
+            {purchaseRows.length === 0 ? <p className="text-sm text-slate-500 text-center py-4">No purchase entries found.</p> : null}
             {purchaseRows.map((row) => (
-              <article key={row.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="grid gap-2">
-                  <CompactDetailRow label="Date" value={formatDate(row.purchaseMeta?.purchaseDate ?? row.createdAt)} />
-                  <CompactDetailRow label="Bill / Invoice" value={formatPurchaseInvoice(row)} />
-                  <CompactDetailRow label="Material" value={formatPurchaseMaterial(row)} />
-                  <CompactDetailRow label="Qty" value={formatPurchaseQuantity(row)} />
-                  <CompactDetailRow label="Amount" value={formatCurrency(Number(row.debit))} valueClassName="font-semibold text-rose-600" />
+              <article
+                key={row.id}
+                className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 shadow-sm hover:shadow-md transition space-y-3"
+              >
+                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-rose-600" />
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-900">
+                      {formatDate(row.purchaseMeta?.purchaseDate ?? row.createdAt)}
+                    </span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                      PURCHASE
+                    </span>
+                  </div>
+                  <span className="text-sm font-bold font-mono text-rose-600 bg-rose-50/80 px-2.5 py-0.5 rounded-lg border border-rose-100">
+                    {formatCurrency(Number(row.debit))}
+                  </span>
                 </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Bill / Invoice</span>
+                    <span className="font-semibold text-slate-800 break-all">{formatPurchaseInvoice(row)}</span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Material</span>
+                    <span className="font-semibold text-slate-800">{formatPurchaseMaterial(row)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <div>
+                    <span className="text-slate-400 text-[11px] font-medium">Quantity: </span>
+                    <span className="font-bold text-slate-700">{formatPurchaseQuantity(row)}</span>
+                  </div>
+                </div>
+
                 <button
-                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition"
                   onClick={() => togglePurchaseRow(row.id)}
                   type="button"
                 >
                   {expandedPurchaseRows[row.id] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   <span>{expandedPurchaseRows[row.id] ? "Hide Details" : "View Details"}</span>
                 </button>
-                {expandedPurchaseRows[row.id] ? <div className="mt-3"><PurchaseDetailsPanel row={row} /></div> : null}
+                {expandedPurchaseRows[row.id] ? <div className="pt-2 border-t border-slate-100"><PurchaseDetailsPanel row={row} /></div> : null}
               </article>
             ))}
           </div>
@@ -378,7 +407,7 @@ export default function VendorAccountPage() {
             </div>
             {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
             {paymentRows.map((row) => (
-              <div key={row.id} className={`${vendorPaymentEqualGridClass} border-b border-slate-100 text-sm items-center`}>
+              <div key={row.id} className={`${vendorPaymentEqualGridClass} border-b border-slate-100 text-sm items-center hover:bg-slate-50/70 transition`}>
                 <span className={`${vendorLedgerCellClass} text-left`}>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
                 <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
@@ -404,36 +433,51 @@ export default function VendorAccountPage() {
               </div>
             ))}
           </div>
-          <div className="space-y-2 p-3 md:hidden">
-            {paymentRows.length === 0 ? <p className="text-sm text-slate-500">No payment entries found.</p> : null}
+          <div className="space-y-3 p-3.5 md:hidden">
+            {paymentRows.length === 0 ? <p className="text-sm text-slate-500 text-center py-4">No payment entries found.</p> : null}
             {paymentRows.map((row) => (
-              <article key={row.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-slate-500">Date</p>
-                    <p className="text-sm font-medium text-slate-900">{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</p>
+              <article
+                key={row.id}
+                className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 shadow-sm hover:shadow-md transition space-y-3"
+              >
+                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-emerald-600" />
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-900">
+                      {new Date(row.paymentDate ?? row.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                    </span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      PAYMENT
+                    </span>
                   </div>
-                  <p className="text-sm font-semibold text-emerald-600">{formatCurrency(Number(row.credit))}</p>
+                  <span className="text-sm font-bold font-mono text-emerald-700 bg-emerald-50/80 px-2.5 py-0.5 rounded-lg border border-emerald-100">
+                    {formatCurrency(Number(row.credit))}
+                  </span>
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div>
-                    <p className="text-xs text-slate-500">Mode</p>
-                    <p className="break-words text-sm text-slate-900">{row.paymentMethod ?? "-"}</p>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Payment Mode</span>
+                    <span className="font-semibold text-slate-800">{row.paymentMethod ?? "-"}</span>
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Cashier</p>
-                    <p className="break-words text-sm text-slate-900">{row.cashier?.user?.fullName ?? "Not Assigned"}</p>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Cashier</span>
+                    <span className="font-semibold text-slate-800 truncate block">{row.cashier?.user?.fullName ?? "Not Assigned"}</span>
                   </div>
                 </div>
-                <div className="mt-2">
-                  <p className="text-xs text-slate-500">Recorded By</p>
-                  <p className="break-words text-sm text-slate-900">{formatRecordedBy(row.paidByUser)}</p>
+
+                <div className="text-xs space-y-1">
+                  <p className="text-[11px] text-slate-400 font-medium">Recorded By: <span className="text-slate-700 font-semibold">{formatRecordedBy(row.paidByUser)}</span></p>
+                  {row.notes ? (
+                    <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100 italic">
+                      {row.notes}
+                    </p>
+                  ) : null}
                 </div>
-                <p className="mt-2 text-xs text-slate-500">Remarks</p>
-                <p className="break-words text-sm text-slate-900">{row.notes ?? "-"}</p>
+
                 {row.entryType === "PAYMENT" ? (
                   <button
-                    className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                    className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
                     onClick={() => {
                       setReversalError(null);
                       setConfirmReversePayment(row);

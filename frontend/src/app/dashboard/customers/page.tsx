@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { LayoutGrid, Table as TableIcon } from "lucide-react";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
@@ -28,6 +29,14 @@ export default function CustomersPage() {
   const [appliedFilters, setAppliedFilters] = useState<CustomerFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const pageSize = 20;
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
+
   const [openForm, setOpenForm] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", mobile: "", gstin: "", district: "", state: "", address: "", deliveryNotes: "", transportNotes: "", creditLimit: "", notes: "" });
@@ -153,13 +162,45 @@ export default function CustomersPage() {
       {exportError ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{exportError}</div> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Customers" value={String(stats.totalCustomers)} note="Filtered customers" />
-        <StatCard label="Total Billing" value={formatMoney(stats.totalBilling)} note="Filtered billed amount" />
-        <StatCard label="Total Received" value={formatMoney(stats.totalReceived)} note="Filtered collected amount" />
-        <StatCard label="Total Outstanding" value={formatMoney(stats.totalOutstanding)} note="Filtered outstanding amount" />
+        <StatCard label="Total Customers" value={String(stats.totalCustomers)} note="Filtered customers" accentColor="bg-purple-600" />
+        <StatCard label="Total Billing" value={formatMoney(stats.totalBilling)} note="Filtered billed amount" accentColor="bg-blue-600" />
+        <StatCard label="Total Received" value={formatMoney(stats.totalReceived)} note="Filtered collected amount" accentColor="bg-emerald-600" />
+        <StatCard label="Total Outstanding" value={formatMoney(stats.totalOutstanding)} note="Filtered outstanding amount" accentColor="bg-rose-600" />
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Filter Customers & Receivables
+          </span>
+          <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode("CARD")}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "CARD"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "TABLE"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <label className="min-w-0 text-sm text-slate-600">
             <span className="mb-1 block font-medium">Customer Search</span>
@@ -214,7 +255,7 @@ export default function CustomersPage() {
           </label>
           <div className="flex items-end">
             <button
-              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition"
               onClick={() => {
                 setFilters(EMPTY_FILTERS);
                 setAppliedFilters(EMPTY_FILTERS);
@@ -227,7 +268,7 @@ export default function CustomersPage() {
           </div>
           <div className="flex items-end">
             <ButtonLoader
-              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 hover:bg-slate-50 transition"
               isLoading={downloadPdf.isPending}
               loadingText="Preparing PDF..."
               disabled={stats.totalCustomers === 0}
@@ -241,66 +282,117 @@ export default function CustomersPage() {
         {dateRangeError ? <p className="mt-3 text-sm text-rose-600">{dateRangeError}</p> : null}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="hidden grid-cols-[0.5fr_1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_0.9fr_auto] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 md:grid">
-          <span>#</span>
-          <span>Customer</span>
-          <span>Mobile</span>
-          <span>District</span>
-          <span className="text-right">Billing</span>
-          <span className="text-right">Received</span>
-          <span className="text-right">Outstanding</span>
-          <span>Last Sale</span>
-          <span className="text-center">Status</span>
-          <span className="text-center">Action</span>
+      {rows.length === 0 ? (
+        <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
+          <EmptyState title="No customers found for the selected filters." description="Try changing the filters to see customer receivables." />
         </div>
-
-        {rows.length ? rows.map((row, index) => {
-          const rowNumber = ((receivables.data?.page ?? page) - 1) * (receivables.data?.pageSize ?? pageSize) + index + 1;
-          return (
-            <div key={row.customerId} className="border-b border-slate-100 px-4 py-3">
-              <div className="space-y-3 md:hidden">
-                <div className="flex items-start justify-between gap-3">
+      ) : viewMode === "CARD" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {rows.map((row, index) => {
+            const rowNumber = ((receivables.data?.page ?? page) - 1) * (receivables.data?.pageSize ?? pageSize) + index + 1;
+            const isPaid = row.status === "PAID";
+            return (
+              <div
+                key={row.customerId}
+                className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4.5 pl-6 shadow-sm hover:shadow-md transition space-y-3.5"
+              >
+                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${isPaid ? "bg-emerald-600" : "bg-rose-600"}`} />
+                {/* Header */}
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <div>
-                    <p className="text-xs text-slate-500">#{rowNumber}</p>
-                    <p className="font-semibold text-slate-800">{row.customerName}</p>
-                    <p className="text-xs text-slate-500">{row.customerMobile}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-400">#{rowNumber}</span>
+                      <h3 className="font-bold text-slate-900 text-base">{row.customerName}</h3>
+                    </div>
+                    {row.customerMobile ? (
+                      <p className="text-xs font-medium text-slate-500 mt-0.5">{row.customerMobile}</p>
+                    ) : null}
                   </div>
                   <StatusBadge status={row.status} />
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <Detail label="District" value={row.district} />
-                  <Detail label="Last Sale" value={row.lastSaleDate ? new Date(row.lastSaleDate).toLocaleDateString() : "-"} />
-                  <Detail label="Billing" value={formatMoney(row.totalBilling)} />
-                  <Detail label="Received" value={formatMoney(row.totalReceived)} valueClassName="font-semibold text-emerald-700" />
-                  <Detail label="Outstanding" value={formatMoney(row.totalOutstanding)} valueClassName={`font-semibold ${outstandingTone(row.totalOutstanding)}`} />
+
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-slate-400 text-[11px] block font-medium">District</span>
+                    <span className="font-semibold text-slate-800 mt-0.5 block">{row.district || "-"}</span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-slate-400 text-[11px] block font-medium">Last Sale</span>
+                    <span className="font-semibold text-slate-800 mt-0.5 block">
+                      {row.lastSaleDate ? new Date(row.lastSaleDate).toLocaleDateString() : "-"}
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-slate-400 text-[11px] block font-medium">Billing</span>
+                    <span className="font-semibold text-slate-900 mt-0.5 block">{formatMoney(row.totalBilling)}</span>
+                  </div>
+                  <div className="bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100">
+                    <span className="text-emerald-700 text-[11px] block font-medium">Received</span>
+                    <span className="font-bold text-emerald-700 mt-0.5 block">{formatMoney(row.totalReceived)}</span>
+                  </div>
                 </div>
-                <div className="flex justify-end">
-                  <Link className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium" href={`/dashboard/customers/${row.customerId}/statement`}>View</Link>
+
+                {/* Outstanding & Footer */}
+                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] text-slate-400 block font-medium">Outstanding</span>
+                    <span className={`font-bold text-sm ${outstandingTone(row.totalOutstanding)}`}>
+                      {formatMoney(row.totalOutstanding)}
+                    </span>
+                  </div>
+                  <Link
+                    href={`/dashboard/customers/${row.customerId}/statement`}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#7A1F2B] hover:text-[#5F1620] hover:underline"
+                  >
+                    <span>View Statement</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </Link>
                 </div>
               </div>
-              <div className="hidden grid-cols-[0.5fr_1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_0.9fr_auto] items-center gap-3 text-sm md:grid">
-                <span>{rowNumber}</span>
-                <span className="font-semibold text-slate-800">{row.customerName}</span>
-                <span>{row.customerMobile}</span>
-                <span>{row.district}</span>
-                <span className="text-right font-semibold text-slate-900">{formatMoney(row.totalBilling)}</span>
-                <span className="text-right font-semibold text-emerald-700">{formatMoney(row.totalReceived)}</span>
-                <span className={`text-right font-semibold ${outstandingTone(row.totalOutstanding)}`}>{formatMoney(row.totalOutstanding)}</span>
-                <span>{row.lastSaleDate ? new Date(row.lastSaleDate).toLocaleDateString() : "-"}</span>
-                <div className="flex justify-center"><StatusBadge status={row.status} /></div>
-                <div className="flex justify-center">
-                  <Link className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium" href={`/dashboard/customers/${row.customerId}/statement`}>View</Link>
-                </div>
-              </div>
-            </div>
-          );
-        }) : (
-          <div className="p-4">
-            <EmptyState title="No customers found for the selected filters." description="Try changing the filters to see customer receivables." />
+            );
+          })}
+        </div>
+      ) : (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="hidden grid-cols-[0.5fr_1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_0.9fr_auto] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 md:grid">
+            <span>#</span>
+            <span>Customer</span>
+            <span>Mobile</span>
+            <span>District</span>
+            <span className="text-right">Billing</span>
+            <span className="text-right">Received</span>
+            <span className="text-right">Outstanding</span>
+            <span>Last Sale</span>
+            <span className="text-center">Status</span>
+            <span className="text-center">Action</span>
           </div>
-        )}
-      </section>
+
+          {rows.map((row, index) => {
+            const rowNumber = ((receivables.data?.page ?? page) - 1) * (receivables.data?.pageSize ?? pageSize) + index + 1;
+            return (
+              <div key={row.customerId} className="border-b border-slate-100 px-4 py-3 hover:bg-slate-50/70 transition">
+                <div className="hidden grid-cols-[0.5fr_1.5fr_1fr_1fr_1fr_1fr_1fr_1fr_0.9fr_auto] items-center gap-3 text-sm md:grid">
+                  <span className="text-slate-400 font-bold">{rowNumber}</span>
+                  <span className="font-semibold text-slate-800">{row.customerName}</span>
+                  <span className="text-slate-600">{row.customerMobile || "-"}</span>
+                  <span className="text-slate-600">{row.district || "-"}</span>
+                  <span className="text-right font-semibold text-slate-900">{formatMoney(row.totalBilling)}</span>
+                  <span className="text-right font-semibold text-emerald-700">{formatMoney(row.totalReceived)}</span>
+                  <span className={`text-right font-semibold ${outstandingTone(row.totalOutstanding)}`}>{formatMoney(row.totalOutstanding)}</span>
+                  <span className="text-slate-600">{row.lastSaleDate ? new Date(row.lastSaleDate).toLocaleDateString() : "-"}</span>
+                  <div className="flex justify-center"><StatusBadge status={row.status} /></div>
+                  <div className="flex justify-center">
+                    <Link className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#7A1F2B] hover:bg-slate-50 transition" href={`/dashboard/customers/${row.customerId}/statement`}>
+                      View
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       <div className="flex items-center justify-end gap-2">
         <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</button>
@@ -341,12 +433,13 @@ export default function CustomersPage() {
   );
 }
 
-function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
+function StatCard({ label, value, note, accentColor = "" }: { label: string; value: string; note: string; accentColor?: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <p className="text-sm font-medium text-slate-600">{label}</p>
-      <p className="mt-1 text-4xl font-semibold tracking-tight text-[#0F172A]">{value}</p>
-      <p className="text-sm text-slate-500">{note}</p>
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4.5 pl-6 shadow-sm hover:shadow-md transition">
+      {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">{value}</p>
+      <p className="mt-1 text-xs text-slate-400">{note}</p>
     </div>
   );
 }

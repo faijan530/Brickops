@@ -183,27 +183,27 @@ export default function CashierAccountPage() {
           label="Opening Balance"
           value={formatMoney(stats.openingBalance)}
           note="Initial cash"
-          borderLeftClass="border-l-4 border-l-purple-600"
+          accentColor="bg-purple-600"
         />
         <StatCard
           label="Total Credit"
           value={formatMoney(stats.totalCredit)}
           valueClassName="text-emerald-700"
           note="Total collections"
-          borderLeftClass="border-l-4 border-l-emerald-600"
+          accentColor="bg-emerald-600"
         />
         <StatCard
           label="Total Debit"
           value={formatMoney(stats.totalDebit)}
           valueClassName="text-rose-700"
           note="Total expenses paid"
-          borderLeftClass="border-l-4 border-l-rose-600"
+          accentColor="bg-rose-600"
         />
         <StatCard
           label="Current Balance"
           value={formatMoney(stats.currentBalance)}
           note="Cash in hand"
-          borderLeftClass="border-l-4 border-l-blue-600"
+          accentColor="bg-blue-600"
         />
       </div>
 
@@ -341,16 +341,21 @@ export default function CashierAccountPage() {
               return (
                 <div
                   key={row.id}
-                  className={`p-4 rounded-2xl border shadow-sm hover:shadow-md space-y-3 transition ${
-                    isReversed
-                      ? "bg-slate-50/75 border-slate-200 border-l-4 border-l-slate-300 opacity-70"
-                      : credit > 0
-                        ? "bg-white border-slate-200 border-l-4 border-l-emerald-600"
-                        : debit > 0
-                          ? "bg-white border-slate-200 border-l-4 border-l-rose-600"
-                          : "bg-white border-slate-200 border-l-4 border-l-[#7A1F2B]"
+                  className={`relative overflow-hidden p-4 pl-6 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md space-y-3 transition ${
+                    isReversed ? "bg-slate-50/75 opacity-70" : ""
                   }`}
                 >
+                  <div
+                    className={`absolute left-0 top-0 bottom-0 w-1.5 ${
+                      isReversed
+                        ? "bg-slate-300"
+                        : credit > 0
+                          ? "bg-emerald-600"
+                          : debit > 0
+                            ? "bg-rose-600"
+                            : "bg-[#7A1F2B]"
+                    }`}
+                  />
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`text-xs font-bold ${isReversed ? "text-slate-400 line-through" : "text-slate-900"}`}>
@@ -718,16 +723,17 @@ function StatCard({
   value,
   valueClassName = "text-[#0F172A]",
   note,
-  borderLeftClass = ""
+  accentColor = ""
 }: {
   label: string;
   value: string;
   valueClassName?: string;
   note: string;
-  borderLeftClass?: string;
+  accentColor?: string;
 }) {
   return (
-    <div className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition ${borderLeftClass}`}>
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 shadow-sm hover:shadow-md transition">
+      {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
       <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
       <p className={`mt-2 text-2xl font-bold ${valueClassName}`}>{value}</p>
       <p className="mt-1 text-xs text-slate-400">{note}</p>
