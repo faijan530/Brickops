@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { FileText, MoreVertical, Trash2, User } from "lucide-react";
+import { FileText, LayoutGrid, MoreVertical, Table as TableIcon, Trash2, User } from "lucide-react";
 import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
@@ -35,7 +35,14 @@ export default function SalesPage() {
   const [page, setPage] = useState(1);
   const [openActionId, setOpenActionId] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
   const pageSize = 20;
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
 
   const activePlantId = useAuthStore((s) => s.activePlantId);
   const user = useAuthStore((s) => s.user);
@@ -112,7 +119,7 @@ export default function SalesPage() {
   if (sales.error) return <RetryState message="Unable to load sales records. Please try again." onRetry={() => void sales.refetch()} />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-24 md:pb-8">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-4xl font-semibold tracking-tight text-[#0F172A]">Sales</h2>
@@ -144,14 +151,74 @@ export default function SalesPage() {
 
       {exportError ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{exportError}</div> : null}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Sales Records" value={String(stats.salesRecords)} note="Filtered sales entries" />
-        <StatCard label="Total Billing" value={formatMoney(stats.totalBilling)} note="Filtered billed amount" />
-        <StatCard label="Total Received" value={formatMoney(stats.totalReceived)} note="Filtered collected amount" />
-        <StatCard label="Total Due" value={formatMoney(stats.totalDue)} note="Filtered outstanding amount" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Sales Records"
+          value={String(stats.salesRecords)}
+          note="Filtered sales entries"
+          accentColor="bg-purple-600"
+          valueClassName="text-purple-950 font-bold"
+          bgClass="bg-purple-50/25"
+        />
+        <StatCard
+          label="Total Billing"
+          value={formatMoney(stats.totalBilling)}
+          note="Filtered billed amount"
+          accentColor="bg-blue-600"
+          valueClassName="text-slate-900 font-mono"
+          bgClass="bg-blue-50/20"
+        />
+        <StatCard
+          label="Total Received"
+          value={formatMoney(stats.totalReceived)}
+          note="Filtered collected amount"
+          accentColor="bg-emerald-600"
+          valueClassName="text-emerald-700 font-mono"
+          bgClass="bg-emerald-50/30"
+        />
+        <StatCard
+          label="Total Due"
+          value={formatMoney(stats.totalDue)}
+          note="Filtered due amount"
+          accentColor="bg-rose-600"
+          valueClassName="text-rose-600 font-mono"
+          bgClass="bg-rose-50/30"
+        />
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Filter Sales Records
+          </span>
+          <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode("CARD")}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "CARD"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "TABLE"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <label className="min-w-0 text-sm text-slate-600">
             <span className="mb-1 block font-medium">Customer Search</span>
@@ -218,7 +285,7 @@ export default function SalesPage() {
           </label>
           <div className="flex items-end">
             <button
-              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition"
               onClick={() => {
                 setFilters(EMPTY_FILTERS);
                 setAppliedFilters(EMPTY_FILTERS);
@@ -233,28 +300,142 @@ export default function SalesPage() {
         {dateRangeError ? <p className="mt-3 text-sm text-rose-600">{dateRangeError}</p> : null}
       </section>
 
-      <section className="overflow-visible rounded-2xl border border-slate-200 bg-white">
-        <div className="overflow-x-auto overflow-y-visible">
-          <div className={`min-w-[1280px] ${openActionId ? "pb-28" : ""}`}>
-            <div className="sticky top-0 z-10 grid grid-cols-10 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[15px] font-semibold text-slate-700">
-              <span>Invoice</span>
-              <span>Customer</span>
-              <span>Mobile</span>
-              <span>Date</span>
-              <span>Brick Size</span>
-              <span>Qty</span>
-              <span>Bill Amount</span>
-              <span>Received</span>
-              <span>Outstanding</span>
-              <span>Actions</span>
-            </div>
-            {sales.data?.rows?.length ? (
-              sales.data.rows.map((row: any) => {
+      {!sales.data?.rows?.length ? (
+        <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm">
+          <EmptyState title="No sales found for the selected filters." description="Try changing the filters to see sales records." />
+          <div className="mt-3">
+            <button
+              className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition"
+              onClick={() => {
+                setFilters(EMPTY_FILTERS);
+                setAppliedFilters(EMPTY_FILTERS);
+                setPage(1);
+              }}
+              type="button"
+            >
+              Reset filters
+            </button>
+          </div>
+        </div>
+      ) : viewMode === "CARD" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {sales.data.rows.map((row: any) => {
+            const items = Array.isArray(row.items) ? row.items : [];
+            const totalQty = items.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0);
+            const brickSize = items.map((item: any) => item?.brickSize?.name).filter(Boolean).join(", ") || "-";
+            const isDue = Number(row.dueAmount ?? 0) > 0;
+
+            return (
+              <div
+                key={row.id}
+                className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 pl-6 pb-5 shadow-sm hover:shadow-md transition space-y-4"
+              >
+                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${isDue ? "bg-rose-600" : "bg-emerald-600"}`} />
+
+                {/* Header */}
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-slate-900">{row.invoiceNumber || "-"}</span>
+                      <span className="text-xs text-slate-400 font-medium">• {new Date(row.salesDate).toLocaleDateString("en-IN")}</span>
+                    </div>
+                    <h3 className="font-bold text-slate-800 text-sm mt-0.5 truncate">{row.customer?.name ?? "-"}</h3>
+                    {row.customer?.mobile ? (
+                      <p className="text-xs font-mono text-slate-500 mt-0.5">{row.customer.mobile}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${isDue ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`}>
+                      {isDue ? "Due" : "Paid"}
+                    </span>
+                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-extrabold text-blue-700 border border-blue-200 font-mono">
+                      Qty: {new Intl.NumberFormat("en-IN").format(totalQty)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Brick Size</span>
+                    <span className="font-bold text-slate-900 mt-0.5 block truncate text-xs">{brickSize}</span>
+                  </div>
+                  <div className="bg-blue-50/70 p-2.5 rounded-xl border border-blue-200/80">
+                    <span className="text-blue-700 text-[11px] block font-bold uppercase tracking-wider">Total Quantity</span>
+                    <span className="font-extrabold text-blue-900 mt-0.5 block font-mono text-sm">
+                      {new Intl.NumberFormat("en-IN").format(totalQty)} Pcs
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Total Billing</span>
+                    <span className="font-bold text-slate-900 mt-0.5 block font-mono text-xs">{formatMoney(row.totalAmount)}</span>
+                  </div>
+                  <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200/80">
+                    <span className="text-emerald-700 text-[11px] block font-bold uppercase tracking-wider">Received</span>
+                    <span className="font-bold text-emerald-800 mt-0.5 block font-mono text-xs">{formatMoney(row.paidAmount)}</span>
+                  </div>
+                  {isDue ? (
+                    <div className="col-span-2 bg-rose-50/80 p-2.5 rounded-xl border border-rose-200/80 flex items-center justify-between">
+                      <span className="text-rose-700 text-[11px] font-bold uppercase tracking-wider">Total Due Amount</span>
+                      <span className="font-extrabold text-rose-700 font-mono text-sm">{formatMoney(row.dueAmount)}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Actions Footer */}
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-semibold">
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/dashboard/invoices/${row.id}`}
+                      className="inline-flex items-center gap-1.5 text-[#7A1F2B] hover:text-[#5F1620] hover:underline"
+                    >
+                      <FileText className="h-4 w-4" />
+                      <span>Receipt</span>
+                    </Link>
+                    {row.customer?.id ? (
+                      <Link
+                        href={`/dashboard/customers/${row.customer.id}/statement`}
+                        className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 hover:underline"
+                      >
+                        <User className="h-4 w-4" />
+                        <span>Statement</span>
+                      </Link>
+                    ) : null}
+                  </div>
+                  <Link
+                    href={`/dashboard/sales/${row.id}`}
+                    className="inline-flex items-center gap-1.5 text-rose-600 hover:text-rose-800 hover:underline"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete</span>
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <section className="overflow-visible rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto overflow-y-visible">
+            <div className={`min-w-[1280px] ${openActionId ? "pb-28" : ""}`}>
+              <div className="sticky top-0 z-10 grid grid-cols-10 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[15px] font-semibold text-slate-700">
+                <span>Invoice</span>
+                <span>Customer</span>
+                <span>Mobile</span>
+                <span>Date</span>
+                <span>Brick Size</span>
+                <span>Qty</span>
+                <span>Bill Amount</span>
+                <span>Received</span>
+                <span>Outstanding</span>
+                <span>Actions</span>
+              </div>
+              {sales.data.rows.map((row: any) => {
                 const items = Array.isArray(row.items) ? row.items : [];
                 const totalQty = items.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0);
                 const brickSize = items.map((item: any) => item?.brickSize?.name).filter(Boolean).join(", ") || "-";
                 return (
-                  <div key={row.id} className="grid grid-cols-10 gap-2 border-b border-slate-100 px-4 py-3 text-sm">
+                  <div key={row.id} className="grid grid-cols-10 gap-2 border-b border-slate-100 px-4 py-3 text-sm hover:bg-slate-50/70 transition">
                     <div>
                       <p className="whitespace-nowrap font-semibold text-slate-800">{row.invoiceNumber || "-"}</p>
                     </div>
@@ -309,28 +490,11 @@ export default function SalesPage() {
                     </div>
                   </div>
                 );
-              })
-            ) : (
-              <div className="p-4">
-                <EmptyState title="No sales found for the selected filters." description="Try changing the filters to see sales records." />
-                <div className="mt-3">
-                  <button
-                    className="min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    onClick={() => {
-                      setFilters(EMPTY_FILTERS);
-                      setAppliedFilters(EMPTY_FILTERS);
-                      setPage(1);
-                    }}
-                    type="button"
-                  >
-                    Reset filters
-                  </button>
-                </div>
-              </div>
-            )}
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="flex items-center justify-end gap-2">
         <button className="min-h-11 rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
@@ -349,12 +513,27 @@ export default function SalesPage() {
   );
 }
 
-function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
+function StatCard({
+  label,
+  value,
+  note,
+  accentColor = "",
+  valueClassName = "text-[#0F172A]",
+  bgClass = "bg-white"
+}: {
+  label: string;
+  value: string;
+  note: string;
+  accentColor?: string;
+  valueClassName?: string;
+  bgClass?: string;
+}) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <p className="text-sm font-medium text-slate-600">{label}</p>
-      <p className="mt-1 text-4xl font-semibold tracking-tight text-[#0F172A]">{value}</p>
-      <p className="text-sm text-slate-500">{note}</p>
+    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-4.5 pl-6 shadow-sm hover:shadow-md transition space-y-1`}>
+      {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
+      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${valueClassName}`}>{value}</p>
+      <p className="text-xs text-slate-500 font-medium">{note}</p>
     </div>
   );
 }
