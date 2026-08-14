@@ -31,30 +31,6 @@ export default function CustomersPage() {
   const pageSize = 20;
   const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const media = window.matchMedia?.("(max-width: 767px)");
-    if (!media) {
-      setViewMode(window.innerWidth < 768 ? "CARD" : "TABLE");
-      return;
-    }
-
-    const syncViewMode = () => {
-      setViewMode(media.matches ? "CARD" : "TABLE");
-    };
-
-    syncViewMode();
-
-    if (typeof media.addEventListener === "function") {
-      media.addEventListener("change", syncViewMode);
-      return () => media.removeEventListener("change", syncViewMode);
-    }
-
-    media.addListener(syncViewMode);
-    return () => media.removeListener(syncViewMode);
-  }, []);
-
   const [openForm, setOpenForm] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -597,10 +573,10 @@ function StatCard({
   bgClass?: string;
 }) {
   return (
-    <div className={`relative min-h-[132px] overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-5 pl-6 shadow-sm transition hover:shadow-md`}>
+    <div className={`relative min-h-[144px] overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-6 pl-7 shadow-sm transition hover:shadow-md`}>
       {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
       <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">{label}</p>
-      <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${valueClassName}`}>{value}</p>
+      <p className={`text-[2rem] sm:text-3xl font-extrabold tracking-tight ${valueClassName}`}>{value}</p>
       <p className="text-xs text-slate-500 font-medium">{note}</p>
     </div>
   );
