@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import { LayoutGrid, Table as TableIcon, RotateCcw } from "lucide-react";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 import {
   useCashiers,
@@ -37,6 +38,15 @@ export default function CashierAccountPage() {
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+  const [showReversed, setShowReversed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
+
   // Handover modal states
   const [showHandoverModal, setShowHandoverModal] = useState(false);
   const [handoverAmount, setHandoverAmount] = useState("");
@@ -69,6 +79,17 @@ export default function CashierAccountPage() {
   );
 
   const cashier = cashiers?.find((c) => c.id === cashierId);
+
+  const rawRows = ledger?.rows ?? [];
+  const rows = useMemo(() => {
+    if (showReversed) return rawRows;
+    return rawRows.filter(
+      (r) => r.status !== "REVERSED" && !r.transactionType.endsWith("_REVERSAL")
+    );
+  }, [rawRows, showReversed]);
+
+  const totalCount = ledger?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const handleHandoverSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,10 +150,6 @@ export default function CashierAccountPage() {
     currentBalance: "0"
   };
 
-  const rows = ledger?.rows ?? [];
-  const totalCount = ledger?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-2">
@@ -162,24 +179,85 @@ export default function CashierAccountPage() {
 
       {/* Summary Cards */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Opening Balance" value={formatMoney(stats.openingBalance)} note="Initial cash" />
+        <StatCard
+          label="Opening Balance"
+          value={formatMoney(stats.openingBalance)}
+          note="Initial cash"
+          borderLeftClass="border-l-4 border-l-purple-600"
+        />
         <StatCard
           label="Total Credit"
           value={formatMoney(stats.totalCredit)}
           valueClassName="text-emerald-700"
           note="Total collections"
+          borderLeftClass="border-l-4 border-l-emerald-600"
         />
         <StatCard
           label="Total Debit"
           value={formatMoney(stats.totalDebit)}
           valueClassName="text-rose-700"
           note="Total expenses paid"
+          borderLeftClass="border-l-4 border-l-rose-600"
         />
-        <StatCard label="Current Balance" value={formatMoney(stats.currentBalance)} note="Cash in hand" />
+        <StatCard
+          label="Current Balance"
+          value={formatMoney(stats.currentBalance)}
+          note="Cash in hand"
+          borderLeftClass="border-l-4 border-l-blue-600"
+        />
       </div>
 
       {/* Filter controls */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Filter Ledger History
+          </span>
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            {/* Show / Hide Reversed Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowReversed(!showReversed)}
+              className={`h-10 px-3.5 text-xs font-bold rounded-xl border transition inline-flex items-center gap-1.5 ${
+                showReversed
+                  ? "bg-purple-50 text-purple-700 border-purple-200 shadow-sm"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>{showReversed ? "Hide Reversed" : "Show Reversed"}</span>
+            </button>
+
+            {/* Cards vs Table Segmented Toggle */}
+            <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode("CARD")}
+                className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                  viewMode === "CARD"
+                    ? "bg-white text-[#7A1F2B] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("TABLE")}
+                className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                  viewMode === "TABLE"
+                    ? "bg-white text-[#7A1F2B] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <TableIcon className="h-3.5 w-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <label className="min-w-0 text-sm text-slate-600">
             <span className="mb-1 block font-medium">Search Remarks</span>
@@ -252,6 +330,160 @@ export default function CashierAccountPage() {
         />
       ) : rows.length === 0 ? (
         <EmptyState title="No transactions found" description="No ledger history matches the selected filters." />
+      ) : viewMode === "CARD" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {rows.map((row) => {
+              const isReversed = row.status === "REVERSED";
+              const credit = Number(row.creditAmount) || 0;
+              const debit = Number(row.debitAmount) || 0;
+
+              return (
+                <div
+                  key={row.id}
+                  className={`p-4 rounded-2xl border shadow-sm hover:shadow-md space-y-3 transition ${
+                    isReversed
+                      ? "bg-slate-50/75 border-slate-200 border-l-4 border-l-slate-300 opacity-70"
+                      : credit > 0
+                        ? "bg-white border-slate-200 border-l-4 border-l-emerald-600"
+                        : debit > 0
+                          ? "bg-white border-slate-200 border-l-4 border-l-rose-600"
+                          : "bg-white border-slate-200 border-l-4 border-l-[#7A1F2B]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-xs font-bold ${isReversed ? "text-slate-400 line-through" : "text-slate-900"}`}>
+                        {new Date(row.transactionDate).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric"
+                        })}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${getTypeClass(
+                          row.transactionType,
+                          row.status
+                        )}`}
+                      >
+                        {getTypeLabel(row.transactionType, row.status)}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-500 font-medium">By {row.createdByUser.fullName}</span>
+                  </div>
+
+                  {row.referenceId || row.remarks ? (
+                    <div className="space-y-1 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100 text-xs">
+                      {row.referenceId ? (
+                        <p className="text-[11px] font-mono text-slate-500 truncate" title={row.referenceId}>
+                          <span className="font-semibold text-slate-400 font-sans">Ref:</span> {row.referenceId}
+                        </p>
+                      ) : null}
+                      {row.remarks ? (
+                        <p className={`text-xs ${isReversed ? "text-slate-400 italic" : "text-slate-700"}`}>
+                          {row.remarks}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div className="grid grid-cols-3 gap-2 text-xs pt-1 border-t border-slate-100">
+                    <div>
+                      <span className="text-slate-400 text-[11px] block font-medium">Credit</span>
+                      <span className={`font-mono ${isReversed ? "text-slate-400 line-through" : credit > 0 ? "text-emerald-700 font-bold" : "text-slate-400"}`}>
+                        {credit > 0 ? formatMoney(credit) : "-"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px] block font-medium">Debit</span>
+                      <span className={`font-mono ${isReversed ? "text-slate-400 line-through" : debit > 0 ? "text-rose-700 font-bold" : "text-slate-400"}`}>
+                        {debit > 0 ? formatMoney(debit) : "-"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px] block font-medium">Balance</span>
+                      <span className={`font-mono font-bold ${isReversed ? "text-slate-400" : "text-slate-900"}`}>
+                        {formatMoney(row.runningBalance)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pagination for Card View */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 sm:px-6 rounded-2xl border shadow-sm">
+              <div className="flex flex-1 justify-between sm:hidden">
+                <button
+                  type="button"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                  className="relative inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page === totalPages}
+                  onClick={() => setPage(page + 1)}
+                  className="relative ml-3 inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+              <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm text-slate-700">
+                    Showing <span className="font-medium">{(page - 1) * pageSize + 1}</span> to{" "}
+                    <span className="font-medium">
+                      {Math.min(page * pageSize, totalCount)}
+                    </span>{" "}
+                    of <span className="font-medium">{totalCount}</span> results
+                  </p>
+                </div>
+                <div>
+                  <nav className="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                    <button
+                      type="button"
+                      disabled={page === 1}
+                      onClick={() => setPage(page - 1)}
+                      className="relative inline-flex items-center rounded-l-md px-2 py-2 text-slate-400 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50"
+                    >
+                      <span className="sr-only">Previous</span>
+                      ◀
+                    </button>
+                    {Array.from({ length: totalPages }).map((_, i) => (
+                      <button
+                        key={i + 1}
+                        type="button"
+                        onClick={() => setPage(i + 1)}
+                        aria-current={page === i + 1 ? "page" : undefined}
+                        className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${
+                          page === i + 1
+                            ? "z-10 bg-[#7A1F2B] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A1F2B]"
+                            : "text-slate-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-offset-0"
+                        }`}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={page === totalPages}
+                      onClick={() => setPage(page + 1)}
+                      className="relative inline-flex items-center rounded-r-md px-2 py-2 text-slate-400 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:z-20 focus:outline-offset-0 disabled:opacity-50"
+                    >
+                      <span className="sr-only">Next</span>
+                      ▶
+                    </button>
+                  </nav>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
@@ -366,7 +598,7 @@ export default function CashierAccountPage() {
                         className={`relative inline-flex items-center px-4 py-2 text-sm font-semibold focus:z-20 ${
                           page === i + 1
                             ? "z-10 bg-[#7A1F2B] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7A1F2B]"
-                            : "text-slate-905 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-offset-0"
+                            : "text-slate-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 focus:outline-offset-0"
                         }`}
                       >
                         {i + 1}
@@ -485,15 +717,17 @@ function StatCard({
   label,
   value,
   valueClassName = "text-[#0F172A]",
-  note
+  note,
+  borderLeftClass = ""
 }: {
   label: string;
   value: string;
   valueClassName?: string;
   note: string;
+  borderLeftClass?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition ${borderLeftClass}`}>
       <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
       <p className={`mt-2 text-2xl font-bold ${valueClassName}`}>{value}</p>
       <p className="mt-1 text-xs text-slate-400">{note}</p>
