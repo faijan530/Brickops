@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -16,7 +16,11 @@ import {
   FileText,
   Filter,
   ChevronDown,
-  Calendar
+  Calendar,
+  MoreVertical,
+  RotateCcw,
+  Eye,
+  ExternalLink
 } from "lucide-react";
 import { labourApi, labourCategoryApi, extractCategoryList, LabourDto, LabourLedgerDto, LabourEntryMode } from "@/modules/labour/api";
 import { DatePreset, isDateInPresetRange } from "@/modules/labour/utils";
@@ -81,6 +85,16 @@ export default function LabourAccountDetailPage() {
   const [showPayModal, setShowPayModal] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Reversal feature states
+  const [reverseTarget, setReverseTarget] = useState<LabourLedgerDto | null>(null);
+  const [reverseType, setReverseType] = useState<"WORK" | "PAYMENT" | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reversing, setReversing] = useState(false);
+  const [reverseError, setReverseError] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
   const [cashiers, setCashiers] = useState<Array<{ id: string; user?: { fullName: string } }>>([]);
@@ -247,6 +261,75 @@ export default function LabourAccountDetailPage() {
     }
   };
 
+  // --- Reversal handler ---
+  const openReverseModal = (item: LabourLedgerDto, type: "WORK" | "PAYMENT") => {
+    setReverseTarget(item);
+    setReverseType(type);
+    setReverseReason("");
+    setReverseError(null);
+    setOpenMenuId(null);
+  };
+
+  const closeReverseModal = () => {
+    if (reversing) return;
+    setReverseTarget(null);
+    setReverseType(null);
+    setReverseReason("");
+    setReverseError(null);
+  };
+
+  const handleReverse = async () => {
+    if (!reverseTarget || !reverseType || reverseReason.trim().length < 3) return;
+    setReversing(true);
+    setReverseError(null);
+    try {
+      if (reverseType === "WORK") {
+        await labourApi.reverseWorkEntry(reverseTarget.referenceId!, reverseReason.trim());
+        setSuccessMsg("Work entry reversed successfully. Labour balance has been updated.");
+      } else {
+        await labourApi.reversePayment(reverseTarget.referenceId!, reverseReason.trim());
+        setSuccessMsg("Payment reversed successfully. Labour and Cashier balances have been updated.");
+      }
+      closeReverseModal();
+      fetchLabourDetails();
+      setTimeout(() => setSuccessMsg(null), 6000);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "Unable to reverse this transaction. Please try again.";
+      if (msg.includes("already reversed")) {
+        setReverseError("This transaction has already been reversed.");
+      } else {
+        setReverseError(msg);
+      }
+    } finally {
+      setReversing(false);
+    }
+  };
+
+  // Close action menu on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+      }
+    };
+    if (openMenuId) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [openMenuId]);
+
+  // Helper: is a ledger row's original transaction reversed?
+  const isRowReversed = (item: LabourLedgerDto) => {
+    return item.referenceId ? reversedRefIds.has(item.referenceId) : false;
+  };
+
+  // Helper: is a ledger row a reversal entry?
+  const isReversalEntry = (item: LabourLedgerDto) => {
+    return item.entryType === "WORK_REVERSAL" || item.entryType === "PAYMENT_REVERSAL";
+  };
+
+  // Quick reason suggestions
+  const workReversalReasons = ["Duplicate entry", "Wrong work recorded", "Wrong labourer", "Wrong amount"];
+  const paymentReversalReasons = ["Payment entered twice", "Wrong amount", "Wrong labourer", "Cashier entry error"];
+
   if (loading) {
     return (
       <div className="p-6 space-y-6 animate-pulse">
@@ -304,6 +387,19 @@ export default function LabourAccountDetailPage() {
       <Link href="/dashboard/labour/accounts" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900 transition">
         <ArrowLeft className="h-4 w-4" /> Back to Labour Accounts
       </Link>
+
+      {/* Success Toast */}
+      {successMsg ? (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="flex items-center gap-2">
+            <CheckCircle className="h-5 w-5 text-emerald-600 flex-shrink-0" />
+            <span className="font-medium">{successMsg}</span>
+          </div>
+          <button onClick={() => setSuccessMsg(null)} className="p-1 text-emerald-600 hover:text-emerald-800 rounded-lg">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -472,38 +568,108 @@ export default function LabourAccountDetailPage() {
         </div>
 
         {viewMode === "CARD" ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3" ref={menuRef}>
             {filteredLedger.length > 0 ? (
               filteredLedger.map((item) => {
                 const bal = formatLabourBalance(item.balanceAfter);
                 const workAmt = parseFloat(String(item.workAmount)) || 0;
                 const paidAmt = parseFloat(String(item.paidAmount)) || 0;
+                const reversed = isRowReversed(item);
+                const isReversal = isReversalEntry(item);
 
                 return (
-                  <div key={item.id} className="p-4 bg-white hover:bg-slate-50/70 rounded-xl border border-slate-200 border-l-4 border-l-[#7A1F2B] shadow-sm hover:shadow-md space-y-2.5 transition">
+                  <div
+                    key={item.id}
+                    className={`p-4 rounded-xl border shadow-sm hover:shadow-md space-y-2.5 transition ${
+                      reversed
+                        ? "bg-slate-50/60 border-slate-200 border-l-4 border-l-slate-300"
+                        : isReversal
+                          ? "bg-purple-50/30 border-purple-200/60 border-l-4 border-l-purple-400"
+                          : "bg-white hover:bg-slate-50/70 border-slate-200 border-l-4 border-l-[#7A1F2B]"
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-900">{formatDate(item.transactionDate)}</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-xs font-bold ${reversed ? "text-slate-400" : "text-slate-900"}`}>{formatDate(item.transactionDate)}</span>
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${item.entryType === "WORK"
-                            ? "bg-blue-100 text-blue-800"
-                            : item.entryType === "PAYMENT"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : item.entryType === "OPENING_BALANCE"
-                                ? "bg-purple-100 text-purple-800"
-                                : "bg-rose-100 text-rose-800"
-                            }`}
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold ${
+                            item.entryType === "WORK"
+                              ? "bg-blue-100 text-blue-800"
+                              : item.entryType === "PAYMENT"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : item.entryType === "OPENING_BALANCE"
+                                  ? "bg-purple-100 text-purple-800"
+                                  : item.entryType === "WORK_REVERSAL"
+                                    ? "bg-purple-100 text-purple-800"
+                                    : "bg-amber-100 text-amber-800"
+                          }`}
                         >
-                          {item.entryType.replace("_", " ")}
+                          {item.entryType.replace(/_/g, " ")}
                         </span>
+                        {reversed ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600">REVERSED</span>
+                        ) : null}
                       </div>
-                      <span className="text-xs text-slate-500">By {item.createdByUser?.fullName || "-"}</span>
+
+                      {/* Action Menu */}
+                      <div className="relative flex-shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Actions for transaction on ${formatDate(item.transactionDate)}`}
+                          onClick={() => setOpenMenuId(openMenuId === item.id ? null : item.id)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+                        {openMenuId === item.id ? (
+                          <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-lg py-1 z-20 text-xs font-medium text-slate-700">
+                            <button
+                              type="button"
+                              className="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2"
+                              onClick={() => setOpenMenuId(null)}
+                            >
+                              <Eye className="h-3.5 w-3.5 text-slate-400" />
+                              <span>View Details</span>
+                            </button>
+                            {isReversal && item.reversalOfLedgerId ? (
+                              <button
+                                type="button"
+                                className="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-600"
+                                onClick={() => setOpenMenuId(null)}
+                              >
+                                <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                                <span>View Original Transaction</span>
+                              </button>
+                            ) : null}
+                            {!reversed && !isReversal && item.entryType === "WORK" ? (
+                              <button
+                                type="button"
+                                className="w-full px-3 py-2.5 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2 border-t border-slate-100 font-semibold"
+                                onClick={() => openReverseModal(item, "WORK")}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>Reverse Work Entry</span>
+                              </button>
+                            ) : null}
+                            {!reversed && !isReversal && item.entryType === "PAYMENT" ? (
+                              <button
+                                type="button"
+                                className="w-full px-3 py-2.5 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2 border-t border-slate-100 font-semibold"
+                                onClick={() => openReverseModal(item, "PAYMENT")}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>Reverse Payment</span>
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
 
-                    {item.remarks ? <p className="text-xs text-slate-700 bg-white p-2 rounded-lg border border-slate-100">{item.remarks}</p> : null}
+                    {item.remarks ? <p className={`text-xs p-2 rounded-lg border border-slate-100 ${reversed ? "text-slate-400 bg-slate-50" : "text-slate-700 bg-white"}`}>{item.remarks}</p> : null}
 
                     {item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL" ? (
-                      <p className="text-xs text-slate-600">
+                      <p className={`text-xs ${reversed ? "text-slate-400" : "text-slate-600"}`}>
                         <span className="font-semibold text-slate-500">Cashier:</span> {item.cashierName || "Direct / Admin"}
                       </p>
                     ) : null}
@@ -511,19 +677,19 @@ export default function LabourAccountDetailPage() {
                     <div className="grid grid-cols-3 gap-2 text-xs pt-1 border-t border-slate-200/60">
                       <div>
                         <span className="text-slate-500 block">Work</span>
-                        <span className={workAmt < 0 ? "font-bold text-rose-600" : "font-semibold text-slate-900"}>
+                        <span className={`${reversed ? "text-slate-400 line-through" : workAmt < 0 ? "font-bold text-rose-600" : "font-semibold text-slate-900"}`}>
                           {workAmt !== 0 ? formatCurrency(workAmt) : "-"}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-500 block">Paid</span>
-                        <span className={paidAmt < 0 ? "font-bold text-rose-600" : "font-semibold text-emerald-600"}>
+                        <span className={`${reversed ? "text-slate-400 line-through" : paidAmt < 0 ? "font-bold text-rose-600" : "font-semibold text-emerald-600"}`}>
                           {paidAmt !== 0 ? formatCurrency(paidAmt) : "-"}
                         </span>
                       </div>
                       <div>
                         <span className="text-slate-500 block">Balance</span>
-                        <span className={`font-bold ${bal.colorClass}`}>{bal.text}</span>
+                        <span className={`font-bold ${reversed ? "text-slate-400" : bal.colorClass}`}>{bal.text}</span>
                       </div>
                     </div>
                   </div>
@@ -536,7 +702,7 @@ export default function LabourAccountDetailPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" ref={menuRef}>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500 bg-slate-50">
@@ -548,59 +714,135 @@ export default function LabourAccountDetailPage() {
                   <th className="py-3.5 px-4 text-right">Paid Amount (₹)</th>
                   <th className="py-3.5 px-4 text-right">Balance (₹)</th>
                   <th className="py-3.5 px-4 text-right">Created By</th>
+                  <th className="py-3.5 px-3 text-center w-12">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredLedger.length > 0 ? (
-                  filteredLedger.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3.5 px-4 font-medium text-slate-900">{formatDate(item.transactionDate)}</td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${item.entryType === "WORK"
-                            ? "bg-blue-50 text-blue-700"
-                            : item.entryType === "PAYMENT"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : item.entryType === "OPENING_BALANCE"
-                                ? "bg-purple-50 text-purple-700"
-                                : "bg-rose-50 text-rose-700"
-                            }`}
-                        >
-                          {item.entryType.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-700">{item.remarks || "-"}</td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium text-xs">
-                        {item.cashierName || (item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL" ? "Direct / Admin" : "-")}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-medium">
-                        {(() => {
-                          const amt = parseFloat(String(item.workAmount || 0));
-                          if (amt === 0) return "-";
-                          return <span className={amt < 0 ? "text-rose-600 font-bold" : "text-slate-900"}>{formatCurrency(amt)}</span>;
-                        })()}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-medium">
-                        {(() => {
-                          const amt = parseFloat(String(item.paidAmount || 0));
-                          if (amt === 0) return "-";
-                          return <span className={amt < 0 ? "text-rose-600 font-bold" : "text-emerald-600"}>{formatCurrency(amt)}</span>;
-                        })()}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-bold">
-                        {(() => {
-                          const bal = formatLabourBalance(item.balanceAfter);
-                          return <span className={bal.colorClass}>{bal.text}</span>;
-                        })()}
-                      </td>
-                      <td className="py-3.5 px-4 text-right text-xs text-slate-500">
-                        {item.createdByUser?.fullName || "-"}
-                      </td>
-                    </tr>
-                  ))
+                  filteredLedger.map((item) => {
+                    const reversed = isRowReversed(item);
+                    const isReversal = isReversalEntry(item);
+                    return (
+                      <tr
+                        key={item.id}
+                        className={`transition ${
+                          reversed
+                            ? "bg-slate-50/50 hover:bg-slate-50"
+                            : isReversal
+                              ? "bg-purple-50/20 hover:bg-purple-50/40"
+                              : "hover:bg-slate-50/80"
+                        }`}
+                      >
+                        <td className={`py-3.5 px-4 font-medium ${reversed ? "text-slate-400" : "text-slate-900"}`}>{formatDate(item.transactionDate)}</td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                                item.entryType === "WORK"
+                                  ? "bg-blue-50 text-blue-700"
+                                  : item.entryType === "PAYMENT"
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : item.entryType === "OPENING_BALANCE"
+                                      ? "bg-purple-50 text-purple-700"
+                                      : item.entryType === "WORK_REVERSAL"
+                                        ? "bg-purple-100 text-purple-800"
+                                        : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {item.entryType.replace(/_/g, " ")}
+                            </span>
+                            {reversed ? (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600">REVERSED</span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className={`py-3.5 px-4 ${reversed ? "text-slate-400" : "text-slate-700"}`}>{item.remarks || "-"}</td>
+                        <td className={`py-3.5 px-4 font-medium text-xs ${reversed ? "text-slate-400" : "text-slate-600"}`}>
+                          {item.cashierName || (item.entryType === "PAYMENT" || item.entryType === "PAYMENT_REVERSAL" ? "Direct / Admin" : "-")}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-medium">
+                          {(() => {
+                            const amt = parseFloat(String(item.workAmount || 0));
+                            if (amt === 0) return "-";
+                            return <span className={`${reversed ? "text-slate-400 line-through" : amt < 0 ? "text-rose-600 font-bold" : "text-slate-900"}`}>{formatCurrency(amt)}</span>;
+                          })()}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-medium">
+                          {(() => {
+                            const amt = parseFloat(String(item.paidAmount || 0));
+                            if (amt === 0) return "-";
+                            return <span className={`${reversed ? "text-slate-400 line-through" : amt < 0 ? "text-rose-600 font-bold" : "text-emerald-600"}`}>{formatCurrency(amt)}</span>;
+                          })()}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-bold">
+                          {(() => {
+                            const bal = formatLabourBalance(item.balanceAfter);
+                            return <span className={reversed ? "text-slate-400" : bal.colorClass}>{bal.text}</span>;
+                          })()}
+                        </td>
+                        <td className={`py-3.5 px-4 text-right text-xs ${reversed ? "text-slate-400" : "text-slate-500"}`}>
+                          {item.createdByUser?.fullName || "-"}
+                        </td>
+                        <td className="py-3.5 px-3 text-center">
+                          <div className="relative inline-block">
+                            <button
+                              type="button"
+                              aria-label={`Actions for transaction on ${formatDate(item.transactionDate)}`}
+                              onClick={() => setOpenMenuId(openMenuId === item.id ? null : item.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </button>
+                            {openMenuId === item.id ? (
+                              <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-lg py-1 z-20 text-xs font-medium text-slate-700">
+                                <button
+                                  type="button"
+                                  className="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2"
+                                  onClick={() => setOpenMenuId(null)}
+                                >
+                                  <Eye className="h-3.5 w-3.5 text-slate-400" />
+                                  <span>View Details</span>
+                                </button>
+                                {isReversal && item.reversalOfLedgerId ? (
+                                  <button
+                                    type="button"
+                                    className="w-full px-3 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-600"
+                                    onClick={() => setOpenMenuId(null)}
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                                    <span>View Original Transaction</span>
+                                  </button>
+                                ) : null}
+                                {!reversed && !isReversal && item.entryType === "WORK" ? (
+                                  <button
+                                    type="button"
+                                    className="w-full px-3 py-2.5 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2 border-t border-slate-100 font-semibold"
+                                    onClick={() => openReverseModal(item, "WORK")}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Reverse Work Entry</span>
+                                  </button>
+                                ) : null}
+                                {!reversed && !isReversal && item.entryType === "PAYMENT" ? (
+                                  <button
+                                    type="button"
+                                    className="w-full px-3 py-2.5 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2 border-t border-slate-100 font-semibold"
+                                    onClick={() => openReverseModal(item, "PAYMENT")}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>Reverse Payment</span>
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 ) : (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                    <td colSpan={9} className="py-8 text-center text-slate-400">
                       No ledger transactions recorded yet.
                     </td>
                   </tr>
@@ -885,6 +1127,147 @@ export default function LabourAccountDetailPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Safe Reversal Confirmation Modal */}
+      {reverseTarget && reverseType ? (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 animate-in fade-in zoom-in duration-150 flex flex-col overflow-hidden" style={{ maxHeight: 'calc(100dvh - 1.5rem)' }}>
+            
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-rose-100 flex items-center justify-between bg-rose-50/60 flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-rose-100 text-rose-700 rounded-xl">
+                  <RotateCcw className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                    {reverseType === "WORK" ? "Reverse Work Entry" : "Reverse Labour Payment"}
+                  </h2>
+                  <p className="text-xs text-slate-500">Create an opposite contra-entry to correct financial records</p>
+                </div>
+              </div>
+              <button 
+                onClick={closeReverseModal} 
+                disabled={reversing}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+              {reverseError ? (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                  <span>{reverseError}</span>
+                </div>
+              ) : null}
+
+              {/* Transaction Summary Card */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+                <div className="font-semibold text-slate-700 border-b border-slate-200/80 pb-1.5 flex justify-between items-center">
+                  <span>Target Transaction Summary</span>
+                  <span className="text-[11px] font-normal text-slate-500">{formatDate(reverseTarget.transactionDate)}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-slate-600">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Labourer</span>
+                    <span className="font-semibold text-slate-800">{labour.name}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Entry Type</span>
+                    <span className="font-semibold text-slate-800">{reverseTarget.entryType.replace(/_/g, " ")}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">
+                      {reverseType === "WORK" ? "Work Amount" : "Payment Amount"}
+                    </span>
+                    <span className="font-bold text-rose-600">
+                      {formatCurrency(reverseType === "WORK" ? reverseTarget.workAmount : reverseTarget.paidAmount)}
+                    </span>
+                  </div>
+                  {reverseType === "PAYMENT" ? (
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Cashier Account</span>
+                      <span className="font-medium text-slate-800">{reverseTarget.cashierName || "Direct / Admin"}</span>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Created By</span>
+                      <span className="font-medium text-slate-800">{reverseTarget.createdByUser?.fullName || "-"}</span>
+                    </div>
+                  )}
+                </div>
+                {reverseTarget.remarks ? (
+                  <div className="pt-1.5 border-t border-slate-200/60">
+                    <span className="text-slate-400 text-[11px]">Original Remarks: </span>
+                    <span className="text-slate-700 italic">{reverseTarget.remarks}</span>
+                  </div>
+                ) : null}
+              </div>
+
+
+              {/* Mandatory Reason Input */}
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Reason for Reversal <span className="text-rose-600">*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={reverseReason}
+                  onChange={(e) => setReverseReason(e.target.value)}
+                  placeholder="Provide audit reason (e.g. Duplicate entry, wrong amount recorded)..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B] focus:border-[#7A1F2B]"
+                  required
+                />
+                
+                {/* Quick suggestion pills */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] text-slate-400 mr-1">Suggestions:</span>
+                  {(reverseType === "WORK" ? workReversalReasons : paymentReversalReasons).map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      onClick={() => setReverseReason(reason)}
+                      className="px-2 py-0.5 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
+                    >
+                      {reason}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 flex-shrink-0">
+              <button
+                type="button"
+                onClick={closeReverseModal}
+                disabled={reversing}
+                className="px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 rounded-xl transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleReverse}
+                disabled={reversing || reverseReason.trim().length < 3}
+                className="px-5 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition disabled:opacity-50 inline-flex items-center gap-2"
+              >
+                {reversing ? (
+                  <span>Reversing...</span>
+                ) : (
+                  <>
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Confirm Reversal</span>
+                  </>
+                )}
+              </button>
+            </div>
+
           </div>
         </div>
       ) : null}
