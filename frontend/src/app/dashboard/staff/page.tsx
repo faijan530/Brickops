@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   useStaffList,
   useCreateStaff,
@@ -13,13 +13,20 @@ import {
 import { ErrorState, RetryState, EmptyState } from "@/components/feedback";
 import { ButtonLoader, TableSkeleton } from "@/components/ui/loading";
 import { errorMapper } from "@/utils/error";
-import { ShieldAlert, Plus, Search, Filter, ShieldUser, Users } from "lucide-react";
+import { ShieldAlert, Plus, Search, Filter, ShieldUser, Users, LayoutGrid, Table as TableIcon } from "lucide-react";
 import { StaffDto } from "@/modules/staff/api";
 
 export default function StaffPage() {
   const [openAddModal, setOpenAddModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<StaffDto | null>(null);
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
 
   // Filters state
   const [page, setPage] = useState(1);
@@ -273,66 +280,100 @@ export default function StaffPage() {
         </button>
       </div>
 
-      {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-2.5 h-4.5 w-4.5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by name, mobile, email..."
-            className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm placeholder-slate-400"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
+      {/* Filters Bar & View Mode Switcher */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Filter Staff Members
+          </span>
+          <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode("CARD")}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "CARD"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("TABLE")}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "TABLE"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <TableIcon className="h-3.5 w-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
         </div>
 
-        <select
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-          value={roleFilter}
-          onChange={(e) => {
-            setRoleFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All Roles</option>
-          {activeRoles.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-2.5 h-4.5 w-4.5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search by name, mobile, email..."
+              className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm placeholder-slate-400"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
 
-        <select
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-          value={plantFilter}
-          onChange={(e) => {
-            setPlantFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All Plants</option>
-          {activePlants.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          <select
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All Roles</option>
+            {activeRoles.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
 
-        <select
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All Status</option>
-          <option value="ACTIVE">Active Only</option>
-          <option value="INACTIVE">Inactive Only</option>
-        </select>
+          <select
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            value={plantFilter}
+            onChange={(e) => {
+              setPlantFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All Plants</option>
+            {activePlants.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All Status</option>
+            <option value="ACTIVE">Active Only</option>
+            <option value="INACTIVE">Inactive Only</option>
+          </select>
+        </div>
       </div>
 
       {list.length === 0 ? (
@@ -342,6 +383,135 @@ export default function StaffPage() {
           actionLabel="Add Staff Member"
           onAction={() => setOpenAddModal(true)}
         />
+      ) : viewMode === "CARD" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {list.map((staff) => {
+              const isActive = staff.status === "ACTIVE";
+              const activeCashiers = staff.cashiersUser.filter((c) => c.isActive);
+
+              return (
+                <div
+                  key={staff.id}
+                  className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4.5 pl-6 shadow-sm hover:shadow-md transition space-y-3.5"
+                >
+                  <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${isActive ? "bg-emerald-600" : "bg-rose-600"}`} />
+
+                  {/* Header */}
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-base">{staff.fullName}</h3>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                          {staff.role.name}
+                        </span>
+                        <span className="text-xs font-mono text-slate-500">{staff.mobile}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStatus(staff)}
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        isActive
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-rose-50 text-rose-700 border border-rose-200"
+                      }`}
+                    >
+                      {isActive ? "Active" : "Inactive"}
+                    </button>
+                  </div>
+
+                  {/* Details Grid */}
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-slate-400 text-[11px] block font-medium">Email</span>
+                      <span className="font-semibold text-slate-800 mt-0.5 block truncate">
+                        {staff.email || "—"}
+                      </span>
+                    </div>
+                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-slate-400 text-[11px] block font-medium">Cashier Status</span>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {activeCashiers.length > 0 ? (
+                          activeCashiers.map((c) => {
+                            const plant = activePlants.find((p) => p.id === c.plantId);
+                            return (
+                              <span
+                                key={c.id}
+                                className="inline-flex items-center rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700"
+                              >
+                                {plant?.name || "Active"}
+                              </span>
+                            );
+                          })
+                        ) : (
+                          <span className="text-slate-400 italic">No account</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Assigned Plants */}
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1">
+                    <span className="text-slate-400 text-[11px] block font-medium">Assigned Plants</span>
+                    {staff.memberships.length === 0 ? (
+                      <span className="text-xs text-slate-400 italic">None</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {staff.memberships.map((m) => (
+                          <span
+                            key={m.plant.id}
+                            className="inline-flex items-center rounded-md bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700"
+                          >
+                            {m.plant.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer Actions */}
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(staff)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#7A1F2B] hover:bg-slate-50 transition"
+                    >
+                      Edit Staff
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pagination Controls */}
+          {staffList && staffList.total > 10 && (
+            <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <span className="text-xs text-slate-500">
+                Showing page {staffList.page} of {Math.ceil(staffList.total / staffList.pageSize)}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page * 10 >= staffList.total}
+                  onClick={() => setPage(page + 1)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="overflow-x-auto">

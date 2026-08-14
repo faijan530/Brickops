@@ -65,9 +65,7 @@ const groups: NavGroup[] = [
       { id: "low-stock", label: "Low Stock Alerts", href: "/dashboard/low-stock", icon: Truck },
       { id: "sales", label: "Sales", href: "/dashboard/sales", icon: Truck },
       { id: "billing", label: "Billing", href: "/dashboard/invoices", icon: Receipt },
-      { id: "expenses", label: "Expenses", href: "/dashboard/expenses", icon: BadgeIndianRupee },
-      { id: "reports", label: "Reports", href: "/dashboard/reports", icon: LayoutDashboard },
-      { id: "alerts", label: "Alerts", href: "/dashboard/alerts", icon: ShieldUser }
+      { id: "expenses", label: "Expenses", href: "/dashboard/expenses", icon: BadgeIndianRupee }
     ]
   },
   {
@@ -216,7 +214,7 @@ export function DashboardSidebar({
   };
 
   return (
-    <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r ${SIDEBAR_BORDER} ${SIDEBAR_BASE} p-3 ${SIDEBAR_TEXT} transition-all duration-200 ${sidebarWidth}`}>
+    <aside className={`flex h-full flex-shrink-0 flex-col overflow-y-auto border-r ${SIDEBAR_BORDER} ${SIDEBAR_BASE} p-3 pb-12 ${SIDEBAR_TEXT} transition-all duration-200 ${sidebarWidth}`}>
       <div className="flex items-center justify-between px-1 py-1">
         {!collapsed ? (
           <div className="flex items-center px-[18px]">
@@ -266,7 +264,7 @@ export function DashboardSidebar({
         </div>
       </div>
 
-      <div className="mt-3 space-y-1">
+      <div className="mt-3 space-y-1 pb-12">
         <NavLink
           href="/dashboard"
           label="Dashboard"
@@ -296,7 +294,7 @@ export function DashboardSidebar({
                 {!collapsed ? <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-0" : "-rotate-90"}`} /> : null}
               </button>
               <div
-                className={`overflow-hidden transition-all duration-200 ${open ? "max-h-96 opacity-100" : "max-h-0 opacity-0"}`}
+                className={`overflow-hidden transition-all duration-200 ${open ? "max-h-[1000px] opacity-100" : "max-h-0 opacity-0"}`}
               >
                 <div className={`${collapsed ? "mt-1 space-y-1" : "mt-1 space-y-1 pl-2"}`}>
                   {group.items.map((item) => (
