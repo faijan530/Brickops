@@ -624,138 +624,140 @@ export default function LabourAccountDetailPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleWorkSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
-              {modalError ? (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                  <span>{modalError}</span>
+            <form onSubmit={handleWorkSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                {modalError ? (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>{modalError}</span>
+                  </div>
+                ) : null}
+
+                {/* Mode Toggle Button Group */}
+                <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 w-full">
+                  <button
+                    type="button"
+                    onClick={() => setWorkForm((prev) => ({ ...prev, entryMode: "DAY_WISE" }))}
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${workForm.entryMode === "DAY_WISE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Day Wise
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkForm((prev) => ({ ...prev, entryMode: "CUSTOM_WORK" }))}
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${workForm.entryMode === "CUSTOM_WORK" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Custom Work
+                  </button>
                 </div>
-              ) : null}
 
-              {/* Mode Toggle Button Group */}
-              <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 w-full">
-                <button
-                  type="button"
-                  onClick={() => setWorkForm((prev) => ({ ...prev, entryMode: "DAY_WISE" }))}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${workForm.entryMode === "DAY_WISE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  Day Wise
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWorkForm((prev) => ({ ...prev, entryMode: "CUSTOM_WORK" }))}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${workForm.entryMode === "CUSTOM_WORK" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  Custom Work
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Work Date *</label>
-                <input
-                  type="date"
-                  value={workForm.workDate}
-                  onChange={(e) => setWorkForm({ ...workForm, workDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Work Category *</label>
-                <select
-                  value={workForm.categoryId}
-                  onChange={(e) => setWorkForm({ ...workForm, categoryId: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {workForm.entryMode === "DAY_WISE" ? (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Work Type *</label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"] as const).map((type) => (
-                        <button
-                          key={type}
-                          type="button"
-                          onClick={() => handleWorkTypeChange(type, workForm.rate)}
-                          className={`py-2 text-xs font-semibold rounded-xl border transition ${workForm.workType === type
-                            ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
-                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                            }`}
-                        >
-                          {type === "CUSTOM" ? "Other" : type.replace("_", " ")}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Rate (₹/Day) *</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={workForm.rate}
-                        onChange={(e) => handleWorkTypeChange(workForm.workType, e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Final Amount (₹) *</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={workForm.finalAmount}
-                        onChange={(e) => setWorkForm({ ...workForm, finalAmount: e.target.value })}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                        required
-                      />
-                    </div>
-                  </div>
-                </>
-              ) : (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Work Amount (₹) *</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Work Date *</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    placeholder="e.g. 1200"
-                    value={workForm.customWorkAmount}
-                    onChange={(e) => setWorkForm({ ...workForm, customWorkAmount: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 font-bold text-slate-900 rounded-xl text-base focus:ring-2 focus:ring-[#7A1F2B]"
+                    type="date"
+                    value={workForm.workDate}
+                    onChange={(e) => setWorkForm({ ...workForm, workDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                     required
                   />
-                  <p className="text-[11px] text-slate-500 mt-1">Direct task-based payable amount (e.g. tractor loading or challi stacking).</p>
                 </div>
-              )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {workForm.entryMode === "CUSTOM_WORK" ? "Description / Work Details" : "Remarks"}
-                </label>
-                <input
-                  type="text"
-                  placeholder={workForm.entryMode === "CUSTOM_WORK" ? "e.g. Loaded 3 tractors @ ₹400 each" : "Optional remarks..."}
-                  value={workForm.remarks}
-                  onChange={(e) => setWorkForm({ ...workForm, remarks: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                />
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Work Category *</label>
+                  <select
+                    value={workForm.categoryId}
+                    onChange={(e) => setWorkForm({ ...workForm, categoryId: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {workForm.entryMode === "DAY_WISE" ? (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Work Type *</label>
+                      <div className="grid grid-cols-4 gap-2">
+                        {(["FULL_DAY", "HALF_DAY", "QUARTER_DAY", "CUSTOM"] as const).map((type) => (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => handleWorkTypeChange(type, workForm.rate)}
+                            className={`py-2 text-xs font-semibold rounded-xl border transition ${workForm.workType === type
+                              ? "bg-[#7A1F2B] text-white border-[#7A1F2B]"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                              }`}
+                          >
+                            {type === "CUSTOM" ? "Other" : type.replace("_", " ")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Rate (₹/Day) *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={workForm.rate}
+                          onChange={(e) => handleWorkTypeChange(workForm.workType, e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Final Amount (₹) *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={workForm.finalAmount}
+                          onChange={(e) => setWorkForm({ ...workForm, finalAmount: e.target.value })}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Work Amount (₹) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="e.g. 1200"
+                      value={workForm.customWorkAmount}
+                      onChange={(e) => setWorkForm({ ...workForm, customWorkAmount: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 font-bold text-slate-900 rounded-xl text-base focus:ring-2 focus:ring-[#7A1F2B]"
+                      required
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">Direct task-based payable amount (e.g. tractor loading or challi stacking).</p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {workForm.entryMode === "CUSTOM_WORK" ? "Description / Work Details" : "Remarks"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={workForm.entryMode === "CUSTOM_WORK" ? "e.g. Loaded 3 tractors @ ₹400 each" : "Optional remarks..."}
+                    value={workForm.remarks}
+                    onChange={(e) => setWorkForm({ ...workForm, remarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  />
+                </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+              <div className="p-4 border-t border-slate-100 bg-white flex items-center justify-end gap-3 flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowWorkModal(false)}

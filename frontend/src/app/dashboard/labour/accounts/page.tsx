@@ -503,8 +503,11 @@ export default function LabourAccountsPage() {
 
       {/* Add Labour Modal */}
       {showAddModal ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div
+            className="bg-white rounded-2xl shadow-xl max-w-lg w-full border border-slate-200 animate-in fade-in zoom-in duration-150 flex flex-col overflow-hidden"
+            style={{ maxHeight: 'calc(100dvh - 1.5rem)' }}
+          >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
               <h2 className="text-base sm:text-lg font-bold text-slate-900">Add New Labourer</h2>
               <button
@@ -515,139 +518,141 @@ export default function LabourAccountsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
-              {formError ? (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              ) : null}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1 min-h-[20px]">
-                    <label className="block text-xs font-semibold text-slate-700">Plant *</label>
+            <form onSubmit={handleAddSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+                {formError ? (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>{formError}</span>
                   </div>
-                  <select
-                    value={formData.plantId}
-                    onChange={(e) => setFormData({ ...formData, plantId: e.target.value })}
-                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                    required
-                  >
-                    {plants.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                ) : null}
 
-                <div>
-                  <div className="flex items-center justify-between mb-1 min-h-[20px]">
-                    <label className="block text-xs font-semibold text-slate-700">Labourer Name *</label>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="e.g. Ramesh Kumar"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1 min-h-[20px]">
-                    <label className="block text-xs font-semibold text-slate-700">Mobile (Optional)</label>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="e.g. 9876543210"
-                    value={formData.mobile}
-                    onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1 min-h-[20px]">
-                    <label className="block text-xs font-semibold text-slate-700">Work Category</label>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddCategoryModal(true)}
-                      className="text-[11px] font-bold text-[#7A1F2B] hover:text-[#621822] whitespace-nowrap flex-shrink-0 hover:underline"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1 min-h-[20px]">
+                      <label className="block text-xs font-semibold text-slate-700">Plant *</label>
+                    </div>
+                    <select
+                      value={formData.plantId}
+                      onChange={(e) => setFormData({ ...formData, plantId: e.target.value })}
+                      className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                      required
                     >
-                      + New Category
-                    </button>
+                      {plants.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <select
-                    value={formData.defaultCategoryId}
-                    onChange={(e) => setFormData({ ...formData, defaultCategoryId: e.target.value })}
-                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  >
-                    <option value="">None (Select at work entry)</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1 min-h-[20px]">
+                      <label className="block text-xs font-semibold text-slate-700">Labourer Name *</label>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. Ramesh Kumar"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1 min-h-[20px]">
+                      <label className="block text-xs font-semibold text-slate-700">Mobile (Optional)</label>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="e.g. 9876543210"
+                      value={formData.mobile}
+                      onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                      className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1 min-h-[20px]">
+                      <label className="block text-xs font-semibold text-slate-700">Work Category</label>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddCategoryModal(true)}
+                        className="text-[11px] font-bold text-[#7A1F2B] hover:text-[#621822] whitespace-nowrap flex-shrink-0 hover:underline"
+                      >
+                        + New Category
+                      </button>
+                    </div>
+                    <select
+                      value={formData.defaultCategoryId}
+                      onChange={(e) => setFormData({ ...formData, defaultCategoryId: e.target.value })}
+                      className="w-full h-10 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    >
+                      <option value="">None (Select at work entry)</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Default Daily Rate (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 800"
+                      value={formData.defaultDailyRate}
+                      onChange={(e) => setFormData({ ...formData, defaultDailyRate: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Opening Balance (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 2000 (Owed to labour)"
+                      value={formData.openingBalance}
+                      onChange={(e) => setFormData({ ...formData, openingBalance: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">Amount BrickOps currently owes to labourer.</p>
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Default Daily Rate (₹)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Joining Date</label>
                   <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="e.g. 800"
-                    value={formData.defaultDailyRate}
-                    onChange={(e) => setFormData({ ...formData, defaultDailyRate: e.target.value })}
+                    type="date"
+                    value={formData.joiningDate}
+                    onChange={(e) => setFormData({ ...formData, joiningDate: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Opening Balance (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="e.g. 2000 (Owed to labour)"
-                    value={formData.openingBalance}
-                    onChange={(e) => setFormData({ ...formData, openingBalance: e.target.value })}
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Address / Remarks</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Address or notes..."
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">Amount BrickOps currently owes to labourer.</p>
+                  ></textarea>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Joining Date</label>
-                <input
-                  type="date"
-                  value={formData.joiningDate}
-                  onChange={(e) => setFormData({ ...formData, joiningDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Address / Remarks</label>
-                <textarea
-                  rows={2}
-                  placeholder="Address or notes..."
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                ></textarea>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+              <div className="p-4 border-t border-slate-100 bg-white flex items-center justify-end gap-3 flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -670,8 +675,8 @@ export default function LabourAccountsPage() {
 
       {/* Add New Category Modal */}
       {showAddCategoryModal ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 animate-in fade-in zoom-in duration-150 overflow-y-auto" style={{ maxHeight: 'calc(100dvh - 1.5rem)' }}>
             <h2 className="text-base font-bold text-slate-900 mb-3">Add New Labour Category</h2>
             {catModalError ? (
               <div className="p-3 mb-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between shadow-sm">
