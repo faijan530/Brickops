@@ -154,7 +154,7 @@ export default function CustomersPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] md:text-4xl">Customers</h2>
-          <p className="text-sm text-slate-600">Manage buyers, billing details and outstanding records.</p>
+          <p className="text-sm text-slate-600">Manage buyers, billing details and due records.</p>
         </div>
         <button className="onboard-btn-primary px-5" onClick={() => { setOpenForm(true); setFormError(null); setFieldErrors({}); }} type="button">+ Add Customer</button>
       </div>
@@ -162,10 +162,38 @@ export default function CustomersPage() {
       {exportError ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{exportError}</div> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Customers" value={String(stats.totalCustomers)} note="Filtered customers" accentColor="bg-purple-600" />
-        <StatCard label="Total Billing" value={formatMoney(stats.totalBilling)} note="Filtered billed amount" accentColor="bg-blue-600" />
-        <StatCard label="Total Received" value={formatMoney(stats.totalReceived)} note="Filtered collected amount" accentColor="bg-emerald-600" />
-        <StatCard label="Total Outstanding" value={formatMoney(stats.totalOutstanding)} note="Filtered outstanding amount" accentColor="bg-rose-600" />
+        <StatCard
+          label="Total Customers"
+          value={String(stats.totalCustomers)}
+          note="Filtered customers"
+          accentColor="bg-purple-600"
+          valueClassName="text-purple-950 font-bold"
+          bgClass="bg-purple-50/25"
+        />
+        <StatCard
+          label="Total Billing"
+          value={formatMoney(stats.totalBilling)}
+          note="Filtered billed amount"
+          accentColor="bg-blue-600"
+          valueClassName="text-slate-900 font-mono"
+          bgClass="bg-blue-50/20"
+        />
+        <StatCard
+          label="Total Received"
+          value={formatMoney(stats.totalReceived)}
+          note="Filtered collected amount"
+          accentColor="bg-emerald-600"
+          valueClassName="text-emerald-700 font-mono"
+          bgClass="bg-emerald-50/30"
+        />
+        <StatCard
+          label="Total Due"
+          value={formatMoney(stats.totalOutstanding)}
+          note="Filtered due amount"
+          accentColor="bg-rose-600"
+          valueClassName="text-rose-600 font-mono"
+          bgClass="bg-rose-50/30"
+        />
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
@@ -333,10 +361,10 @@ export default function CustomersPage() {
                   </div>
                 </div>
 
-                {/* Outstanding & Footer */}
+                {/* Total Due & Footer */}
                 <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
                   <div>
-                    <span className="text-[11px] text-slate-400 block font-medium">Outstanding</span>
+                    <span className="text-[11px] text-slate-400 block font-medium">Total Due</span>
                     <span className={`font-bold text-sm ${outstandingTone(row.totalOutstanding)}`}>
                       {formatMoney(row.totalOutstanding)}
                     </span>
@@ -362,7 +390,7 @@ export default function CustomersPage() {
             <span>District</span>
             <span className="text-right">Billing</span>
             <span className="text-right">Received</span>
-            <span className="text-right">Outstanding</span>
+            <span className="text-right">Total Due</span>
             <span>Last Sale</span>
             <span className="text-center">Status</span>
             <span className="text-center">Action</span>
@@ -433,13 +461,27 @@ export default function CustomersPage() {
   );
 }
 
-function StatCard({ label, value, note, accentColor = "" }: { label: string; value: string; note: string; accentColor?: string }) {
+function StatCard({
+  label,
+  value,
+  note,
+  accentColor = "",
+  valueClassName = "text-[#0F172A]",
+  bgClass = "bg-white"
+}: {
+  label: string;
+  value: string;
+  note: string;
+  accentColor?: string;
+  valueClassName?: string;
+  bgClass?: string;
+}) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4.5 pl-6 shadow-sm hover:shadow-md transition">
+    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-4.5 pl-6 shadow-sm hover:shadow-md transition space-y-1`}>
       {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">{value}</p>
-      <p className="mt-1 text-xs text-slate-400">{note}</p>
+      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">{label}</p>
+      <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${valueClassName}`}>{value}</p>
+      <p className="text-xs text-slate-500 font-medium">{note}</p>
     </div>
   );
 }
