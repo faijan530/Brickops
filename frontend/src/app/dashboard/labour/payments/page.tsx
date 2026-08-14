@@ -498,8 +498,8 @@ export default function LabourPaymentsPage() {
 
       {/* Record Payment Modal */}
       {showPayModal ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 animate-in fade-in zoom-in duration-150 flex flex-col overflow-hidden" style={{ maxHeight: 'calc(100dvh - 1.5rem)' }}>
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
               <h2 className="text-base sm:text-lg font-bold text-slate-900">Record Labour Payment</h2>
               <button onClick={() => setShowPayModal(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
@@ -639,8 +639,8 @@ export default function LabourPaymentsPage() {
 
       {/* Reversal Confirmation Modal */}
       {reversalTarget ? (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 animate-in fade-in zoom-in duration-150 my-auto max-h-[calc(100vh-2rem)] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 sm:p-6 border border-slate-200 animate-in fade-in zoom-in duration-150 overflow-y-auto" style={{ maxHeight: 'calc(100dvh - 1.5rem)' }}>
             <h2 className="text-base font-bold text-slate-900 mb-2">Reverse Labour Payment</h2>
             <p className="text-xs text-slate-500 mb-4">
               Reversing will reinstate the labour outstanding balance and create counter-entries in both Labour and Cashier ledgers.
