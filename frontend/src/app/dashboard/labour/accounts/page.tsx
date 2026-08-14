@@ -14,7 +14,10 @@ import {
   AlertCircle,
   CheckCircle,
   Building2,
-  BadgeIndianRupee
+  BadgeIndianRupee,
+  ChevronDown,
+  LayoutGrid,
+  Table as TableIcon
 } from "lucide-react";
 import { labourApi, labourCategoryApi, extractCategoryList, LabourDto } from "@/modules/labour/api";
 import { formatLabourBalance } from "@/modules/labour/utils";
@@ -271,9 +274,10 @@ export default function LabourAccountsPage() {
       </div>
 
       {/* Filters & View Mode Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
+        {/* Row 1: Search input with clear button */}
+        <div className="relative w-full sm:w-80 flex-shrink-0">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Search labour name or mobile..."
@@ -282,57 +286,88 @@ export default function LabourAccountsPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]"
+            className="w-full h-10 pl-10 pr-9 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]/20 focus:border-[#7A1F2B] transition"
           />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-          {/* Status Filter */}
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-slate-400" />
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
+          {search ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
                 setPage(1);
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition"
+              title="Clear search"
             >
-              <option value="ALL">All Status</option>
-              <option value="ACTIVE">Active Only</option>
-              <option value="INACTIVE">Inactive Only</option>
-            </select>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Desktop Container for Row 2 & Row 3 on mobile */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+          {/* Row 2 on mobile: Status Select & Reset Button */}
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-48">
+              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full h-10 pl-9 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#7A1F2B]/20 focus:border-[#7A1F2B] cursor-pointer transition"
+              >
+                <option value="ALL">All Status</option>
+                <option value="ACTIVE">Active Only</option>
+                <option value="INACTIVE">Inactive Only</option>
+              </select>
+            </div>
+
+            {/* Reset Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("ALL");
+                setPage(1);
+              }}
+              disabled={!search && statusFilter === "ALL"}
+              className={`h-10 w-10 flex-shrink-0 inline-flex items-center justify-center rounded-xl border transition ${
+                search || statusFilter !== "ALL"
+                  ? "bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100 shadow-sm"
+                  : "bg-slate-50 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed"
+              }`}
+              title="Reset Filters"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
           </div>
 
-          <button
-            onClick={() => {
-              setSearch("");
-              setStatusFilter("ALL");
-              setPage(1);
-            }}
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition"
-            title="Reset Filters"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-
-          {/* Cards vs Table View Mode Switcher */}
-          <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+          {/* Row 3 on mobile: Cards vs Table Segmented Toggle */}
+          <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
             <button
               type="button"
               onClick={() => setViewMode("CARD")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                }`}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "CARD"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
-              Cards
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Cards</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("TABLE")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                }`}
+              className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                viewMode === "TABLE"
+                  ? "bg-white text-[#7A1F2B] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
-              Table
+              <TableIcon className="h-3.5 w-3.5" />
+              <span>Table</span>
             </button>
           </div>
         </div>
