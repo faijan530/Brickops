@@ -520,7 +520,7 @@ function SummaryCard({
   bgClass?: string;
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-5 pl-7 shadow-sm hover:shadow-md transition flex items-center gap-4`}>
+    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-6 pl-7 min-h-[124px] shadow-sm hover:shadow-md transition flex items-center gap-4.5`}>
       {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
       <div className={`rounded-2xl p-3.5 ${iconTone} flex-shrink-0`}>{icon}</div>
       <div className="min-w-0">

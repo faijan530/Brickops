@@ -9,11 +9,13 @@ import {
   Eye,
   Filter,
   IndianRupee,
+  LayoutGrid,
   Loader2,
   Package,
   Plus,
   RefreshCw,
   Search,
+  Table as TableIcon,
   TriangleAlert,
   WifiOff
 } from "lucide-react";
@@ -49,6 +51,13 @@ export default function InventoryDashboardPage() {
   const [pageSize, setPageSize] = useState(10);
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
   const [editingRateRow, setEditingRateRow] = useState<Row | null>(null);
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
 
   const updateRateMutation = useUpdateMaterialRate();
 
@@ -265,16 +274,80 @@ export default function InventoryDashboardPage() {
           </>
         ) : (
           <>
-            <KpiCard icon={<Boxes className="h-5 w-5 text-blue-600" />} label="Total Materials" value={String(rows.length)} note="Active materials" />
-            <KpiCard icon={<IndianRupee className="h-5 w-5 text-emerald-600" />} label="Total Inventory Value" value={formatCurrency(totalInventoryValue)} note="At current rates" />
-            <KpiCard icon={<TriangleAlert className="h-5 w-5 text-orange-600" />} label="Low Stock Items" value={String(lowStockCount)} note="Require attention" />
-            <KpiCard icon={<WifiOff className="h-5 w-5 text-violet-600" />} label="Offline Queue" value={String(queue.length)} note={queue.length ? "Pending sync" : "All synced"} />
+            <KpiCard
+              icon={<Boxes className="h-5 w-5 text-blue-600" />}
+              label="Total Materials"
+              value={String(rows.length)}
+              note="Active materials"
+              accentColor="bg-blue-600"
+              valueClassName="text-purple-950 font-bold"
+              bgClass="bg-blue-50/20"
+            />
+            <KpiCard
+              icon={<IndianRupee className="h-5 w-5 text-emerald-600" />}
+              label="Total Inventory Value"
+              value={formatCurrency(totalInventoryValue)}
+              note="At current rates"
+              accentColor="bg-emerald-600"
+              valueClassName="text-emerald-700 font-mono"
+              bgClass="bg-emerald-50/30"
+            />
+            <KpiCard
+              icon={<TriangleAlert className="h-5 w-5 text-amber-600" />}
+              label="Low Stock Items"
+              value={String(lowStockCount)}
+              note="Require attention"
+              accentColor="bg-amber-600"
+              valueClassName="text-amber-800 font-mono"
+              bgClass="bg-amber-50/25"
+            />
+            <KpiCard
+              icon={<WifiOff className="h-5 w-5 text-violet-600" />}
+              label="Offline Queue"
+              value={String(queue.length)}
+              note={queue.length ? "Pending sync" : "All synced"}
+              accentColor="bg-violet-600"
+              valueClassName="text-violet-950 font-bold"
+              bgClass="bg-violet-50/25"
+            />
           </>
         )}
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="space-y-3 border-b border-slate-200 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Filter Inventory Stock
+            </span>
+            <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode("CARD")}
+                className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                  viewMode === "CARD"
+                    ? "bg-white text-[#7A1F2B] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("TABLE")}
+                className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                  viewMode === "TABLE"
+                    ? "bg-white text-[#7A1F2B] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <TableIcon className="h-3.5 w-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(210px,260px)_minmax(180px,220px)_64px_64px]">
             <label className="relative">
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -394,127 +467,178 @@ export default function InventoryDashboardPage() {
 
         {!stocks.isLoading && filtered.length > 0 ? (
           <>
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="min-w-full text-sm">
-                <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
-                  <tr>
-                    <th className="px-4 py-3">Material</th>
-                    <th className="px-4 py-3">Plant</th>
-                    <th className="px-4 py-3">Unit</th>
-                    <th className="px-4 py-3 text-right">Available Qty</th>
-                    <th className="px-4 py-3 text-right">Rate</th>
-                    <th className="px-4 py-3 text-right">Total Value</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
+            {viewMode === "CARD" ? (
+              <div className="p-4 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {pagedRows.map((row) => {
+                    const accentColor =
+                      row.status === "HEALTHY"
+                        ? "bg-emerald-600"
+                        : row.status === "LOW"
+                        ? "bg-amber-600"
+                        : row.status === "CRITICAL"
+                        ? "bg-rose-600"
+                        : "bg-slate-700";
+
                     return (
-                      <tr key={row.stock.id} className="border-t border-slate-100">
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">{row.stock.material?.name ?? "-"}</p>
-                          <p className="text-xs text-slate-500">Threshold: {formatQuantity(row.threshold)} | Shortage: {formatQuantity(row.shortageQty)}</p>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">{row.stock.plant?.name ?? "-"}</td>
-                        <td className="px-4 py-3 text-slate-700">{row.stock.unit?.code ?? "-"}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatQuantity(row.quantity)}</td>
-                        <td className="px-4 py-3 text-right text-slate-700">{row.rate == null ? "-" : formatCurrency(row.rate)}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-slate-900">{row.rate == null ? "-" : formatCurrency(row.totalValue)}</td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={row.status} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex justify-end gap-2">
-                            <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={() => setSelectedRow(row)} type="button">
-                              <Eye className="mr-1 inline h-3.5 w-3.5" /> View
-                            </button>
-                            <button
-                              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
-                              onClick={() => setEditingRateRow(row)}
-                              disabled={row.stock.id.startsWith("synthetic-")}
-                              title={row.stock.id.startsWith("synthetic-") ? "Set rate by recording a purchase/adjustment first" : undefined}
-                              type="button"
-                            >
-                              Edit Rate
-                            </button>
-                            <button
-                              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                              onClick={() => {
-                                const next = window.prompt("Enter low stock threshold", String(row.threshold));
-                                if (next == null) return;
-                                const parsed = Number(next);
-                                if (!Number.isFinite(parsed) || parsed < 0) return;
-                                void updateThreshold.mutateAsync({ stockId: row.stock.id, lowStockThreshold: parsed });
-                              }}
-                              type="button"
-                            >
-                              Threshold
-                            </button>
-                            <Link
-                              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                              href={`/dashboard/material-ledger?materialId=${encodeURIComponent(row.stock.materialId)}&plantId=${encodeURIComponent(row.stock.plantId)}`}
-                            >
-                              Ledger
-                            </Link>
-                            <Link className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" href="/dashboard/material-adjustments">
-                              Adjust
-                            </Link>
+                      <article
+                        key={row.stock.id}
+                        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 pl-6 pb-5 shadow-sm hover:shadow-md transition space-y-4"
+                      >
+                        <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} />
+
+                        {/* Header */}
+                        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-slate-900 text-base truncate">{row.stock.material?.name ?? "-"}</h3>
+                            <p className="mt-0.5 text-xs font-medium text-slate-500 truncate">{row.stock.plant?.name ?? "-"}</p>
                           </div>
-                        </td>
-                      </tr>
+                          <StatusBadge status={row.status} />
+                        </div>
+
+                        {/* Details Grid */}
+                        <div className="grid grid-cols-2 gap-2.5 text-xs">
+                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Available Qty</span>
+                            <span className="font-extrabold text-slate-900 mt-0.5 block font-mono text-sm">
+                              {formatQuantity(row.quantity)} {row.stock.unit?.code ?? ""}
+                            </span>
+                          </div>
+                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Unit Rate</span>
+                            <span className="font-bold text-slate-900 mt-0.5 block font-mono text-xs">
+                              {row.rate == null ? "-" : formatCurrency(row.rate)}
+                            </span>
+                          </div>
+                          <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200/80">
+                            <span className="text-emerald-700 text-[11px] block font-bold uppercase tracking-wider">Total Value</span>
+                            <span className="font-extrabold text-emerald-800 mt-0.5 block font-mono text-xs">
+                              {row.rate == null ? "-" : formatCurrency(row.totalValue)}
+                            </span>
+                          </div>
+                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Threshold / Shortage</span>
+                            <span className="font-semibold text-slate-800 mt-0.5 block text-xs">
+                              Min: {formatQuantity(row.threshold)}
+                            </span>
+                            {row.shortageQty > 0 ? (
+                              <span className="text-rose-600 font-bold text-[11px] block truncate">Shortage: {formatQuantity(row.shortageQty)}</span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {/* Actions Footer */}
+                        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                          <button
+                            className="flex-1 min-w-[70px] rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                            onClick={() => setSelectedRow(row)}
+                            type="button"
+                          >
+                            <Eye className="mr-1 inline h-3.5 w-3.5" /> View
+                          </button>
+                          <button
+                            className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-50 hover:bg-slate-50 transition"
+                            onClick={() => setEditingRateRow(row)}
+                            disabled={row.stock.id.startsWith("synthetic-")}
+                            title={row.stock.id.startsWith("synthetic-") ? "Set rate by recording a purchase/adjustment first" : undefined}
+                            type="button"
+                          >
+                            Edit Rate
+                          </button>
+                          <Link
+                            className="rounded-xl border border-slate-300 px-3 py-2 text-center text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                            href={`/dashboard/material-ledger?materialId=${encodeURIComponent(row.stock.materialId)}&plantId=${encodeURIComponent(row.stock.plantId)}`}
+                          >
+                            Ledger
+                          </Link>
+                          <Link
+                            className="rounded-xl border border-slate-300 px-3 py-2 text-center text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                            href="/dashboard/material-adjustments"
+                          >
+                            Adjust
+                          </Link>
+                        </div>
+                      </article>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="space-y-3 p-3 lg:hidden">
-              {pagedRows.map((row) => {
-                return (
-                  <article key={row.stock.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-semibold text-slate-900">{row.stock.material?.name ?? "-"}</p>
-                        <p className="truncate text-xs text-slate-500">{row.stock.plant?.name ?? "-"}</p>
-                      </div>
-                      <StatusBadge status={row.status} />
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-                        <p className="text-[11px] text-slate-500">Available Qty</p>
-                        <p className="font-semibold text-slate-900">{formatQuantity(row.quantity)} {row.stock.unit?.code ?? ""}</p>
-                      </div>
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-                        <p className="text-[11px] text-slate-500">Rate</p>
-                        <p className="font-semibold text-slate-900">{row.rate == null ? "-" : formatCurrency(row.rate)}</p>
-                      </div>
-                      <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                        <p className="text-[11px] text-slate-500">Total Value</p>
-                        <p className="font-semibold text-slate-900">{row.rate == null ? "-" : formatCurrency(row.totalValue)}</p>
-                      </div>
-                      <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                        <p className="text-[11px] text-slate-500">Shortage Qty</p>
-                        <p className="font-semibold text-slate-900">{formatQuantity(row.shortageQty)}</p>
-                      </div>
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button className="rounded-xl border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-700" onClick={() => setSelectedRow(row)} type="button">View</button>
-                      <button
-                        className="rounded-xl border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
-                        onClick={() => setEditingRateRow(row)}
-                        disabled={row.stock.id.startsWith("synthetic-")}
-                        type="button"
-                      >
-                        Edit Rate
-                      </button>
-                      <Link className="rounded-xl border border-slate-300 px-2 py-2 text-center text-xs font-semibold text-slate-700" href={`/dashboard/material-ledger?materialId=${encodeURIComponent(row.stock.materialId)}&plantId=${encodeURIComponent(row.stock.plantId)}`}>Ledger</Link>
-                      <Link className="rounded-xl border border-slate-300 px-2 py-2 text-center text-xs font-semibold text-slate-700" href="/dashboard/material-adjustments">Adjust</Link>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                </div>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    <tr>
+                      <th className="px-4 py-3">Material</th>
+                      <th className="px-4 py-3">Plant</th>
+                      <th className="px-4 py-3">Unit</th>
+                      <th className="px-4 py-3 text-right">Available Qty</th>
+                      <th className="px-4 py-3 text-right">Rate</th>
+                      <th className="px-4 py-3 text-right">Total Value</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedRows.map((row) => {
+                      return (
+                        <tr key={row.stock.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition">
+                          <td className="px-4 py-3">
+                            <p className="font-semibold text-slate-900">{row.stock.material?.name ?? "-"}</p>
+                            <p className="text-xs text-slate-500">Threshold: {formatQuantity(row.threshold)} | Shortage: {formatQuantity(row.shortageQty)}</p>
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">{row.stock.plant?.name ?? "-"}</td>
+                          <td className="px-4 py-3 text-slate-700">{row.stock.unit?.code ?? "-"}</td>
+                          <td className="px-4 py-3 text-right font-semibold font-mono text-slate-900">{formatQuantity(row.quantity)}</td>
+                          <td className="px-4 py-3 text-right text-slate-700">{row.rate == null ? "-" : formatCurrency(row.rate)}</td>
+                          <td className="px-4 py-3 text-right font-semibold font-mono text-slate-900">{row.rate == null ? "-" : formatCurrency(row.totalValue)}</td>
+                          <td className="px-4 py-3">
+                            <StatusBadge status={row.status} />
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex justify-end gap-2">
+                              <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={() => setSelectedRow(row)} type="button">
+                                <Eye className="mr-1 inline h-3.5 w-3.5" /> View
+                              </button>
+                              <button
+                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                                onClick={() => setEditingRateRow(row)}
+                                disabled={row.stock.id.startsWith("synthetic-")}
+                                title={row.stock.id.startsWith("synthetic-") ? "Set rate by recording a purchase/adjustment first" : undefined}
+                                type="button"
+                              >
+                                Edit Rate
+                              </button>
+                              <button
+                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                                onClick={() => {
+                                  const next = window.prompt("Enter low stock threshold", String(row.threshold));
+                                  if (next == null) return;
+                                  const parsed = Number(next);
+                                  if (!Number.isFinite(parsed) || parsed < 0) return;
+                                  void updateThreshold.mutateAsync({ stockId: row.stock.id, lowStockThreshold: parsed });
+                                }}
+                                type="button"
+                              >
+                                Threshold
+                              </button>
+                              <Link
+                                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                                href={`/dashboard/material-ledger?materialId=${encodeURIComponent(row.stock.materialId)}&plantId=${encodeURIComponent(row.stock.plantId)}`}
+                              >
+                                Ledger
+                              </Link>
+                              <Link className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" href="/dashboard/material-adjustments">
+                                Adjust
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-4">
               <p className="text-sm text-slate-600">
@@ -564,17 +688,34 @@ export default function InventoryDashboardPage() {
   );
 }
 
-function KpiCard({ icon, label, value, note }: { icon: ReactNode; label: string; value: string; note: string }) {
+function KpiCard({
+  icon,
+  label,
+  value,
+  note,
+  accentColor = "",
+  valueClassName = "text-slate-900",
+  bgClass = "bg-white"
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  note: string;
+  accentColor?: string;
+  valueClassName?: string;
+  bgClass?: string;
+}) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="rounded-xl bg-slate-100 p-3">{icon}</div>
-        <div>
-          <p className="text-sm text-slate-600">{label}</p>
-          <p className="text-3xl font-semibold text-slate-900">{value}</p>
+    <article className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-6 pl-7 min-h-[124px] shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3`}>
+      {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
+      <div className="flex items-center gap-3.5">
+        <div className="rounded-2xl bg-white/90 p-3 shadow-sm flex-shrink-0 border border-slate-100">{icon}</div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 truncate">{label}</p>
+          <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight truncate mt-0.5 ${valueClassName}`}>{value}</p>
         </div>
       </div>
-      <p className="mt-2 text-xs text-slate-500">{note}</p>
+      <p className="text-xs text-slate-500 font-medium truncate pt-1 border-t border-slate-100/60">{note}</p>
     </article>
   );
 }

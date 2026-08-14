@@ -529,11 +529,13 @@ function StatCard({
   bgClass?: string;
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-4.5 pl-6 shadow-sm hover:shadow-md transition space-y-1`}>
+    <div className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-6 pl-7 min-h-[124px] shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-2.5`}>
       {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">{label}</p>
-      <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${valueClassName}`}>{value}</p>
-      <p className="text-xs text-slate-500 font-medium">{note}</p>
+      <div>
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">{label}</p>
+        <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 ${valueClassName}`}>{value}</p>
+      </div>
+      <p className="text-xs text-slate-500 font-medium pt-1 border-t border-slate-100/60">{note}</p>
     </div>
   );
 }
