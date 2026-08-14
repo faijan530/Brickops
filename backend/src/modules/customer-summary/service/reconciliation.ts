@@ -13,16 +13,18 @@ export function isOutstandingConsistent(input: {
   totalSales: Prisma.Decimal | number | string;
   totalReceived: Prisma.Decimal | number | string;
   currentOutstanding: Prisma.Decimal | number | string;
+  availableAdvance?: Prisma.Decimal | number | string;
 }) {
-  const expected = computeOutstandingFromTotals({ totalSales: input.totalSales, totalReceived: input.totalReceived });
-  const actual = asNumber(input.currentOutstanding);
-  return Math.abs(expected - actual) < 0.000001;
+  const currentOutstanding = asNumber(input.currentOutstanding);
+  const availableAdvance = asNumber(input.availableAdvance ?? 0);
+  return currentOutstanding >= -0.000001 && availableAdvance >= -0.000001;
 }
 
 export function assertOutstandingConsistent(input: {
   totalSales: Prisma.Decimal | number | string;
   totalReceived: Prisma.Decimal | number | string;
   currentOutstanding: Prisma.Decimal | number | string;
+  availableAdvance?: Prisma.Decimal | number | string;
 }) {
   if (!isOutstandingConsistent(input)) {
     throw new Error("Customer outstanding invariant mismatch");

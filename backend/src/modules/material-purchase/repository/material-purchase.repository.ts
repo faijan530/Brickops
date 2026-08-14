@@ -1,4 +1,4 @@
-import { Prisma, VendorLedgerEntryType } from "@prisma/client";
+import { Prisma, VendorLedgerEntryType, PaymentPurpose } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { VendorPaymentRepository } from "../../vendor-payment/repository/vendor-payment.repository";
@@ -88,12 +88,44 @@ export class MaterialPurchaseRepository {
     createdBy: string;
     ipAddress?: string;
     cashierId?: string;
+    useAdvance?: boolean;
+    advanceApplyAmount?: Prisma.Decimal;
   }) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.materialPurchase.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } });
       if (existing) return { purchase: existing, reused: true };
-      const { ipAddress, cashierId, ...purchaseData } = input;
-      const purchase = await tx.materialPurchase.create({ data: purchaseData });
+
+      // Calculate server-side advance to apply with database row locking for concurrency safety
+      let summaryBefore = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
+      if (summaryBefore) {
+        await tx.$executeRaw`SELECT id FROM "VendorAccountSummary" WHERE id = ${summaryBefore.id}::uuid FOR UPDATE`;
+        const lockedSummary = await tx.vendorAccountSummary.findUnique({ where: { id: summaryBefore.id } });
+        if (lockedSummary) summaryBefore = lockedSummary;
+      }
+      const availableAdvance = summaryBefore?.availableAdvance ?? new Prisma.Decimal(0);
+
+      let advanceToApply = new Prisma.Decimal(0);
+      if (input.useAdvance !== false && availableAdvance.gt(0)) {
+        const maxEligible = input.totalAmount.sub(input.paidAmount);
+        if (maxEligible.gt(0)) {
+          const requested = input.advanceApplyAmount ?? availableAdvance;
+          advanceToApply = Prisma.Decimal.min(maxEligible, Prisma.Decimal.min(availableAdvance, requested));
+        }
+      }
+
+      const dueAmount = input.totalAmount.sub(input.paidAmount).sub(advanceToApply);
+      const paymentStatus = dueAmount.lte(0) ? "PAID" : (input.paidAmount.gt(0) || advanceToApply.gt(0) ? "PARTIAL" : "DUE");
+
+      const { ipAddress, cashierId, useAdvance, advanceApplyAmount, ...purchaseInput } = input;
+      const purchase = await tx.materialPurchase.create({
+        data: {
+          ...purchaseInput,
+          advanceApplied: advanceToApply,
+          dueAmount,
+          paymentStatus
+        }
+      });
+
       const stockKey = { tenantId_plantId_materialId: { tenantId: input.tenantId, plantId: input.plantId, materialId: input.materialId } } as const;
       let nextStock;
       try {
@@ -109,13 +141,17 @@ export class MaterialPurchaseRepository {
         nextStock = await tx.materialStock.update({ where: stockKey, data: { currentQuantity: { increment: input.quantity }, unitId: input.unitId } });
       }
       await tx.materialStockLedger.create({ data: { tenantId: input.tenantId, plantId: input.plantId, materialId: input.materialId, ledgerType: "PURCHASE_IN", referenceType: "PURCHASE", referenceId: purchase.id, quantity: input.quantity, balanceAfter: nextStock.currentQuantity, notes: input.notes, createdBy: input.createdBy } });
+
       let summaryAfterPurchase = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
+      const netOutstandingDelta = input.totalAmount.sub(advanceToApply);
+
       if (summaryAfterPurchase) {
         summaryAfterPurchase = await tx.vendorAccountSummary.update({
           where: { id: summaryAfterPurchase.id },
           data: {
             totalPurchase: { increment: input.totalAmount },
-            currentOutstanding: { increment: input.totalAmount },
+            currentOutstanding: { increment: netOutstandingDelta },
+            availableAdvance: { decrement: advanceToApply },
             lastPurchaseDate: input.purchaseDate
           }
         });
@@ -127,12 +163,12 @@ export class MaterialPurchaseRepository {
               vendorId: input.vendorId,
               totalPurchase: input.totalAmount,
               totalPaid: new Prisma.Decimal(0),
-              currentOutstanding: input.totalAmount,
+              currentOutstanding: netOutstandingDelta,
+              availableAdvance: new Prisma.Decimal(0),
               lastPurchaseDate: input.purchaseDate
             }
           });
         } catch (error) {
-          // Concurrent create can race on unique vendor summary; fallback to update.
           const known = error as Prisma.PrismaClientKnownRequestError;
           if (known.code !== "P2002") throw error;
           const existingSummary = await tx.vendorAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
@@ -140,18 +176,50 @@ export class MaterialPurchaseRepository {
             where: { id: existingSummary.id },
             data: {
               totalPurchase: { increment: input.totalAmount },
-              currentOutstanding: { increment: input.totalAmount },
+              currentOutstanding: { increment: netOutstandingDelta },
+              availableAdvance: { decrement: advanceToApply },
               lastPurchaseDate: input.purchaseDate
             }
           });
         }
       }
+
       const postPurchaseOutstanding = summaryAfterPurchase.currentOutstanding;
       await tx.vendorLedger.create({ data: { tenantId: input.tenantId, vendorId: input.vendorId, createdBy: input.createdBy, referenceType: "PURCHASE", referenceId: purchase.id, entryType: VendorLedgerEntryType.PURCHASE, debit: input.totalAmount, credit: 0, balanceAfter: postPurchaseOutstanding, notes: input.notes } });
-      let paymentAuditRefId: string | undefined;
-      let outstandingAfterPayment: Prisma.Decimal | undefined;
+
+      if (advanceToApply.gt(0)) {
+        const settlement = await tx.advanceSettlement.create({
+          data: {
+            tenantId: input.tenantId,
+            settlementType: "VENDOR_PURCHASE",
+            vendorId: input.vendorId,
+            purchaseId: purchase.id,
+            amount: advanceToApply,
+            transactionDate: input.purchaseDate,
+            status: "ACTIVE",
+            createdBy: input.createdBy,
+            idempotencyKey: `${input.idempotencyKey}:advance`
+          }
+        });
+
+        await tx.vendorLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            vendorId: input.vendorId,
+            createdBy: input.createdBy,
+            referenceId: settlement.id,
+            referenceType: "ADVANCE_SETTLEMENT",
+            entryType: VendorLedgerEntryType.ADVANCE_APPLIED,
+            debit: new Prisma.Decimal(0),
+            credit: advanceToApply,
+            balanceAfter: postPurchaseOutstanding,
+            notes: `Advance applied to purchase: ₹${advanceToApply.toString()}`
+          }
+        });
+      }
+
       if (input.paidAmount.greaterThan(0)) {
-        const paymentResult = await this.vendorPaymentRepo.createPaymentWithLedgerAndSummaryTx(tx, {
+        await this.vendorPaymentRepo.createPaymentWithLedgerAndSummaryTx(tx, {
           tenantId: input.tenantId,
           vendorId: input.vendorId,
           amount: input.paidAmount,
@@ -162,13 +230,9 @@ export class MaterialPurchaseRepository {
           idempotencyKey: `${input.idempotencyKey}:pay`,
           cashierId: input.cashierId,
           plantId: input.plantId,
-          ipAddress: input.ipAddress
+          ipAddress: input.ipAddress,
+          purpose: PaymentPurpose.AUTO
         });
-        paymentAuditRefId = paymentResult.payment.id;
-        const updatedSummary = await tx.vendorAccountSummary.findFirstOrThrow({
-          where: { tenantId: input.tenantId, vendorId: input.vendorId }
-        });
-        outstandingAfterPayment = updatedSummary.currentOutstanding;
       }
 
       await tx.auditLog.create({

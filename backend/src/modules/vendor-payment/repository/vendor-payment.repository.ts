@@ -1,4 +1,4 @@
-import { Prisma, VendorLedgerEntryType, VendorPaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus } from "@prisma/client";
+import { Prisma, VendorLedgerEntryType, VendorPaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus, PaymentPurpose } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 
@@ -57,6 +57,7 @@ export class VendorPaymentRepository {
     ipAddress?: string;
     cashierId?: string;
     plantId?: string;
+    purpose?: PaymentPurpose;
   }) {
     return prisma.$transaction(async (tx) => {
       return this.createPaymentWithLedgerAndSummaryTx(tx, input);
@@ -77,6 +78,7 @@ export class VendorPaymentRepository {
       ipAddress?: string;
       cashierId?: string;
       plantId?: string;
+      purpose?: PaymentPurpose;
     }
   ) {
     if (input.idempotencyKey) {
@@ -126,6 +128,19 @@ export class VendorPaymentRepository {
 
     const existingSummary = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
 
+    const purpose = input.purpose ?? PaymentPurpose.AUTO;
+    const currentOutstandingVal = existingSummary ? Prisma.Decimal.max(new Prisma.Decimal(0), existingSummary.currentOutstanding) : new Prisma.Decimal(0);
+    let appliedToOutstanding = new Prisma.Decimal(0);
+    let advanceCreated = new Prisma.Decimal(0);
+
+    if (purpose === PaymentPurpose.ADVANCE) {
+      appliedToOutstanding = new Prisma.Decimal(0);
+      advanceCreated = input.amount;
+    } else {
+      appliedToOutstanding = Prisma.Decimal.min(input.amount, currentOutstandingVal);
+      advanceCreated = input.amount.sub(appliedToOutstanding);
+    }
+
     const payment = await tx.vendorPayment.create({
       data: {
         tenantId: input.tenantId,
@@ -137,7 +152,10 @@ export class VendorPaymentRepository {
         notes: input.notes,
         idempotencyKey: input.idempotencyKey,
         cashierId: input.cashierId || null,
-        plantId: input.plantId || null
+        plantId: input.plantId || null,
+        purpose,
+        appliedToOutstanding,
+        advanceCreated
       }
     });
 
@@ -147,7 +165,8 @@ export class VendorPaymentRepository {
         where: { id: existingSummary.id },
         data: {
           totalPaid: { increment: input.amount },
-          currentOutstanding: { decrement: input.amount },
+          currentOutstanding: { decrement: appliedToOutstanding },
+          availableAdvance: { increment: advanceCreated },
           lastPaymentDate: input.paymentDate
         }
       });
@@ -160,7 +179,8 @@ export class VendorPaymentRepository {
           vendorId: input.vendorId,
           totalPurchase: new Prisma.Decimal(0),
           totalPaid: input.amount,
-          currentOutstanding: new Prisma.Decimal(0).sub(input.amount),
+          currentOutstanding: new Prisma.Decimal(0).sub(appliedToOutstanding),
+          availableAdvance: advanceCreated,
           lastPaymentDate: input.paymentDate
         }
       });
@@ -272,6 +292,9 @@ export class VendorPaymentRepository {
         if (summary.totalPaid.sub(payment.amount).lt(0)) {
           throw new AppError("Cannot reverse payment: would result in negative total paid balance", 400, "VENDOR_PAYMENT_REVERSAL_INVALID_BALANCE");
         }
+        if (payment.advanceCreated.gt(0) && summary.availableAdvance.lt(payment.advanceCreated)) {
+          throw new AppError("Some of this advance has already been used. Reverse the related advance settlements first.", 400, "VENDOR_PAYMENT_ADVANCE_CONSUMED");
+        }
       }
 
       // 3. Revert linked purchase (if exists)
@@ -316,7 +339,8 @@ export class VendorPaymentRepository {
           where: { id: summary.id },
           data: {
             totalPaid: { decrement: payment.amount },
-            currentOutstanding: { increment: payment.amount },
+            currentOutstanding: { increment: payment.appliedToOutstanding },
+            availableAdvance: { decrement: payment.advanceCreated },
             lastPaymentDate: latestPayment ? latestPayment.paymentDate : null,
             lastPurchaseDate: latestPurchase ? latestPurchase.purchaseDate : null
           }

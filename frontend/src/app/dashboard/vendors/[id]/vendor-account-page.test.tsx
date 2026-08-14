@@ -107,7 +107,7 @@ describe("Vendor account payment flow", () => {
   it("submits payment with selected payment date", async () => {
     render(<VendorAccountPage />);
     fireEvent.click(screen.getAllByRole("button", { name: "Record Payment" })[0]);
-    fireEvent.change(screen.getByPlaceholderText("Amount"), { target: { value: "1500" } });
+    fireEvent.change(screen.getByPlaceholderText("Enter amount"), { target: { value: "1500" } });
     fireEvent.change(screen.getByDisplayValue(new Date().toISOString().slice(0, 10)), { target: { value: "2026-05-10" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Payment" }));
 

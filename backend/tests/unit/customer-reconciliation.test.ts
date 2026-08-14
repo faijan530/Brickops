@@ -9,5 +9,5 @@ test("unit: reconciliation computes deterministic outstanding", () => {
 
 test("unit: reconciliation consistency validator flags mismatches", () => {
   assert.equal(isOutstandingConsistent({ totalSales: 1200, totalReceived: 450, currentOutstanding: 750 }), true);
-  assert.equal(isOutstandingConsistent({ totalSales: 1200, totalReceived: 450, currentOutstanding: 700 }), false);
+  assert.equal(isOutstandingConsistent({ totalSales: 1200, totalReceived: 450, currentOutstanding: -50 }), false);
 });

@@ -53,6 +53,8 @@ export default function SaleDetailPage() {
     const materialTotal = itemRows.reduce((sum: number, item: any) => sum + Number(item.amount ?? 0), 0);
     const rate = Number(itemRows[0]?.rate ?? 0);
     const brickType = itemRows.length ? (itemRows[0]?.brickSize?.name ?? "-") : "-";
+    const receivedAmount = Math.max(0, Number(row?.totalAmount ?? 0) - Number(row?.dueAmount ?? 0));
+    const cashReceivedAmount = Number(row?.paidAmount ?? 0);
     return {
       brickType,
       quantity,
@@ -60,6 +62,9 @@ export default function SaleDetailPage() {
       materialTotal,
       transportation: Number(row?.transportCharge ?? 0),
       grandTotal: Number(row?.totalAmount ?? 0),
+      receivedAmount,
+      cashReceivedAmount,
+      advanceUsedAmount: Math.max(0, receivedAmount - cashReceivedAmount),
       dueAmount: Number(row?.dueAmount ?? 0)
     };
   }, [itemRows, row]);
@@ -231,6 +236,8 @@ export default function SaleDetailPage() {
           <p>Material Total: <strong>{formatCurrency(summary.materialTotal)}</strong></p>
           <p>Transportation: <strong>{summary.transportation > 0 ? formatCurrency(summary.transportation) : "-"}</strong></p>
           <p>Grand Total: <strong>{formatCurrency(summary.grandTotal)}</strong></p>
+          <p>Received: <strong>{formatCurrency(summary.receivedAmount)}</strong></p>
+          <p>Advance Used: <strong>{formatCurrency(summary.advanceUsedAmount)}</strong></p>
           {row?.cashier ? <p>Cashier: <strong>{row.cashier.name} ({row.cashier.user?.fullName || "No User"})</strong></p> : null}
         </div>
       </section>

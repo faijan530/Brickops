@@ -96,7 +96,7 @@ export class InvoiceService {
       taxableAmount: invoice.taxableAmount.toString(),
       gstAmount: invoice.gstAmount.toString(),
       grandTotal: invoice.totalAmount.toString(),
-      paid: invoice.paidAmount.toString(),
+      paid: invoice.totalAmount.sub(invoice.dueAmount).toString(),
       due: invoice.dueAmount.toString(),
       transportationNotes: invoice.transportNotes
     });

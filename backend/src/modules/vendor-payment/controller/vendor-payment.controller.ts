@@ -26,7 +26,8 @@ export class VendorPaymentController {
       idempotencyKey: req.body.idempotencyKey,
       ipAddress: req.ip,
       cashierId: req.body.cashierId,
-      plantId: req.body.plantId
+      plantId: req.body.plantId,
+      purpose: req.body.purpose
     });
 
     successResponse(res, result.reused ? "Vendor payment already synced" : "Vendor payment created", result.payment, result.reused ? 200 : StatusCodes.CREATED);

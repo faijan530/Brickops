@@ -35,7 +35,7 @@ const emptyToNull = (value?: string) => {
 };
 
 type EditFormValues = { name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; notes?: string; status: "ACTIVE" | "INACTIVE" };
-type PaymentFormValues = { amount: number; paymentMethod: VendorPaymentMethod; paymentDate: string; notes?: string; plantId?: string; cashierId?: string };
+type PaymentFormValues = { amount: number; paymentMethod: VendorPaymentMethod; paymentDate: string; notes?: string; plantId?: string; cashierId?: string; purpose?: "AUTO" | "ADVANCE" };
 type AdjustmentFormValues = { direction: "DEBIT" | "CREDIT"; amount: number; adjustmentDate: string; notes?: string };
 
 export default function VendorAccountPage() {
@@ -161,7 +161,8 @@ export default function VendorAccountPage() {
       paymentDate: new Date(`${values.paymentDate}T00:00:00.000Z`).toISOString(),
       notes: values.notes,
       plantId: emptyToNull(values.plantId) || undefined,
-      cashierId: emptyToNull(values.cashierId) || undefined
+      cashierId: emptyToNull(values.cashierId) || undefined,
+      purpose: values.purpose || "AUTO"
     };
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -274,8 +275,8 @@ export default function VendorAccountPage() {
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <AccountCard label="Total Purchase" tone="debit" value={formatCurrency(totalPurchases)} />
           <AccountCard label="Total Paid" tone="credit" value={formatCurrency(totalPaid)} />
-          <AccountCard label="Current Balance" tone={currentBalance > 0 ? "debit" : "credit"} value={formatCurrency(currentBalance)} />
-          <AccountCard label="Last Payment" tone="neutral" value={summary.data?.lastPaymentDate ? new Date(summary.data.lastPaymentDate).toLocaleDateString() : "-"} />
+          <AccountCard label="Current Outstanding" tone={currentBalance > 0 ? "debit" : "neutral"} value={formatCurrency(currentBalance)} />
+          <AccountCard label="Available Advance" tone="credit" value={formatCurrency(Number(summary.data?.availableAdvance ?? 0))} />
         </div>
       </section>
 
@@ -508,52 +509,136 @@ export default function VendorAccountPage() {
       </div>
 
       <Modal isOpen={showPayment} title="Record Payment" onClose={() => setShowPayment(false)}>
-        <form className="space-y-2" onSubmit={submitPayment}>
-          <input type="number" step="0.01" placeholder="Amount" {...paymentForm.register("amount", { valueAsNumber: true, min: 0.01, required: true })} />
+        <form className="space-y-3" onSubmit={submitPayment}>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Amount (₹)</label>
+            <input type="number" step="0.01" placeholder="Enter amount" {...paymentForm.register("amount", { valueAsNumber: true, min: 0.01, required: true })} />
+          </div>
           
-          <input type="hidden" {...paymentForm.register("paymentMethod", { required: true })} />
-          <InlineSelect
-            value={selectedPaymentMethod || "CASH"}
-            onChange={(val) => paymentForm.setValue("paymentMethod", val as any)}
-            options={[
-              { value: "CASH", label: "Cash" },
-              { value: "UPI", label: "UPI" },
-              { value: "BANK_TRANSFER", label: "Bank Transfer" },
-              { value: "CHEQUE", label: "Cheque" }
-            ]}
-            placeholder="Select Payment Method"
-          />
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">Payment Purpose</label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition ${paymentForm.watch("purpose") !== "ADVANCE" ? "border-amber-500 bg-amber-50/60 text-amber-900" : "border-slate-200 bg-white text-slate-700"}`}>
+                <input
+                  type="radio"
+                  name="paymentPurpose"
+                  value="AUTO"
+                  checked={paymentForm.watch("purpose") !== "ADVANCE"}
+                  onChange={() => paymentForm.setValue("purpose", "AUTO")}
+                />
+                <span>Auto (Recommended)</span>
+              </label>
+              <label className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition ${paymentForm.watch("purpose") === "ADVANCE" ? "border-amber-500 bg-amber-50/60 text-amber-900" : "border-slate-200 bg-white text-slate-700"}`}>
+                <input
+                  type="radio"
+                  name="paymentPurpose"
+                  value="ADVANCE"
+                  checked={paymentForm.watch("purpose") === "ADVANCE"}
+                  onChange={() => paymentForm.setValue("purpose", "ADVANCE")}
+                />
+                <span>Pure Advance</span>
+              </label>
+            </div>
+
+            {/* Live Breakdown Preview */}
+            {(() => {
+              const amt = Number(paymentForm.watch("amount") ?? 0);
+              const purp = paymentForm.watch("purpose") || "AUTO";
+              if (!amt || amt <= 0) return null;
+
+              if (purp === "ADVANCE") {
+                return (
+                  <p className="text-xs text-amber-800 bg-amber-100/60 p-2 rounded-lg border border-amber-200 font-medium">
+                    Entire payment of <strong>{formatCurrency(amt)}</strong> will be added as Vendor Advance. Outstanding payable remains unchanged.
+                  </p>
+                );
+              }
+
+              const outstanding = currentBalance > 0 ? currentBalance : 0;
+              const applied = Math.min(amt, outstanding);
+              const advance = Math.max(0, amt - outstanding);
+
+              if (outstanding > 0) {
+                if (advance > 0) {
+                  return (
+                    <p className="text-xs text-emerald-800 bg-emerald-50 p-2 rounded-lg border border-emerald-200 font-medium">
+                      <strong>{formatCurrency(applied)}</strong> clears outstanding payable, and <strong>{formatCurrency(advance)}</strong> will be added as Vendor Advance.
+                    </p>
+                  );
+                }
+                return (
+                  <p className="text-xs text-emerald-800 bg-emerald-50 p-2 rounded-lg border border-emerald-200 font-medium">
+                    <strong>{formatCurrency(amt)}</strong> clears part of outstanding payable (Remaining due: {formatCurrency(outstanding - amt)}).
+                  </p>
+                );
+              }
+
+              return (
+                <p className="text-xs text-amber-800 bg-amber-100/60 p-2 rounded-lg border border-amber-200 font-medium">
+                  <strong>{formatCurrency(amt)}</strong> will be added as Vendor Advance (Outstanding is ₹0).
+                </p>
+              );
+            })()}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Method</label>
+            <input type="hidden" {...paymentForm.register("paymentMethod", { required: true })} />
+            <InlineSelect
+              value={selectedPaymentMethod || "CASH"}
+              onChange={(val) => paymentForm.setValue("paymentMethod", val as any)}
+              options={[
+                { value: "CASH", label: "Cash" },
+                { value: "UPI", label: "UPI" },
+                { value: "BANK_TRANSFER", label: "Bank Transfer" },
+                { value: "CHEQUE", label: "Cheque" }
+              ]}
+              placeholder="Select Payment Method"
+            />
+          </div>
           
-          <input type="hidden" {...paymentForm.register("plantId")} />
-          <InlineSelect
-            value={selectedPlantId || ""}
-            onChange={(val) => {
-              paymentForm.setValue("plantId", val);
-              paymentForm.setValue("cashierId", "");
-            }}
-            options={plants?.map((p) => ({ value: p.id, label: p.name })) || []}
-            placeholder="Select Plant (Optional)"
-          />
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Plant (Optional)</label>
+            <input type="hidden" {...paymentForm.register("plantId")} />
+            <InlineSelect
+              value={selectedPlantId || ""}
+              onChange={(val) => {
+                paymentForm.setValue("plantId", val);
+                paymentForm.setValue("cashierId", "");
+              }}
+              options={plants?.map((p) => ({ value: p.id, label: p.name })) || []}
+              placeholder="Select Plant (Optional)"
+            />
+          </div>
 
-          <input type="hidden" {...paymentForm.register("cashierId")} />
-          <InlineSelect
-            disabled={!selectedPlantId}
-            value={selectedCashierId || ""}
-            onChange={(val) => paymentForm.setValue("cashierId", val)}
-            options={cashiers?.map((c) => ({ value: c.id, label: `${c.user?.fullName} — Cashier — ${c.plant?.name}` })) || []}
-            placeholder={
-              !selectedPlantId
-                ? "Select Plant First to View Cashiers"
-                : cashiersLoading
-                ? "Loading Cashiers..."
-                : cashiers?.length === 0
-                ? "No eligible cashier found for this plant. Add or activate a cashier first."
-                : "Select Cashier (Optional)"
-            }
-          />
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Cashier (Optional)</label>
+            <input type="hidden" {...paymentForm.register("cashierId")} />
+            <InlineSelect
+              disabled={!selectedPlantId}
+              value={selectedCashierId || ""}
+              onChange={(val) => paymentForm.setValue("cashierId", val)}
+              options={cashiers?.map((c) => ({ value: c.id, label: `${c.user?.fullName} — Cashier — ${c.plant?.name}` })) || []}
+              placeholder={
+                !selectedPlantId
+                  ? "Select Plant First to View Cashiers"
+                  : cashiersLoading
+                  ? "Loading Cashiers..."
+                  : cashiers?.length === 0
+                  ? "No eligible cashier found for this plant. Add or activate a cashier first."
+                  : "Select Cashier (Optional)"
+              }
+            />
+          </div>
 
-          <input type="date" {...paymentForm.register("paymentDate", { required: true })} />
-          <textarea placeholder="Remarks" {...paymentForm.register("notes")} />
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Date</label>
+            <input type="date" {...paymentForm.register("paymentDate", { required: true })} />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Remarks</label>
+            <textarea placeholder="Remarks" {...paymentForm.register("notes")} />
+          </div>
           <button className="onboard-btn-primary w-full" disabled={createPayment.isPending} type="submit">{createPayment.isPending ? "Saving..." : "Save Payment"}</button>
         </form>
       </Modal>

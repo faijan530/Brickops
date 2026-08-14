@@ -29,6 +29,7 @@ export class SalesService {
     ipAddress?: string;
     paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
     cashierId?: string;
+    useAdvance?: boolean;
   }) {
     if (!input.items.length) throw new AppError("At least one sale item is required", 400, "SALE_ITEMS_REQUIRED");
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "SALE_IDEMPOTENCY_REQUIRED");
@@ -63,7 +64,8 @@ export class SalesService {
         items: input.items,
         ipAddress: input.ipAddress,
         paymentMethod: input.paymentMethod,
-        cashierId: input.cashierId
+        cashierId: input.cashierId,
+        useAdvance: input.useAdvance
       });
     } catch (error: any) {
       if (error.message?.includes("Insufficient finished stock")) {
@@ -129,7 +131,9 @@ export class SalesService {
       brickSize: row.items.map((item) => item.brickSize?.name).filter(Boolean).join(", ") || "-",
       quantity: row.items.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0),
       totalAmount: Number(row.totalAmount ?? 0),
-      paidAmount: Number(row.paidAmount ?? 0),
+      paidAmount: Number(row.totalAmount ?? 0) - Number(row.dueAmount ?? 0),
+      cashReceivedAmount: Number(row.paidAmount ?? 0),
+      advanceUsedAmount: Number(row.totalAmount ?? 0) - Number(row.dueAmount ?? 0) - Number(row.paidAmount ?? 0),
       dueAmount: Number(row.dueAmount ?? 0),
       status: Number(row.dueAmount ?? 0) > 0 ? "DUE" as const : "PAID" as const
     }));

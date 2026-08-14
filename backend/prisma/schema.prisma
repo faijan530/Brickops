@@ -23,10 +23,28 @@ enum OnboardingNextStep {
   COMPLETED
 }
 
+enum PaymentPurpose {
+  AUTO
+  ADVANCE
+}
+
+enum AdvanceSettlementStatus {
+  ACTIVE
+  REVERSED
+}
+
+enum AdvanceSettlementType {
+  VENDOR_PURCHASE
+  CUSTOMER_SALE
+}
+
 enum VendorLedgerEntryType {
   PURCHASE
   PAYMENT
   ADJUSTMENT
+  OPENING_BALANCE
+  ADVANCE_APPLIED
+  ADVANCE_REVERSAL
 }
 
 enum VendorPaymentMethod {
@@ -40,6 +58,9 @@ enum CustomerLedgerEntryType {
   SALE
   PAYMENT
   ADJUSTMENT
+  OPENING_BALANCE
+  ADVANCE_APPLIED
+  ADVANCE_REVERSAL
 }
 
 enum CustomerPaymentMethod {
@@ -58,6 +79,8 @@ enum CustomerReferenceType {
   SALE
   ADJUSTMENT
   PAYMENT
+  OPENING_BALANCE
+  ADVANCE_SETTLEMENT
 }
 
 enum InventoryReferenceType {
@@ -65,6 +88,8 @@ enum InventoryReferenceType {
   ADJUSTMENT
   PRODUCTION
   PAYMENT
+  OPENING_BALANCE
+  ADVANCE_SETTLEMENT
 }
 
 enum MaterialPurchasePaymentStatus {
@@ -185,6 +210,7 @@ model Tenant {
   customerPaymentAllocations     CustomerPaymentAllocation[]
   customerSummaries              CustomerAccountSummary[]
   materialPurchases              MaterialPurchase[]
+  advanceSettlements             AdvanceSettlement[]
   materialStocks                 MaterialStock[]
   materialStockLedger            MaterialStockLedger[]
   materialAdjustments            MaterialAdjustment[]
@@ -582,6 +608,7 @@ model Customer {
   profileIdempotencyRecords CustomerProfileIdempotency[]
   saleIdempotencyRecords CustomerSaleIdempotency[]
   sales Sale[]
+  advanceSettlements AdvanceSettlement[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, mobile])
@@ -633,6 +660,10 @@ model CustomerPayment {
   allocations      CustomerPaymentAllocation[]
   cashierId        String?               @db.Uuid
   cashier          Cashier?              @relation(fields: [cashierId], references: [id])
+  purpose                PaymentPurpose              @default(AUTO)
+  appliedToOutstanding   Decimal                     @default(0) @db.Decimal(14, 2)
+  advanceCreated         Decimal                     @default(0) @db.Decimal(14, 2)
+  advanceSettlements     AdvanceSettlement[]         @relation("CustomerPaymentAdvanceSettlements")
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, customerId, paymentDate])
@@ -663,6 +694,7 @@ model CustomerAccountSummary {
   totalSales         Decimal   @default(0) @db.Decimal(14, 2)
   totalReceived      Decimal   @default(0) @db.Decimal(14, 2)
   currentOutstanding Decimal   @default(0) @db.Decimal(14, 2)
+  availableAdvance   Decimal   @default(0) @db.Decimal(14, 2)
   lastPaymentDate    DateTime?
   lastSaleDate       DateTime?
   updatedAt          DateTime  @updatedAt
@@ -725,6 +757,7 @@ model Vendor {
   payments          VendorPayment[]
   accountSummary    VendorAccountSummary?
   materialPurchases MaterialPurchase[]
+  advanceSettlements AdvanceSettlement[]
 
   @@unique([tenantId, mobile])
   @@unique([tenantId, gstin])
@@ -770,6 +803,10 @@ model VendorPayment {
   paidByUser     User                @relation("VendorPaymentPaidByUser", fields: [paidByUserId], references: [id])
   cashier        Cashier?            @relation(fields: [cashierId], references: [id])
   plant          Plant?              @relation(fields: [plantId], references: [id])
+  purpose                PaymentPurpose              @default(AUTO)
+  appliedToOutstanding   Decimal                     @default(0) @db.Decimal(14, 2)
+  advanceCreated         Decimal                     @default(0) @db.Decimal(14, 2)
+  advanceSettlements     AdvanceSettlement[]         @relation("VendorPaymentAdvanceSettlements")
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, vendorId, paymentDate])
@@ -785,6 +822,7 @@ model VendorAccountSummary {
   totalPurchase      Decimal   @default(0) @db.Decimal(14, 2)
   totalPaid          Decimal   @default(0) @db.Decimal(14, 2)
   currentOutstanding Decimal   @default(0) @db.Decimal(14, 2)
+  availableAdvance   Decimal   @default(0) @db.Decimal(14, 2)
   lastPaymentDate    DateTime?
   lastPurchaseDate   DateTime?
   updatedAt          DateTime  @updatedAt
@@ -826,6 +864,8 @@ model MaterialPurchase {
   material       MaterialType                  @relation(fields: [materialId], references: [id])
   unit           Unit                          @relation(fields: [unitId], references: [id])
   createdByUser  User                          @relation("MaterialPurchaseCreatedByUser", fields: [createdBy], references: [id])
+  advanceApplied     Decimal                       @default(0) @db.Decimal(14, 2)
+  advanceSettlements AdvanceSettlement[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, purchaseDate])
@@ -1186,6 +1226,8 @@ model Sale {
   ledgers       SalesLedger[]
   invoiceSnapshot InvoiceSnapshot?
   paymentAllocations CustomerPaymentAllocation[]
+  advanceApplied     Decimal            @default(0) @db.Decimal(14, 2)
+  advanceSettlements AdvanceSettlement[]
 
   @@unique([tenantId, idempotencyKey])
   @@unique([tenantId, invoiceNumber])
@@ -1656,4 +1698,40 @@ model LabourAccountSummary {
   @@index([tenantId, plantId, currentOutstanding])
   @@index([tenantId, updatedAt])
 }
+
+model AdvanceSettlement {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  tenantId           String                   @db.Uuid
+  settlementType     AdvanceSettlementType
+  vendorId           String?                  @db.Uuid
+  purchaseId         String?                  @db.Uuid
+  vendorPaymentId    String?                  @db.Uuid
+  customerId         String?                  @db.Uuid
+  saleId             String?                  @db.Uuid
+  customerPaymentId  String?                  @db.Uuid
+  amount             Decimal                  @db.Decimal(14, 2)
+  transactionDate    DateTime
+  status             AdvanceSettlementStatus  @default(ACTIVE)
+  reversedAt         DateTime?
+  reversedBy         String?                  @db.Uuid
+  reversalReason     String?
+  idempotencyKey     String?
+  createdBy          String                   @db.Uuid
+  createdAt          DateTime                 @default(now())
+
+  tenant             Tenant                   @relation(fields: [tenantId], references: [id])
+  vendor             Vendor?                  @relation(fields: [vendorId], references: [id])
+  purchase           MaterialPurchase?        @relation(fields: [purchaseId], references: [id])
+  vendorPayment      VendorPayment?           @relation("VendorPaymentAdvanceSettlements", fields: [vendorPaymentId], references: [id])
+  customer           Customer?                @relation(fields: [customerId], references: [id])
+  sale               Sale?                    @relation(fields: [saleId], references: [id])
+  customerPayment    CustomerPayment?         @relation("CustomerPaymentAdvanceSettlements", fields: [customerPaymentId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, vendorId, status])
+  @@index([tenantId, customerId, status])
+  @@index([tenantId, purchaseId])
+  @@index([tenantId, saleId])
+}
+
 

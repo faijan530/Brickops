@@ -30,6 +30,10 @@ type VendorFormValues = {
   state?: string;
   notes?: string;
   status?: "ACTIVE" | "INACTIVE";
+  openingAmount?: number;
+  openingType?: "WE_OWE" | "ADVANCE";
+  asOfDate?: string;
+  openingRemarks?: string;
 };
 
 const vendorTableGridClass = "grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,2.1fr)]";
@@ -71,7 +75,7 @@ export default function VendorsPage() {
     };
   }, [queue, currentUserId]);
 
-  const createForm = useForm<VendorFormValues>({ defaultValues: { name: "" } });
+  const createForm = useForm<VendorFormValues>({ defaultValues: { name: "", openingType: "WE_OWE", openingAmount: 0 } });
   const editForm = useForm<VendorFormValues>({ defaultValues: { name: "", status: "ACTIVE" } });
 
   const vendorRows = useMemo(() => {
@@ -120,6 +124,7 @@ export default function VendorsPage() {
   const onCreate = createForm.handleSubmit(async (values) => {
     resetMessages();
     try {
+      const openingAmount = Number(values.openingAmount ?? 0);
       await createVendor.mutateAsync({
         name: values.name.trim(),
         mobile: emptyToUndefined(values.mobile),
@@ -127,9 +132,19 @@ export default function VendorsPage() {
         address: emptyToUndefined(values.address),
         district: emptyToUndefined(values.district),
         state: emptyToUndefined(values.state),
-        notes: emptyToUndefined(values.notes)
+        notes: emptyToUndefined(values.notes),
+        ...(openingAmount > 0
+          ? {
+              openingBalance: {
+                amount: openingAmount,
+                balanceType: values.openingType || "WE_OWE",
+                asOfDate: values.asOfDate ? new Date(`${values.asOfDate}T00:00:00.000Z`).toISOString() : undefined,
+                remarks: emptyToUndefined(values.openingRemarks)
+              }
+            }
+          : {})
       });
-      createForm.reset({ name: "" });
+      createForm.reset({ name: "", openingType: "WE_OWE", openingAmount: 0 });
       setOpenCreate(false);
       setFormSuccess("Vendor created successfully.");
     } catch (error) {
@@ -469,6 +484,34 @@ function ModalForm({
             </select>
           ) : null}
           <textarea className="md:col-span-2" placeholder="Notes" {...form.register("notes")} />
+          
+          {!includeStatus ? (
+            <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">Opening Balance (Optional)</h4>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Opening Amount (₹)</label>
+                  <input type="number" step="0.01" min="0" placeholder="0.00" {...form.register("openingAmount", { valueAsNumber: true })} />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Balance Type</label>
+                  <select {...form.register("openingType")}>
+                    <option value="WE_OWE">We Owe Vendor (Payable)</option>
+                    <option value="ADVANCE">Advance Paid to Vendor (Available Advance)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">As of Date</label>
+                  <input type="date" {...form.register("asOfDate")} />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Opening Remarks</label>
+                  <input placeholder="Remarks (e.g. Prior system balance)" {...form.register("openingRemarks")} />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           <p className="md:col-span-2 text-xs text-rose-600">{form.formState.errors.name?.message || form.formState.errors.mobile?.message || form.formState.errors.gstin?.message || ""}</p>
           <div className="md:col-span-2 flex justify-end gap-2">
             <button className="onboard-btn-secondary" onClick={onClose} type="button">Cancel</button>

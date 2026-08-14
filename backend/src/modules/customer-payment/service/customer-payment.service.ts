@@ -1,4 +1,4 @@
-import { Prisma, CustomerPaymentMethod } from "@prisma/client";
+import { Prisma, CustomerPaymentMethod, PaymentPurpose } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { CustomerPaymentRepository } from "../repository/customer-payment.repository";
 
@@ -35,6 +35,7 @@ export class CustomerPaymentService {
     idempotencyKey?: string;
     ipAddress?: string;
     cashierId?: string;
+    purpose?: PaymentPurpose;
   }) {
     if (input.amount <= 0) throw new AppError("Amount must be greater than zero", 400, "CUSTOMER_PAYMENT_AMOUNT_INVALID");
 
@@ -51,7 +52,8 @@ export class CustomerPaymentService {
       notes: input.notes,
       idempotencyKey: input.idempotencyKey,
       ipAddress: input.ipAddress,
-      cashierId: input.cashierId
+      cashierId: input.cashierId,
+      purpose: input.purpose ?? PaymentPurpose.AUTO
     });
   }
 

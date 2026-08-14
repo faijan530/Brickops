@@ -192,31 +192,70 @@ export class CustomerLedgerRepository {
       });
 
       let nextBalance: Prisma.Decimal;
-      if (existingSummary) {
-        await tx.customerAccountSummary.update({
-          where: { id: existingSummary.id },
-          data:
-            input.direction === "DEBIT"
-              ? { totalSales: { increment: input.amount }, currentOutstanding: { increment: input.amount }, lastSaleDate: input.adjustmentDate }
-              : { totalReceived: { increment: input.amount }, currentOutstanding: { decrement: input.amount }, lastPaymentDate: input.adjustmentDate }
-        });
-        const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
-        assertOutstandingConsistent(updatedSummary);
-        nextBalance = updatedSummary.currentOutstanding;
+      if (input.direction === "DEBIT") {
+        if (existingSummary) {
+          const availableAdv = existingSummary.availableAdvance;
+          const advanceToApply = availableAdv.gt(0) ? Prisma.Decimal.min(availableAdv, input.amount) : new Prisma.Decimal(0);
+          await tx.customerAccountSummary.update({
+            where: { id: existingSummary.id },
+            data: {
+              totalSales: { increment: input.amount },
+              currentOutstanding: { increment: input.amount.sub(advanceToApply) },
+              availableAdvance: { decrement: advanceToApply },
+              lastSaleDate: input.adjustmentDate
+            }
+          });
+          const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+          assertOutstandingConsistent(updatedSummary);
+          nextBalance = updatedSummary.currentOutstanding;
+        } else {
+          const createdSummary = await tx.customerAccountSummary.create({
+            data: {
+              tenantId: input.tenantId,
+              customerId: input.customerId,
+              totalSales: input.amount,
+              totalReceived: new Prisma.Decimal(0),
+              currentOutstanding: input.amount,
+              availableAdvance: new Prisma.Decimal(0),
+              lastSaleDate: input.adjustmentDate
+            }
+          });
+          assertOutstandingConsistent(createdSummary);
+          nextBalance = createdSummary.currentOutstanding;
+        }
       } else {
-        const createdSummary = await tx.customerAccountSummary.create({
-          data: {
-            tenantId: input.tenantId,
-            customerId: input.customerId,
-            totalSales: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0),
-            totalReceived: input.direction === "CREDIT" ? input.amount : new Prisma.Decimal(0),
-            currentOutstanding: input.direction === "DEBIT" ? input.amount : new Prisma.Decimal(0).sub(input.amount),
-            lastSaleDate: input.direction === "DEBIT" ? input.adjustmentDate : null,
-            lastPaymentDate: input.direction === "CREDIT" ? input.adjustmentDate : null
-          }
-        });
-        assertOutstandingConsistent(createdSummary);
-        nextBalance = createdSummary.currentOutstanding;
+        const currentOut = existingSummary ? Prisma.Decimal.max(new Prisma.Decimal(0), existingSummary.currentOutstanding) : new Prisma.Decimal(0);
+        const appliedToOutstanding = Prisma.Decimal.min(input.amount, currentOut);
+        const advanceCreated = input.amount.sub(appliedToOutstanding);
+
+        if (existingSummary) {
+          await tx.customerAccountSummary.update({
+            where: { id: existingSummary.id },
+            data: {
+              totalReceived: { increment: input.amount },
+              currentOutstanding: { decrement: appliedToOutstanding },
+              availableAdvance: { increment: advanceCreated },
+              lastPaymentDate: input.adjustmentDate
+            }
+          });
+          const updatedSummary = await tx.customerAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
+          assertOutstandingConsistent(updatedSummary);
+          nextBalance = updatedSummary.currentOutstanding;
+        } else {
+          const createdSummary = await tx.customerAccountSummary.create({
+            data: {
+              tenantId: input.tenantId,
+              customerId: input.customerId,
+              totalSales: new Prisma.Decimal(0),
+              totalReceived: input.amount,
+              currentOutstanding: new Prisma.Decimal(0),
+              availableAdvance: advanceCreated,
+              lastPaymentDate: input.adjustmentDate
+            }
+          });
+          assertOutstandingConsistent(createdSummary);
+          nextBalance = createdSummary.currentOutstanding;
+        }
       }
 
       const ledger = await tx.customerLedger.create({

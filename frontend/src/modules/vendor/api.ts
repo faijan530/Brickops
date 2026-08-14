@@ -26,6 +26,7 @@ export interface VendorSummaryDto {
   totalPurchase: string;
   totalPaid: string;
   currentOutstanding: string;
+  availableAdvance?: string;
   lastPaymentDate?: string | null;
   lastPurchaseDate?: string | null;
   updatedAt: string;
@@ -113,8 +114,15 @@ export const listVendors = async (params?: { search?: string; status?: "ACTIVE" 
 
 export const getVendor = async (id: string) => (await apiClient.get<ApiResponse<VendorDto>>(`/vendors/${id}`)).data.data;
 
-export const createVendor = async (payload: Partial<VendorDto> & { name: string }) =>
-  (await apiClient.post<ApiResponse<VendorDto>>("/vendors", payload)).data.data;
+export const createVendor = async (payload: Partial<VendorDto> & {
+  name: string;
+  openingBalance?: {
+    amount: number;
+    balanceType: "WE_OWE" | "ADVANCE";
+    asOfDate?: string;
+    remarks?: string;
+  };
+}) => (await apiClient.post<ApiResponse<VendorDto>>("/vendors", payload)).data.data;
 
 export const updateVendor = async (id: string, payload: Partial<VendorDto>) =>
   (await apiClient.patch<ApiResponse<unknown>>(`/vendors/${id}`, payload)).data.data;
@@ -135,10 +143,10 @@ export const getVendorLedger = async (
   params?: {
     page?: number;
     pageSize?: number;
-    entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
+    entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT" | "OPENING_BALANCE" | "ADVANCE_APPLIED" | "ADVANCE_REVERSAL";
     dateFrom?: string;
     dateTo?: string;
-    referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
+    referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT" | "OPENING_BALANCE" | "ADVANCE_SETTLEMENT";
     referenceId?: string;
   }
 ) =>
@@ -162,6 +170,7 @@ export const createVendorPayment = async (payload: {
   idempotencyKey?: string;
   cashierId?: string;
   plantId?: string;
+  purpose?: "AUTO" | "ADVANCE";
 }) => (await apiClient.post<ApiResponse<VendorPaymentDto>>("/vendor-payments", payload)).data.data;
 
 export const listVendorPayments = async (params?: { page?: number; pageSize?: number; vendorId?: string }) =>

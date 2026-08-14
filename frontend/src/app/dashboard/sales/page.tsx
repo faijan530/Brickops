@@ -324,6 +324,7 @@ export default function SalesPage() {
             const totalQty = items.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0);
             const brickSize = items.map((item: any) => item?.brickSize?.name).filter(Boolean).join(", ") || "-";
             const isDue = Number(row.dueAmount ?? 0) > 0;
+            const receivedAmount = Math.max(0, Number(row.totalAmount ?? 0) - Number(row.dueAmount ?? 0));
 
             return (
               <div
@@ -372,7 +373,7 @@ export default function SalesPage() {
                   </div>
                   <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200/80">
                     <span className="text-emerald-700 text-[11px] block font-bold uppercase tracking-wider">Received</span>
-                    <span className="font-bold text-emerald-800 mt-0.5 block font-mono text-xs">{formatMoney(row.paidAmount)}</span>
+                    <span className="font-bold text-emerald-800 mt-0.5 block font-mono text-xs">{formatMoney(receivedAmount)}</span>
                   </div>
                   {isDue ? (
                     <div className="col-span-2 bg-rose-50/80 p-2.5 rounded-xl border border-rose-200/80 flex items-center justify-between">
@@ -447,14 +448,14 @@ export default function SalesPage() {
                     <span>{brickSize}</span>
                     <span>{totalQty}</span>
                     <div className="flex h-full items-center text-left">
-                      <p className="font-semibold text-slate-900">{formatMoney(row.totalAmount)}</p>
-                    </div>
-                    <div className="flex h-full items-center text-left">
-                      <p className="font-semibold text-emerald-700">{formatMoney(row.paidAmount)}</p>
-                    </div>
-                    <div className="flex h-full items-center text-left">
-                      <p className="font-semibold text-amber-700">{formatMoney(row.dueAmount)}</p>
-                    </div>
+                  <p className="font-semibold text-slate-900">{formatMoney(row.totalAmount)}</p>
+                </div>
+                <div className="flex h-full items-center text-left">
+                  <p className="font-semibold text-emerald-700">{formatMoney(Math.max(0, Number(row.totalAmount ?? 0) - Number(row.dueAmount ?? 0)))}</p>
+                </div>
+                <div className="flex h-full items-center text-left">
+                  <p className="font-semibold text-amber-700">{formatMoney(row.dueAmount)}</p>
+                </div>
                     <div className="relative">
                       <button
                         className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"

@@ -28,6 +28,7 @@ export interface CustomerSummaryDto {
   totalSales: string;
   totalReceived: string;
   currentOutstanding: string;
+  availableAdvance?: string;
   lastPaymentDate?: string | null;
   lastSaleDate?: string | null;
   updatedAt: string;
@@ -108,6 +109,7 @@ export interface CustomerReceivableRowDto {
   totalBilling: number | string;
   totalReceived: number | string;
   totalOutstanding: number | string;
+  availableAdvance: number | string;
   lastSaleDate?: string | null;
   status: CustomerReceivablePaymentStatus;
 }

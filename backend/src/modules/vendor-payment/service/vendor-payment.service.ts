@@ -1,4 +1,4 @@
-import { Prisma, VendorPaymentMethod } from "@prisma/client";
+import { Prisma, VendorPaymentMethod, PaymentPurpose } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { VendorPaymentRepository } from "../repository/vendor-payment.repository";
 
@@ -21,6 +21,7 @@ export class VendorPaymentService {
     ipAddress?: string;
     cashierId?: string;
     plantId?: string;
+    purpose?: PaymentPurpose;
   }) {
     if (input.amount <= 0) throw new AppError("Amount must be greater than zero", 400, "VENDOR_PAYMENT_AMOUNT_INVALID");
 
@@ -49,7 +50,8 @@ export class VendorPaymentService {
       idempotencyKey: input.idempotencyKey,
       ipAddress: input.ipAddress,
       cashierId: input.cashierId,
-      plantId: input.plantId
+      plantId: input.plantId,
+      purpose: input.purpose ?? PaymentPurpose.AUTO
     });
 
     return result;

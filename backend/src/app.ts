@@ -61,6 +61,7 @@ import { reportsRoutes } from "./modules/reports/routes/reports.routes";
 import { alertsRoutes } from "./modules/alerts/routes/alerts.routes";
 import { exportsRoutes } from "./modules/exports/routes/exports.routes";
 import { dashboardSyncRoutes } from "./modules/dashboard-sync/routes/dashboard-sync.routes";
+import { advanceSettlementRoutes } from "./modules/advance-settlement/routes/advance-settlement.routes";
 import { successResponse } from "./shared/utils/api-response";
 import { AppError } from "./core/exceptions/app-error";
 import { errorResponse } from "./shared/utils/api-response";
@@ -147,6 +148,7 @@ app.use("/api/v1/reports", reportsRoutes);
 app.use("/api/v1/reports/export", exportsRoutes);
 app.use("/api/v1/alerts", alertsRoutes);
 app.use("/api/v1/dashboard-sync", dashboardSyncRoutes);
+app.use("/api/v1/advance-settlements", advanceSettlementRoutes);
 
 app.use(errorLoggerMiddleware);
 app.use(errorHandler);

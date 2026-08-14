@@ -7,6 +7,8 @@ import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useBricks, useCreateCustomer, useCustomers } from "@/modules/master-data/hooks";
 import { useCreateSale, useFinishedStockAvailability } from "@/modules/sales/hooks";
+import { useCustomerSummary } from "@/modules/customer/hooks";
+import { SettlementSummaryCard } from "@/components/finance/SettlementSummaryCard";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 import { useCashiers } from "@/modules/cashier/hooks";
@@ -46,6 +48,18 @@ export default function NewSalePage() {
   const [customerDistrict, setCustomerDistrict] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [customerError, setCustomerError] = useState<string | null>(null);
+
+  const customerSummaryQuery = useCustomerSummary(customerId);
+  const availableAdvance = Number(customerSummaryQuery.data?.availableAdvance ?? 0);
+
+  const [useAdvance, setUseAdvance] = useState(true);
+  const [advanceChoice, setAdvanceChoice] = useState<"DUE" | "RECEIVE_NOW">("DUE");
+
+  useEffect(() => {
+    if (availableAdvance > 0) {
+      setUseAdvance(true);
+    }
+  }, [availableAdvance, customerId]);
 
   const { data: cashiers = [] } = useCashiers(activePlantId ? { plantId: activePlantId } : undefined);
 
@@ -99,6 +113,10 @@ export default function NewSalePage() {
     return { materialTotal, transportation, taxableAmount, gstAmount, grandTotal, paid, due };
   }, [invoiceType, paymentMode, receivedAmount, totalValue, transportCharge]);
 
+  const isAdvanceApplicable = useAdvance && availableAdvance > 0;
+  const advanceApplyAmount = isAdvanceApplicable ? Math.min(availableAdvance, calculation.grandTotal) : 0;
+  const remainingAfterAdvance = isAdvanceApplicable ? Math.max(0, calculation.grandTotal - advanceApplyAmount) : calculation.grandTotal;
+
   const availability = useFinishedStockAvailability(activePlantId || undefined, brickSizeId ? [brickSizeId] : []);
   const availableQty = Number(availability.data?.[0]?.availableQuantity ?? 0);
   const requestedQty = Number(quantity || 0);
@@ -114,9 +132,23 @@ export default function NewSalePage() {
     if (rateError) return setError(rateError);
     if (totalValueError) return setError(totalValueError);
     if (Number(transportCharge || "0") < 0) return setError("Transportation charge cannot be negative.");
-    if (calculation.paid > calculation.grandTotal) return setError("Paid amount cannot exceed grand total amount.");
+    if (!isAdvanceApplicable && calculation.paid > calculation.grandTotal) return setError("Paid amount cannot exceed grand total amount.");
     if (hasInsufficientStock) return setError(`Insufficient stock. Available ${availableQty}, requested ${requestedQty}.`);
-    if (paymentMode !== "DUE" && !cashierId) return setError("Cashier is required for Paid or Partial payment mode.");
+
+    let finalReceivedAmount = 0;
+    if (isAdvanceApplicable) {
+      if (remainingAfterAdvance > 0 && advanceChoice === "RECEIVE_NOW") {
+        finalReceivedAmount = remainingAfterAdvance;
+      } else {
+        finalReceivedAmount = 0;
+      }
+    } else {
+      finalReceivedAmount = paymentMode === "DUE" ? 0 : Number(receivedAmount || "0");
+    }
+
+    if (finalReceivedAmount > 0 && !cashierId) {
+      return setError("Cashier is required when receiving cash amount greater than 0.");
+    }
 
     const payload = {
       plantId: activePlantId,
@@ -127,9 +159,10 @@ export default function NewSalePage() {
       transportCharge: Number(transportCharge || "0"),
       idempotencyKey: crypto.randomUUID(),
       invoiceType,
-      receivedAmount: paymentMode === "DUE" ? 0 : Number(receivedAmount || "0"),
+      receivedAmount: finalReceivedAmount,
       items: [{ brickSizeId, quantity: Number(quantity), rate: Number(rate) }],
-      ...(paymentMode !== "DUE" ? { cashierId, paymentMethod } : {})
+      ...(isAdvanceApplicable ? { useAdvance: true } : {}),
+      ...(finalReceivedAmount > 0 ? { cashierId, paymentMethod } : {})
     };
 
     try {
@@ -313,23 +346,102 @@ export default function NewSalePage() {
             <span>Invoice Type</span>
             <InlineSelect value={invoiceType} onChange={(v) => setInvoiceType(v as "GST" | "NON_GST")} options={invoiceTypeOptions} placeholder="Select invoice type" />
           </label>
-          <label className="space-y-1 text-sm">
-            <span>Payment Mode</span>
-            <InlineSelect value={paymentMode} onChange={(v) => setPaymentMode(v as PaymentMode)} options={paymentModeOptions} placeholder="Select payment mode" />
-          </label>
-          {paymentMode !== "DUE" ? (
+          {/* Customer Advance Banner & Options */}
+          {availableAdvance > 0 ? (
+            <div className="md:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Customer Advance Available</span>
+                  <p className="text-lg font-bold text-amber-900 font-mono">
+                    ₹{new Intl.NumberFormat("en-IN").format(availableAdvance)}
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-amber-300 text-xs font-bold text-amber-900 shadow-sm">
+                  <input
+                    type="checkbox"
+                    className="rounded border-amber-400 text-amber-600 focus:ring-amber-500 h-4 w-4"
+                    checked={useAdvance}
+                    onChange={(e) => setUseAdvance(e.target.checked)}
+                  />
+                  <span>Use Customer Advance</span>
+                </label>
+              </div>
+
+              {useAdvance && remainingAfterAdvance > 0 ? (
+                <div className="space-y-2 pt-2 border-t border-amber-200/60">
+                  <p className="text-xs font-semibold text-amber-900">
+                    Advance clears ₹{new Intl.NumberFormat("en-IN").format(advanceApplyAmount)}. Choose how to handle remaining ₹{new Intl.NumberFormat("en-IN").format(remainingAfterAdvance)}:
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="custAdvanceSplit"
+                        value="DUE"
+                        checked={advanceChoice === "DUE"}
+                        onChange={() => setAdvanceChoice("DUE")}
+                      />
+                      <span>Keep ₹{new Intl.NumberFormat("en-IN").format(remainingAfterAdvance)} as Customer Due</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="custAdvanceSplit"
+                        value="RECEIVE_NOW"
+                        checked={advanceChoice === "RECEIVE_NOW"}
+                        onChange={() => setAdvanceChoice("RECEIVE_NOW")}
+                      />
+                      <span>Receive ₹{new Intl.NumberFormat("en-IN").format(remainingAfterAdvance)} Now</span>
+                    </label>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Settlement Breakdown Card */}
+          <div className="md:col-span-2">
+            <SettlementSummaryCard
+              totalAmount={calculation.grandTotal}
+              advanceApplied={isAdvanceApplicable ? advanceApplyAmount : 0}
+              paidOrReceivedNow={isAdvanceApplicable ? (remainingAfterAdvance > 0 && advanceChoice === "RECEIVE_NOW" ? remainingAfterAdvance : 0) : calculation.paid}
+              remainingDue={isAdvanceApplicable ? (remainingAfterAdvance > 0 && advanceChoice === "DUE" ? remainingAfterAdvance : 0) : Math.max(0, calculation.due)}
+              mode="SALE"
+            />
+          </div>
+
+          {!isAdvanceApplicable ? (
             <>
               <label className="space-y-1 text-sm">
-                <span>Paid Amount</span>
-                <input
-                  inputMode="decimal"
-                  min={0}
-                  value={receivedAmount}
-                  disabled={paymentMode === "PAID"}
-                  onChange={(e) => setReceivedAmount(e.target.value)}
-                  className={paymentMode === "PAID" ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}
-                />
+                <span>Payment Mode</span>
+                <InlineSelect value={paymentMode} onChange={(v) => setPaymentMode(v as PaymentMode)} options={paymentModeOptions} placeholder="Select payment mode" />
               </label>
+              {paymentMode !== "DUE" ? (
+                <>
+                  <label className="space-y-1 text-sm">
+                    <span>Paid Amount</span>
+                    <input
+                      inputMode="decimal"
+                      min={0}
+                      value={receivedAmount}
+                      disabled={paymentMode === "PAID"}
+                      onChange={(e) => setReceivedAmount(e.target.value)}
+                      className={paymentMode === "PAID" ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm">
+                    <span>Payment Method</span>
+                    <InlineSelect value={paymentMethod} onChange={(v) => setPaymentMethod(v as any)} options={paymentMethodOptions} placeholder="Select Payment Method" />
+                  </label>
+                  <label className="space-y-1 text-sm">
+                    <span>Cashier</span>
+                    <InlineSelect value={cashierId} onChange={(v) => setCashierId(v)} options={cashierOptionsForSelect} placeholder="Select Cashier" />
+                  </label>
+                </>
+              ) : null}
+            </>
+          ) : isAdvanceApplicable && remainingAfterAdvance > 0 && advanceChoice === "RECEIVE_NOW" ? (
+            <>
               <label className="space-y-1 text-sm">
                 <span>Payment Method</span>
                 <InlineSelect value={paymentMethod} onChange={(v) => setPaymentMethod(v as any)} options={paymentMethodOptions} placeholder="Select Payment Method" />

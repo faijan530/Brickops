@@ -11,7 +11,13 @@ export const createVendorSchema = z.object({
     address: z.string().max(500).optional(),
     district: z.string().max(120).optional(),
     state: z.string().max(120).optional(),
-    notes: z.string().max(1000).optional()
+    notes: z.string().max(1000).optional(),
+    openingBalance: z.object({
+      amount: z.coerce.number().min(0),
+      balanceType: z.enum(["WE_OWE", "ADVANCE"]),
+      asOfDate: z.string().optional(),
+      remarks: z.string().max(1000).optional()
+    }).optional()
   }),
   params: z.object({}),
   query: z.object({})

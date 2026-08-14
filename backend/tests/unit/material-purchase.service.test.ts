@@ -31,7 +31,7 @@ function mockService() {
 test("unit: material purchase PAID requires paidAmount equal to total", async () => {
   const service = mockService();
   await assert.rejects(
-    service.create({ ...baseInput, paymentStatus: "PAID", paidAmount: 1000, paymentMethod: "CASH" }),
+    service.create({ ...baseInput, paymentStatus: "PAID", paidAmount: 1000, paymentMethod: "CASH", cashierId: "c1" }),
     (error: unknown) => error instanceof AppError && error.code === "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID"
   );
 });
@@ -52,8 +52,8 @@ test("unit: material purchase DUE requires paidAmount 0 and no payment method", 
   );
 
   await assert.rejects(
-    service.create({ ...baseInput, paymentStatus: "DUE", paidAmount: 0, paymentMethod: "CASH" }),
-    (error: unknown) => error instanceof AppError && error.code === "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID"
+    service.create({ ...baseInput, paymentStatus: "DUE", paidAmount: 0, paymentMethod: "CASH", cashierId: "c1" }),
+    (error: unknown) => error instanceof AppError && (error.code === "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID" || error.code === "CASHIER_PAYMENT_METHOD_REQUIRED")
   );
 });
 

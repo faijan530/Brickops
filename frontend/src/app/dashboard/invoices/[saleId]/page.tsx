@@ -43,8 +43,10 @@ export default function InvoiceDetailPage() {
   const isOfflineFallback = Boolean(invoice.error && cache);
   const itemRows = useMemo(() => row?.items ?? [], [row]);
   const numericDue = Number(row?.dueAmount ?? 0);
-  const numericPaid = Number(row?.paidAmount ?? 0);
-  const paymentStatus: "PAID" | "PARTIAL" | "DUE" = numericDue <= 0 ? "PAID" : numericPaid > 0 ? "PARTIAL" : "DUE";
+  const numericReceived = Math.max(0, Number(row?.totalAmount ?? 0) - numericDue);
+  const numericCashPaid = Number(row?.paidAmount ?? 0);
+  const numericAdvanceUsed = Math.max(0, numericReceived - numericCashPaid);
+  const paymentStatus: "PAID" | "PARTIAL" | "DUE" = numericDue <= 0 ? "PAID" : numericReceived > 0 ? "PARTIAL" : "DUE";
   const customerName = row?.customerName ? toTitleCase(String(row.customerName)) : "-";
 
   const outstandingCardTone =
@@ -181,14 +183,22 @@ export default function InvoiceDetailPage() {
             <p className={`mt-1 text-4xl font-bold ${outstandingTextTone}`}>{formatInr(row.dueAmount)}</p>
             <div className="mt-3 border-t border-dashed border-slate-300 pt-3 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-slate-700">Paid Amount</span>
-                <span className={numericPaid > 0 ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
-                  {formatInr(row.paidAmount)}
+                <span className="text-slate-700">Received</span>
+                <span className={numericReceived > 0 ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
+                  {formatInr(numericReceived)}
                 </span>
               </div>
               <div className="mt-1 flex items-center justify-between">
                 <span className="text-slate-700">Due Amount</span>
                 <span className={`font-semibold ${outstandingTextTone}`}>{formatInr(row.dueAmount)}</span>
+              </div>
+              <div className="mt-1 flex items-center justify-between">
+                <span className="text-slate-700">Cash Paid</span>
+                <span className="font-semibold text-slate-700">{formatInr(numericCashPaid)}</span>
+              </div>
+              <div className="mt-1 flex items-center justify-between">
+                <span className="text-slate-700">Advance Used</span>
+                <span className="font-semibold text-slate-700">{formatInr(numericAdvanceUsed)}</span>
               </div>
             </div>
           </section>
@@ -235,8 +245,8 @@ export default function InvoiceDetailPage() {
               <strong className="text-slate-900">{formatInr(row.totalAmount)}</strong>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-600">Paid Amount</span>
-              <strong className="text-emerald-700">{formatInr(row.paidAmount)}</strong>
+              <span className="text-slate-600">Received</span>
+              <strong className="text-emerald-700">{formatInr(numericReceived)}</strong>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-600">Outstanding Amount</span>

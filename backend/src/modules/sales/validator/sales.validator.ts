@@ -29,7 +29,8 @@ export const createSaleSchema = z.object({
     transportCharge: z.coerce.number().min(0).optional(),
     items: z.array(z.object({ brickSizeId: z.string().uuid(), quantity: z.coerce.number().positive(), rate: z.coerce.number().nonnegative() })).min(1),
     paymentMethod: z.enum(["CASH", "UPI", "BANK_TRANSFER", "CHEQUE"]).optional(),
-    cashierId: z.string().uuid().optional()
+    cashierId: z.string().uuid().optional(),
+    useAdvance: z.boolean().optional()
   }).superRefine((body, ctx) => {
     const hasReceived = body.receivedAmount && body.receivedAmount > 0;
     if (hasReceived) {

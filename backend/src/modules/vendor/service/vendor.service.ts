@@ -18,9 +18,35 @@ export class VendorService {
   private readonly repo = new VendorRepository();
   private readonly auditRepository = new AuditRepository();
 
-  async create(input: { tenantId: string; userId: string; name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; notes?: string; ipAddress?: string }) {
+  async create(input: {
+    tenantId: string;
+    userId: string;
+    name: string;
+    mobile?: string;
+    gstin?: string;
+    address?: string;
+    district?: string;
+    state?: string;
+    notes?: string;
+    ipAddress?: string;
+    openingBalance?: {
+      amount: number;
+      balanceType: "WE_OWE" | "ADVANCE";
+      asOfDate?: string;
+      remarks?: string;
+    };
+  }) {
     try {
-      const row = await this.repo.create(input.tenantId, { name: input.name, mobile: input.mobile, gstin: input.gstin, address: input.address, district: input.district, state: input.state, notes: input.notes });
+      const row = await this.repo.create(input.tenantId, input.userId, {
+        name: input.name,
+        mobile: input.mobile,
+        gstin: input.gstin,
+        address: input.address,
+        district: input.district,
+        state: input.state,
+        notes: input.notes,
+        openingBalance: input.openingBalance
+      });
       await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: "VENDOR_CREATED", entityType: "vendor", entityId: row.id, newValue: row, ipAddress: input.ipAddress });
       return row;
     } catch (error) {

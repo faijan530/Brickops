@@ -8,7 +8,8 @@ export const createCustomerPaymentSchema = z.object({
     paymentDate: z.string().datetime(),
     notes: z.string().max(1000).optional(),
     idempotencyKey: z.string().min(8).max(128).optional(),
-    cashierId: z.string().uuid().optional()
+    cashierId: z.string().uuid().optional(),
+    purpose: z.enum(["AUTO", "ADVANCE"]).optional().default("AUTO")
   }),
   params: z.object({}),
   query: z.object({})

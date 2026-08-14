@@ -32,7 +32,32 @@ export default function CustomerDetailPage() {
           {customer.data.mobile ?? "-"} | {customer.data.district ?? "-"} | GSTIN: {customer.data.gstin ?? "-"}
         </p>
         <p className="mt-1 text-xs text-slate-500">{customer.data.address ?? "-"}</p>
-        <p className="mt-3 text-xl font-semibold text-rose-600">Current Outstanding: {summary.data?.currentOutstanding ?? "0"}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Sales</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900 font-mono">
+              ₹{new Intl.NumberFormat("en-IN").format(Number(summary.data?.totalSales ?? 0))}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Total Received</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-600 font-mono">
+              ₹{new Intl.NumberFormat("en-IN").format(Number(summary.data?.totalReceived ?? 0))}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Current Outstanding</p>
+            <p className={`mt-1 text-2xl font-bold font-mono ${Number(summary.data?.currentOutstanding ?? 0) > 0 ? "text-rose-600" : "text-slate-900"}`}>
+              ₹{new Intl.NumberFormat("en-IN").format(Number(summary.data?.currentOutstanding ?? 0))}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Available Advance</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-600 font-mono">
+              ₹{new Intl.NumberFormat("en-IN").format(Number(summary.data?.availableAdvance ?? 0))}
+            </p>
+          </div>
+        </div>
 
         <div className="mt-4 grid gap-2 md:grid-cols-[1fr_auto] md:items-end">
           <CustomerQuickLookup

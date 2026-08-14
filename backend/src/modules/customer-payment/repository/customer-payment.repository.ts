@@ -6,7 +6,8 @@ import {
   SalesPaymentStatus,
   SalesStatus,
   CashierLedgerTransactionType,
-  CashierLedgerStatus
+  CashierLedgerStatus,
+  PaymentPurpose
 } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
@@ -289,6 +290,7 @@ export class CustomerPaymentRepository {
     idempotencyKey?: string;
     ipAddress?: string;
     cashierId?: string;
+    purpose?: PaymentPurpose;
   }) {
     return prisma.$transaction(async (tx) => {
       return this.createPaymentWithLedgerAndSummaryTx(tx, input);
@@ -310,6 +312,7 @@ export class CustomerPaymentRepository {
       idempotencyKey?: string;
       ipAddress?: string;
       cashierId?: string;
+      purpose?: PaymentPurpose;
       /** When set, this sale is prioritised first in the allocation order (e.g. immediate payment on a new sale). */
       preferredSaleId?: string;
     }
@@ -366,60 +369,79 @@ export class CustomerPaymentRepository {
       _sum: { debit: true, credit: true }
     });
     const totalSalesBefore = ledgerAggBefore._sum.debit ?? new Prisma.Decimal(0);
-    const totalReceivedBefore = ledgerAggBefore._sum.credit ?? new Prisma.Decimal(0);
-    const currentOutstandingBefore = totalSalesBefore.sub(totalReceivedBefore);
 
-    const outstandingLimit = cashier
-      ? outstandingSales.reduce((sum, s) => sum.add(s.dueAmount), new Prisma.Decimal(0))
-      : currentOutstandingBefore;
-
-    if (input.amount.greaterThan(outstandingLimit)) {
-      throw new AppError("Payment amount exceeds outstanding balance", 400, "CUSTOMER_PAYMENT_OVERPAYMENT");
-    }
-
+    const purpose = input.purpose ?? PaymentPurpose.AUTO;
     let remaining = new Prisma.Decimal(input.amount);
     const allocations: Array<{ saleId: string; amount: Prisma.Decimal }> = [];
-    for (const sale of outstandingSales) {
-      if (remaining.equals(0)) break;
-      const allocated = Prisma.Decimal.min(sale.dueAmount, remaining);
-      const newPaidAmount = sale.paidAmount.add(allocated);
-      const newDueAmount = sale.dueAmount.sub(allocated);
-      const newPaymentStatus = newDueAmount.equals(0) ? SalesPaymentStatus.PAID : SalesPaymentStatus.PARTIAL;
 
-      await tx.sale.update({
-        where: { id: sale.id },
-        data: {
-          paidAmount: newPaidAmount,
-          dueAmount: newDueAmount,
-          paymentStatus: newPaymentStatus
-        }
-      });
+    if (purpose === PaymentPurpose.AUTO) {
+      for (const sale of outstandingSales) {
+        if (remaining.equals(0)) break;
+        const allocated = Prisma.Decimal.min(sale.dueAmount, remaining);
+        const newPaidAmount = sale.paidAmount.add(allocated);
+        const newDueAmount = sale.dueAmount.sub(allocated);
+        const newPaymentStatus = newDueAmount.equals(0) ? SalesPaymentStatus.PAID : SalesPaymentStatus.PARTIAL;
 
-      await tx.invoiceSnapshot.updateMany({
-        where: { tenantId: input.tenantId, saleId: sale.id },
-        data: {
-          paidAmount: newPaidAmount,
-          dueAmount: newDueAmount
-        }
-      });
+        await tx.sale.update({
+          where: { id: sale.id },
+          data: {
+            paidAmount: newPaidAmount,
+            dueAmount: newDueAmount,
+            paymentStatus: newPaymentStatus
+          }
+        });
 
-      allocations.push({ saleId: sale.id, amount: allocated });
-      remaining = remaining.sub(allocated);
+        await tx.invoiceSnapshot.updateMany({
+          where: { tenantId: input.tenantId, saleId: sale.id },
+          data: {
+            paidAmount: newPaidAmount,
+            dueAmount: newDueAmount
+          }
+        });
+
+        allocations.push({ saleId: sale.id, amount: allocated });
+        remaining = remaining.sub(allocated);
+      }
+
+      if (remaining.gt(0)) {
+        const totalAllocatedToSales = input.amount.sub(remaining);
+        const summaryBefore = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+        const unlinkedOutstanding = summaryBefore ? Prisma.Decimal.max(new Prisma.Decimal(0), summaryBefore.currentOutstanding.sub(totalAllocatedToSales)) : new Prisma.Decimal(0);
+        const unlinkedApplied = Prisma.Decimal.min(unlinkedOutstanding, remaining);
+        remaining = remaining.sub(unlinkedApplied);
+      }
     }
 
-    const payment = await tx.customerPayment.create({
-      data: {
-        tenantId: input.tenantId,
-        customerId: input.customerId,
-        amount: input.amount,
-        paymentMethod: input.paymentMethod,
-        paymentDate: input.paymentDate,
-        receivedByUserId: input.receivedByUserId,
-        notes: input.notes,
-        idempotencyKey: input.idempotencyKey,
-        cashierId: input.cashierId
+    const appliedToOutstanding = input.amount.sub(remaining);
+    const advanceCreated = remaining;
+
+    let payment;
+    try {
+      payment = await tx.customerPayment.create({
+        data: {
+          tenantId: input.tenantId,
+          customerId: input.customerId,
+          amount: input.amount,
+          paymentMethod: input.paymentMethod,
+          paymentDate: input.paymentDate,
+          receivedByUserId: input.receivedByUserId,
+          notes: input.notes,
+          idempotencyKey: input.idempotencyKey,
+          cashierId: input.cashierId,
+          purpose,
+          appliedToOutstanding,
+          advanceCreated
+        }
+      });
+    } catch (error) {
+      if (input.idempotencyKey && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const existing = await tx.customerPayment.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }
+        });
+        if (existing) return { payment: existing, reused: true };
       }
-    });
+      throw error;
+    }
 
     if (cashier) {
       await tx.cashierLedger.create({
@@ -469,7 +491,8 @@ export class CustomerPaymentRepository {
       });
     }
 
-    const nextBalance = currentOutstandingBefore.sub(input.amount);
+    const nextBalance = (await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } }))?.currentOutstanding.sub(appliedToOutstanding) ?? totalSalesBefore.sub(appliedToOutstanding);
+
     await tx.customerLedger.create({
       data: {
         tenantId: input.tenantId,
@@ -491,7 +514,8 @@ export class CustomerPaymentRepository {
         where: { id: existingSummary.id },
         data: {
           totalReceived: { increment: input.amount },
-          currentOutstanding: { decrement: input.amount },
+          currentOutstanding: { decrement: appliedToOutstanding },
+          availableAdvance: { increment: advanceCreated },
           lastPaymentDate:
             existingSummary.lastPaymentDate && existingSummary.lastPaymentDate > input.paymentDate
               ? existingSummary.lastPaymentDate
@@ -505,7 +529,8 @@ export class CustomerPaymentRepository {
           customerId: input.customerId,
           totalSales: totalSalesBefore,
           totalReceived: input.amount,
-          currentOutstanding: totalSalesBefore.sub(input.amount),
+          currentOutstanding: totalSalesBefore.sub(appliedToOutstanding),
+          availableAdvance: advanceCreated,
           lastPaymentDate: input.paymentDate
         }
       });
@@ -736,6 +761,9 @@ export class CustomerPaymentRepository {
       if (existingSummary.totalReceived.sub(payment.amount).lt(0)) {
         throw new AppError("Cannot reverse payment: would result in negative total received balance", 400, "CUSTOMER_PAYMENT_REVERSAL_INVALID_BALANCE");
       }
+      if (payment.advanceCreated.gt(0) && existingSummary.availableAdvance.lt(payment.advanceCreated)) {
+        throw new AppError("Some of this advance has already been used. Reverse the related advance settlements first.", 400, "CUSTOMER_PAYMENT_ADVANCE_CONSUMED");
+      }
 
       const latestRemainingPayment = await tx.customerPayment.findFirst({
         where: {
@@ -751,7 +779,8 @@ export class CustomerPaymentRepository {
         where: { id: existingSummary.id },
         data: {
           totalReceived: { decrement: payment.amount },
-          currentOutstanding: { increment: payment.amount },
+          currentOutstanding: { increment: payment.appliedToOutstanding },
+          availableAdvance: { decrement: payment.advanceCreated },
           lastPaymentDate: latestRemainingPayment?.paymentDate ?? null
         }
       });

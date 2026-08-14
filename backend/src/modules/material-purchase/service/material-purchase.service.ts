@@ -47,6 +47,8 @@ export class MaterialPurchaseService {
     idempotencyKey: string;
     ipAddress?: string;
     cashierId?: string;
+    useAdvance?: boolean;
+    advanceApplyAmount?: number;
   }) {
     const [vendor, material, plant] = await Promise.all([this.repo.findVendor(input.tenantId, input.vendorId), this.repo.findMaterial(input.tenantId, input.materialId), this.repo.findPlant(input.tenantId, input.plantId)]);
     if (!vendor) throw new AppError("Vendor not found", 404, "VENDOR_NOT_FOUND");
@@ -66,29 +68,21 @@ export class MaterialPurchaseService {
 
     if (paidAmount.greaterThan(totalAmount)) throw new AppError("Paid amount cannot exceed total amount", 400, "MATERIAL_PURCHASE_PAID_AMOUNT_INVALID");
 
-    if (input.paymentStatus === "PAID") {
-      if (!paidAmount.equals(totalAmount)) throw new AppError("For PAID purchases, paid amount must equal total amount", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-      if (!input.paymentMethod) throw new AppError("Payment method is required for PAID purchases", 400, "MATERIAL_PURCHASE_PAYMENT_METHOD_REQUIRED");
-      if (!input.cashierId) throw new AppError("Cashier is required for PAID purchases", 400, "MATERIAL_PURCHASE_CASHIER_REQUIRED");
+    if (input.paymentStatus === "PAID" && !paidAmount.equals(totalAmount)) {
+      throw new AppError("Paid amount must equal total amount for PAID status", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
+    }
+    if (input.paymentStatus === "PARTIAL" && (paidAmount.lessThanOrEqualTo(0) || paidAmount.greaterThanOrEqualTo(totalAmount))) {
+      throw new AppError("Paid amount must be between 0 and total amount for PARTIAL status", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
+    }
+    if (input.paymentStatus === "DUE" && (!paidAmount.equals(0) || (input.paymentMethod && !input.useAdvance))) {
+      throw new AppError("DUE status requires 0 paid amount and no payment method", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
     }
 
-    if (input.paymentStatus === "PARTIAL") {
-      if (!paidAmount.greaterThan(0) || !paidAmount.lessThan(totalAmount)) {
-        throw new AppError("For PARTIAL purchases, paid amount must be greater than 0 and less than total amount", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-      }
-      if (!input.paymentMethod) throw new AppError("Payment method is required for PARTIAL purchases", 400, "MATERIAL_PURCHASE_PAYMENT_METHOD_REQUIRED");
-      if (!input.cashierId) throw new AppError("Cashier is required for PARTIAL purchases", 400, "MATERIAL_PURCHASE_CASHIER_REQUIRED");
+    if (paidAmount.greaterThan(0)) {
+      if (!input.paymentMethod) throw new AppError("Payment method is required for cash payments", 400, "MATERIAL_PURCHASE_PAYMENT_METHOD_REQUIRED");
+      if (!input.cashierId) throw new AppError("Cashier is required for cash payments", 400, "MATERIAL_PURCHASE_CASHIER_REQUIRED");
     }
 
-    if (input.paymentStatus === "DUE") {
-      if (!paidAmount.equals(0)) throw new AppError("For DUE purchases, paid amount must be 0", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-      if (input.paymentMethod) throw new AppError("Payment method must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-      if (input.paymentDate) throw new AppError("Payment date must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-      if (input.paymentNotes) throw new AppError("Payment notes must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-      if (input.cashierId) throw new AppError("Cashier must be omitted for DUE purchases", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
-    }
-
-    const dueAmount = totalAmount.sub(paidAmount);
     return this.repo.createWithFinancials({
       tenantId: input.tenantId,
       plantId: input.plantId,
@@ -102,7 +96,7 @@ export class MaterialPurchaseService {
       totalAmount,
       paymentStatus: input.paymentStatus,
       paidAmount,
-      dueAmount,
+      dueAmount: totalAmount.sub(paidAmount),
       paymentMethod: input.paymentMethod,
       paymentDate: input.paymentDate ? new Date(input.paymentDate) : undefined,
       paymentNotes: input.paymentNotes,
@@ -112,7 +106,9 @@ export class MaterialPurchaseService {
       idempotencyKey: input.idempotencyKey,
       createdBy: input.userId,
       ipAddress: input.ipAddress,
-      cashierId: input.cashierId
+      cashierId: input.cashierId,
+      useAdvance: input.useAdvance,
+      advanceApplyAmount: typeof input.advanceApplyAmount === "number" ? new Prisma.Decimal(input.advanceApplyAmount) : undefined
     });
   }
 

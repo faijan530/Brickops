@@ -1,4 +1,4 @@
-import { Prisma, ProductionLedgerType, ProductionReferenceType, SalesLedgerType, SalesPaymentStatus, SalesStatus, CustomerPaymentMethod, CustomerPaymentStatus } from "@prisma/client";
+import { Prisma, ProductionLedgerType, ProductionReferenceType, SalesLedgerType, SalesPaymentStatus, SalesStatus, CustomerPaymentMethod, CustomerPaymentStatus, CustomerLedgerEntryType, PaymentPurpose } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { calculateSaleTotals } from "../service/sales-calculation";
 import { aggregateSaleItemQuantities, hasProjectedNegativeStock } from "../service/sales-stock";
@@ -111,6 +111,13 @@ export class SalesRepository {
       })
     ]);
 
+    const rowsWithReceived = rows.map((sale) => ({
+      ...sale,
+      receivedAmount: sale.totalAmount.sub(sale.dueAmount),
+      cashReceivedAmount: sale.paidAmount,
+      advanceUsedAmount: sale.totalAmount.sub(sale.dueAmount).sub(sale.paidAmount)
+    }));
+
     const idempotencyKeys = rows.map(r => `${r.idempotencyKey ?? r.id}:sale-pay`).filter(Boolean);
     const payments = idempotencyKeys.length > 0
       ? await prisma.customerPayment.findMany({
@@ -119,13 +126,15 @@ export class SalesRepository {
         })
       : [];
 
-    const rowsWithCashier = rows.map(sale => {
+    const rowsWithCashier = rowsWithReceived.map(sale => {
       const payment = payments.find(p => p.idempotencyKey === `${sale.idempotencyKey ?? sale.id}:sale-pay`);
       return {
         ...sale,
         cashier: payment?.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName, user: payment.cashier.user } : null
       };
     });
+
+    const totalReceived = (summary._sum.totalAmount ?? new Prisma.Decimal(0)).sub(summary._sum.dueAmount ?? new Prisma.Decimal(0));
 
     return {
       rows: rowsWithCashier,
@@ -135,7 +144,7 @@ export class SalesRepository {
       summary: {
         salesRecords: summary._count._all,
         totalBilling: summary._sum.totalAmount ?? new Prisma.Decimal(0),
-        totalReceived: summary._sum.paidAmount ?? new Prisma.Decimal(0),
+        totalReceived,
         totalDue: summary._sum.dueAmount ?? new Prisma.Decimal(0)
       }
     };
@@ -168,12 +177,20 @@ export class SalesRepository {
       })
     ]);
 
+    const rowsWithReceived = rows.map((sale) => ({
+      ...sale,
+      receivedAmount: sale.totalAmount.sub(sale.dueAmount),
+      cashReceivedAmount: sale.paidAmount,
+      advanceUsedAmount: sale.totalAmount.sub(sale.dueAmount).sub(sale.paidAmount)
+    }));
+    const totalReceived = (summary._sum.totalAmount ?? new Prisma.Decimal(0)).sub(summary._sum.dueAmount ?? new Prisma.Decimal(0));
+
     return {
-      rows,
+      rows: rowsWithReceived,
       summary: {
         salesRecords: summary._count._all,
         totalBilling: summary._sum.totalAmount ?? new Prisma.Decimal(0),
-        totalReceived: summary._sum.paidAmount ?? new Prisma.Decimal(0),
+        totalReceived,
         totalDue: summary._sum.dueAmount ?? new Prisma.Decimal(0)
       }
     };
@@ -190,6 +207,9 @@ export class SalesRepository {
 
     return {
       ...sale,
+      receivedAmount: sale.totalAmount.sub(sale.dueAmount),
+      cashReceivedAmount: sale.paidAmount,
+      advanceUsedAmount: sale.totalAmount.sub(sale.dueAmount).sub(sale.paidAmount),
       cashier: payment?.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName, user: payment.cashier.user } : null
     };
   }
@@ -236,6 +256,7 @@ export class SalesRepository {
     ipAddress?: string;
     paymentMethod?: CustomerPaymentMethod;
     cashierId?: string;
+    useAdvance?: boolean;
   }) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.sale.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }, include: { items: true } });
@@ -250,6 +271,25 @@ export class SalesRepository {
         receivedAmount: input.receivedAmount
       });
 
+      let summaryBefore = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } });
+      if (summaryBefore) {
+        await tx.$executeRaw`SELECT id FROM "CustomerAccountSummary" WHERE id = ${summaryBefore.id}::uuid FOR UPDATE`;
+        const lockedSummary = await tx.customerAccountSummary.findUnique({ where: { id: summaryBefore.id } });
+        if (lockedSummary) summaryBefore = lockedSummary;
+      }
+      const availableAdvance = summaryBefore?.availableAdvance ?? new Prisma.Decimal(0);
+
+      let advanceToApply = new Prisma.Decimal(0);
+      if (input.useAdvance !== false && availableAdvance.gt(0)) {
+        const maxEligible = totalAmount.sub(paidAmount);
+        if (maxEligible.gt(0)) {
+          advanceToApply = Prisma.Decimal.min(maxEligible, availableAdvance);
+        }
+      }
+
+      const dueAmount = totalAmount.sub(paidAmount).sub(advanceToApply);
+      const paymentStatus = dueAmount.lte(0) ? SalesPaymentStatus.PAID : (paidAmount.gt(0) || advanceToApply.gt(0) ? SalesPaymentStatus.PARTIAL : SalesPaymentStatus.DUE);
+
       const invoiceNumber = await this.nextInvoiceNumber(tx, input.tenantId, input.salesDate);
       const sale = await tx.sale.create({
         data: {
@@ -257,7 +297,7 @@ export class SalesRepository {
           plantId: input.plantId,
           customerId: input.customerId,
           salesStatus: SalesStatus.COMPLETED,
-          paymentStatus: SalesPaymentStatus.DUE,
+          paymentStatus,
           invoiceType: input.invoiceType,
           invoiceNumber,
           salesDate: input.salesDate,
@@ -267,7 +307,8 @@ export class SalesRepository {
           gstAmount,
           totalAmount,
           paidAmount: new Prisma.Decimal(0),
-          dueAmount: totalAmount,
+          dueAmount,
+          advanceApplied: advanceToApply,
           transportNotes: input.transportNotes,
           notes: input.notes,
           idempotencyKey: input.idempotencyKey,
@@ -311,10 +352,28 @@ export class SalesRepository {
         });
       }
 
-      const summary = await tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: sale.customerId } });
-      const summaryAfterSale = summary
-        ? await tx.customerAccountSummary.update({ where: { id: summary.id }, data: { totalSales: { increment: sale.totalAmount }, currentOutstanding: { increment: sale.totalAmount }, lastSaleDate: sale.salesDate } })
-        : await tx.customerAccountSummary.create({ data: { tenantId: input.tenantId, customerId: sale.customerId, totalSales: sale.totalAmount, currentOutstanding: sale.totalAmount, lastSaleDate: sale.salesDate } });
+      const netOutstandingDelta = totalAmount.sub(advanceToApply);
+      const summaryAfterSale = summaryBefore
+        ? await tx.customerAccountSummary.update({
+            where: { id: summaryBefore.id },
+            data: {
+              totalSales: { increment: totalAmount },
+              currentOutstanding: { increment: netOutstandingDelta },
+              availableAdvance: { decrement: advanceToApply },
+              lastSaleDate: sale.salesDate
+            }
+          })
+        : await tx.customerAccountSummary.create({
+            data: {
+              tenantId: input.tenantId,
+              customerId: sale.customerId,
+              totalSales: totalAmount,
+              totalReceived: new Prisma.Decimal(0),
+              currentOutstanding: netOutstandingDelta,
+              availableAdvance: new Prisma.Decimal(0),
+              lastSaleDate: sale.salesDate
+            }
+          });
       assertOutstandingConsistent(summaryAfterSale);
 
       await tx.customerLedger.create({
@@ -332,6 +391,37 @@ export class SalesRepository {
         }
       });
 
+      if (advanceToApply.gt(0)) {
+        const settlement = await tx.advanceSettlement.create({
+          data: {
+            tenantId: input.tenantId,
+            settlementType: "CUSTOMER_SALE",
+            customerId: input.customerId,
+            saleId: sale.id,
+            amount: advanceToApply,
+            transactionDate: input.salesDate,
+            status: "ACTIVE",
+            createdBy: input.userId,
+            idempotencyKey: `${input.idempotencyKey ?? sale.id}:advance`
+          }
+        });
+
+        await tx.customerLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            customerId: input.customerId,
+            createdBy: input.userId,
+            referenceId: settlement.id,
+            referenceType: "ADVANCE_SETTLEMENT",
+            entryType: CustomerLedgerEntryType.ADVANCE_APPLIED,
+            debit: new Prisma.Decimal(0),
+            credit: advanceToApply,
+            balanceAfter: summaryAfterSale.currentOutstanding,
+            notes: `Customer advance applied to sale: ₹${advanceToApply.toString()}`
+          }
+        });
+      }
+
       if (paidAmount.greaterThan(0)) {
         await this.customerPaymentRepo.createPaymentWithLedgerAndSummaryTx(tx, {
           tenantId: input.tenantId,
@@ -343,7 +433,8 @@ export class SalesRepository {
           notes: `Settlement for sale ${sale.id}`,
           idempotencyKey: `${input.idempotencyKey ?? sale.id}:sale-pay`,
           cashierId: input.cashierId,
-          preferredSaleId: sale.id
+          preferredSaleId: sale.id,
+          purpose: PaymentPurpose.AUTO
         });
       }
 
@@ -423,6 +514,13 @@ export class SalesRepository {
       });
       if (activeAllocationsCount > 0) {
         throw new AppError("This transaction has an active payment. Reverse the payment before changing financial details.", 400, "SALE_HAS_ACTIVE_PAYMENT");
+      }
+
+      const activeAdvanceSettlementCount = await tx.advanceSettlement.count({
+        where: { tenantId: input.tenantId, saleId: sale.id, status: "ACTIVE" }
+      });
+      if (activeAdvanceSettlementCount > 0) {
+        throw new AppError("This sale has active advance settlements. Reverse the advance settlements before cancelling the sale.", 400, "SALE_HAS_ACTIVE_ADVANCE_SETTLEMENT");
       }
 
       const replay = await tx.salesLedger.findFirst({

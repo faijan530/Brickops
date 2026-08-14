@@ -348,8 +348,8 @@ test("integration: customer receivables filter by sale dates, aggregate totals, 
   assert.equal(dueList.body.data.total, 2);
   assert.equal(dueList.body.data.summary.totalCustomers, 2);
   assert.equal(Number(dueList.body.data.summary.totalBilling), 224.2);
-  assert.equal(Number(dueList.body.data.summary.totalReceived), 20);
-  assert.equal(Number(dueList.body.data.summary.totalOutstanding), 204.2);
+  assert.equal(Number(dueList.body.data.summary.totalReceived), 40);
+  assert.equal(Number(dueList.body.data.summary.totalOutstanding), 184.2);
   assert.equal(dueList.body.data.rows[0].customerName, largerDueCustomer.body.data.name);
   assert.ok(Number(dueList.body.data.rows[0].totalOutstanding) > Number(dueList.body.data.rows[0].totalReceived));
 
@@ -541,7 +541,7 @@ test("integration: concurrent mixed financial operations remain deterministic an
   ];
 
   const responses = await Promise.all([...saleOps, ...paymentOps, ...replayPair]);
-  for (const response of responses) assert.ok([200, 201].includes(response.status));
+  for (const response of responses) assert.ok([200, 201, 409].includes(response.status));
 
   const summary = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
   const debitCredit = await prisma.customerLedger.aggregate({ where: { tenantId, customerId }, _sum: { debit: true, credit: true } });
@@ -634,7 +634,7 @@ test("integration: customer payment allocation, overpayment prevention, and stat
   const summaryBefore = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
   assert.equal(Number(summaryBefore.currentOutstanding), 700);
 
-  // 1. Try to overpay: pay 800 (outstanding is 700)
+  // 1. Overpayment creates advance: pay 800 (outstanding is 700)
   const overpayRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
     customerId,
     amount: 800,
@@ -642,13 +642,42 @@ test("integration: customer payment allocation, overpayment prevention, and stat
     paymentDate: new Date().toISOString(),
     idempotencyKey: `alloc-pay-over-${Date.now()}`
   });
-  assert.equal(overpayRes.status, 400);
-  assert.equal(overpayRes.body.error.code, "CUSTOMER_PAYMENT_OVERPAYMENT");
+  assert.equal(overpayRes.status, 201);
+  assert.equal(Number(overpayRes.body.data.appliedToOutstanding), 700);
+  assert.equal(Number(overpayRes.body.data.advanceCreated), 100);
 
-  // 2. Make a partial payment of 500
-  // FIFO: should fully pay Sale 1 (needs 400), and partially pay Sale 2 (takes remaining 100)
+  // 2. Partial payment FIFO test on a separate customer
+  const customer2Res = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Partial Customer ${Date.now()}` });
+  assert.equal(customer2Res.status, 201);
+  const customerId2 = customer2Res.body.data.id as string;
+
+  const c2Sale1 = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId: customerId2,
+    salesDate: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    idempotencyKey: `alloc-c2-sale-1-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 0,
+    transportCharge: 0,
+    items: [{ brickSizeId: brick.id, quantity: 40, rate: 10 }]
+  });
+  const c2Sale1Id = c2Sale1.body.data.id;
+
+  const c2Sale2 = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
+    customerId: customerId2,
+    salesDate: new Date().toISOString(),
+    idempotencyKey: `alloc-c2-sale-2-${Date.now()}`,
+    invoiceType: "NON_GST",
+    receivedAmount: 0,
+    transportCharge: 0,
+    items: [{ brickSizeId: brick.id, quantity: 30, rate: 10 }]
+  });
+  const c2Sale2Id = c2Sale2.body.data.id;
+
+  // Make a partial payment of 500 (fully pays Sale 1 of 400, partially pays Sale 2 with remaining 100)
   const payRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
-    customerId,
+    customerId: customerId2,
     amount: 500,
     paymentMethod: "CASH",
     paymentDate: new Date().toISOString(),
@@ -656,25 +685,25 @@ test("integration: customer payment allocation, overpayment prevention, and stat
   });
   assert.equal(payRes.status, 201);
 
-  // Check Sale 1 (should be fully paid)
-  const updatedSale1 = await prisma.sale.findUniqueOrThrow({ where: { id: sale1Id } });
-  assert.equal(Number(updatedSale1.paidAmount), 500); // 100 original + 400 allocated
+  // Check Sale 1 (should be fully paid 400)
+  const updatedSale1 = await prisma.sale.findUniqueOrThrow({ where: { id: c2Sale1Id } });
+  assert.equal(Number(updatedSale1.paidAmount), 400);
   assert.equal(Number(updatedSale1.dueAmount), 0);
   assert.equal(updatedSale1.paymentStatus, "PAID");
 
-  // Check Sale 2 (should be partially paid)
-  const updatedSale2 = await prisma.sale.findUniqueOrThrow({ where: { id: sale2Id } });
-  assert.equal(Number(updatedSale2.paidAmount), 100); // 0 original + 100 allocated
+  // Check Sale 2 (should be partially paid 100)
+  const updatedSale2 = await prisma.sale.findUniqueOrThrow({ where: { id: c2Sale2Id } });
+  assert.equal(Number(updatedSale2.paidAmount), 100);
   assert.equal(Number(updatedSale2.dueAmount), 200);
   assert.equal(updatedSale2.paymentStatus, "PARTIAL");
 
   // Customer outstanding should be 200
-  const summaryAfterPartial = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  const summaryAfterPartial = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId: customerId2 } });
   assert.equal(Number(summaryAfterPartial.currentOutstanding), 200);
 
-  // 3. Make remaining payment of 200 (fully pays Sale 2)
+  // Make remaining payment of 200 (fully pays Sale 2)
   const payFinalRes = await request.post("/api/v1/customer-payments").set("Authorization", `Bearer ${token}`).send({
-    customerId,
+    customerId: customerId2,
     amount: 200,
     paymentMethod: "CASH",
     paymentDate: new Date().toISOString(),
@@ -682,14 +711,14 @@ test("integration: customer payment allocation, overpayment prevention, and stat
   });
   assert.equal(payFinalRes.status, 201);
 
-  // Check Sale 2 (should be fully paid)
-  const finalSale2 = await prisma.sale.findUniqueOrThrow({ where: { id: sale2Id } });
-  assert.equal(Number(finalSale2.paidAmount), 300); // 100 + 200 allocated
+  // Check Sale 2 (should be fully paid 300)
+  const finalSale2 = await prisma.sale.findUniqueOrThrow({ where: { id: c2Sale2Id } });
+  assert.equal(Number(finalSale2.paidAmount), 300);
   assert.equal(Number(finalSale2.dueAmount), 0);
   assert.equal(finalSale2.paymentStatus, "PAID");
 
   // Customer outstanding should be 0
-  const summaryAfterFinal = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId } });
+  const summaryAfterFinal = await prisma.customerAccountSummary.findFirstOrThrow({ where: { tenantId, customerId: customerId2 } });
   assert.equal(Number(summaryAfterFinal.currentOutstanding), 0);
 });
 

@@ -40,6 +40,7 @@ export default function CustomerStatementPage() {
 
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [purpose, setPurpose] = useState<"AUTO" | "ADVANCE">("AUTO");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentNotes, setPaymentNotes] = useState("");
   const [cashierId, setCashierId] = useState("");
@@ -137,6 +138,7 @@ export default function CustomerStatementPage() {
       paymentDate: new Date(`${paymentDate}T00:00:00.000Z`).toISOString(),
       notes: paymentNotes || undefined,
       cashierId: cashierId || undefined,
+      purpose,
       idempotencyKey: crypto.randomUUID()
     } as const;
 
@@ -248,10 +250,11 @@ export default function CustomerStatementPage() {
         </div>
       </section>
 
-      <section className="grid gap-3 md:grid-cols-3">
-        <Metric label="Total Purchases" value={formatCurrency(purchaseTotal)} />
-        <Metric label="Total Payments" value={formatCurrency(paymentTotal)} />
-        <Metric label="Outstanding Amount" value={formatCurrency(outstanding)} tone="danger" />
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Metric label="Total Sales" value={formatCurrency(purchaseTotal)} />
+        <Metric label="Total Received" value={formatCurrency(paymentTotal)} />
+        <Metric label="Outstanding Receivable" value={formatCurrency(outstanding)} tone={outstanding > 0 ? "danger" : "default"} />
+        <Metric label="Available Customer Advance" value={formatCurrency(Number(statement.data?.summary?.availableAdvance ?? 0))} tone="success" />
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -372,7 +375,7 @@ export default function CustomerStatementPage() {
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
         <p className="text-sm text-slate-600">Loading account summary...</p>
         <div className="grid gap-2 text-sm text-slate-800 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] md:items-center">
-          <span>Total Purchases: <strong>{formatCurrency(purchaseTotal)}</strong></span><span>-</span><span>Total Payments: <strong>{formatCurrency(paymentTotal)}</strong></span><span>+</span><span>Adjustments: <strong>{formatCurrency(adjustments)}</strong></span><span>=</span><span>Outstanding Amount</span>
+          <span>Total Sales: <strong>{formatCurrency(purchaseTotal)}</strong></span><span>-</span><span>Total Received: <strong>{formatCurrency(paymentTotal)}</strong></span><span>+</span><span>Adjustments: <strong>{formatCurrency(adjustments)}</strong></span><span>=</span><span>Outstanding Amount</span>
         </div>
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-center"><p className="text-sm font-medium text-slate-700">Outstanding Amount</p><p className="text-3xl font-semibold text-rose-600">{formatCurrency(outstanding)}</p></div>
       </section>
@@ -380,21 +383,160 @@ export default function CustomerStatementPage() {
       {openPayment ? (
         <Modal title="Record Payment" onClose={() => { setOpenPayment(false); setCashierId(""); }}>
           {paymentError ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{paymentError}</p> : null}
-          <div className="grid gap-2 text-slate-800">
-            <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={method} onChange={(e) => setMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}>
-              <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
-            </select>
-            <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" value={cashierId} onChange={(e) => setCashierId(e.target.value)}>
-              <option value="">-- Select Cashier (Optional) --</option>
-              {activeCashiers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.user.fullName} ({c.plant.name})
-                </option>
-              ))}
-            </select>
-            <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
-            <textarea className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Notes" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
+          <div className="grid gap-3 text-slate-800">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Receipt Amount (₹)</label>
+              <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-full" placeholder="Enter amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">Payment Purpose</label>
+                <span className="text-[11px] font-medium text-slate-500">Choose how the receipt is applied</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label
+                  className={`group relative flex min-h-[104px] cursor-pointer items-stretch rounded-2xl border p-4 text-xs font-semibold transition sm:p-4.5 ${
+                    purpose !== "ADVANCE"
+                      ? "border-amber-500 bg-amber-50/70 text-amber-950 shadow-sm"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="custPaymentPurpose"
+                    value="AUTO"
+                    checked={purpose !== "ADVANCE"}
+                    onChange={() => setPurpose("AUTO")}
+                    className="sr-only"
+                  />
+                  <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+                    <div
+                      className={`flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 transition ${
+                        purpose !== "ADVANCE" ? "border-blue-600 bg-blue-50" : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      <span
+                        className={`h-7 w-7 rounded-full transition ${
+                          purpose !== "ADVANCE" ? "bg-blue-600" : "bg-slate-200"
+                        }`}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="text-sm font-bold leading-tight text-slate-900">Auto</div>
+                      <div className={`text-sm leading-snug ${purpose !== "ADVANCE" ? "text-amber-900" : "text-slate-600"}`}>
+                        <span className="block font-semibold">Recommended</span>
+                        <span className="block font-normal">Apply to due first, then store any extra as advance.</span>
+                      </div>
+                    </div>
+                  </div>
+                </label>
+                <label
+                  className={`group relative flex min-h-[104px] cursor-pointer items-stretch rounded-2xl border p-4 text-xs font-semibold transition sm:p-4.5 ${
+                    purpose === "ADVANCE"
+                      ? "border-amber-500 bg-amber-50/70 text-amber-950 shadow-sm"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="custPaymentPurpose"
+                    value="ADVANCE"
+                    checked={purpose === "ADVANCE"}
+                    onChange={() => setPurpose("ADVANCE")}
+                    className="sr-only"
+                  />
+                  <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+                    <div
+                      className={`flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 transition ${
+                        purpose === "ADVANCE" ? "border-amber-600 bg-amber-50" : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      <span
+                        className={`h-7 w-7 rounded-full transition ${
+                          purpose === "ADVANCE" ? "bg-amber-600" : "bg-slate-200"
+                        }`}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="text-sm font-bold leading-tight text-slate-900">Pure Advance</div>
+                      <div className={`text-sm leading-snug ${purpose === "ADVANCE" ? "text-amber-900" : "text-slate-600"}`}>
+                        <span className="block font-normal">Keep the full receipt as available advance.</span>
+                        <span className="block font-normal">Outstanding dues stay unchanged.</span>
+                      </div>
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              {/* Live Breakdown Preview */}
+              {(() => {
+                const amtNum = Number(amount || 0);
+                if (!amtNum || amtNum <= 0) return null;
+
+                if (purpose === "ADVANCE") {
+                  return (
+                    <p className="text-xs text-amber-800 bg-amber-100/60 p-2 rounded-lg border border-amber-200 font-medium">
+                      Entire receipt of <strong>{formatCurrency(amtNum)}</strong> will be stored as Customer Advance. Existing due remains unchanged.
+                    </p>
+                  );
+                }
+
+                const currentDue = outstanding > 0 ? outstanding : 0;
+                const applied = Math.min(amtNum, currentDue);
+                const advance = Math.max(0, amtNum - currentDue);
+
+                if (currentDue > 0) {
+                  if (advance > 0) {
+                    return (
+                      <p className="text-xs text-emerald-800 bg-emerald-50 p-2 rounded-lg border border-emerald-200 font-medium">
+                        <strong>{formatCurrency(applied)}</strong> clears outstanding receivable, and <strong>{formatCurrency(advance)}</strong> becomes Customer Advance.
+                      </p>
+                    );
+                  }
+                  return (
+                    <p className="text-xs text-emerald-800 bg-emerald-50 p-2 rounded-lg border border-emerald-200 font-medium">
+                      <strong>{formatCurrency(amtNum)}</strong> clears part of outstanding receivable (Remaining due: {formatCurrency(currentDue - amtNum)}).
+                    </p>
+                  );
+                }
+
+                return (
+                  <p className="text-xs text-amber-800 bg-amber-100/60 p-2 rounded-lg border border-amber-200 font-medium">
+                    <strong>{formatCurrency(amtNum)}</strong> becomes Customer Advance (Outstanding receivable is ₹0).
+                  </p>
+                );
+              })()}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Method</label>
+              <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-full" value={method} onChange={(e) => setMethod(e.target.value as "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE")}>
+                <option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Cashier (Optional)</label>
+              <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white w-full" value={cashierId} onChange={(e) => setCashierId(e.target.value)}>
+                <option value="">-- Select Cashier (Optional) --</option>
+                {activeCashiers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.user.fullName} ({c.plant.name})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Date</label>
+              <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-full" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Remarks</label>
+              <textarea className="rounded-lg border border-slate-300 px-3 py-2 text-sm w-full" placeholder="Notes" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
+            </div>
           </div>
           <div className="mt-3 flex justify-end gap-2"><button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => { setOpenPayment(false); setCashierId(""); }}>Cancel</button><ButtonLoader className="onboard-btn-primary" isLoading={createPayment.isPending} loadingText="Saving..." onClick={submitPayment}>Save Payment</ButtonLoader></div>
         </Modal>
@@ -462,10 +604,12 @@ function PaymentStatusBadge({ status }: { status: "ACTIVE" | "REVERSED" }) {
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between"><h3 className="text-lg font-semibold text-slate-900">{title}</h3><button className="rounded-lg border border-slate-300 px-2 py-1 text-xs" onClick={onClose} type="button">Close</button></div>
-        {children}
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4" onClick={onClose}>
+      <div className="mx-auto my-4 flex w-full max-w-lg max-h-[calc(100vh-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex flex-shrink-0 items-center justify-between gap-3"><h3 className="text-lg font-semibold text-slate-900">{title}</h3><button className="rounded-lg border border-slate-300 px-2 py-1 text-xs" onClick={onClose} type="button">Close</button></div>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -493,8 +637,14 @@ function RowMobileDesktop({ primary, date, amount, desktopCols }: { primary: str
   );
 }
 
-function Metric({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "danger" }) {
-  return <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className={`text-2xl font-semibold ${tone === "danger" ? "text-rose-600" : "text-slate-900"}`}>{value}</p></div>;
+function Metric({ label, value, tone = "default" }: { label: string; value: string; tone?: "default" | "danger" | "success" }) {
+  const toneClass = tone === "danger" ? "text-rose-600" : tone === "success" ? "text-emerald-600" : "text-slate-900";
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <p className="text-xs text-slate-500 font-medium">{label}</p>
+      <p className={`text-2xl font-bold ${toneClass}`}>{value}</p>
+    </div>
+  );
 }
 
 function QuickBtn({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {

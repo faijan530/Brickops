@@ -21,7 +21,28 @@ export class CustomerService {
     return createHash("sha256").update(JSON.stringify(value)).digest("hex");
   }
 
-  async create(input: { tenantId: string; userId: string; name: string; mobile?: string; gstin?: string; address?: string; district?: string; state?: string; deliveryNotes?: string; transportNotes?: string; creditLimit?: number; notes?: string; idempotencyKey?: string; ipAddress?: string }) {
+  async create(input: {
+    tenantId: string;
+    userId: string;
+    name: string;
+    mobile?: string;
+    gstin?: string;
+    address?: string;
+    district?: string;
+    state?: string;
+    deliveryNotes?: string;
+    transportNotes?: string;
+    creditLimit?: number;
+    notes?: string;
+    idempotencyKey?: string;
+    ipAddress?: string;
+    openingBalance?: {
+      amount: number;
+      balanceType: "CUSTOMER_OWES" | "ADVANCE";
+      asOfDate?: string;
+      remarks?: string;
+    };
+  }) {
     try {
       return await prisma.$transaction(async (tx) => {
         const requestHash = this.hash({
@@ -48,6 +69,40 @@ export class CustomerService {
         }
 
         const row = await tx.customer.create({ data: { tenantId: input.tenantId, name: input.name, mobile: input.mobile, gstin: input.gstin, address: input.address, district: input.district, state: input.state, deliveryNotes: input.deliveryNotes, transportNotes: input.transportNotes, creditLimit: typeof input.creditLimit === "number" ? new Prisma.Decimal(input.creditLimit) : undefined, notes: input.notes } });
+
+        if (input.openingBalance && input.openingBalance.amount > 0) {
+          const amount = new Prisma.Decimal(input.openingBalance.amount);
+          const isOwes = input.openingBalance.balanceType === "CUSTOMER_OWES";
+          const currentOutstanding = isOwes ? amount : new Prisma.Decimal(0);
+          const availableAdvance = isOwes ? new Prisma.Decimal(0) : amount;
+
+          await tx.customerAccountSummary.create({
+            data: {
+              tenantId: input.tenantId,
+              customerId: row.id,
+              totalSales: new Prisma.Decimal(0),
+              totalReceived: new Prisma.Decimal(0),
+              currentOutstanding,
+              availableAdvance
+            }
+          });
+
+          await tx.customerLedger.create({
+            data: {
+              tenantId: input.tenantId,
+              customerId: row.id,
+              createdBy: input.userId,
+              referenceType: "OPENING_BALANCE",
+              referenceId: row.id,
+              entryType: "OPENING_BALANCE",
+              debit: isOwes ? amount : new Prisma.Decimal(0),
+              credit: isOwes ? new Prisma.Decimal(0) : amount,
+              balanceAfter: currentOutstanding,
+              notes: input.openingBalance.remarks ?? (isOwes ? "Opening Receivable" : "Opening Advance")
+            }
+          });
+        }
+
         await tx.auditLog.create({ data: { tenantId: input.tenantId, userId: input.userId, action: "MASTER_CREATED", entityType: "customer", entityId: row.id, newValue: row as never, ipAddress: input.ipAddress } });
         if (input.idempotencyKey) {
           await tx.customerProfileIdempotency.create({

@@ -25,6 +25,7 @@ type CustomerReceivableRow = {
   totalBilling: number;
   totalReceived: number;
   totalOutstanding: number;
+  availableAdvance: number;
   lastSaleDate: Date | null;
   status: "DUE" | "PAID";
 };
@@ -59,82 +60,152 @@ export class CustomerSummaryRepository {
     const overdueDays = filters?.overdueDays ?? 30;
     const overdueCutoff = new Date(now.getTime() - overdueDays * 24 * 60 * 60 * 1000);
     const search = filters?.search?.trim();
-    const sales = await prisma.sale.findMany({
-      where: {
-        tenantId,
-        salesStatus: SalesStatus.COMPLETED,
-        ...(filters?.salesDateFrom || filters?.salesDateTo
-          ? {
-              salesDate: {
-                ...(filters?.salesDateFrom ? { gte: filters.salesDateFrom } : {}),
-                ...(filters?.salesDateTo ? { lte: filters.salesDateTo } : {})
-              }
-            }
-          : {}),
-        ...(search
-          ? {
-              customer: {
+    const [customers, summaries] = await Promise.all([
+      prisma.customer.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          status: "ACTIVE",
+          ...(search
+            ? {
                 OR: [
                   { name: { contains: search, mode: "insensitive" } },
                   { mobile: { contains: search, mode: "insensitive" } },
-                  { gstin: { contains: search, mode: "insensitive" } }
+                  { gstin: { contains: search, mode: "insensitive" } },
+                  { district: { contains: search, mode: "insensitive" } }
                 ]
               }
+            : {})
+        },
+        select: {
+          id: true,
+          name: true,
+          mobile: true,
+          district: true,
+          state: true,
+          createdAt: true
+        },
+        orderBy: { createdAt: "desc" }
+      }),
+      prisma.customerAccountSummary.findMany({
+        where: { tenantId },
+        select: {
+          customerId: true,
+          totalSales: true,
+          totalReceived: true,
+          currentOutstanding: true,
+          availableAdvance: true,
+          lastSaleDate: true,
+          updatedAt: true
+        }
+      })
+    ]);
+
+    const summaryMap = new Map(summaries.map((row) => [row.customerId, row]));
+    const dateRangeRequested = Boolean(filters?.salesDateFrom || filters?.salesDateTo);
+    let rows: CustomerReceivableRow[] = [];
+
+    if (dateRangeRequested) {
+      const sales = await prisma.sale.findMany({
+        where: {
+          tenantId,
+          salesStatus: SalesStatus.COMPLETED,
+          ...(filters?.salesDateFrom || filters?.salesDateTo
+            ? {
+                salesDate: {
+                  ...(filters?.salesDateFrom ? { gte: filters.salesDateFrom } : {}),
+                  ...(filters?.salesDateTo ? { lte: filters.salesDateTo } : {})
+                }
+              }
+            : {}),
+          ...(search
+            ? {
+                customer: {
+                  OR: [
+                    { name: { contains: search, mode: "insensitive" } },
+                    { mobile: { contains: search, mode: "insensitive" } },
+                    { gstin: { contains: search, mode: "insensitive" } }
+                  ]
+                }
+              }
+            : {})
+        },
+        select: {
+          customerId: true,
+          salesDate: true,
+          totalAmount: true,
+          paidAmount: true,
+          dueAmount: true,
+          customer: {
+            select: {
+              id: true,
+              name: true,
+              mobile: true,
+              district: true,
+              state: true,
+              createdAt: true
             }
-          : {})
-      },
-      select: {
-        customerId: true,
-        salesDate: true,
-        totalAmount: true,
-        paidAmount: true,
-        dueAmount: true,
-        customer: {
-          select: {
-            id: true,
-            name: true,
-            mobile: true,
-            district: true,
-            state: true,
-            createdAt: true
           }
         }
-      }
-    });
+      });
 
-    const grouped = new Map<string, CustomerReceivableRow>();
-    for (const sale of sales) {
-      const existing = grouped.get(sale.customerId);
-      if (!existing) {
-        grouped.set(sale.customerId, {
-          customerId: sale.customer.id,
-          customerName: sale.customer.name,
-          customerMobile: sale.customer.mobile ?? "-",
-          district: sale.customer.district ?? "-",
-          state: sale.customer.state ?? "-",
-          customerCreatedAt: sale.customer.createdAt,
-          totalBilling: Number(sale.totalAmount ?? 0),
-          totalReceived: Number(sale.paidAmount ?? 0),
-          totalOutstanding: Number(sale.dueAmount ?? 0),
-          lastSaleDate: sale.salesDate,
-          status: Number(sale.dueAmount ?? 0) > 0 ? "DUE" : "PAID"
-        });
-        continue;
+      const grouped = new Map<string, CustomerReceivableRow>();
+      for (const sale of sales) {
+        const existing = grouped.get(sale.customerId);
+        const summary = summaryMap.get(sale.customerId);
+        if (!existing) {
+          grouped.set(sale.customerId, {
+            customerId: sale.customer.id,
+            customerName: sale.customer.name,
+            customerMobile: sale.customer.mobile ?? "-",
+            district: sale.customer.district ?? "-",
+            state: sale.customer.state ?? "-",
+            customerCreatedAt: sale.customer.createdAt,
+            totalBilling: Number(sale.totalAmount ?? 0),
+            totalReceived: Number(sale.paidAmount ?? 0),
+            totalOutstanding: Number(sale.dueAmount ?? 0),
+            availableAdvance: Number(summary?.availableAdvance ?? 0),
+            lastSaleDate: sale.salesDate,
+            status: Number(sale.dueAmount ?? 0) > 0 ? "DUE" : "PAID"
+          });
+          continue;
+        }
+
+        existing.totalBilling += Number(sale.totalAmount ?? 0);
+        existing.totalReceived += Number(sale.paidAmount ?? 0);
+        existing.totalOutstanding += Number(sale.dueAmount ?? 0);
+        existing.availableAdvance = Number(summary?.availableAdvance ?? existing.availableAdvance);
+        if (!existing.lastSaleDate || sale.salesDate > existing.lastSaleDate) existing.lastSaleDate = sale.salesDate;
+        existing.status = existing.totalOutstanding > 0 ? "DUE" : "PAID";
       }
 
-      existing.totalBilling += Number(sale.totalAmount ?? 0);
-      existing.totalReceived += Number(sale.paidAmount ?? 0);
-      existing.totalOutstanding += Number(sale.dueAmount ?? 0);
-      if (!existing.lastSaleDate || sale.salesDate > existing.lastSaleDate) existing.lastSaleDate = sale.salesDate;
-      existing.status = existing.totalOutstanding > 0 ? "DUE" : "PAID";
+      rows = [...grouped.values()];
+    } else {
+      rows = customers.map((customer) => {
+        const summary = summaryMap.get(customer.id);
+        return {
+          customerId: customer.id,
+          customerName: customer.name,
+          customerMobile: customer.mobile ?? "-",
+          district: customer.district ?? "-",
+          state: customer.state ?? "-",
+          customerCreatedAt: customer.createdAt,
+          totalBilling: Number(summary?.totalSales ?? 0),
+          totalReceived: Number(summary?.totalReceived ?? 0),
+          totalOutstanding: Number(summary?.currentOutstanding ?? 0),
+          availableAdvance: Number(summary?.availableAdvance ?? 0),
+          lastSaleDate: summary?.lastSaleDate ?? null,
+          status: Number(summary?.currentOutstanding ?? 0) > 0 ? "DUE" : "PAID"
+        };
+      });
     }
 
-    let rows = [...grouped.values()].filter((row) => {
+    rows = rows.filter((row) => {
       if (filters?.state && row.state.toLowerCase() !== filters.state.toLowerCase()) return false;
       if (filters?.district && row.district.toLowerCase() !== filters.district.toLowerCase()) return false;
       if (typeof filters?.minOutstanding === "number" && row.totalOutstanding < filters.minOutstanding) return false;
       if (typeof filters?.maxOutstanding === "number" && row.totalOutstanding > filters.maxOutstanding) return false;
-      if (filters?.overdueOnly && (!row.lastSaleDate || row.lastSaleDate >= overdueCutoff)) return false;
+      if (!dateRangeRequested && filters?.overdueOnly && (!row.lastSaleDate || row.lastSaleDate >= overdueCutoff)) return false;
       if (filters?.paymentStatus === "DUE" && row.totalOutstanding <= 0) return false;
       if (filters?.paymentStatus === "PAID" && row.totalOutstanding > 0) return false;
       return true;
@@ -142,10 +213,11 @@ export class CustomerSummaryRepository {
 
     rows = rows.sort((a, b) => {
       if (filters?.paymentStatus === "DUE" && b.totalOutstanding !== a.totalOutstanding) return b.totalOutstanding - a.totalOutstanding;
+      if (b.totalOutstanding !== a.totalOutstanding) return b.totalOutstanding - a.totalOutstanding;
+      const saleDiff = (b.lastSaleDate?.getTime() ?? 0) - (a.lastSaleDate?.getTime() ?? 0);
+      if (saleDiff !== 0) return saleDiff;
       const createdAtDiff = b.customerCreatedAt.getTime() - a.customerCreatedAt.getTime();
       if (createdAtDiff !== 0) return createdAtDiff;
-      const lastSaleDiff = (b.lastSaleDate?.getTime() ?? 0) - (a.lastSaleDate?.getTime() ?? 0);
-      if (lastSaleDiff !== 0) return lastSaleDiff;
       return a.customerName.localeCompare(b.customerName);
     });
 
@@ -154,8 +226,8 @@ export class CustomerSummaryRepository {
       summary: {
         totalCustomers: rows.length,
         totalBilling: rows.reduce((sum, row) => sum + row.totalBilling, 0),
-        totalReceived: rows.reduce((sum, row) => sum + row.totalReceived, 0),
-        totalOutstanding: rows.reduce((sum, row) => sum + row.totalOutstanding, 0)
+        totalOutstanding: rows.reduce((sum, row) => sum + row.totalOutstanding, 0),
+        totalReceived: rows.reduce((sum, row) => sum + row.totalBilling - row.totalOutstanding, 0)
       }
     };
   }
@@ -166,7 +238,7 @@ export class CustomerSummaryRepository {
     const overdue90DaysCutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
 
     const [totals, outstandingRows, latestPayments, topOutstandingCustomers, overdueCustomers, agingRows] = await Promise.all([
-      prisma.customerAccountSummary.aggregate({ where: { tenantId }, _sum: { totalSales: true, totalReceived: true, currentOutstanding: true } }),
+      prisma.customerAccountSummary.aggregate({ where: { tenantId }, _sum: { totalSales: true, totalReceived: true, currentOutstanding: true, availableAdvance: true } }),
       prisma.customerAccountSummary.count({ where: { tenantId, currentOutstanding: { gt: 0 } } }),
       prisma.customerPayment.findMany({
         where: { tenantId, status: "ACTIVE" },
@@ -208,6 +280,7 @@ export class CustomerSummaryRepository {
       totalSales: totals._sum.totalSales ?? 0,
       totalReceived: totals._sum.totalReceived ?? 0,
       totalOutstanding: totals._sum.currentOutstanding ?? 0,
+      totalAdvance: totals._sum.availableAdvance ?? 0,
       outstandingCustomers: outstandingRows,
       overdueCustomers,
       latestPayments,
@@ -251,14 +324,15 @@ export class CustomerSummaryRepository {
             summaryOutstandingConsistent: isOutstandingConsistent({
               totalSales: summary.totalSales,
               totalReceived: summary.totalReceived,
-              currentOutstanding: summary.currentOutstanding
+              currentOutstanding: summary.currentOutstanding,
+              availableAdvance: summary.availableAdvance
             })
           }
         : null,
       isConsistent: summary
         ? Number(summary.totalSales) === Number(ledgerTotalSales) &&
           Number(summary.totalReceived) === Number(ledgerTotalReceived) &&
-          Number(summary.currentOutstanding) === Number(ledgerOutstanding)
+          Number(summary.currentOutstanding) - Number(summary.availableAdvance) === Number(ledgerOutstanding)
         : false
     };
   }

@@ -9,7 +9,8 @@ export const createVendorPaymentSchema = z.object({
     notes: z.string().max(1000).optional(),
     idempotencyKey: z.string().min(8).max(128).optional(),
     cashierId: z.string().uuid().optional(),
-    plantId: z.string().uuid().optional()
+    plantId: z.string().uuid().optional(),
+    purpose: z.enum(["AUTO", "ADVANCE"]).optional().default("AUTO")
   }),
   params: z.object({}),
   query: z.object({})

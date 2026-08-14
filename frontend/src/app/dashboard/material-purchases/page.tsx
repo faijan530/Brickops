@@ -30,6 +30,8 @@ import { useCreatePurchase, usePurchases, useDeletePurchase } from "@/modules/in
 import { useInventoryStore } from "@/modules/inventory/store";
 import { useCreateVendor, useMaterials, useVendors } from "@/modules/master-data/hooks";
 import { useMasterCacheStore } from "@/modules/master-data/store";
+import { useVendorSummary } from "@/modules/vendor/hooks";
+import { SettlementSummaryCard } from "@/components/finance/SettlementSummaryCard";
 import { errorMapper } from "@/utils/error";
 import { getErrorMessage } from "@/utils/error";
 import { useCashiers } from "@/modules/cashier/hooks";
@@ -719,7 +721,20 @@ function PurchaseModal({
 
   const values = form.watch();
   const selectedPlantId = values.plantId;
+  const selectedVendorId = values.vendorId;
   const { data: cashiers = [] } = useCashiers(selectedPlantId ? { plantId: selectedPlantId } : undefined);
+  const vendorSummaryQuery = useVendorSummary(selectedVendorId);
+  const availableAdvance = Number(vendorSummaryQuery.data?.availableAdvance ?? 0);
+
+  const [useAdvance, setUseAdvance] = useState(true);
+  const [advanceChoice, setAdvanceChoice] = useState<"DUE" | "PAY_NOW">("DUE");
+
+  useEffect(() => {
+    if (availableAdvance > 0) {
+      setUseAdvance(true);
+    }
+  }, [availableAdvance, selectedVendorId]);
+
   const vendorOptions = createdVendorOption && !vendors.some((vendor) => vendor.id === createdVendorOption.id) ? [createdVendorOption, ...vendors] : vendors;
 
   useEffect(() => {
@@ -920,16 +935,39 @@ function PurchaseModal({
     }
   };
 
+  const isAdvanceApplicable = useAdvance && availableAdvance > 0;
+  const advanceApplyAmount = isAdvanceApplicable ? Math.min(availableAdvance, amounts.totalAmount) : 0;
+  const remainingAfterAdvance = isAdvanceApplicable ? Math.max(0, amounts.totalAmount - advanceApplyAmount) : amounts.totalAmount;
+
   const save = form.handleSubmit(async (input) => {
     setFormError(null);
-    const paidAmount = derivePaidAmount(input.paymentStatus, Number(input.paidAmount), amounts.totalAmount);
-    const validationError = validatePaymentState(input.paymentStatus, paidAmount, amounts.totalAmount, input.paymentMethod || undefined);
-    if (validationError) {
+
+    let effectivePaymentStatus = input.paymentStatus;
+    let effectivePaidAmount = derivePaidAmount(input.paymentStatus, Number(input.paidAmount), amounts.totalAmount);
+
+    if (isAdvanceApplicable) {
+      if (remainingAfterAdvance === 0) {
+        effectivePaymentStatus = "PAID";
+        effectivePaidAmount = 0;
+      } else {
+        if (advanceChoice === "DUE") {
+          effectivePaymentStatus = "DUE";
+          effectivePaidAmount = 0;
+        } else {
+          effectivePaymentStatus = "PARTIAL";
+          effectivePaidAmount = remainingAfterAdvance;
+        }
+      }
+    }
+
+    const validationError = validatePaymentState(effectivePaymentStatus, effectivePaidAmount, amounts.totalAmount, input.paymentMethod || undefined);
+    if (validationError && !isAdvanceApplicable) {
       setFormError(validationError);
       return;
     }
-    if ((input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL") && !input.cashierId) {
-      setFormError("Cashier is required for PAID or PARTIAL purchases.");
+
+    if (effectivePaidAmount > 0 && !input.cashierId) {
+      setFormError("Cashier is required when cash payment amount is greater than 0.");
       return;
     }
 
@@ -940,13 +978,14 @@ function PurchaseModal({
       quantity: Number(input.quantity),
       rate: Number(input.rate),
       transportCost: Number(input.transportCost || 0),
-      paymentStatus: input.paymentStatus,
-      paidAmount,
+      paymentStatus: effectivePaymentStatus,
+      paidAmount: effectivePaidAmount,
       idempotencyKey: crypto.randomUUID(),
-      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentMethod: input.paymentMethod as PaymentMethod } : {}),
-      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentDate: new Date(input.purchaseDate).toISOString() } : {}),
-      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { paymentNotes: input.paymentNotes?.trim() || undefined } : {}),
-      ...(input.paymentStatus === "PAID" || input.paymentStatus === "PARTIAL" ? { cashierId: input.cashierId || undefined } : {}),
+      ...(isAdvanceApplicable ? { useAdvance: true, advanceApplyAmount } : {}),
+      ...(effectivePaidAmount > 0 ? { paymentMethod: input.paymentMethod as PaymentMethod } : {}),
+      ...(effectivePaidAmount > 0 ? { paymentDate: new Date(input.purchaseDate).toISOString() } : {}),
+      ...(effectivePaidAmount > 0 ? { paymentNotes: input.paymentNotes?.trim() || undefined } : {}),
+      ...(effectivePaidAmount > 0 ? { cashierId: input.cashierId || undefined } : {}),
       invoiceNumber: input.invoiceNumber?.trim() || undefined,
       purchaseDate: new Date(input.purchaseDate).toISOString(),
       notes: input.notes?.trim() || undefined
@@ -1153,88 +1192,146 @@ function PurchaseModal({
             <span>Invoice Number</span>
             <input placeholder="Enter invoice number" {...form.register("invoiceNumber")} />
           </label>
-          <label className="space-y-1 text-sm">
-            <span>Payment Status</span>
-            <Controller
-              control={form.control}
-              name="paymentStatus"
-              rules={{ required: true }}
-              render={({ field }) => (
-                <PurchaseInlineSelect
-                  value={field.value ?? ""}
-                  onChange={(value) => field.onChange(value as PaymentStatus)}
-                  options={paymentStatusOptions}
-                  placeholder="Select payment status"
-                />
-              )}
-            />
-          </label>
-          {values.paymentStatus === "PARTIAL" ? (
-            <label className="space-y-1 text-sm">
-              <span>Paid Amount (₹)</span>
-              <input
-                key="paid-amount-editable"
-                placeholder="Enter paid amount"
-                step="0.01"
-                type="number"
-                {...form.register("paidAmount", { valueAsNumber: true, min: { value: 0, message: "Paid amount cannot be negative" } })}
-              />
-            </label>
-          ) : (
-            <label className="space-y-1 text-sm">
-              <span>Paid Amount (₹)</span>
-              <input key="paid-amount-readonly" disabled value={effectivePaid.toFixed(2)} />
-            </label>
-          )}
-          {(values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL") ? (
-            <label className="space-y-1 text-sm">
-              <span>Payment Method</span>
-              <Controller
-                control={form.control}
-                name="paymentMethod"
-                rules={{ required: "Payment method is required" }}
-                render={({ field }) => (
-                  <PurchaseInlineSelect
-                    value={field.value ?? ""}
-                    onChange={(value) => field.onChange(value as PaymentMethod)}
-                    options={paymentMethodOptions}
-                    placeholder="Select Payment Method"
-                    required
-                  />
-                )}
-              />
-            </label>
-          ) : (
-            <label className="space-y-1 text-sm">
-              <span>Payment Method</span>
-              <input key="payment-method-readonly" disabled value="Payment method not required for DUE" />
-            </label>
-          )}
 
-          {(values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL") ? (
-            <label className="space-y-1 text-sm">
-              <span>Cashier</span>
-              <Controller
-                control={form.control}
-                name="cashierId"
-                rules={{ required: "Cashier is required" }}
-                render={({ field }) => (
-                  <PurchaseInlineSelect
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    options={cashierOptions}
-                    placeholder="Select Cashier"
-                    required
+          {/* Vendor Advance Banner & Options */}
+          {availableAdvance > 0 ? (
+            <div className="md:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Vendor Advance Available</span>
+                  <p className="text-lg font-bold text-amber-900 font-mono">{formatCurrency(availableAdvance)}</p>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-amber-300 text-xs font-bold text-amber-900 shadow-sm">
+                  <input
+                    type="checkbox"
+                    className="rounded border-amber-400 text-amber-600 focus:ring-amber-500 h-4 w-4"
+                    checked={useAdvance}
+                    onChange={(e) => setUseAdvance(e.target.checked)}
                   />
-                )}
-              />
-            </label>
-          ) : (
-            <label className="space-y-1 text-sm">
-              <span>Cashier</span>
-              <input key="cashier-readonly" disabled value="Cashier not required for DUE" />
-            </label>
-          )}
+                  <span>Use Vendor Advance</span>
+                </label>
+              </div>
+
+              {useAdvance && remainingAfterAdvance > 0 ? (
+                <div className="space-y-2 pt-2 border-t border-amber-200/60">
+                  <p className="text-xs font-semibold text-amber-900">
+                    Advance clears {formatCurrency(advanceApplyAmount)}. Choose how to handle remaining {formatCurrency(remainingAfterAdvance)}:
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="advanceSplit"
+                        value="DUE"
+                        checked={advanceChoice === "DUE"}
+                        onChange={() => setAdvanceChoice("DUE")}
+                      />
+                      <span>Keep {formatCurrency(remainingAfterAdvance)} as Vendor Due</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="advanceSplit"
+                        value="PAY_NOW"
+                        checked={advanceChoice === "PAY_NOW"}
+                        onChange={() => setAdvanceChoice("PAY_NOW")}
+                      />
+                      <span>Pay {formatCurrency(remainingAfterAdvance)} Now</span>
+                    </label>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Settlement Breakdown Card */}
+          <div className="md:col-span-2">
+            <SettlementSummaryCard
+              totalAmount={amounts.totalAmount}
+              advanceApplied={isAdvanceApplicable ? advanceApplyAmount : 0}
+              paidOrReceivedNow={isAdvanceApplicable ? (remainingAfterAdvance > 0 && advanceChoice === "PAY_NOW" ? remainingAfterAdvance : 0) : effectivePaid}
+              remainingDue={isAdvanceApplicable ? (remainingAfterAdvance > 0 && advanceChoice === "DUE" ? remainingAfterAdvance : 0) : dueAmount}
+              mode="PURCHASE"
+            />
+          </div>
+
+          {!isAdvanceApplicable ? (
+            <>
+              <label className="space-y-1 text-sm">
+                <span>Payment Status</span>
+                <Controller
+                  control={form.control}
+                  name="paymentStatus"
+                  rules={{ required: true }}
+                  render={({ field }) => (
+                    <PurchaseInlineSelect
+                      value={field.value ?? ""}
+                      onChange={(value) => field.onChange(value as PaymentStatus)}
+                      options={paymentStatusOptions}
+                      placeholder="Select payment status"
+                    />
+                  )}
+                />
+              </label>
+              {values.paymentStatus === "PARTIAL" ? (
+                <label className="space-y-1 text-sm">
+                  <span>Paid Amount (₹)</span>
+                  <input
+                    key="paid-amount-editable"
+                    placeholder="Enter paid amount"
+                    step="0.01"
+                    type="number"
+                    {...form.register("paidAmount", { valueAsNumber: true, min: { value: 0, message: "Paid amount cannot be negative" } })}
+                  />
+                </label>
+              ) : (
+                <label className="space-y-1 text-sm">
+                  <span>Paid Amount (₹)</span>
+                  <input key="paid-amount-readonly" disabled value={effectivePaid.toFixed(2)} />
+                </label>
+              )}
+            </>
+          ) : null}
+
+          {((!isAdvanceApplicable && (values.paymentStatus === "PAID" || values.paymentStatus === "PARTIAL")) || (isAdvanceApplicable && remainingAfterAdvance > 0 && advanceChoice === "PAY_NOW")) ? (
+            <>
+              <label className="space-y-1 text-sm">
+                <span>Payment Method</span>
+                <Controller
+                  control={form.control}
+                  name="paymentMethod"
+                  rules={{ required: "Payment method is required" }}
+                  render={({ field }) => (
+                    <PurchaseInlineSelect
+                      value={field.value ?? ""}
+                      onChange={(value) => field.onChange(value as PaymentMethod)}
+                      options={paymentMethodOptions}
+                      placeholder="Select Payment Method"
+                      required
+                    />
+                  )}
+                />
+              </label>
+
+              <label className="space-y-1 text-sm">
+                <span>Cashier</span>
+                <Controller
+                  control={form.control}
+                  name="cashierId"
+                  rules={{ required: "Cashier is required" }}
+                  render={({ field }) => (
+                    <PurchaseInlineSelect
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      options={cashierOptions}
+                      placeholder="Select Cashier"
+                      required
+                    />
+                  )}
+                />
+              </label>
+            </>
+          ) : null}
           <label className="space-y-1 text-sm md:col-span-2">
             <span>Notes</span>
             <textarea className="md:col-span-2" placeholder="Enter notes" {...form.register("notes")} />

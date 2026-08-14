@@ -38,7 +38,7 @@ export function buildInvoicePdf(input: {
   line(`Taxable Amount: ${input.taxableAmount}`);
   line(`GST: ${input.gstAmount}`);
   line(`Grand Total: ${input.grandTotal}`);
-  line(`Paid: ${input.paid} | Due: ${input.due}`);
+  line(`Received: ${input.paid} | Due: ${input.due}`);
   if (input.transportationNotes) line(`Transportation Notes: ${input.transportationNotes}`);
 
   const content = lines.join("\n");

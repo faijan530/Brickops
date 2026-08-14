@@ -16,7 +16,13 @@ export const createCustomerSchema = z.object({
     transportNotes: z.string().max(500).optional(),
     creditLimit: z.coerce.number().min(0).max(9999999999.99).optional(),
     notes: z.string().max(1000).optional(),
-    idempotencyKey: idem
+    idempotencyKey: idem,
+    openingBalance: z.object({
+      amount: z.coerce.number().min(0),
+      balanceType: z.enum(["CUSTOMER_OWES", "ADVANCE"]),
+      asOfDate: z.string().optional(),
+      remarks: z.string().max(1000).optional()
+    }).optional()
   }),
   params: z.object({}),
   query: z.object({})

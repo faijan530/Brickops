@@ -25,6 +25,10 @@ vi.mock("@/modules/master-data/hooks", () => ({
   useVendors: vi.fn()
 }));
 
+vi.mock("@/modules/vendor/hooks", () => ({
+  useVendorSummary: vi.fn(() => ({ data: null, isLoading: false }))
+}));
+
 vi.mock("@/modules/inventory/store", () => ({
   useInventoryStore: vi.fn((selector: any) =>
     selector({

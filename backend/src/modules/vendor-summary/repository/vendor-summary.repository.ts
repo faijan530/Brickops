@@ -17,7 +17,7 @@ export class VendorSummaryRepository {
 
   async getDashboard(tenantId: string) {
     const [totals, outstandingRows, latestPayments] = await Promise.all([
-      prisma.vendorAccountSummary.aggregate({ where: { tenantId }, _sum: { totalPurchase: true, totalPaid: true, currentOutstanding: true } }),
+      prisma.vendorAccountSummary.aggregate({ where: { tenantId }, _sum: { totalPurchase: true, totalPaid: true, currentOutstanding: true, availableAdvance: true } }),
       prisma.vendorAccountSummary.count({ where: { tenantId, currentOutstanding: { gt: 0 } } }),
       prisma.vendorPayment.findMany({
         where: { tenantId },
@@ -31,6 +31,7 @@ export class VendorSummaryRepository {
       totalPurchase: totals._sum.totalPurchase ?? 0,
       totalPaid: totals._sum.totalPaid ?? 0,
       totalOutstanding: totals._sum.currentOutstanding ?? 0,
+      totalAdvance: totals._sum.availableAdvance ?? 0,
       outstandingVendors: outstandingRows,
       latestPayments
     };
