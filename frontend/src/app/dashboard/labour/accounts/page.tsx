@@ -87,14 +87,14 @@ export default function LabourAccountsPage() {
             setFormData((prev) => ({ ...prev, plantId: prev.plantId || plantList[0].id }));
           }
         }
-      } catch (_e) {}
+      } catch (_e) { }
 
       try {
         const catRes = await labourCategoryApi.listCategories({ status: "ACTIVE", pageSize: 200 });
         const catList = extractCategoryList(catRes);
         setCategories(catList);
       } catch (_e) { }
-    } catch (_e) {}
+    } catch (_e) { }
   };
 
   const fetchLabours = async () => {
@@ -321,18 +321,16 @@ export default function LabourAccountsPage() {
             <button
               type="button"
               onClick={() => setViewMode("CARD")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
-                viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Cards
             </button>
             <button
               type="button"
               onClick={() => setViewMode("TABLE")}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
-                viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Table
             </button>
@@ -472,11 +470,10 @@ export default function LabourAccountsPage() {
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                            labour.status === "ACTIVE"
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${labour.status === "ACTIVE"
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                               : "bg-slate-100 text-slate-600 border border-slate-200"
-                          }`}
+                            }`}
                         >
                           {labour.status}
                         </span>

@@ -128,7 +128,7 @@ export default function LabourAccountDetailPage() {
           setCashiers(cashList);
           if (cashList.length > 0) setPayForm((prev) => ({ ...prev, cashierId: prev.cashierId || cashList[0].id }));
         }
-      } catch (_e) {}
+      } catch (_e) { }
     } catch (_e) { }
   };
 
@@ -454,18 +454,16 @@ export default function LabourAccountDetailPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("CARD")}
-                className={`flex-1 sm:flex-none h-full px-4 text-xs font-bold rounded-lg transition ${
-                  viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`flex-1 sm:flex-none h-full px-4 text-xs font-bold rounded-lg transition ${viewMode === "CARD" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 Cards
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("TABLE")}
-                className={`flex-1 sm:flex-none h-full px-4 text-xs font-bold rounded-lg transition ${
-                  viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`flex-1 sm:flex-none h-full px-4 text-xs font-bold rounded-lg transition ${viewMode === "TABLE" ? "bg-white text-[#7A1F2B] shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 Table
               </button>
@@ -788,95 +786,98 @@ export default function LabourAccountDetailPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handlePaySubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
-              {modalError ? (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                  <span>{modalError}</span>
+            <form onSubmit={handlePaySubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                {modalError ? (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>{modalError}</span>
+                  </div>
+                ) : null}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Date *</label>
+                  <input
+                    type="date"
+                    value={payForm.paymentDate}
+                    onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  />
                 </div>
-              ) : null}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Date *</label>
-                <input
-                  type="date"
-                  value={payForm.paymentDate}
-                  onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                />
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Amount (₹) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    placeholder="e.g. 1500"
+                    value={payForm.amount}
+                    onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Method *</label>
+                  <select
+                    value={payForm.paymentMethod}
+                    onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as any })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  >
+                    <option value="CASH">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="BANK_TRANSFER">Bank Transfer</option>
+                    <option value="CHEQUE">Cheque</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cashier Account *</label>
+                  <select
+                    value={payForm.cashierId}
+                    onChange={(e) => setPayForm({ ...payForm, cashierId: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                    required
+                  >
+                    <option value="">Select Cashier Account...</option>
+                    {cashiers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.user?.fullName || `Cashier ${c.id.slice(0, 6)}`}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-400 mt-1">Cashier selection is required for recording payments.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
+                  <input
+                    type="text"
+                    placeholder="Optional notes..."
+                    value={payForm.remarks}
+                    onChange={(e) => setPayForm({ ...payForm, remarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Amount (₹) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="1"
-                  placeholder="e.g. 1500"
-                  value={payForm.amount}
-                  onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Method *</label>
-                <select
-                  value={payForm.paymentMethod}
-                  onChange={(e) => setPayForm({ ...payForm, paymentMethod: e.target.value as any })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                >
-                  <option value="CASH">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
-                  <option value="CHEQUE">Cheque</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Cashier Account *</label>
-                <select
-                  value={payForm.cashierId}
-                  onChange={(e) => setPayForm({ ...payForm, cashierId: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                  required
-                >
-                  <option value="">Select Cashier Account...</option>
-                  {cashiers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.user?.fullName || `Cashier ${c.id.slice(0, 6)}`}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-400 mt-1">Cashier selection is required for recording payments.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
-                <input
-                  type="text"
-                  placeholder="Optional notes..."
-                  value={payForm.remarks}
-                  onChange={(e) => setPayForm({ ...payForm, remarks: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#7A1F2B]"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+              {/* Sticky Footer */}
+              <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowPayModal(false)}
-                  className="px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 rounded-xl transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm disabled:opacity-50"
+                  className="px-5 py-2 text-sm font-semibold text-white bg-[#7A1F2B] hover:bg-[#621822] rounded-xl shadow-sm transition disabled:opacity-50"
                 >
                   {submitting ? "Saving..." : "Record Payment"}
                 </button>
