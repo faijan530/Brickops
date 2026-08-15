@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Ban, Pencil, UserRound } from "lucide-react";
+import { Ban, MoreVertical, Pencil, UserRound } from "lucide-react";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
@@ -36,7 +36,7 @@ type VendorFormValues = {
   openingRemarks?: string;
 };
 
-const vendorTableGridClass = "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,2.1fr)]";
+const vendorTableGridClass = "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,2.1fr)]";
 const vendorTableCellClass = "min-w-0 px-4 py-4";
 
 export default function VendorsPage() {
@@ -48,9 +48,11 @@ export default function VendorsPage() {
   const pageSize = 10;
   const [openCreate, setOpenCreate] = useState(false);
   const [editingVendorId, setEditingVendorId] = useState<string | null>(null);
+  const [openActionId, setOpenActionId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
 
   const vendorList = useVendorList({ search, status, page, pageSize });
   const dashboard = useVendorDashboard();
@@ -101,20 +103,29 @@ export default function VendorsPage() {
     if (dashboard.data) {
       return {
         totalPurchase: Number(dashboard.data.totalPurchase ?? 0),
-        totalPaid: Number(dashboard.data.totalPaid ?? 0),
         totalOutstanding: Number(dashboard.data.totalOutstanding ?? 0),
         totalAdvance: Number(dashboard.data.availableAdvance ?? 0)
       };
     }
 
     const cachedTotalPurchase = cachedSummaries.reduce((acc, row) => acc + Number(row.totalPurchase), 0);
-    const cachedTotalPaid = cachedSummaries.reduce((acc, row) => acc + Number(row.totalPaid), 0);
     const cachedTotalOutstanding = cachedSummaries.reduce((acc, row) => acc + Number(row.currentOutstanding), 0);
     const cachedTotalAdvance = cachedSummaries.reduce((acc, row) => acc + Number(row.availableAdvance ?? 0), 0);
-    return { totalPurchase: cachedTotalPurchase, totalPaid: cachedTotalPaid, totalOutstanding: cachedTotalOutstanding, totalAdvance: cachedTotalAdvance };
+    return { totalPurchase: cachedTotalPurchase, totalOutstanding: cachedTotalOutstanding, totalAdvance: cachedTotalAdvance };
   }, [dashboard.data, cachedSummaries]);
 
   const editingVendor = useMemo(() => rows.find((row) => row.id === editingVendorId) ?? null, [rows, editingVendorId]);
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (sectionRef.current && !sectionRef.current.contains(event.target as Node)) {
+        setOpenActionId(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
 
   const resetMessages = () => {
     setActionError(null);
@@ -178,13 +189,12 @@ export default function VendorsPage() {
   });
 
   const exportRows = () => {
-    const headers = ["Name", "Mobile", "District", "Purchases", "Paid to Vendor", "Due", "Advance", "Last Purchase", "Status"];
+    const headers = ["Name", "Mobile", "District", "Purchases", "Due", "Advance", "Last Purchase", "Status"];
     const lines = rows.map((r) => [
       r.name,
       r.mobile ?? "",
       r.district ?? "",
       String(Number(r.accountSummary?.totalPurchase ?? 0)),
-      String(Number(r.accountSummary?.totalPaid ?? 0)),
       String(Number(r.accountSummary?.currentOutstanding ?? 0)),
       String(Number(r.accountSummary?.availableAdvance ?? 0)),
       r.accountSummary?.lastPurchaseDate ?? "",
@@ -204,7 +214,7 @@ export default function VendorsPage() {
     return (
       <div className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"><CardSkeleton /><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
-        <TableSkeleton rows={8} columns={10} />
+        <TableSkeleton rows={8} columns={9} />
       </div>
     );
   }
@@ -253,11 +263,11 @@ export default function VendorsPage() {
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Vendors" value={String(isFallbackMode ? fallbackRows.length : vendorRows.length)} subLabel="Active vendors" tone="neutral" />
         <StatCard label="Total Purchases" value={formatCurrency(dashboardTotals.totalPurchase)} subLabel="Material purchases" tone="danger" />
-        <StatCard label="Paid to Vendor" value={formatCurrency(dashboardTotals.totalPaid)} subLabel="Historical money given" tone="success" />
         <StatCard label="Total Due" value={formatCurrency(dashboardTotals.totalOutstanding)} subLabel="Outstanding amount" tone="info" />
+        <StatCard label="Total Advance" value={formatCurrency(dashboardTotals.totalAdvance)} subLabel="Unused vendor advance" tone="success" />
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <section ref={sectionRef} className="overflow-visible rounded-2xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
           <div className="flex flex-1 flex-wrap gap-2">
             <input className="min-w-[220px] flex-1" placeholder="Search vendor by name, mobile, GSTIN" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
@@ -274,89 +284,106 @@ export default function VendorsPage() {
         </div>
 
         <div className="hidden md:block">
-          <div className={`${vendorTableGridClass} border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700`}>
-            <span className={`${vendorTableCellClass} text-left`}>Vendor Name</span>
-            <span className={`${vendorTableCellClass} text-left`}>Mobile</span>
-            <span className={`${vendorTableCellClass} text-left`}>District</span>
-            <span className={`${vendorTableCellClass} text-right`}>Purchases</span>
-            <span className={`${vendorTableCellClass} text-right`}>Paid to Vendor</span>
-            <span className={`${vendorTableCellClass} text-right`}>Due</span>
-            <span className={`${vendorTableCellClass} text-right`}>Advance</span>
-            <span className={`${vendorTableCellClass} text-right`}>Last Purchase</span>
-            <span className={`${vendorTableCellClass} text-center`}>Status</span>
-            <span className={`${vendorTableCellClass} text-center`}>Actions</span>
-          </div>
-          {rows.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No vendors found for current filters.</div> : null}
-          {rows.map((v) => (
-            <div key={v.id} className={`${vendorTableGridClass} items-center border-b border-slate-100 text-sm`}>
-              <div className={vendorTableCellClass}>
-                <p className="font-semibold text-slate-900">{v.name}</p>
+          <div className="overflow-x-auto">
+            <div className="min-w-[1120px]">
+              <div className={`${vendorTableGridClass} border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700`}>
+                <span className={`${vendorTableCellClass} text-left`}>Vendor Name</span>
+                <span className={`${vendorTableCellClass} text-left`}>Mobile</span>
+                <span className={`${vendorTableCellClass} text-left`}>District</span>
+                <span className={`${vendorTableCellClass} text-right`}>Purchases</span>
+                <span className={`${vendorTableCellClass} text-right`}>Due</span>
+                <span className={`${vendorTableCellClass} text-right`}>Advance</span>
+                <span className={`${vendorTableCellClass} text-right`}>Last Purchase</span>
+                <span className={`${vendorTableCellClass} text-center`}>Status</span>
+                <span className={`${vendorTableCellClass} text-center`}>Actions</span>
               </div>
-              <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.mobile ?? "-"}</span>
-              <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.district ?? "-"}</span>
-              <span className={`${vendorTableCellClass} text-right font-semibold text-rose-600`}>
-                {formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))}
-              </span>
-              <span className={`${vendorTableCellClass} text-right font-semibold text-emerald-600`}>
-                {formatCurrency(Number(v.accountSummary?.totalPaid ?? 0))}
-              </span>
-              <span className={`${vendorTableCellClass} text-right font-semibold ${Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                {formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
-              </span>
-              <span className={`${vendorTableCellClass} text-right font-semibold text-amber-700`}>
-                {formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))}
-              </span>
-              <span className={`${vendorTableCellClass} text-right text-slate-700`}>
-                {v.accountSummary?.lastPurchaseDate ? new Date(v.accountSummary.lastPurchaseDate).toLocaleDateString() : "-"}
-              </span>
-              <div className={`${vendorTableCellClass} flex justify-center`}>
-                <StatusBadge status={v.status} />
-              </div>
-              <div className={`${vendorTableCellClass} flex items-center justify-center gap-2`}>
-                <Link className={vendorActionClassName} href={`/dashboard/vendors/${v.id}`}>
-                  <UserRound className="h-4 w-4 text-slate-500" />
-                  <span>Open Account</span>
-                </Link>
-                <button
-                  className={vendorActionClassName}
-                  onClick={() => {
-                    setEditingVendorId(v.id);
-                    editForm.reset({
-                      name: v.name,
-                      mobile: v.mobile ?? undefined,
-                      gstin: v.gstin ?? undefined,
-                      address: v.address ?? undefined,
-                      district: v.district ?? undefined,
-                      state: v.state ?? undefined,
-                      notes: v.notes ?? undefined,
-                      status: v.status
-                    });
-                  }}
-                  type="button"
-                >
-                  <Pencil className="h-4 w-4 text-slate-500" />
-                  Edit
-                </button>
-                <button
-                  className={vendorActionClassName}
-                  disabled={disableVendor.isPending}
-                  onClick={async () => {
-                    resetMessages();
-                    try {
-                      await disableVendor.mutateAsync(v.id);
-                      setFormSuccess("Vendor disabled successfully.");
-                    } catch (error) {
-                      setActionError(getErrorMessage(error, "Unable to disable vendor."));
-                    }
-                  }}
-                  type="button"
-                >
-                  <Ban className="h-4 w-4 text-slate-500" />
-                  {disableVendor.isPending ? "Disabling..." : "Disable"}
-                </button>
-              </div>
+              {rows.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No vendors found for current filters.</div> : null}
+              {rows.map((v) => (
+                <div key={v.id} className={`${vendorTableGridClass} items-center border-b border-slate-100 text-sm`}>
+                  <div className={vendorTableCellClass}>
+                    <p className="font-semibold text-slate-900">{v.name}</p>
+                  </div>
+                  <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.mobile ?? "-"}</span>
+                  <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.district ?? "-"}</span>
+                  <span className={`${vendorTableCellClass} text-right font-semibold text-rose-600`}>
+                    {formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))}
+                  </span>
+                  <span className={`${vendorTableCellClass} text-right font-semibold ${Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                    {formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
+                  </span>
+                  <span className={`${vendorTableCellClass} text-right font-semibold text-amber-700`}>
+                    {formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))}
+                  </span>
+                  <span className={`${vendorTableCellClass} text-right text-slate-700`}>
+                    {v.accountSummary?.lastPurchaseDate ? new Date(v.accountSummary.lastPurchaseDate).toLocaleDateString() : "-"}
+                  </span>
+                  <div className={`${vendorTableCellClass} flex justify-center`}>
+                    <StatusBadge status={v.status} />
+                  </div>
+                  <div className={`${vendorTableCellClass} flex justify-center`}>
+                    <div className="relative">
+                      <button
+                        aria-expanded={openActionId === v.id}
+                        aria-label={`Open actions menu for ${v.name}`}
+                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50"
+                        onClick={() => setOpenActionId((current) => (current === v.id ? null : v.id))}
+                        type="button"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </button>
+                      {openActionId === v.id ? (
+                        <div className="absolute right-0 top-[calc(100%+8px)] z-30 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                          <Link className="flex min-h-11 items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" href={`/dashboard/vendors/${v.id}`} onClick={() => setOpenActionId(null)}>
+                            <UserRound className="h-4 w-4 text-slate-500" />
+                            <span>Open Account</span>
+                          </Link>
+                          <button
+                            className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                            onClick={() => {
+                              setOpenActionId(null);
+                              setEditingVendorId(v.id);
+                              editForm.reset({
+                                name: v.name,
+                                mobile: v.mobile ?? undefined,
+                                gstin: v.gstin ?? undefined,
+                                address: v.address ?? undefined,
+                                district: v.district ?? undefined,
+                                state: v.state ?? undefined,
+                                notes: v.notes ?? undefined,
+                                status: v.status
+                              });
+                            }}
+                            type="button"
+                          >
+                            <Pencil className="h-4 w-4 text-slate-500" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                            disabled={disableVendor.isPending}
+                            onClick={async () => {
+                              setOpenActionId(null);
+                              resetMessages();
+                              try {
+                                await disableVendor.mutateAsync(v.id);
+                                setFormSuccess("Vendor disabled successfully.");
+                              } catch (error) {
+                                setActionError(getErrorMessage(error, "Unable to disable vendor."));
+                              }
+                            }}
+                            type="button"
+                          >
+                            <Ban className="h-4 w-4" />
+                            <span>{disableVendor.isPending ? "Disabling..." : "Disable"}</span>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
 
         <div className="space-y-3 p-3 md:hidden">
@@ -374,7 +401,6 @@ export default function VendorsPage() {
                 <MobileInfoRow label="Mobile" value={v.mobile ?? "-"} />
                 <MobileInfoRow label="District" value={v.district ?? "-"} />
                 <MobileInfoRow label="Purchases" value={formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))} valueClassName="font-semibold text-rose-600" />
-                <MobileInfoRow label="Paid to Vendor" value={formatCurrency(Number(v.accountSummary?.totalPaid ?? 0))} valueClassName="font-semibold text-emerald-600" />
                 <MobileInfoRow
                   label="Due"
                   value={formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
@@ -382,48 +408,65 @@ export default function VendorsPage() {
                 />
                 <MobileInfoRow label="Advance" value={formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))} valueClassName="font-semibold text-amber-700" />
               </div>
-              <div className="mt-4 flex gap-2">
-                <Link className={`${vendorActionClassName} flex-1 justify-center`} href={`/dashboard/vendors/${v.id}`}>
-                  <UserRound className="h-4 w-4 text-slate-500" />
-                  <span>Open Account</span>
-                </Link>
-                <button
-                  className={vendorActionClassName}
-                  onClick={() => {
-                    setEditingVendorId(v.id);
-                    editForm.reset({
-                      name: v.name,
-                      mobile: v.mobile ?? undefined,
-                      gstin: v.gstin ?? undefined,
-                      address: v.address ?? undefined,
-                      district: v.district ?? undefined,
-                      state: v.state ?? undefined,
-                      notes: v.notes ?? undefined,
-                      status: v.status
-                    });
-                  }}
-                  type="button"
-                >
-                  <Pencil className="h-4 w-4 text-slate-500" />
-                  Edit
-                </button>
-                <button
-                  className={vendorActionClassName}
-                  disabled={disableVendor.isPending}
-                  onClick={async () => {
-                    resetMessages();
-                    try {
-                      await disableVendor.mutateAsync(v.id);
-                      setFormSuccess("Vendor disabled successfully.");
-                    } catch (error) {
-                      setActionError(getErrorMessage(error, "Unable to disable vendor."));
-                    }
-                  }}
-                  type="button"
-                >
-                  <Ban className="h-4 w-4 text-slate-500" />
-                  Disable
-                </button>
+              <div className="mt-4 flex justify-end">
+                <div className="relative">
+                  <button
+                    aria-expanded={openActionId === v.id}
+                    aria-label={`Open actions menu for ${v.name}`}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50"
+                    onClick={() => setOpenActionId((current) => (current === v.id ? null : v.id))}
+                    type="button"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+                  {openActionId === v.id ? (
+                    <div className="absolute right-0 top-[calc(100%+8px)] z-30 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                      <Link className="flex min-h-11 items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" href={`/dashboard/vendors/${v.id}`} onClick={() => setOpenActionId(null)}>
+                        <UserRound className="h-4 w-4 text-slate-500" />
+                        <span>Open Account</span>
+                      </Link>
+                      <button
+                        className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                        onClick={() => {
+                          setOpenActionId(null);
+                          setEditingVendorId(v.id);
+                          editForm.reset({
+                            name: v.name,
+                            mobile: v.mobile ?? undefined,
+                            gstin: v.gstin ?? undefined,
+                            address: v.address ?? undefined,
+                            district: v.district ?? undefined,
+                            state: v.state ?? undefined,
+                            notes: v.notes ?? undefined,
+                            status: v.status
+                          });
+                        }}
+                        type="button"
+                      >
+                        <Pencil className="h-4 w-4 text-slate-500" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                        disabled={disableVendor.isPending}
+                        onClick={async () => {
+                          setOpenActionId(null);
+                          resetMessages();
+                          try {
+                            await disableVendor.mutateAsync(v.id);
+                            setFormSuccess("Vendor disabled successfully.");
+                          } catch (error) {
+                            setActionError(getErrorMessage(error, "Unable to disable vendor."));
+                          }
+                        }}
+                        type="button"
+                      >
+                        <Ban className="h-4 w-4" />
+                        <span>{disableVendor.isPending ? "Disabling..." : "Disable"}</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </article>
           ))}
@@ -468,9 +511,6 @@ function MobileInfoRow({ label, value, valueClassName = "text-slate-700" }: { la
     </div>
   );
 }
-
-const vendorActionClassName =
-  "inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
 
 function ModalForm({
   isOpen,

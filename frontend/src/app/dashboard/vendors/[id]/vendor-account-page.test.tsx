@@ -211,6 +211,7 @@ describe("Vendor account payment flow", () => {
 
     expect(screen.getByText(/Opening Balance:/)).toHaveTextContent("₹60,000.00 Due");
     expect(screen.getByText(/As of 15 Aug 2026/)).toBeInTheDocument();
+    expect(screen.queryByText("Paid to Vendor")).not.toBeInTheDocument();
     expect(screen.getAllByText("No payments recorded yet.").length).toBeGreaterThan(0);
     expect(screen.queryByText("Opening Due")).not.toBeInTheDocument();
     expect(screen.queryByText("Advance Used")).not.toBeInTheDocument();
@@ -238,6 +239,7 @@ describe("Vendor account payment flow", () => {
 
     expect(screen.getByText(/Opening Balance:/)).toHaveTextContent("₹50,000.00 Advance");
     expect(screen.getByText(/As of 15 Aug 2026/)).toBeInTheDocument();
+    expect(screen.queryByText("Paid to Vendor")).not.toBeInTheDocument();
     expect(screen.getAllByText("No payments recorded yet.").length).toBeGreaterThan(0);
     expect(screen.queryByText("Opening Advance")).not.toBeInTheDocument();
     expect(screen.queryByText("Advance Used")).not.toBeInTheDocument();

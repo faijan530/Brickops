@@ -170,7 +170,6 @@ export default function VendorAccountPage() {
   const openingBalanceDate = openingBalance?.asOfDate ?? details.data?.createdAt ?? null;
 
   const totalPurchases = Number(summary.data?.totalPurchase ?? 0);
-  const totalPaid = Number(summary.data?.totalPaid ?? 0);
   const currentBalance = Number(summary.data?.currentOutstanding ?? 0);
   const canGoPrev = page > 1;
   const canGoNext = Boolean(ledger.data && page * pageSize < ledger.data.total);
@@ -302,7 +301,6 @@ export default function VendorAccountPage() {
 
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <AccountCard label="Total Purchases" tone="debit" value={formatCurrency(totalPurchases)} />
-          <AccountCard label="Paid to Vendor" tone="credit" value={formatCurrency(totalPaid)} />
           <AccountCard label="Due" tone={currentBalance > 0 ? "debit" : "neutral"} value={formatCurrency(currentBalance)} />
           <AccountCard label="Advance Available" tone="credit" value={formatCurrency(Number(summary.data?.availableAdvance ?? 0))} />
         </div>
@@ -573,7 +571,6 @@ export default function VendorAccountPage() {
               </article>
             ))}
           </div>
-          <div className="flex items-center justify-between bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900"><span>Paid to Vendor</span><span className="text-emerald-600">{formatCurrency(totalPaid)}</span></div>
         </div>
       </section>
 

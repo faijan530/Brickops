@@ -70,7 +70,13 @@ describe("Vendors page", () => {
     render(<VendorsPage />);
     expect(screen.getAllByText("Washim Traders").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Moin Materials").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Paid to Vendor")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Total Advance").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByLabelText("Open actions menu for Washim Traders")[0]);
     expect(screen.getAllByText("Open Account").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Edit").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Disable").length).toBeGreaterThan(0);
   });
 
   it("updates search and status filters", () => {
