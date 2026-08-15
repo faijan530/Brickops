@@ -1,12 +1,13 @@
 import { prisma } from "../../../core/prisma/client";
 import { Prisma } from "@prisma/client";
+import { prisma } from "../../../core/prisma/client";
 
 export class VendorLedgerRepository {
   async listByVendor(
     tenantId: string,
     vendorId: string,
     filters: {
-      entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
+      entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT" | "OPENING_BALANCE" | "ADVANCE_APPLIED" | "ADVANCE_REVERSAL";
       referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
       referenceId?: string;
       dateFrom?: Date;
@@ -40,6 +41,18 @@ export class VendorLedgerRepository {
       }),
       prisma.vendorLedger.count({ where })
     ]);
+
+    const createdByIds = Array.from(new Set(rows.map((row) => row.createdBy).filter(Boolean)));
+    const createdByUsers = createdByIds.length
+      ? await prisma.user.findMany({
+          where: { tenantId, id: { in: createdByIds } },
+          select: {
+            id: true,
+            fullName: true,
+            role: { select: { name: true } }
+          }
+        })
+      : [];
 
     const paymentReferenceIds = rows
       .filter((row) => row.referenceType === "PAYMENT" && row.referenceId)
@@ -75,6 +88,10 @@ export class VendorLedgerRepository {
             purchaseDate: true,
             quantity: true,
             rate: true,
+            paidAmount: true,
+            dueAmount: true,
+            advanceApplied: true,
+            paymentStatus: true,
             notes: true,
             paymentMethod: true,
             material: {
@@ -94,12 +111,23 @@ export class VendorLedgerRepository {
 
     const paymentMap = new Map(paymentMeta.map((row) => [row.id, row]));
     const purchaseMap = new Map(purchaseMeta.map((row) => [row.id, row]));
+    const createdByMap = new Map(
+      createdByUsers.map((user) => [
+        user.id,
+        {
+          id: user.id,
+          fullName: user.fullName,
+          role: user.role?.name
+        }
+      ])
+    );
     const enrichedRows = rows.map((row) => {
       if (row.referenceType === "PAYMENT" && row.referenceId) {
         const payment = paymentMap.get(row.referenceId);
         if (!payment) return row;
         return {
           ...row,
+          createdByUser: createdByMap.get(row.createdBy) ?? null,
           paymentMethod: payment.paymentMethod,
           paymentDate: payment.paymentDate,
           notes: payment.notes ?? row.notes,
@@ -117,6 +145,7 @@ export class VendorLedgerRepository {
         if (!purchase) return row;
         return {
           ...row,
+          createdByUser: createdByMap.get(row.createdBy) ?? null,
           notes: purchase.notes ?? row.notes,
           purchaseMeta: {
             invoiceNumber: purchase.invoiceNumber,
@@ -124,13 +153,20 @@ export class VendorLedgerRepository {
             materialName: purchase.material.name,
             quantity: purchase.quantity,
             rate: purchase.rate,
+            paidAmount: purchase.paidAmount,
+            dueAmount: purchase.dueAmount,
+            advanceApplied: purchase.advanceApplied,
+            paymentStatus: purchase.paymentStatus,
             unitLabel: purchase.material.unit.code || purchase.material.unit.name,
             paymentMethod: purchase.paymentMethod,
             notes: purchase.notes
           }
         };
       }
-      return row;
+      return {
+        ...row,
+        createdByUser: createdByMap.get(row.createdBy) ?? null
+      };
     });
 
     return { rows: enrichedRows, total, page, pageSize };

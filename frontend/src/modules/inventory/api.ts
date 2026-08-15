@@ -53,9 +53,17 @@ export interface MaterialPurchaseDto {
   paymentStatus: "PAID" | "PARTIAL" | "DUE";
   paidAmount: string;
   dueAmount: string;
+  advanceApplied?: string;
   purchaseDate: string;
   material?: InventoryMaterialDto;
   vendor?: { id: string; name: string };
+  paymentMethod?: PaymentMethod | null;
+  paymentDate?: string | null;
+  paymentNotes?: string | null;
+  invoiceNumber?: string | null;
+  notes?: string | null;
+  cashier?: { id: string; name: string; user?: { id: string; fullName: string } | null } | null;
+  createdByUser?: { id: string; fullName: string } | null;
 }
 
 export interface MaterialLedgerEntryDto {

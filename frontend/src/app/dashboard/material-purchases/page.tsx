@@ -50,6 +50,7 @@ type PurchaseRow = {
   totalAmount: string | number;
   paidAmount: string | number;
   dueAmount: string | number;
+  advanceApplied?: string | number;
   paymentStatus: PaymentStatus;
   paymentMethod?: PaymentMethod;
   paymentDate?: string | null;
@@ -132,6 +133,37 @@ function validatePaymentState(status: PaymentStatus, paidAmount: number, totalAm
   }
   if (status === "DUE" && paidAmount !== 0) return "For DUE purchases, paid amount must be 0.";
   return null;
+}
+
+function getAdvanceApplied(row: PurchaseRow) {
+  return Number(row.advanceApplied ?? 0);
+}
+
+function getPaidNow(row: PurchaseRow) {
+  return Number(row.paidAmount ?? 0);
+}
+
+function getSettledAmount(row: PurchaseRow) {
+  return getAdvanceApplied(row) + getPaidNow(row);
+}
+
+function getDueAmount(row: PurchaseRow) {
+  if (row.dueAmount !== undefined && row.dueAmount !== null) return Math.max(Number(row.dueAmount ?? 0), 0);
+  return Math.max(toNumber(row.totalAmount) - getSettledAmount(row), 0);
+}
+
+function formatHowPaid(row: PurchaseRow) {
+  const pieces: string[] = [];
+  const advance = getAdvanceApplied(row);
+  const paidNow = getPaidNow(row);
+
+  if (advance > 0) pieces.push(`Advance ${formatCurrency(advance)}`);
+  if (paidNow > 0) pieces.push(`${row.paymentMethod ?? "Cash"} ${formatCurrency(paidNow)}`);
+  return pieces.length ? pieces.join(" + ") : "-";
+}
+
+function formatPurchaseStatus(row: PurchaseRow) {
+  return row.paymentStatus ?? (getDueAmount(row) <= 0 ? "PAID" : getSettledAmount(row) > 0 ? "PARTIAL" : "DUE");
 }
 
 export default function MaterialPurchasesPage() {
@@ -227,7 +259,7 @@ export default function MaterialPurchasesPage() {
   const canGoNext = purchaseRows.length === pageSize;
 
   const exportRows = () => {
-    const headers = ["Date", "Vendor", "Material", "Quantity", "Unit", "Total", "Paid", "Due", "Status", "Invoice", "Plant"];
+    const headers = ["Date", "Vendor", "Material", "Quantity", "Unit", "Total", "Paid", "Due", "Status", "How Paid", "Invoice", "Plant"];
     const lines = filteredRows.map((row) => [
       formatDate(row.purchaseDate),
       row.vendor?.name ?? "-",
@@ -235,9 +267,10 @@ export default function MaterialPurchasesPage() {
       String(row.quantity),
       row.material?.unit?.code ?? row.material?.unit?.name ?? "-",
       toNumber(row.totalAmount).toFixed(2),
-      toNumber(row.paidAmount).toFixed(2),
-      toNumber(row.dueAmount).toFixed(2),
+      getSettledAmount(row).toFixed(2),
+      getDueAmount(row).toFixed(2),
       row.paymentStatus,
+      formatHowPaid(row),
       row.invoiceNumber ?? "",
       row.plant?.name ?? "-"
     ]);
@@ -495,12 +528,16 @@ export default function MaterialPurchasesPage() {
                             <span className="font-bold text-slate-900 mt-0.5 block font-mono text-sm">{formatCurrency(toNumber(row.totalAmount))}</span>
                           </div>
                           <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200/80">
-                            <span className="text-emerald-700 text-[11px] block font-bold uppercase tracking-wider">Paid Amount</span>
-                            <span className="font-bold text-emerald-800 mt-0.5 block font-mono text-xs">{formatCurrency(toNumber(row.paidAmount))}</span>
+                            <span className="text-emerald-700 text-[11px] block font-bold uppercase tracking-wider">Paid</span>
+                            <span className="font-bold text-emerald-800 mt-0.5 block font-mono text-xs">{formatCurrency(getSettledAmount(row))}</span>
                           </div>
                           <div className="bg-rose-50/80 p-2.5 rounded-xl border border-rose-200/80">
-                            <span className="text-rose-700 text-[11px] block font-bold uppercase tracking-wider">Total Due</span>
-                            <span className="font-extrabold text-rose-700 mt-0.5 block font-mono text-xs">{formatCurrency(toNumber(row.dueAmount))}</span>
+                            <span className="text-rose-700 text-[11px] block font-bold uppercase tracking-wider">Due</span>
+                            <span className="font-extrabold text-rose-700 mt-0.5 block font-mono text-xs">{formatCurrency(getDueAmount(row))}</span>
+                          </div>
+                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                            <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">How Paid</span>
+                            <span className="font-semibold text-slate-800 mt-0.5 block text-xs">{formatHowPaid(row)}</span>
                           </div>
                           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                             <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Date & Invoice</span>
@@ -509,15 +546,15 @@ export default function MaterialPurchasesPage() {
                           </div>
                         </div>
 
-                        {/* Recorded By / Payment Method */}
+                        {/* How Paid / Recorded By */}
                         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="text-slate-500 text-[11px]">Recorded By:</span>
                             <span className="font-medium text-slate-900">{row.createdByUser?.fullName ?? "-"}</span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-slate-500 text-[11px]">Payment Method:</span>
-                            <span className="font-medium text-slate-900">{row.paymentMethod ?? "-"}</span>
+                            <span className="text-slate-500 text-[11px]">How Paid:</span>
+                            <span className="font-medium text-slate-900">{formatHowPaid(row)}</span>
                           </div>
                         </div>
 
@@ -564,7 +601,7 @@ export default function MaterialPurchasesPage() {
                       <th className="px-4 py-3 text-right">Paid</th>
                       <th className="px-4 py-3 text-right">Due</th>
                       <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Payment Info</th>
+                      <th className="px-4 py-3">How Paid</th>
                       <th className="px-4 py-3">Actions</th>
                     </tr>
                   </thead>
@@ -585,13 +622,13 @@ export default function MaterialPurchasesPage() {
                         <td className="px-4 py-3 text-right font-semibold font-mono text-slate-900">{formatQuantity(row.quantity)}</td>
                         <td className="px-4 py-3">{row.material?.unit?.code ?? row.material?.unit?.name ?? "-"}</td>
                         <td className="px-4 py-3 text-right font-semibold font-mono text-slate-900">{formatCurrency(toNumber(row.totalAmount))}</td>
-                        <td className="px-4 py-3 text-right font-semibold font-mono text-emerald-600">{formatCurrency(toNumber(row.paidAmount))}</td>
-                        <td className="px-4 py-3 text-right font-semibold font-mono text-rose-600">{formatCurrency(toNumber(row.dueAmount))}</td>
+                        <td className="px-4 py-3 text-right font-semibold font-mono text-emerald-600">{formatCurrency(getSettledAmount(row))}</td>
+                        <td className="px-4 py-3 text-right font-semibold font-mono text-rose-600">{formatCurrency(getDueAmount(row))}</td>
                         <td className="px-4 py-3">
                           <StatusBadge status={row.paymentStatus} />
                         </td>
                         <td className="px-4 py-3 align-top">
-                          <p className="text-xs font-medium text-slate-900">{row.paymentMethod ?? "-"}</p>
+                          <p className="text-xs font-medium text-slate-900">{formatHowPaid(row)}</p>
                           <p className="text-xs text-slate-500">{row.paymentDate ? `${formatDate(row.paymentDate)} ${formatTime(row.paymentDate)}` : "-"}</p>
                           <p className="text-xs text-slate-500">By: {row.createdByUser?.fullName ?? "-"}</p>
                         </td>
@@ -726,14 +763,13 @@ function PurchaseModal({
   const vendorSummaryQuery = useVendorSummary(selectedVendorId);
   const availableAdvance = Number(vendorSummaryQuery.data?.availableAdvance ?? 0);
 
-  const [useAdvance, setUseAdvance] = useState(true);
+  const [useAdvance, setUseAdvance] = useState(false);
   const [advanceChoice, setAdvanceChoice] = useState<"DUE" | "PAY_NOW">("DUE");
 
   useEffect(() => {
-    if (availableAdvance > 0) {
-      setUseAdvance(true);
-    }
-  }, [availableAdvance, selectedVendorId]);
+    setUseAdvance(false);
+    setAdvanceChoice("DUE");
+  }, [selectedVendorId]);
 
   const vendorOptions = createdVendorOption && !vendors.some((vendor) => vendor.id === createdVendorOption.id) ? [createdVendorOption, ...vendors] : vendors;
 
@@ -754,6 +790,8 @@ function PurchaseModal({
     setRateStr("");
     setTotalValStr("");
     setPricingSource("rate_qty");
+    setUseAdvance(false);
+    setAdvanceChoice("DUE");
   }, [isOpen]);
 
   useEffect(() => {
@@ -1198,7 +1236,7 @@ function PurchaseModal({
             <div className="md:col-span-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Vendor Advance Available</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Advance Available</span>
                   <p className="text-lg font-bold text-amber-900 font-mono">{formatCurrency(availableAdvance)}</p>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-amber-300 text-xs font-bold text-amber-900 shadow-sm">
@@ -1208,14 +1246,14 @@ function PurchaseModal({
                     checked={useAdvance}
                     onChange={(e) => setUseAdvance(e.target.checked)}
                   />
-                  <span>Use Vendor Advance</span>
+                  <span>Use Advance</span>
                 </label>
               </div>
 
               {useAdvance && remainingAfterAdvance > 0 ? (
                 <div className="space-y-2 pt-2 border-t border-amber-200/60">
                   <p className="text-xs font-semibold text-amber-900">
-                    Advance clears {formatCurrency(advanceApplyAmount)}. Choose how to handle remaining {formatCurrency(remainingAfterAdvance)}:
+                    Advance Used {formatCurrency(advanceApplyAmount)}. Choose how to handle remaining {formatCurrency(remainingAfterAdvance)}:
                   </p>
                   <div className="flex flex-wrap gap-3">
                     <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
@@ -1226,7 +1264,7 @@ function PurchaseModal({
                         checked={advanceChoice === "DUE"}
                         onChange={() => setAdvanceChoice("DUE")}
                       />
-                      <span>Keep {formatCurrency(remainingAfterAdvance)} as Vendor Due</span>
+                      <span>Keep {formatCurrency(remainingAfterAdvance)} as Due</span>
                     </label>
                     <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
                       <input
@@ -1380,9 +1418,10 @@ function PurchaseDetailsDrawer({ purchase, onClose }: { purchase: PurchaseRow | 
           <DetailRow label="Invoice" value={purchase.invoiceNumber || "-"} />
           <DetailRow label="Purchase Date" value={`${formatDate(purchase.purchaseDate)} ${formatTime(purchase.purchaseDate)}`} />
           <DetailRow label="Total" value={formatCurrency(toNumber(purchase.totalAmount))} />
-          <DetailRow label="Paid" tone="success" value={formatCurrency(toNumber(purchase.paidAmount))} />
-          <DetailRow label="Due" tone="danger" value={formatCurrency(toNumber(purchase.dueAmount))} />
-          <DetailRow label="Status" value={purchase.paymentStatus} />
+          <DetailRow label="Paid" tone="success" value={formatCurrency(getSettledAmount(purchase))} />
+          <DetailRow label="Due" tone="danger" value={formatCurrency(getDueAmount(purchase))} />
+          <DetailRow label="Status" value={formatPurchaseStatus(purchase)} />
+          <DetailRow label="How Paid" value={formatHowPaid(purchase)} />
           <DetailRow label="Payment Method" value={purchase.paymentMethod ?? "-"} />
           <DetailRow label="Payment Timestamp" value={purchase.paymentDate ? `${formatDate(purchase.paymentDate)} ${formatTime(purchase.paymentDate)}` : "-"} />
           <DetailRow label="Cashier" value={purchase.cashier ? `${purchase.cashier.name} (${purchase.cashier.user?.fullName || "No User"})` : "-"} />

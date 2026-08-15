@@ -20,7 +20,10 @@ export class VendorLedgerController {
       vendorId: String(req.params.vendorId),
       page: this.toNumber(req.query.page),
       pageSize: this.toNumber(req.query.pageSize),
-      entryType: typeof req.query.entryType === "string" ? (req.query.entryType as "PURCHASE" | "PAYMENT" | "ADJUSTMENT") : undefined,
+      entryType:
+        typeof req.query.entryType === "string"
+          ? (req.query.entryType as "PURCHASE" | "PAYMENT" | "ADJUSTMENT" | "OPENING_BALANCE" | "ADVANCE_APPLIED" | "ADVANCE_REVERSAL")
+          : undefined,
       referenceType:
         typeof req.query.referenceType === "string" ? (req.query.referenceType as "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT") : undefined,
       referenceId: typeof req.query.referenceId === "string" ? req.query.referenceId : undefined,

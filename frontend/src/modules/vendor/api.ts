@@ -16,7 +16,13 @@ export interface VendorDto {
   createdAt: string;
   updatedAt: string;
   accountSummary?: {
+    totalPurchase: string;
+    totalPaid: string;
     currentOutstanding: string;
+    availableAdvance: string;
+    lastPaymentDate?: string | null;
+    lastPurchaseDate?: string | null;
+    updatedAt?: string;
   } | null;
 }
 
@@ -36,14 +42,19 @@ export interface VendorLedgerDto {
   id: string;
   vendorId: string;
   referenceId?: string | null;
-  referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
-  entryType: "PURCHASE" | "PAYMENT" | "ADJUSTMENT";
+  referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT" | "OPENING_BALANCE" | "ADVANCE_SETTLEMENT";
+  entryType: "PURCHASE" | "PAYMENT" | "ADJUSTMENT" | "OPENING_BALANCE" | "ADVANCE_APPLIED" | "ADVANCE_REVERSAL";
   debit: string;
   credit: string;
   balanceAfter: string;
   paymentMethod?: VendorPaymentMethod;
   paymentDate?: string;
   paidByUser?: {
+    id: string;
+    fullName: string;
+    role?: string;
+  } | null;
+  createdByUser?: {
     id: string;
     fullName: string;
     role?: string;
@@ -63,6 +74,10 @@ export interface VendorLedgerDto {
     materialName?: string;
     quantity?: string | number;
     rate?: string | number;
+    paidAmount?: string | number;
+    dueAmount?: string | number;
+    advanceApplied?: string | number;
+    paymentStatus?: "PAID" | "PARTIAL" | "DUE";
     unitLabel?: string | null;
     paymentMethod?: VendorPaymentMethod | null;
     notes?: string | null;
@@ -105,6 +120,7 @@ export interface VendorDashboardDto {
   totalPurchase: string;
   totalPaid: string;
   totalOutstanding: string;
+  availableAdvance?: string;
   outstandingVendors: number;
   latestPayments: Array<{ id: string; amount: string; paymentDate: string; vendor: { id: string; name: string } }>;
 }

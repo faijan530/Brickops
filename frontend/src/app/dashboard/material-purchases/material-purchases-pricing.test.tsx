@@ -4,6 +4,7 @@ import * as inventoryHooks from "@/modules/inventory/hooks";
 import * as authHooks from "@/modules/auth/hooks";
 import * as masterDataHooks from "@/modules/master-data/hooks";
 import * as cashierHooks from "@/modules/cashier/hooks";
+import * as vendorHooks from "@/modules/vendor/hooks";
 
 vi.mock("@/modules/cashier/hooks", () => ({
   useCashiers: vi.fn(() => ({ data: [], isLoading: false }))
@@ -54,6 +55,7 @@ const mockVendors = [{ id: "vendor-1", name: "Vendor A" }];
 const mockMaterials = [{ id: "material-1", name: "Fly Ash", unit: { code: "TON" } }];
 
 const mockCreatePurchase = vi.fn();
+const hooks = vi.mocked(vendorHooks);
 
 describe("Material Purchases Pricing & Layout", () => {
   beforeEach(() => {
@@ -61,6 +63,7 @@ describe("Material Purchases Pricing & Layout", () => {
     vi.mocked(masterDataHooks.useVendors).mockReturnValue({ data: mockVendors, isLoading: false } as any);
     vi.mocked(masterDataHooks.useMaterials).mockReturnValue({ data: mockMaterials, isLoading: false } as any);
     vi.mocked(masterDataHooks.useCreateVendor).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
+    hooks.useVendorSummary.mockReturnValue({ data: null, isLoading: false } as any);
 
     vi.mocked(inventoryHooks.usePurchases).mockReturnValue({ data: [], isLoading: false, error: null } as any);
     vi.mocked(inventoryHooks.useDeletePurchase).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
@@ -160,6 +163,78 @@ describe("Material Purchases Pricing & Layout", () => {
     await waitFor(() => expect(mockCreatePurchase).toHaveBeenCalledTimes(1));
     expect(mockCreatePurchase.mock.calls[0][0].rate).toBeCloseTo(33.333333333333336, 10);
     expect(mockCreatePurchase.mock.calls[0][0].quantity).toBe(3);
+  });
+
+  it("shows vendor advance as opt-in and keeps it unchecked by default", async () => {
+    hooks.useVendorSummary.mockReturnValue({ data: { availableAdvance: "5000" }, isLoading: false } as any);
+
+    await openModal();
+
+    fireEvent.click(screen.getByText("Select Vendor"));
+    fireEvent.click(screen.getByText("Vendor A"));
+
+    expect(screen.getByText("Advance Available")).toBeInTheDocument();
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("shows advance-settled purchases as fully paid in the table", async () => {
+    vi.mocked(inventoryHooks.usePurchases).mockReturnValue({
+      data: [
+        {
+          id: "purchase-1",
+          purchaseDate: "2026-08-15T00:00:00.000Z",
+          vendor: { id: "vendor-1", name: "Vendor A" },
+          material: { id: "material-1", name: "Fly Ash", unit: { code: "TON" } },
+          quantity: "5",
+          totalAmount: "5200",
+          paidAmount: "0",
+          advanceApplied: "5200",
+          dueAmount: "0",
+          paymentStatus: "PAID",
+          invoiceNumber: "INV-1",
+          paymentMethod: null,
+          createdByUser: { id: "u-1", fullName: "Saifu" }
+        }
+      ],
+      isLoading: false,
+      error: null
+    } as any);
+    hooks.useVendorSummary.mockReturnValue({ data: { availableAdvance: "0" }, isLoading: false } as any);
+
+    render(<MaterialPurchasesPage />);
+
+    expect(await screen.findByText("PAID")).toBeInTheDocument();
+    expect(screen.getByText("₹5,200.00")).toBeInTheDocument();
+    expect(screen.getByText("Advance ₹5,200.00")).toBeInTheDocument();
+  });
+
+  it("submits a fully advance-settled purchase without cash payment fields", async () => {
+    hooks.useVendorSummary.mockReturnValue({ data: { availableAdvance: "5000" }, isLoading: false } as any);
+
+    await openModal();
+
+    fireEvent.click(screen.getByText("Select Vendor"));
+    fireEvent.click(screen.getByText("Vendor A"));
+    fireEvent.click(screen.getByText("Select Material"));
+    fireEvent.click(screen.getByText("Fly Ash"));
+
+    fireEvent.change(screen.getByPlaceholderText("Enter quantity"), { target: { value: "5" } });
+    fireEvent.change(screen.getByPlaceholderText("Enter rate"), { target: { value: "1000" } });
+
+    const advanceToggle = screen.getByRole("checkbox") as HTMLInputElement;
+    fireEvent.click(advanceToggle);
+    expect(advanceToggle.checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Purchase/i }));
+
+    await waitFor(() => expect(mockCreatePurchase).toHaveBeenCalledTimes(1));
+    const payload = mockCreatePurchase.mock.calls[0][0];
+    expect(payload.paymentStatus).toBe("PAID");
+    expect(payload.paidAmount).toBe(0);
+    expect(payload.useAdvance).toBe(true);
+    expect(payload.advanceApplyAmount).toBe(5000);
+    expect(payload.paymentMethod).toBeUndefined();
+    expect(payload.cashierId).toBeUndefined();
   });
 
   it("blocks Rate calculation when Quantity is zero or empty", async () => {

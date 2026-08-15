@@ -172,6 +172,86 @@ test("integration: Prism Johnson scenario — Vendor Advance Payment -> Purchase
   assert.equal(badReversal.body.error.code, "VENDOR_PAYMENT_ADVANCE_CONSUMED");
 });
 
+test("integration: full advance settlement keeps purchase PAID with zero cash movement", async () => {
+  const { request, token, tenantId } = await registerTenant();
+
+  const vendorRes = await createVendor(token, { name: `Prism Johnson Full Advance ${Date.now()}` });
+  assert.equal(vendorRes.status, 201);
+  const vendorId = vendorRes.body.data.id as string;
+
+  const advancePaymentRes = await request
+    .post("/api/v1/vendor-payments")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      vendorId,
+      amount: 576000,
+      paymentMethod: "BANK_TRANSFER",
+      paymentDate: new Date().toISOString(),
+      purpose: "ADVANCE",
+      idempotencyKey: `prism-full-adv-${Date.now()}`,
+      notes: "Advance payment for full-settlement purchase"
+    });
+  assert.equal(advancePaymentRes.status, 201);
+
+  const plant = await prisma.plant.create({
+    data: {
+      tenantId,
+      name: `Full Advance Plant ${Date.now()}`,
+      address: "Factory Road",
+      state: "Madhya Pradesh",
+      district: "Rewa",
+      status: "ACTIVE"
+    }
+  });
+  const unit = await prisma.unit.create({
+    data: { tenantId, name: "Bags", code: `BAG-FULL-${Date.now()}` }
+  });
+  const material = await prisma.materialType.create({
+    data: { tenantId, name: "Cement", unitId: unit.id, description: "OPC 53" }
+  });
+  await prisma.userPlant.create({
+    data: { tenantId, userId: (await prisma.user.findFirstOrThrow({ where: { tenantId } })).id, plantId: plant.id, isActive: true }
+  });
+
+  const purchaseKey = `prism-full-pur-${Date.now()}`;
+  const purchaseRes = await request
+    .post("/api/v1/material-purchases")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      vendorId,
+      materialId: material.id,
+      unitId: unit.id,
+      quantity: 500,
+      rate: 285,
+      materialAmount: 142500,
+      transportCost: 0,
+      totalAmount: 142500,
+      paymentStatus: "PAID",
+      paidAmount: 0,
+      useAdvance: true,
+      advanceApplyAmount: 142500,
+      purchaseDate: new Date().toISOString(),
+      idempotencyKey: purchaseKey
+    });
+  assert.equal(purchaseRes.status, 201);
+  const purchaseId = (purchaseRes.body.data.id ?? purchaseRes.body.data.purchase?.id) as string;
+
+  const purchase = await prisma.materialPurchase.findFirstOrThrow({ where: { tenantId, id: purchaseId } });
+  assert.equal(Number(purchase.totalAmount), 142500);
+  assert.equal(Number(purchase.paidAmount), 0);
+  assert.equal(Number(purchase.advanceApplied), 142500);
+  assert.equal(Number(purchase.dueAmount), 0);
+  assert.equal(purchase.paymentStatus, "PAID");
+
+  const summary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(Number(summary.availableAdvance), 433500);
+  assert.equal(Number(summary.currentOutstanding), 0);
+
+  const linkedPayment = await prisma.vendorPayment.findFirst({ where: { tenantId, vendorId, idempotencyKey: `${purchaseKey}:pay` } });
+  assert.equal(linkedPayment, null);
+});
+
 test("integration: Vendor Opening Balance (WE_OWE and ADVANCE)", async () => {
   const { request, token, tenantId } = await registerTenant();
 

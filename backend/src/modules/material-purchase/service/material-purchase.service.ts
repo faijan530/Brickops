@@ -63,19 +63,22 @@ export class MaterialPurchaseService {
     const rate = new Prisma.Decimal(input.rate);
     const transportCost = new Prisma.Decimal(input.transportCost ?? 0);
     const paidAmount = new Prisma.Decimal(input.paidAmount ?? 0);
+    const advanceApplyAmount = typeof input.advanceApplyAmount === "number" ? new Prisma.Decimal(input.advanceApplyAmount) : undefined;
     const materialAmount = quantity.mul(rate);
     const totalAmount = materialAmount.add(transportCost);
 
     if (paidAmount.greaterThan(totalAmount)) throw new AppError("Paid amount cannot exceed total amount", 400, "MATERIAL_PURCHASE_PAID_AMOUNT_INVALID");
 
-    if (input.paymentStatus === "PAID" && !paidAmount.equals(totalAmount)) {
-      throw new AppError("Paid amount must equal total amount for PAID status", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
+    const fullyCoveredByAdvance = input.useAdvance === true && paidAmount.equals(0) && advanceApplyAmount !== undefined && advanceApplyAmount.equals(totalAmount);
+
+    if (input.paymentStatus === "PAID" && !(paidAmount.equals(totalAmount) || fullyCoveredByAdvance)) {
+      throw new AppError("PAID purchases must be fully settled by cash or by vendor advance", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
     }
     if (input.paymentStatus === "PARTIAL" && (paidAmount.lessThanOrEqualTo(0) || paidAmount.greaterThanOrEqualTo(totalAmount))) {
       throw new AppError("Paid amount must be between 0 and total amount for PARTIAL status", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
     }
-    if (input.paymentStatus === "DUE" && (!paidAmount.equals(0) || (input.paymentMethod && !input.useAdvance))) {
-      throw new AppError("DUE status requires 0 paid amount and no payment method", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
+    if (paidAmount.equals(0) && (input.paymentMethod || input.cashierId || input.paymentDate || input.paymentNotes)) {
+      throw new AppError("Payment details must be omitted when no cash is paid", 400, "MATERIAL_PURCHASE_PAYMENT_STATUS_INVALID");
     }
 
     if (paidAmount.greaterThan(0)) {

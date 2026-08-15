@@ -16,9 +16,8 @@ describe("SettlementSummaryCard", () => {
     );
 
     expect(screen.getByText("Settlement Breakdown")).toBeInTheDocument();
-    expect(screen.getByText("Advance Applied")).toBeInTheDocument();
-    expect(screen.getByText("Settled from Vendor Advance")).toBeInTheDocument();
-    expect(screen.getByText("Vendor Due")).toBeInTheDocument();
+    expect(screen.getAllByText("Advance Used").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Due").length).toBeGreaterThan(0);
   });
 
   it("renders Sale mode breakdown correctly", () => {
@@ -33,7 +32,7 @@ describe("SettlementSummaryCard", () => {
     );
 
     expect(screen.getByText("Settlement Breakdown")).toBeInTheDocument();
-    expect(screen.getByText("Settled from Customer Advance")).toBeInTheDocument();
+    expect(screen.getAllByText("Advance Used").length).toBeGreaterThan(0);
     expect(screen.getByText("Customer Due")).toBeInTheDocument();
   });
 });

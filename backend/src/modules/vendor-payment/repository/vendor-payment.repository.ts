@@ -126,7 +126,12 @@ export class VendorPaymentRepository {
       }
     }
 
-    const existingSummary = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
+    let existingSummary = await tx.vendorAccountSummary.findFirst({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
+    if (existingSummary) {
+      await tx.$executeRaw`SELECT id FROM "VendorAccountSummary" WHERE id = ${existingSummary.id}::uuid FOR UPDATE`;
+      const lockedSummary = await tx.vendorAccountSummary.findUnique({ where: { id: existingSummary.id } });
+      if (lockedSummary) existingSummary = lockedSummary;
+    }
 
     const purpose = input.purpose ?? PaymentPurpose.AUTO;
     const currentOutstandingVal = existingSummary ? Prisma.Decimal.max(new Prisma.Decimal(0), existingSummary.currentOutstanding) : new Prisma.Decimal(0);
@@ -173,18 +178,34 @@ export class VendorPaymentRepository {
       const updatedSummary = await tx.vendorAccountSummary.findUniqueOrThrow({ where: { id: existingSummary.id } });
       nextBalance = updatedSummary.currentOutstanding;
     } else {
-      const createdSummary = await tx.vendorAccountSummary.create({
-        data: {
-          tenantId: input.tenantId,
-          vendorId: input.vendorId,
-          totalPurchase: new Prisma.Decimal(0),
-          totalPaid: input.amount,
-          currentOutstanding: new Prisma.Decimal(0).sub(appliedToOutstanding),
-          availableAdvance: advanceCreated,
-          lastPaymentDate: input.paymentDate
-        }
-      });
-      nextBalance = createdSummary.currentOutstanding;
+      try {
+        const createdSummary = await tx.vendorAccountSummary.create({
+          data: {
+            tenantId: input.tenantId,
+            vendorId: input.vendorId,
+            totalPurchase: new Prisma.Decimal(0),
+            totalPaid: input.amount,
+            currentOutstanding: new Prisma.Decimal(0).sub(appliedToOutstanding),
+            availableAdvance: advanceCreated,
+            lastPaymentDate: input.paymentDate
+          }
+        });
+        nextBalance = createdSummary.currentOutstanding;
+      } catch (error) {
+        const known = error as Prisma.PrismaClientKnownRequestError;
+        if (known.code !== "P2002") throw error;
+        const fallbackSummary = await tx.vendorAccountSummary.findFirstOrThrow({ where: { tenantId: input.tenantId, vendorId: input.vendorId } });
+        const updatedSummary = await tx.vendorAccountSummary.update({
+          where: { id: fallbackSummary.id },
+          data: {
+            totalPaid: { increment: input.amount },
+            currentOutstanding: { decrement: appliedToOutstanding },
+            availableAdvance: { increment: advanceCreated },
+            lastPaymentDate: input.paymentDate
+          }
+        });
+        nextBalance = updatedSummary.currentOutstanding;
+      }
     }
 
     await tx.vendorLedger.create({

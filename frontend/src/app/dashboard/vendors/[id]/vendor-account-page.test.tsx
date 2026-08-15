@@ -66,7 +66,7 @@ describe("Vendor account payment flow", () => {
     } as any);
     hooks.useVendorSummary.mockReturnValue({
       isLoading: false,
-      data: { totalPurchase: "0", totalPaid: "1500", currentOutstanding: "-1500", lastPaymentDate: "2026-05-10T00:00:00.000Z" }
+      data: { totalPurchase: "1500", totalPaid: "1500", currentOutstanding: "0", availableAdvance: "0", lastPaymentDate: "2026-05-10T00:00:00.000Z" }
     } as any);
     hooks.useVendorLedger.mockReturnValue({
       isLoading: false,

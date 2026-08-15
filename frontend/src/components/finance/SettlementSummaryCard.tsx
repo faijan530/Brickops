@@ -21,15 +21,15 @@ export function SettlementSummaryCard({
 }: SettlementSummaryCardProps) {
   const isPurchase = mode === "PURCHASE";
   const nowLabel = isPurchase ? "Paid Now" : "Received Now";
-  const dueLabel = isPurchase ? "Vendor Due" : "Customer Due";
-  const advanceLabel = isPurchase ? "Settled from Vendor Advance" : "Settled from Customer Advance";
+  const dueLabel = isPurchase ? "Due" : "Customer Due";
+  const advanceLabel = isPurchase ? "Advance Used" : "Advance Used";
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
       <div className="flex items-center justify-between border-b border-slate-200 pb-2">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Settlement Breakdown</span>
         <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-          {advanceApplied > 0 ? "Advance Applied" : "Standard Flow"}
+          {advanceApplied > 0 ? "Advance Used" : "Standard Flow"}
         </span>
       </div>
 

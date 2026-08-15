@@ -322,6 +322,17 @@ export class MaterialPurchaseRepository {
         }
       }
 
+      const activeAdvanceSettlement = await tx.advanceSettlement.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          purchaseId: purchase.id,
+          status: "ACTIVE"
+        }
+      });
+      if (activeAdvanceSettlement) {
+        throw new AppError("This purchase has active advance usage. Reverse the advance use before deleting the purchase.", 400, "PURCHASE_HAS_ACTIVE_ADVANCE_SETTLEMENT");
+      }
+
       // 2. Safety Check: Verify stock won't become negative
       const stock = await tx.materialStock.findFirst({
         where: {

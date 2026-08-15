@@ -29,19 +29,17 @@ export const createMaterialPurchaseSchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier is required when cash payment amount is greater than 0" });
       }
     } else {
-      if (body.paymentStatus === "DUE" && body.useAdvance !== true) {
-        if (body.paymentMethod !== undefined) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method must be omitted for DUE purchases" });
-        }
-        if (body.cashierId !== undefined) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier must be omitted for DUE purchases" });
-        }
-        if (body.paymentDate !== undefined) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentDate"], message: "Payment date must be omitted for DUE purchases" });
-        }
-        if (body.paymentNotes !== undefined) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentNotes"], message: "Payment notes must be omitted for DUE purchases" });
-        }
+      if (body.paymentMethod !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method must be omitted when no cash is paid" });
+      }
+      if (body.cashierId !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier must be omitted when no cash is paid" });
+      }
+      if (body.paymentDate !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentDate"], message: "Payment date must be omitted when no cash is paid" });
+      }
+      if (body.paymentNotes !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentNotes"], message: "Payment notes must be omitted when no cash is paid" });
       }
     }
   }),

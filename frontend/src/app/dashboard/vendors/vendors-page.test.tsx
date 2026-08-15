@@ -34,21 +34,21 @@ const listData = [
     id: "v-1",
     name: "Washim Traders",
     mobile: "9999999999",
-    gstin: "23ABCDE1234F1Z5",
+    district: "Rewa",
     status: "ACTIVE",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    accountSummary: { currentOutstanding: "-500.00" }
+    accountSummary: { totalPurchase: "2000.00", totalPaid: "2500.00", currentOutstanding: "-500.00", availableAdvance: "500.00" }
   },
   {
     id: "v-2",
     name: "Moin Materials",
     mobile: "9516716589",
-    gstin: null,
+    district: "Satna",
     status: "INACTIVE",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    accountSummary: { currentOutstanding: "0.00" }
+    accountSummary: { totalPurchase: "0.00", totalPaid: "0.00", currentOutstanding: "0.00", availableAdvance: "0.00" }
   }
 ];
 
@@ -61,7 +61,7 @@ describe("Vendors page", () => {
     hooks.useVendorSync.mockReturnValue({ mutate: vi.fn() } as any);
     hooks.useVendorDashboard.mockReturnValue({
       isLoading: false,
-      data: { totalPurchase: "0", totalPaid: "1200", totalOutstanding: "-500", outstandingVendors: 0, latestPayments: [] }
+      data: { totalPurchase: "2000", totalPaid: "2500", totalOutstanding: "-500", availableAdvance: "500", outstandingVendors: 0, latestPayments: [] }
     } as any);
     hooks.useVendorList.mockReturnValue({ isLoading: false, error: null, data: listData, refetch: vi.fn() } as any);
   });
@@ -95,6 +95,6 @@ describe("Vendors page", () => {
 
   it("renders mobile vendor card content", () => {
     render(<VendorsPage />);
-    expect(screen.getAllByText("23ABCDE1234F1Z5").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Rewa").length).toBeGreaterThan(0);
   });
 });

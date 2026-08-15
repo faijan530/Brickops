@@ -25,8 +25,8 @@ import { usePlants } from "@/modules/auth/hooks";
 import { useCashiers } from "@/modules/cashier/hooks";
 
 const EMPTY_LEDGER_ROWS: VendorLedgerDto[] = [];
-const vendorLedgerEqualGridClass = "grid grid-cols-6";
-const vendorPaymentEqualGridClass = "grid grid-cols-7";
+const vendorLedgerEqualGridClass = "grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.5fr)_minmax(0,0.7fr)]";
+const vendorPaymentEqualGridClass = "grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.7fr)]";
 const vendorLedgerCellClass = "min-w-0 px-4 py-3";
 
 const emptyToNull = (value?: string) => {
@@ -138,8 +138,8 @@ export default function VendorAccountPage() {
 
   const ledgerRows = ledger.data?.rows ?? (ledger.error ? cachedLedgerRows : []);
   const isCachedLedgerFallback = Boolean(ledger.error && cachedLedgerRows.length);
-  const purchaseRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PURCHASE" || (row.entryType === "ADJUSTMENT" && Number(row.debit) > 0)), [ledgerRows]);
-  const paymentRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PAYMENT" || (row.entryType === "ADJUSTMENT" && Number(row.credit) > 0)), [ledgerRows]);
+  const purchaseRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PURCHASE"), [ledgerRows]);
+  const paymentRows = useMemo(() => ledgerRows.filter((row) => row.entryType !== "PURCHASE"), [ledgerRows]);
 
   const totalPurchases = Number(summary.data?.totalPurchase ?? 0);
   const totalPaid = Number(summary.data?.totalPaid ?? 0);
@@ -273,10 +273,10 @@ export default function VendorAccountPage() {
         </div>
 
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <AccountCard label="Total Purchase" tone="debit" value={formatCurrency(totalPurchases)} />
-          <AccountCard label="Total Paid" tone="credit" value={formatCurrency(totalPaid)} />
-          <AccountCard label="Current Outstanding" tone={currentBalance > 0 ? "debit" : "neutral"} value={formatCurrency(currentBalance)} />
-          <AccountCard label="Available Advance" tone="credit" value={formatCurrency(Number(summary.data?.availableAdvance ?? 0))} />
+          <AccountCard label="Total Purchases" tone="debit" value={formatCurrency(totalPurchases)} />
+          <AccountCard label="Paid to Vendor" tone="credit" value={formatCurrency(totalPaid)} />
+          <AccountCard label="Due" tone={currentBalance > 0 ? "debit" : "neutral"} value={formatCurrency(currentBalance)} />
+          <AccountCard label="Advance Available" tone="credit" value={formatCurrency(Number(summary.data?.availableAdvance ?? 0))} />
         </div>
       </section>
 
@@ -296,8 +296,8 @@ export default function VendorAccountPage() {
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="border-b border-slate-200 bg-slate-50 p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Purchase Record</h3>
-            <p className="text-sm text-slate-600">Debit entries and purchase invoices</p>
+            <h3 className="text-lg font-semibold text-slate-900">Purchases</h3>
+            <p className="text-sm text-slate-600">Purchase totals with settlement breakdown</p>
           </div>
           <div className="hidden md:block">
             <div className={`${vendorLedgerEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
@@ -305,18 +305,24 @@ export default function VendorAccountPage() {
               <span className={`${vendorLedgerCellClass} text-left`}>Bill / Invoice</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Material</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Qty</span>
-              <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
+              <span className={`${vendorLedgerCellClass} text-right`}>Total</span>
+              <span className={`${vendorLedgerCellClass} text-right`}>Paid</span>
+              <span className={`${vendorLedgerCellClass} text-right`}>Due</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>How Paid</span>
               <span className={`${vendorLedgerCellClass} text-center`}>Action</span>
             </div>
             {purchaseRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No purchase entries found.</p> : null}
             {purchaseRows.map((row) => (
               <div key={row.id} className="border-b border-slate-100">
                 <div className={`${vendorLedgerEqualGridClass} items-center text-sm text-slate-800`}>
-                  <span className={`${vendorLedgerCellClass} text-left`}>{formatDate(row.purchaseMeta?.purchaseDate ?? row.createdAt)}</span>
+                  <span className={`${vendorLedgerCellClass} text-left`}>{formatLedgerDate(row)}</span>
                   <span className={`${vendorLedgerCellClass} break-all text-left`}>{formatPurchaseInvoice(row)}</span>
                   <span className={`${vendorLedgerCellClass} text-left`}>{formatPurchaseMaterial(row)}</span>
                   <span className={`${vendorLedgerCellClass} text-left`}>{formatPurchaseQuantity(row)}</span>
-                  <span className={`${vendorLedgerCellClass} text-right font-semibold text-rose-600`}>{formatCurrency(Number(row.debit))}</span>
+                  <span className={`${vendorLedgerCellClass} text-right font-semibold text-slate-900`}>{formatCurrency(Number(row.debit))}</span>
+                  <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(getPurchasePaidAmount(row))}</span>
+                  <span className={`${vendorLedgerCellClass} text-right font-semibold ${getPurchaseDueAmount(row) > 0 ? "text-rose-600" : "text-emerald-600"}`}>{formatCurrency(getPurchaseDueAmount(row))}</span>
+                  <span className={`${vendorLedgerCellClass} text-left text-slate-700`}>{formatHowPaid(row)}</span>
                   <div className={`${vendorLedgerCellClass} flex justify-center`}>
                     <button
                       className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
@@ -346,14 +352,12 @@ export default function VendorAccountPage() {
                 <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-rose-600" />
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-900">
-                      {formatDate(row.purchaseMeta?.purchaseDate ?? row.createdAt)}
-                    </span>
+                    <span className="text-xs font-bold text-slate-900">{formatLedgerDate(row)}</span>
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                       PURCHASE
                     </span>
                   </div>
-                  <span className="text-sm font-bold font-mono text-rose-600 bg-rose-50/80 px-2.5 py-0.5 rounded-lg border border-rose-100">
+                  <span className="text-sm font-bold font-mono text-slate-900 bg-slate-50/80 px-2.5 py-0.5 rounded-lg border border-slate-100">
                     {formatCurrency(Number(row.debit))}
                   </span>
                 </div>
@@ -367,12 +371,24 @@ export default function VendorAccountPage() {
                     <span className="text-[11px] text-slate-400 block font-medium">Material</span>
                     <span className="font-semibold text-slate-800">{formatPurchaseMaterial(row)}</span>
                   </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Paid</span>
+                    <span className="font-semibold text-emerald-700">{formatCurrency(getPurchasePaidAmount(row))}</span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Due</span>
+                    <span className={`font-semibold ${getPurchaseDueAmount(row) > 0 ? "text-rose-600" : "text-emerald-700"}`}>{formatCurrency(getPurchaseDueAmount(row))}</span>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs pt-1">
+                <div className="space-y-1 text-xs pt-1">
                   <div>
                     <span className="text-slate-400 text-[11px] font-medium">Quantity: </span>
                     <span className="font-bold text-slate-700">{formatPurchaseQuantity(row)}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 text-[11px] font-medium">How Paid: </span>
+                    <span className="font-bold text-slate-700">{formatHowPaid(row)}</span>
                   </div>
                 </div>
 
@@ -393,12 +409,13 @@ export default function VendorAccountPage() {
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="border-b border-slate-200 bg-slate-50 p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Payment Done by Plant Owner</h3>
-            <p className="text-sm text-slate-600">Credit entries and payment records</p>
+            <h3 className="text-lg font-semibold text-slate-900">Payments & Advance</h3>
+            <p className="text-sm text-slate-600">Real money movement, opening advance, and reversals</p>
           </div>
           <div className="hidden md:block">
             <div className={`${vendorPaymentEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
               <span className={`${vendorLedgerCellClass} text-left`}>Date</span>
+              <span className={`${vendorLedgerCellClass} text-left`}>Type</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Mode</span>
               <span className={`${vendorLedgerCellClass} text-right`}>Amount</span>
               <span className={`${vendorLedgerCellClass} text-left`}>Cashier</span>
@@ -409,11 +426,14 @@ export default function VendorAccountPage() {
             {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
             {paymentRows.map((row) => (
               <div key={row.id} className={`${vendorPaymentEqualGridClass} border-b border-slate-100 text-sm items-center hover:bg-slate-50/70 transition`}>
-                <span className={`${vendorLedgerCellClass} text-left`}>{new Date(row.paymentDate ?? row.createdAt).toLocaleDateString()}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{formatLedgerDate(row)}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>
+                  <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">{formatLedgerEntryType(row.entryType)}</span>
+                </span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
                 <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.cashier?.user?.fullName ?? "Not Assigned"}</span>
-                <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser)}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser ?? row.createdByUser ?? null)}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.notes ?? "-"}</span>
                 <div className={`${vendorLedgerCellClass} flex justify-center`}>
                   {row.entryType === "PAYMENT" ? (
@@ -426,9 +446,9 @@ export default function VendorAccountPage() {
                       type="button"
                     >
                       Reverse
-                    </button>
+                      </button>
                   ) : (
-                    <span className="text-xs text-slate-400 font-medium italic">Adjustment</span>
+                    <span className="text-xs text-slate-400 font-medium italic">{formatLedgerEntryType(row.entryType)}</span>
                   )}
                 </div>
               </div>
@@ -441,14 +461,14 @@ export default function VendorAccountPage() {
                 key={row.id}
                 className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 shadow-sm hover:shadow-md transition space-y-3"
               >
-                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-emerald-600" />
+                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${row.entryType === "PAYMENT" ? "bg-emerald-600" : row.entryType === "OPENING_BALANCE" ? "bg-amber-500" : row.entryType === "ADVANCE_APPLIED" ? "bg-teal-600" : row.entryType === "ADVANCE_REVERSAL" ? "bg-rose-600" : "bg-slate-500"}`} />
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-slate-900">
                       {new Date(row.paymentDate ?? row.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      PAYMENT
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border ${row.entryType === "PAYMENT" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : row.entryType === "OPENING_BALANCE" ? "bg-amber-50 text-amber-800 border-amber-200" : row.entryType === "ADVANCE_APPLIED" ? "bg-teal-50 text-teal-800 border-teal-200" : row.entryType === "ADVANCE_REVERSAL" ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-slate-50 text-slate-700 border-slate-200"}`}>
+                      {formatLedgerEntryType(row.entryType)}
                     </span>
                   </div>
                   <span className="text-sm font-bold font-mono text-emerald-700 bg-emerald-50/80 px-2.5 py-0.5 rounded-lg border border-emerald-100">
@@ -458,8 +478,16 @@ export default function VendorAccountPage() {
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <span className="text-[11px] text-slate-400 block font-medium">Payment Mode</span>
+                    <span className="text-[11px] text-slate-400 block font-medium">Type</span>
+                    <span className="font-semibold text-slate-800">{formatLedgerEntryType(row.entryType)}</span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Mode</span>
                     <span className="font-semibold text-slate-800">{row.paymentMethod ?? "-"}</span>
+                  </div>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <span className="text-[11px] text-slate-400 block font-medium">Amount</span>
+                    <span className="font-semibold text-emerald-700">{formatCurrency(Number(row.credit))}</span>
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-[11px] text-slate-400 block font-medium">Cashier</span>
@@ -468,7 +496,7 @@ export default function VendorAccountPage() {
                 </div>
 
                 <div className="text-xs space-y-1">
-                  <p className="text-[11px] text-slate-400 font-medium">Recorded By: <span className="text-slate-700 font-semibold">{formatRecordedBy(row.paidByUser)}</span></p>
+                  <p className="text-[11px] text-slate-400 font-medium">Recorded By: <span className="text-slate-700 font-semibold">{formatRecordedBy(row.paidByUser ?? row.createdByUser ?? null)}</span></p>
                   {row.notes ? (
                     <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100 italic">
                       {row.notes}
@@ -491,7 +519,7 @@ export default function VendorAccountPage() {
               </article>
             ))}
           </div>
-          <div className="flex items-center justify-between bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900"><span>Total Payments</span><span className="text-emerald-600">{formatCurrency(totalPaid)}</span></div>
+          <div className="flex items-center justify-between bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900"><span>Paid to Vendor</span><span className="text-emerald-600">{formatCurrency(totalPaid)}</span></div>
         </div>
       </section>
 
@@ -516,7 +544,7 @@ export default function VendorAccountPage() {
           </div>
           
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">Payment Purpose</label>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">Payment For</label>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition ${paymentForm.watch("purpose") !== "ADVANCE" ? "border-amber-500 bg-amber-50/60 text-amber-900" : "border-slate-200 bg-white text-slate-700"}`}>
                 <input
@@ -526,7 +554,7 @@ export default function VendorAccountPage() {
                   checked={paymentForm.watch("purpose") !== "ADVANCE"}
                   onChange={() => paymentForm.setValue("purpose", "AUTO")}
                 />
-                <span>Auto (Recommended)</span>
+                <span>Auto</span>
               </label>
               <label className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition ${paymentForm.watch("purpose") === "ADVANCE" ? "border-amber-500 bg-amber-50/60 text-amber-900" : "border-slate-200 bg-white text-slate-700"}`}>
                 <input
@@ -536,7 +564,7 @@ export default function VendorAccountPage() {
                   checked={paymentForm.watch("purpose") === "ADVANCE"}
                   onChange={() => paymentForm.setValue("purpose", "ADVANCE")}
                 />
-                <span>Pure Advance</span>
+                <span>Keep as Advance</span>
               </label>
             </div>
 
@@ -748,8 +776,14 @@ export default function VendorAccountPage() {
 }
 
 function PurchaseDetailsPanel({ row }: { row: VendorLedgerDto }) {
+  const totalPaid = getPurchasePaidAmount(row);
+  const dueAmount = getPurchaseDueAmount(row);
   const detailItems = [
     { label: "Description", value: row.notes ?? row.purchaseMeta?.notes ?? "Purchase" },
+    { label: "Total", value: formatCurrency(Number(row.debit)) },
+    { label: "Paid", value: formatCurrency(totalPaid) },
+    { label: "Due", value: formatCurrency(dueAmount) },
+    { label: "How Paid", value: formatHowPaid(row) },
     {
       label: "Unit / Rate",
       value:
@@ -759,6 +793,7 @@ function PurchaseDetailsPanel({ row }: { row: VendorLedgerDto }) {
     },
     { label: "Remarks / Notes", value: row.purchaseMeta?.notes ?? row.notes ?? null },
     { label: "Payment Mode", value: row.purchaseMeta?.paymentMethod ?? null },
+    { label: "Payment Status", value: formatPurchaseStatus(row) },
     { label: "Reference Type", value: row.referenceType ?? row.entryType ?? null }
   ].filter((item) => item.value && String(item.value).trim().length > 0);
 
@@ -789,12 +824,6 @@ function CompactDetailRow({ label, value, valueClassName = "text-slate-900" }: {
   );
 }
 
-function formatRecordedBy(user?: { id: string; fullName: string; role?: string } | null) {
-  if (!user?.fullName) return "-";
-  if (!user.role) return user.fullName;
-  return `${user.fullName} (${user.role})`;
-}
-
 function formatDate(value?: string | null) {
   if (!value) return "-";
   return new Date(value).toLocaleDateString();
@@ -813,6 +842,68 @@ function formatPurchaseQuantity(row: VendorLedgerDto) {
   if (row.purchaseMeta?.quantity === undefined || row.purchaseMeta?.quantity === null) return "-";
   const quantity = formatNumber(row.purchaseMeta.quantity);
   return row.purchaseMeta?.unitLabel ? `${quantity} ${row.purchaseMeta.unitLabel}` : quantity;
+}
+
+function formatPurchaseStatus(row: VendorLedgerDto) {
+  return row.purchaseMeta?.paymentStatus ?? (Number(row.purchaseMeta?.dueAmount ?? row.debit) <= 0 ? "PAID" : "PARTIAL");
+}
+
+function getPurchasePaidAmount(row: VendorLedgerDto) {
+  const advance = Number(row.purchaseMeta?.advanceApplied ?? 0);
+  const paidNow = Number(row.purchaseMeta?.paidAmount ?? 0);
+  return advance + paidNow;
+}
+
+function getPurchaseDueAmount(row: VendorLedgerDto) {
+  if (row.purchaseMeta?.dueAmount !== undefined && row.purchaseMeta?.dueAmount !== null) return Number(row.purchaseMeta.dueAmount);
+  return Math.max(Number(row.debit ?? 0) - getPurchasePaidAmount(row), 0);
+}
+
+function formatHowPaid(row: VendorLedgerDto) {
+  const parts: string[] = [];
+  const advance = Number(row.purchaseMeta?.advanceApplied ?? 0);
+  const paidNow = Number(row.purchaseMeta?.paidAmount ?? 0);
+
+  if (advance > 0) parts.push(`Advance ${formatCurrency(advance)}`);
+  if (paidNow > 0) parts.push(`${formatPurchasePaymentLabel(row)} ${formatCurrency(paidNow)}`);
+
+  return parts.length > 0 ? parts.join(" + ") : "-";
+}
+
+function formatPurchasePaymentLabel(row: VendorLedgerDto) {
+  const method = row.purchaseMeta?.paymentMethod;
+  if (!method) return "Payment";
+  if (method === "BANK_TRANSFER") return "Bank";
+  return method;
+}
+
+function formatLedgerEntryType(entryType: VendorLedgerDto["entryType"]) {
+  switch (entryType) {
+    case "PURCHASE":
+      return "Purchase";
+    case "PAYMENT":
+      return "Payment";
+    case "ADJUSTMENT":
+      return "Adjustment";
+    case "OPENING_BALANCE":
+      return "Opening Advance";
+    case "ADVANCE_APPLIED":
+      return "Advance Used";
+    case "ADVANCE_REVERSAL":
+      return "Advance Reversal";
+    default:
+      return entryType;
+  }
+}
+
+function formatLedgerDate(row: VendorLedgerDto) {
+  const value = row.paymentDate ?? row.purchaseMeta?.purchaseDate ?? row.createdAt;
+  return formatDate(value);
+}
+
+function formatRecordedBy(user?: { id: string; fullName: string; role?: string } | null) {
+  if (!user?.fullName) return "-";
+  return user.role ? `${user.fullName} (${user.role})` : user.fullName;
 }
 
 function formatNumber(value: string | number) {

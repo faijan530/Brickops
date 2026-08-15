@@ -32,6 +32,7 @@ export class VendorSummaryRepository {
       totalPaid: totals._sum.totalPaid ?? 0,
       totalOutstanding: totals._sum.currentOutstanding ?? 0,
       totalAdvance: totals._sum.availableAdvance ?? 0,
+      availableAdvance: totals._sum.availableAdvance ?? 0,
       outstandingVendors: outstandingRows,
       latestPayments
     };

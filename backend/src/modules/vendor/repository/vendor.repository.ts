@@ -84,7 +84,13 @@ export class VendorRepository {
       include: {
         accountSummary: {
           select: {
-            currentOutstanding: true
+            totalPurchase: true,
+            totalPaid: true,
+            currentOutstanding: true,
+            availableAdvance: true,
+            lastPaymentDate: true,
+            lastPurchaseDate: true,
+            updatedAt: true
           }
         }
       },

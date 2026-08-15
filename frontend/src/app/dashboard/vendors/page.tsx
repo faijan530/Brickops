@@ -36,7 +36,7 @@ type VendorFormValues = {
   openingRemarks?: string;
 };
 
-const vendorTableGridClass = "grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,2.1fr)]";
+const vendorTableGridClass = "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,2.1fr)]";
 const vendorTableCellClass = "min-w-0 px-4 py-4";
 
 export default function VendorsPage() {
@@ -78,10 +78,7 @@ export default function VendorsPage() {
   const createForm = useForm<VendorFormValues>({ defaultValues: { name: "", openingType: "WE_OWE", openingAmount: 0 } });
   const editForm = useForm<VendorFormValues>({ defaultValues: { name: "", status: "ACTIVE" } });
 
-  const vendorRows = useMemo(() => {
-    const rows = vendorList.data ?? [];
-    return rows.map((v) => ({ ...v, currentOutstanding: v.accountSummary?.currentOutstanding ?? "0" }));
-  }, [vendorList.data]);
+  const vendorRows = useMemo(() => vendorList.data ?? [], [vendorList.data]);
 
   const fallbackRows = useMemo(() => {
     if (!vendorList.error) return [] as Array<(typeof vendorRows)[number]>;
@@ -91,8 +88,8 @@ export default function VendorsPage() {
       if (!q) return true;
       return [v.name, v.mobile ?? "", v.gstin ?? ""].some((value) => value.toLowerCase().includes(q));
     });
-    const summaryMap = new Map(cachedSummaries.map((x) => [x.vendorId, x.currentOutstanding]));
-    return rows.map((v) => ({ ...v, currentOutstanding: summaryMap.get(v.id) ?? v.accountSummary?.currentOutstanding ?? "0" }));
+    const summaryMap = new Map(cachedSummaries.map((x) => [x.vendorId, x]));
+    return rows.map((v) => ({ ...v, accountSummary: summaryMap.get(v.id) ?? v.accountSummary ?? null }));
   }, [vendorList.error, cachedVendors, cachedSummaries, search, status]);
 
   const isFallbackMode = Boolean(vendorList.error && !vendorList.data);
@@ -103,14 +100,18 @@ export default function VendorsPage() {
   const dashboardTotals = useMemo(() => {
     if (dashboard.data) {
       return {
+        totalPurchase: Number(dashboard.data.totalPurchase ?? 0),
         totalPaid: Number(dashboard.data.totalPaid ?? 0),
-        totalOutstanding: Number(dashboard.data.totalOutstanding ?? 0)
+        totalOutstanding: Number(dashboard.data.totalOutstanding ?? 0),
+        totalAdvance: Number(dashboard.data.availableAdvance ?? 0)
       };
     }
 
+    const cachedTotalPurchase = cachedSummaries.reduce((acc, row) => acc + Number(row.totalPurchase), 0);
     const cachedTotalPaid = cachedSummaries.reduce((acc, row) => acc + Number(row.totalPaid), 0);
     const cachedTotalOutstanding = cachedSummaries.reduce((acc, row) => acc + Number(row.currentOutstanding), 0);
-    return { totalPaid: cachedTotalPaid, totalOutstanding: cachedTotalOutstanding };
+    const cachedTotalAdvance = cachedSummaries.reduce((acc, row) => acc + Number(row.availableAdvance ?? 0), 0);
+    return { totalPurchase: cachedTotalPurchase, totalPaid: cachedTotalPaid, totalOutstanding: cachedTotalOutstanding, totalAdvance: cachedTotalAdvance };
   }, [dashboard.data, cachedSummaries]);
 
   const editingVendor = useMemo(() => rows.find((row) => row.id === editingVendorId) ?? null, [rows, editingVendorId]);
@@ -177,8 +178,18 @@ export default function VendorsPage() {
   });
 
   const exportRows = () => {
-    const headers = ["Name", "Mobile", "GSTIN", "Outstanding", "Status"];
-    const lines = rows.map((r) => [r.name, r.mobile ?? "", r.gstin ?? "", r.currentOutstanding, r.status]);
+    const headers = ["Name", "Mobile", "District", "Purchases", "Paid to Vendor", "Due", "Advance", "Last Purchase", "Status"];
+    const lines = rows.map((r) => [
+      r.name,
+      r.mobile ?? "",
+      r.district ?? "",
+      String(Number(r.accountSummary?.totalPurchase ?? 0)),
+      String(Number(r.accountSummary?.totalPaid ?? 0)),
+      String(Number(r.accountSummary?.currentOutstanding ?? 0)),
+      String(Number(r.accountSummary?.availableAdvance ?? 0)),
+      r.accountSummary?.lastPurchaseDate ?? "",
+      r.status
+    ]);
     const csv = [headers, ...lines].map((line) => line.map((x) => `"${String(x).replaceAll('"', '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -193,7 +204,7 @@ export default function VendorsPage() {
     return (
       <div className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"><CardSkeleton /><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
-        <TableSkeleton rows={8} columns={6} />
+        <TableSkeleton rows={8} columns={10} />
       </div>
     );
   }
@@ -241,9 +252,9 @@ export default function VendorsPage() {
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Vendors" value={String(isFallbackMode ? fallbackRows.length : vendorRows.length)} subLabel="Active vendors" tone="neutral" />
-        <StatCard label="Total Outstanding" value={formatCurrency(dashboardTotals.totalOutstanding)} subLabel="Payables" tone="danger" />
-        <StatCard label="Total Paid" value={formatCurrency(dashboardTotals.totalPaid)} subLabel="Settled" tone="success" />
-        <StatCard label="Offline Queue" value={String(queueSize)} subLabel="Pending sync" tone="info" />
+        <StatCard label="Total Purchases" value={formatCurrency(dashboardTotals.totalPurchase)} subLabel="Material purchases" tone="danger" />
+        <StatCard label="Paid to Vendor" value={formatCurrency(dashboardTotals.totalPaid)} subLabel="Historical money given" tone="success" />
+        <StatCard label="Total Due" value={formatCurrency(dashboardTotals.totalOutstanding)} subLabel="Outstanding amount" tone="info" />
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -266,8 +277,12 @@ export default function VendorsPage() {
           <div className={`${vendorTableGridClass} border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700`}>
             <span className={`${vendorTableCellClass} text-left`}>Vendor Name</span>
             <span className={`${vendorTableCellClass} text-left`}>Mobile</span>
-            <span className={`${vendorTableCellClass} text-left`}>GSTIN</span>
-            <span className={`${vendorTableCellClass} text-right`}>Outstanding</span>
+            <span className={`${vendorTableCellClass} text-left`}>District</span>
+            <span className={`${vendorTableCellClass} text-right`}>Purchases</span>
+            <span className={`${vendorTableCellClass} text-right`}>Paid to Vendor</span>
+            <span className={`${vendorTableCellClass} text-right`}>Due</span>
+            <span className={`${vendorTableCellClass} text-right`}>Advance</span>
+            <span className={`${vendorTableCellClass} text-right`}>Last Purchase</span>
             <span className={`${vendorTableCellClass} text-center`}>Status</span>
             <span className={`${vendorTableCellClass} text-center`}>Actions</span>
           </div>
@@ -278,9 +293,21 @@ export default function VendorsPage() {
                 <p className="font-semibold text-slate-900">{v.name}</p>
               </div>
               <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.mobile ?? "-"}</span>
-              <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.gstin ?? "-"}</span>
-              <span className={`${vendorTableCellClass} text-right font-semibold ${Number(v.currentOutstanding) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                {formatCurrency(Number(v.currentOutstanding))}
+              <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.district ?? "-"}</span>
+              <span className={`${vendorTableCellClass} text-right font-semibold text-rose-600`}>
+                {formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))}
+              </span>
+              <span className={`${vendorTableCellClass} text-right font-semibold text-emerald-600`}>
+                {formatCurrency(Number(v.accountSummary?.totalPaid ?? 0))}
+              </span>
+              <span className={`${vendorTableCellClass} text-right font-semibold ${Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                {formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
+              </span>
+              <span className={`${vendorTableCellClass} text-right font-semibold text-amber-700`}>
+                {formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))}
+              </span>
+              <span className={`${vendorTableCellClass} text-right text-slate-700`}>
+                {v.accountSummary?.lastPurchaseDate ? new Date(v.accountSummary.lastPurchaseDate).toLocaleDateString() : "-"}
               </span>
               <div className={`${vendorTableCellClass} flex justify-center`}>
                 <StatusBadge status={v.status} />
@@ -345,12 +372,15 @@ export default function VendorsPage() {
               </div>
               <div className="mt-3 space-y-2 text-sm">
                 <MobileInfoRow label="Mobile" value={v.mobile ?? "-"} />
-                <MobileInfoRow label="GSTIN" value={v.gstin ?? "-"} />
+                <MobileInfoRow label="District" value={v.district ?? "-"} />
+                <MobileInfoRow label="Purchases" value={formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))} valueClassName="font-semibold text-rose-600" />
+                <MobileInfoRow label="Paid to Vendor" value={formatCurrency(Number(v.accountSummary?.totalPaid ?? 0))} valueClassName="font-semibold text-emerald-600" />
                 <MobileInfoRow
-                  label="Outstanding"
-                  value={formatCurrency(Number(v.currentOutstanding))}
-                  valueClassName={Number(v.currentOutstanding) > 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}
+                  label="Due"
+                  value={formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
+                  valueClassName={Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}
                 />
+                <MobileInfoRow label="Advance" value={formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))} valueClassName="font-semibold text-amber-700" />
               </div>
               <div className="mt-4 flex gap-2">
                 <Link className={`${vendorActionClassName} flex-1 justify-center`} href={`/dashboard/vendors/${v.id}`}>
@@ -494,10 +524,10 @@ function ModalForm({
                   <input type="number" step="0.01" min="0" placeholder="0.00" {...form.register("openingAmount", { valueAsNumber: true })} />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Balance Type</label>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">Type</label>
                   <select {...form.register("openingType")}>
-                    <option value="WE_OWE">We Owe Vendor (Payable)</option>
-                    <option value="ADVANCE">Advance Paid to Vendor (Available Advance)</option>
+                    <option value="WE_OWE">We Owe Vendor</option>
+                    <option value="ADVANCE">Vendor Advance</option>
                   </select>
                 </div>
                 <div>
