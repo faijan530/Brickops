@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Ban, MoreVertical, Pencil, UserRound } from "lucide-react";
+import { Ban, IndianRupee, LayoutGrid, MoreVertical, Pencil, Receipt, Store, Table as TableIcon, UserRound, Wallet } from "lucide-react";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
@@ -52,6 +52,14 @@ export default function VendorsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setViewMode("CARD");
+    }
+  }, []);
+
   const sectionRef = useRef<HTMLElement | null>(null);
 
   const vendorList = useVendorList({ search, status, page, pageSize });
@@ -222,7 +230,7 @@ export default function VendorsPage() {
   if (vendorList.error && !cachedVendors.length) return <RetryState message="Unable to load vendors." onRetry={() => void vendorList.refetch()} />;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-24 md:pb-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Vendors</h1>
@@ -261,29 +269,199 @@ export default function VendorsPage() {
       {actionError ? <ErrorState message={actionError} /> : null}
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Vendors" value={String(isFallbackMode ? fallbackRows.length : vendorRows.length)} subLabel="Active vendors" tone="neutral" />
-        <StatCard label="Total Purchases" value={formatCurrency(dashboardTotals.totalPurchase)} subLabel="Material purchases" tone="danger" />
-        <StatCard label="Total Due" value={formatCurrency(dashboardTotals.totalOutstanding)} subLabel="Outstanding amount" tone="info" />
-        <StatCard label="Total Advance" value={formatCurrency(dashboardTotals.totalAdvance)} subLabel="Unused vendor advance" tone="success" />
+        <StatCard
+          icon={<Store className="h-5 w-5 text-blue-600" />}
+          label="Total Vendors"
+          value={String(isFallbackMode ? fallbackRows.length : vendorRows.length)}
+          subLabel="Active vendors"
+          accentColor="bg-blue-600"
+          valueClassName="text-purple-950 font-bold"
+          bgClass="bg-blue-50/20"
+        />
+        <StatCard
+          icon={<Receipt className="h-5 w-5 text-rose-600" />}
+          label="Total Purchases"
+          value={formatCurrency(dashboardTotals.totalPurchase)}
+          subLabel="Material purchases"
+          accentColor="bg-rose-600"
+          valueClassName="text-rose-600 font-mono font-extrabold"
+          bgClass="bg-rose-50/20"
+        />
+        <StatCard
+          icon={<IndianRupee className="h-5 w-5 text-amber-600" />}
+          label="Total Due"
+          value={formatCurrency(dashboardTotals.totalOutstanding)}
+          subLabel="Outstanding amount"
+          accentColor="bg-amber-600"
+          valueClassName="text-amber-800 font-mono font-extrabold"
+          bgClass="bg-amber-50/20"
+        />
+        <StatCard
+          icon={<Wallet className="h-5 w-5 text-emerald-600" />}
+          label="Total Advance"
+          value={formatCurrency(dashboardTotals.totalAdvance)}
+          subLabel="Unused vendor advance"
+          accentColor="bg-emerald-600"
+          valueClassName="text-emerald-700 font-mono font-extrabold"
+          bgClass="bg-emerald-50/20"
+        />
       </section>
 
       <section ref={sectionRef} className="overflow-visible rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4">
-          <div className="flex flex-1 flex-wrap gap-2">
-            <input className="min-w-[220px] flex-1" placeholder="Search vendor by name, mobile, GSTIN" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-            <select className="w-[170px]" value={status} onChange={(e) => { setStatus(e.target.value as "ACTIVE" | "INACTIVE" | "ALL"); setPage(1); }}>
-              <option value="ALL">All Status</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-            </select>
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Filter Vendors List
+            </span>
+            <div className="w-full sm:w-auto h-10 p-1 bg-slate-100/90 rounded-xl border border-slate-200 flex items-center flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode("CARD")}
+                className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                  viewMode === "CARD"
+                    ? "bg-white text-[#7A1F2B] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("TABLE")}
+                className={`flex-1 sm:flex-initial h-full px-4 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5 ${
+                  viewMode === "TABLE"
+                    ? "bg-white text-[#7A1F2B] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <TableIcon className="h-3.5 w-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button className="onboard-btn-secondary" onClick={exportRows} type="button">Export</button>
-            <button className="onboard-btn-primary" onClick={() => { setOpenCreate(true); resetMessages(); }} type="button">Add Vendor</button>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-1 flex-wrap gap-2">
+              <input className="min-w-[220px] flex-1" placeholder="Search vendor by name, mobile, GSTIN" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+              <select className="w-[170px]" value={status} onChange={(e) => { setStatus(e.target.value as "ACTIVE" | "INACTIVE" | "ALL"); setPage(1); }}>
+                <option value="ALL">All Status</option>
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+              </select>
+            </div>
+            <div className="flex gap-2">
+              <button className="onboard-btn-secondary" onClick={exportRows} type="button">Export</button>
+              <button className="onboard-btn-primary" onClick={() => { setOpenCreate(true); resetMessages(); }} type="button">Add Vendor</button>
+            </div>
           </div>
         </div>
 
-        <div className="hidden md:block">
+        {viewMode === "CARD" ? (
+          <div className="p-4 space-y-4">
+            {rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">No vendors found.</div> : null}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {rows.map((v) => {
+                const outstanding = Number(v.accountSummary?.currentOutstanding ?? 0);
+                const accentColor =
+                  v.status === "INACTIVE"
+                    ? "bg-rose-600"
+                    : outstanding > 0
+                    ? "bg-amber-600"
+                    : "bg-emerald-600";
+
+                return (
+                  <article
+                    key={v.id}
+                    className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 pl-6 pb-5 shadow-sm hover:shadow-md transition space-y-4"
+                  >
+                    <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} />
+
+                    {/* Header */}
+                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-900 text-base truncate">{v.name}</h3>
+                        <p className="mt-0.5 text-xs font-medium text-slate-500 truncate">Supplier • {v.district ?? "No District"}</p>
+                      </div>
+                      <StatusBadge status={v.status} />
+                    </div>
+
+                    {/* Details Grid */}
+                    <div className="grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                        <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Mobile</span>
+                        <span className="font-semibold text-slate-900 mt-0.5 block truncate">{v.mobile ?? "-"}</span>
+                      </div>
+                      <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                        <span className="text-slate-500 text-[11px] block font-bold uppercase tracking-wider">Total Purchases</span>
+                        <span className="font-extrabold text-rose-600 mt-0.5 block font-mono text-xs">
+                          {formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))}
+                        </span>
+                      </div>
+                      <div className={`p-2.5 rounded-xl border ${outstanding > 0 ? "bg-rose-50/80 border-rose-200/80" : "bg-emerald-50/70 border-emerald-200/80"}`}>
+                        <span className={`text-[11px] block font-bold uppercase tracking-wider ${outstanding > 0 ? "text-rose-700" : "text-emerald-700"}`}>Current Due</span>
+                        <span className={`font-extrabold mt-0.5 block font-mono text-xs ${outstanding > 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                          {formatCurrency(outstanding)}
+                        </span>
+                      </div>
+                      <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200/80">
+                        <span className="text-amber-800 text-[11px] block font-bold uppercase tracking-wider">Available Advance</span>
+                        <span className="font-extrabold text-amber-800 mt-0.5 block font-mono text-xs">
+                          {formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Footer Actions */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                      <Link
+                        className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-center text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                        href={`/dashboard/vendors/${v.id}`}
+                      >
+                        Account
+                      </Link>
+                      <button
+                        className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                        onClick={() => {
+                          setEditingVendorId(v.id);
+                          editForm.reset({
+                            name: v.name,
+                            mobile: v.mobile ?? undefined,
+                            gstin: v.gstin ?? undefined,
+                            address: v.address ?? undefined,
+                            district: v.district ?? undefined,
+                            state: v.state ?? undefined,
+                            notes: v.notes ?? undefined,
+                            status: v.status
+                          });
+                        }}
+                        type="button"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition disabled:opacity-50"
+                        disabled={disableVendor.isPending}
+                        onClick={async () => {
+                          resetMessages();
+                          try {
+                            await disableVendor.mutateAsync(v.id);
+                            setFormSuccess("Vendor disabled successfully.");
+                          } catch (error) {
+                            setActionError(getErrorMessage(error, "Unable to disable vendor."));
+                          }
+                        }}
+                        type="button"
+                      >
+                        Disable
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
           <div className="overflow-x-auto">
             <div className="min-w-[1120px]">
               <div className={`${vendorTableGridClass} border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700`}>
@@ -299,19 +477,19 @@ export default function VendorsPage() {
               </div>
               {rows.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">No vendors found for current filters.</div> : null}
               {rows.map((v) => (
-                <div key={v.id} className={`${vendorTableGridClass} items-center border-b border-slate-100 text-sm`}>
+                <div key={v.id} className={`${vendorTableGridClass} items-center border-b border-slate-100 hover:bg-slate-50/70 transition text-sm`}>
                   <div className={vendorTableCellClass}>
                     <p className="font-semibold text-slate-900">{v.name}</p>
                   </div>
                   <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.mobile ?? "-"}</span>
                   <span className={`${vendorTableCellClass} text-left text-slate-700`}>{v.district ?? "-"}</span>
-                  <span className={`${vendorTableCellClass} text-right font-semibold text-rose-600`}>
+                  <span className={`${vendorTableCellClass} text-right font-semibold font-mono text-rose-600`}>
                     {formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))}
                   </span>
-                  <span className={`${vendorTableCellClass} text-right font-semibold ${Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                  <span className={`${vendorTableCellClass} text-right font-semibold font-mono ${Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
                     {formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
                   </span>
-                  <span className={`${vendorTableCellClass} text-right font-semibold text-amber-700`}>
+                  <span className={`${vendorTableCellClass} text-right font-semibold font-mono text-amber-700`}>
                     {formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))}
                   </span>
                   <span className={`${vendorTableCellClass} text-right text-slate-700`}>
@@ -384,93 +562,7 @@ export default function VendorsPage() {
               ))}
             </div>
           </div>
-        </div>
-
-        <div className="space-y-3 p-3 md:hidden">
-          {rows.length === 0 ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-sm text-slate-500">No vendors found.</div> : null}
-          {rows.map((v) => (
-            <article key={v.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div>
-                  <p className="font-semibold text-slate-900">{v.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">Supplier</p>
-                </div>
-                <StatusBadge status={v.status} />
-              </div>
-              <div className="mt-3 space-y-2 text-sm">
-                <MobileInfoRow label="Mobile" value={v.mobile ?? "-"} />
-                <MobileInfoRow label="District" value={v.district ?? "-"} />
-                <MobileInfoRow label="Purchases" value={formatCurrency(Number(v.accountSummary?.totalPurchase ?? 0))} valueClassName="font-semibold text-rose-600" />
-                <MobileInfoRow
-                  label="Due"
-                  value={formatCurrency(Number(v.accountSummary?.currentOutstanding ?? 0))}
-                  valueClassName={Number(v.accountSummary?.currentOutstanding ?? 0) > 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}
-                />
-                <MobileInfoRow label="Advance" value={formatCurrency(Number(v.accountSummary?.availableAdvance ?? 0))} valueClassName="font-semibold text-amber-700" />
-              </div>
-              <div className="mt-4 flex justify-end">
-                <div className="relative">
-                  <button
-                    aria-expanded={openActionId === v.id}
-                    aria-label={`Open actions menu for ${v.name}`}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50"
-                    onClick={() => setOpenActionId((current) => (current === v.id ? null : v.id))}
-                    type="button"
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </button>
-                  {openActionId === v.id ? (
-                    <div className="absolute right-0 top-[calc(100%+8px)] z-30 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                      <Link className="flex min-h-11 items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" href={`/dashboard/vendors/${v.id}`} onClick={() => setOpenActionId(null)}>
-                        <UserRound className="h-4 w-4 text-slate-500" />
-                        <span>Open Account</span>
-                      </Link>
-                      <button
-                        className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                        onClick={() => {
-                          setOpenActionId(null);
-                          setEditingVendorId(v.id);
-                          editForm.reset({
-                            name: v.name,
-                            mobile: v.mobile ?? undefined,
-                            gstin: v.gstin ?? undefined,
-                            address: v.address ?? undefined,
-                            district: v.district ?? undefined,
-                            state: v.state ?? undefined,
-                            notes: v.notes ?? undefined,
-                            status: v.status
-                          });
-                        }}
-                        type="button"
-                      >
-                        <Pencil className="h-4 w-4 text-slate-500" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50"
-                        disabled={disableVendor.isPending}
-                        onClick={async () => {
-                          setOpenActionId(null);
-                          resetMessages();
-                          try {
-                            await disableVendor.mutateAsync(v.id);
-                            setFormSuccess("Vendor disabled successfully.");
-                          } catch (error) {
-                            setActionError(getErrorMessage(error, "Unable to disable vendor."));
-                          }
-                        }}
-                        type="button"
-                      >
-                        <Ban className="h-4 w-4" />
-                        <span>{disableVendor.isPending ? "Disabling..." : "Disable"}</span>
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+        )}
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 p-4">
           <button className="rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:opacity-50" disabled={!canGoPrev} onClick={() => setPage((p) => Math.max(1, p - 1))} type="button">Previous</button>
@@ -593,19 +685,35 @@ function ModalForm({
   );
 }
 
-function StatCard({ label, value, subLabel, tone }: { label: string; value: string; subLabel: string; tone: "neutral" | "danger" | "success" | "info" }) {
-  const toneClass = {
-    neutral: "text-slate-900",
-    danger: "text-rose-600",
-    success: "text-emerald-600",
-    info: "text-blue-600"
-  }[tone];
+function StatCard({
+  icon,
+  label,
+  value,
+  subLabel,
+  accentColor = "",
+  valueClassName = "text-slate-900",
+  bgClass = "bg-white"
+}: {
+  icon?: React.ReactNode;
+  label: string;
+  value: string;
+  subLabel: string;
+  accentColor?: string;
+  valueClassName?: string;
+  bgClass?: string;
+}) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-sm text-slate-600">{label}</p>
-      <p className={`mt-1 text-3xl font-semibold ${toneClass}`}>{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{subLabel}</p>
-    </div>
+    <article className={`relative overflow-hidden rounded-2xl border border-slate-200 ${bgClass} p-6 pl-7 min-h-[124px] shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3`}>
+      {accentColor ? <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${accentColor}`} /> : null}
+      <div className="flex items-center gap-3.5">
+        {icon ? <div className="rounded-2xl bg-white/90 p-3 shadow-sm flex-shrink-0 border border-slate-100">{icon}</div> : null}
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 truncate">{label}</p>
+          <p className={`text-2xl sm:text-3xl font-extrabold tracking-tight truncate mt-0.5 ${valueClassName}`}>{value}</p>
+        </div>
+      </div>
+      <p className="text-xs text-slate-500 font-medium truncate pt-1 border-t border-slate-100/60">{subLabel}</p>
+    </article>
   );
 }
 
