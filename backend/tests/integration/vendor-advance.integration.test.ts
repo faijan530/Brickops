@@ -299,3 +299,69 @@ test("integration: Vendor Opening Balance (WE_OWE and ADVANCE)", async () => {
   const ledgerAdv = await prisma.vendorLedger.findFirstOrThrow({ where: { tenantId, vendorId: vendorAdvId, entryType: "OPENING_BALANCE" } });
   assert.equal(Number(ledgerAdv.credit), 30000);
 });
+
+test("integration: vendor opening balances do not create payments or cashier movement", async () => {
+  const { request, token, tenantId } = await registerTenant();
+
+  const dueRes = await request
+    .post("/api/v1/vendors")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      name: `Vendor Opening Due ${Date.now()}`,
+      openingBalance: {
+        amount: 60000,
+        balanceType: "WE_OWE",
+        asOfDate: "2026-08-15T00:00:00.000Z",
+        remarks: "Historical liability"
+      }
+    });
+  assert.equal(dueRes.status, 201);
+  const dueVendorId = dueRes.body.data.id as string;
+
+  const dueSummary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId: dueVendorId } });
+  assert.equal(Number(dueSummary.currentOutstanding), 60000);
+  assert.equal(Number(dueSummary.availableAdvance), 0);
+  assert.equal(await prisma.vendorPayment.count({ where: { tenantId, vendorId: dueVendorId } }), 0);
+  assert.equal(await prisma.cashierLedger.count({ where: { tenantId, referenceType: "VENDOR_PAYMENT" } }), 0);
+
+  const dueDetailRes = await request.get(`/api/v1/vendors/${dueVendorId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(dueDetailRes.status, 200);
+  assert.equal(dueDetailRes.body.data.openingBalance.balanceType, "WE_OWE");
+  assert.equal(Number(dueDetailRes.body.data.openingBalance.amount), 60000);
+  assert.equal(dueDetailRes.body.data.openingBalance.asOfDate, "2026-08-15T00:00:00.000Z");
+  const dueLedger = await prisma.vendorLedger.findFirstOrThrow({ where: { tenantId, vendorId: dueVendorId, entryType: "OPENING_BALANCE" } });
+  assert.equal(Number(dueLedger.debit), 60000);
+  assert.equal(Number(dueLedger.credit), 0);
+  assert.equal(new Date(dueLedger.createdAt).toISOString(), "2026-08-15T00:00:00.000Z");
+
+  const advanceRes = await request
+    .post("/api/v1/vendors")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      name: `Vendor Opening Advance ${Date.now()}`,
+      openingBalance: {
+        amount: 50000,
+        balanceType: "ADVANCE",
+        asOfDate: "2026-08-15T00:00:00.000Z",
+        remarks: "Pre-paid balance"
+      }
+    });
+  assert.equal(advanceRes.status, 201);
+  const advanceVendorId = advanceRes.body.data.id as string;
+
+  const advanceSummary = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId: advanceVendorId } });
+  assert.equal(Number(advanceSummary.currentOutstanding), 0);
+  assert.equal(Number(advanceSummary.availableAdvance), 50000);
+  assert.equal(await prisma.vendorPayment.count({ where: { tenantId, vendorId: advanceVendorId } }), 0);
+  assert.equal(await prisma.cashierLedger.count({ where: { tenantId, referenceType: "VENDOR_PAYMENT" } }), 0);
+
+  const advanceDetailRes = await request.get(`/api/v1/vendors/${advanceVendorId}`).set("Authorization", `Bearer ${token}`);
+  assert.equal(advanceDetailRes.status, 200);
+  assert.equal(advanceDetailRes.body.data.openingBalance.balanceType, "ADVANCE");
+  assert.equal(Number(advanceDetailRes.body.data.openingBalance.amount), 50000);
+  assert.equal(advanceDetailRes.body.data.openingBalance.asOfDate, "2026-08-15T00:00:00.000Z");
+  const advanceLedger = await prisma.vendorLedger.findFirstOrThrow({ where: { tenantId, vendorId: advanceVendorId, entryType: "OPENING_BALANCE" } });
+  assert.equal(Number(advanceLedger.debit), 0);
+  assert.equal(Number(advanceLedger.credit), 50000);
+  assert.equal(new Date(advanceLedger.createdAt).toISOString(), "2026-08-15T00:00:00.000Z");
+});

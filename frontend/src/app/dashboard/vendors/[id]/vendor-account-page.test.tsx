@@ -25,6 +25,7 @@ vi.mock("@/modules/vendor/hooks", () => ({
   useVendorDetails: vi.fn(),
   useVendorSummary: vi.fn(),
   useVendorLedger: vi.fn(),
+  useVendorPayments: vi.fn(),
   useUpdateVendor: vi.fn(),
   useCreateVendorPayment: vi.fn(),
   useCreateVendorAdjustment: vi.fn(),
@@ -47,53 +48,117 @@ vi.mock("@/modules/cashier/hooks", () => ({
 
 const hooks = vi.mocked(vendorHooks);
 
+const now = new Date("2026-08-15T00:00:00.000Z").toISOString();
+
+const baseVendor = {
+  id: "vendor-1",
+  name: "Test Vendor",
+  mobile: "9999999999",
+  gstin: null,
+  status: "ACTIVE" as const,
+  createdAt: now,
+  updatedAt: now
+};
+
+const setVendorState = ({
+  openingBalance,
+  summaryOverrides,
+  ledgerRows,
+  paymentRows
+}: {
+  openingBalance?: { amount: string; balanceType: "WE_OWE" | "ADVANCE"; asOfDate: string; remarks?: string | null } | null;
+  summaryOverrides?: Partial<Record<"totalPurchase" | "totalPaid" | "currentOutstanding" | "availableAdvance" | "lastPaymentDate", string>>;
+  ledgerRows?: any[];
+  paymentRows?: any[];
+}) => {
+  hooks.useVendorDetails.mockReturnValue({
+    isLoading: false,
+    error: null,
+    data: {
+      ...baseVendor,
+      openingBalance: openingBalance ?? null
+    },
+    refetch: vi.fn()
+  } as any);
+  hooks.useVendorSummary.mockReturnValue({
+    isLoading: false,
+    data: {
+      totalPurchase: summaryOverrides?.totalPurchase ?? "0",
+      totalPaid: summaryOverrides?.totalPaid ?? "0",
+      currentOutstanding: summaryOverrides?.currentOutstanding ?? "0",
+      availableAdvance: summaryOverrides?.availableAdvance ?? "0",
+      lastPaymentDate: summaryOverrides?.lastPaymentDate ?? null
+    }
+  } as any);
+  hooks.useVendorLedger.mockReturnValue({
+    isLoading: false,
+    error: null,
+    data: {
+      rows: ledgerRows ?? [],
+      total: (ledgerRows ?? []).length,
+      page: 1,
+      pageSize: 20
+    }
+  } as any);
+  hooks.useVendorPayments.mockReturnValue({
+    isLoading: false,
+    error: null,
+    data: paymentRows ?? []
+  } as any);
+};
+
 describe("Vendor account payment flow", () => {
   beforeEach(() => {
     hooks.useVendorPaymentQueueSync.mockReturnValue(undefined);
-    hooks.useVendorDetails.mockReturnValue({
-      isLoading: false,
-      error: null,
-      data: {
-        id: "vendor-1",
-        name: "Test Vendor",
-        mobile: "9999999999",
-        gstin: null,
-        status: "ACTIVE",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+    setVendorState({
+      summaryOverrides: {
+        totalPurchase: "1500",
+        totalPaid: "1500",
+        currentOutstanding: "0",
+        availableAdvance: "0",
+        lastPaymentDate: "2026-05-10T00:00:00.000Z"
       },
-      refetch: vi.fn()
-    } as any);
-    hooks.useVendorSummary.mockReturnValue({
-      isLoading: false,
-      data: { totalPurchase: "1500", totalPaid: "1500", currentOutstanding: "0", availableAdvance: "0", lastPaymentDate: "2026-05-10T00:00:00.000Z" }
-    } as any);
-    hooks.useVendorLedger.mockReturnValue({
-      isLoading: false,
-      error: null,
-      data: {
-        rows: [
-          {
-            id: "l-1",
-            vendorId: "vendor-1",
-            referenceId: "payment-1",
-            referenceType: "PAYMENT",
-            entryType: "PAYMENT",
-            debit: "0",
-            credit: "1500",
-            balanceAfter: "-1500",
+      ledgerRows: [
+        {
+          id: "l-1",
+          vendorId: "vendor-1",
+          referenceId: "purchase-1",
+          referenceType: "PURCHASE",
+          entryType: "PURCHASE",
+          debit: "1500",
+          credit: "0",
+          balanceAfter: "1500",
+          purchaseMeta: {
+            invoiceNumber: "INV-1",
+            purchaseDate: "2026-05-10T00:00:00.000Z",
+            materialName: "Fly Ash",
+            quantity: "10",
+            rate: "150",
+            paidAmount: "1500",
+            dueAmount: "0",
+            advanceApplied: "0",
+            paymentStatus: "PAID",
+            unitLabel: "TON",
             paymentMethod: "UPI",
-            paymentDate: "2026-05-10T00:00:00.000Z",
-            paidByUser: { id: "u-1", fullName: "Cashier One", role: "Cashier" },
-            notes: "Via UPI",
-            createdAt: "2026-05-10T00:00:00.000Z"
-          }
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 20
-      }
-    } as any);
+            notes: "Via UPI"
+          },
+          createdAt: "2026-05-10T00:00:00.000Z"
+        }
+      ],
+      paymentRows: [
+        {
+          id: "payment-1",
+          vendorId: "vendor-1",
+          amount: "1500",
+          purpose: "AUTO",
+          paymentMethod: "UPI",
+          paymentDate: "2026-05-10T00:00:00.000Z",
+          notes: "Via UPI",
+          paidByUser: { id: "u-1", fullName: "Cashier One", role: { name: "Cashier" } },
+          createdAt: "2026-05-10T00:00:00.000Z"
+        }
+      ]
+    });
     hooks.useUpdateVendor.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
     hooks.useCreateVendorAdjustment.mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as any);
     hooks.useCreateVendorPayment.mockReturnValue({ mutateAsync: createPaymentMock, isPending: false } as any);
@@ -122,5 +187,59 @@ describe("Vendor account payment flow", () => {
   it("shows recorded by in payment history", () => {
     render(<VendorAccountPage />);
     expect(screen.getAllByText("Cashier One (Cashier)").length).toBeGreaterThan(0);
+  });
+
+  it("shows opening due as opening balance and keeps it out of payment history", () => {
+    setVendorState({
+      openingBalance: {
+        amount: "60000",
+        balanceType: "WE_OWE",
+        asOfDate: "2026-08-15T00:00:00.000Z",
+        remarks: "Historical liability"
+      },
+      summaryOverrides: {
+        totalPurchase: "0",
+        totalPaid: "0",
+        currentOutstanding: "60000",
+        availableAdvance: "0"
+      },
+      ledgerRows: [],
+      paymentRows: []
+    });
+
+    render(<VendorAccountPage />);
+
+    expect(screen.getByText(/Opening Balance:/)).toHaveTextContent("₹60,000.00 Due");
+    expect(screen.getByText(/As of 15 Aug 2026/)).toBeInTheDocument();
+    expect(screen.getAllByText("No payments recorded yet.").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Opening Due")).not.toBeInTheDocument();
+    expect(screen.queryByText("Advance Used")).not.toBeInTheDocument();
+  });
+
+  it("shows opening advance as opening balance and keeps it out of payment history", () => {
+    setVendorState({
+      openingBalance: {
+        amount: "50000",
+        balanceType: "ADVANCE",
+        asOfDate: "2026-08-15T00:00:00.000Z",
+        remarks: "Pre-paid balance"
+      },
+      summaryOverrides: {
+        totalPurchase: "0",
+        totalPaid: "0",
+        currentOutstanding: "0",
+        availableAdvance: "50000"
+      },
+      ledgerRows: [],
+      paymentRows: []
+    });
+
+    render(<VendorAccountPage />);
+
+    expect(screen.getByText(/Opening Balance:/)).toHaveTextContent("₹50,000.00 Advance");
+    expect(screen.getByText(/As of 15 Aug 2026/)).toBeInTheDocument();
+    expect(screen.getAllByText("No payments recorded yet.").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Opening Advance")).not.toBeInTheDocument();
+    expect(screen.queryByText("Advance Used")).not.toBeInTheDocument();
   });
 });

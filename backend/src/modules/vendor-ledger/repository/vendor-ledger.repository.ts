@@ -1,4 +1,3 @@
-import { prisma } from "../../../core/prisma/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 

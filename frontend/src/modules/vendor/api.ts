@@ -15,6 +15,12 @@ export interface VendorDto {
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   updatedAt: string;
+  openingBalance?: {
+    amount: string;
+    balanceType: "WE_OWE" | "ADVANCE";
+    asOfDate?: string | null;
+    remarks?: string | null;
+  } | null;
   accountSummary?: {
     totalPurchase: string;
     totalPaid: string;
@@ -96,6 +102,7 @@ export interface VendorPaymentDto {
   amount: string;
   paymentMethod: VendorPaymentMethod;
   paymentDate: string;
+  purpose?: "AUTO" | "ADVANCE";
   notes?: string | null;
   paidByUser?: {
     id: string;
@@ -130,7 +137,7 @@ export const listVendors = async (params?: { search?: string; status?: "ACTIVE" 
 
 export const getVendor = async (id: string) => (await apiClient.get<ApiResponse<VendorDto>>(`/vendors/${id}`)).data.data;
 
-export const createVendor = async (payload: Partial<VendorDto> & {
+export const createVendor = async (payload: Omit<Partial<VendorDto>, "openingBalance"> & {
   name: string;
   openingBalance?: {
     amount: number;

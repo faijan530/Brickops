@@ -27,6 +27,7 @@ const keys = {
   outstanding: ["vendor", "outstanding"] as const,
   summary: (vendorId: string) => ["vendor", "summary", vendorId] as const,
   ledger: (vendorId: string) => ["vendor", "ledger", vendorId] as const,
+  payments: (vendorId: string) => ["vendor", "payments", vendorId] as const,
   details: (vendorId: string) => ["vendor", "details", vendorId] as const
 };
 
@@ -93,7 +94,7 @@ export const useVendorLedger = (
   });
 export const useVendorPayments = (vendorId?: string) =>
   useQuery({
-    queryKey: vendorId ? ["vendor", "payments", vendorId] : ["vendor", "payments", "none"],
+    queryKey: vendorId ? keys.payments(vendorId) : ["vendor", "payments", "none"],
     queryFn: async () => listVendorPayments({ pageSize: 100, vendorId }),
     enabled: Boolean(vendorId),
     ...queryOptions
@@ -125,7 +126,8 @@ export const useCreateVendorPayment = () => {
         qc.invalidateQueries({ queryKey: keys.dashboard }),
         qc.invalidateQueries({ queryKey: keys.outstanding }),
         qc.invalidateQueries({ queryKey: keys.summary(vars.vendorId) }),
-        qc.invalidateQueries({ queryKey: keys.ledger(vars.vendorId) })
+        qc.invalidateQueries({ queryKey: keys.ledger(vars.vendorId) }),
+        qc.invalidateQueries({ queryKey: keys.payments(vars.vendorId) })
       ]);
     }
   });

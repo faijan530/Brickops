@@ -7,7 +7,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { CardSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
-import { VendorLedgerDto, VendorPaymentMethod } from "@/modules/vendor/api";
+import { VendorLedgerDto, VendorPaymentDto, VendorPaymentMethod } from "@/modules/vendor/api";
 import { useAuthStore } from "@/store/auth.store";
 import {
   useCreateVendorAdjustment,
@@ -15,6 +15,7 @@ import {
   useUpdateVendor,
   useVendorDetails,
   useVendorLedger,
+  useVendorPayments,
   useVendorPaymentQueueSync,
   useVendorSummary,
   useReverseVendorPayment
@@ -58,6 +59,7 @@ export default function VendorAccountPage() {
     dateFrom: dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`).toISOString() : undefined,
     dateTo: dateTo ? new Date(`${dateTo}T23:59:59.999Z`).toISOString() : undefined
   });
+  const payments = useVendorPayments(vendorId);
   const currentUser = useAuthStore((s) => s.user);
 
   const updateVendor = useUpdateVendor();
@@ -71,11 +73,12 @@ export default function VendorAccountPage() {
   const [showPayment, setShowPayment] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showAdjustment, setShowAdjustment] = useState(false);
+  const [showOpeningBalanceDetails, setShowOpeningBalanceDetails] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [expandedPurchaseRows, setExpandedPurchaseRows] = useState<Record<string, boolean>>({});
 
-  const [confirmReversePayment, setConfirmReversePayment] = useState<VendorLedgerDto | null>(null);
+  const [confirmReversePayment, setConfirmReversePayment] = useState<VendorPaymentDto | null>(null);
   const [reversalReason, setReversalReason] = useState("");
   const [reversalError, setReversalError] = useState<string | null>(null);
 
@@ -89,7 +92,7 @@ export default function VendorAccountPage() {
     setSuccessMessage(null);
     try {
       await reversePayment.mutateAsync({
-        id: confirmReversePayment.referenceId ?? confirmReversePayment.id,
+        id: confirmReversePayment.id,
         reason: reversalReason.trim()
       });
       setConfirmReversePayment(null);
@@ -138,8 +141,33 @@ export default function VendorAccountPage() {
 
   const ledgerRows = ledger.data?.rows ?? (ledger.error ? cachedLedgerRows : []);
   const isCachedLedgerFallback = Boolean(ledger.error && cachedLedgerRows.length);
-  const purchaseRows = useMemo(() => ledgerRows.filter((row) => row.entryType === "PURCHASE"), [ledgerRows]);
-  const paymentRows = useMemo(() => ledgerRows.filter((row) => row.entryType !== "PURCHASE"), [ledgerRows]);
+  const purchaseRows = useMemo(() => {
+    const from = dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`).getTime() : null;
+    const to = dateTo ? new Date(`${dateTo}T23:59:59.999Z`).getTime() : null;
+    return ledgerRows.filter((row) => {
+      if (row.entryType !== "PURCHASE") return false;
+      const at = new Date(row.purchaseMeta?.purchaseDate ?? row.paymentDate ?? row.createdAt).getTime();
+      if (from !== null && at < from) return false;
+      if (to !== null && at > to) return false;
+      return true;
+    });
+  }, [dateFrom, dateTo, ledgerRows]);
+  const paymentRows = useMemo(() => {
+    const rows = payments.data ?? [];
+    if (!dateFrom && !dateTo) return rows;
+    const from = dateFrom ? new Date(`${dateFrom}T00:00:00.000Z`).getTime() : null;
+    const to = dateTo ? new Date(`${dateTo}T23:59:59.999Z`).getTime() : null;
+    return rows.filter((row) => {
+      const at = new Date(row.paymentDate ?? row.createdAt).getTime();
+      if (from !== null && at < from) return false;
+      if (to !== null && at > to) return false;
+      return true;
+    });
+  }, [dateFrom, dateTo, payments.data]);
+  const openingBalance = details.data?.openingBalance ?? null;
+  const openingBalanceAmount = openingBalance ? Number(openingBalance.amount ?? 0) : 0;
+  const openingBalanceLabel = openingBalance?.balanceType === "ADVANCE" ? "Advance" : "Due";
+  const openingBalanceDate = openingBalance?.asOfDate ?? details.data?.createdAt ?? null;
 
   const totalPurchases = Number(summary.data?.totalPurchase ?? 0);
   const totalPaid = Number(summary.data?.totalPaid ?? 0);
@@ -278,6 +306,36 @@ export default function VendorAccountPage() {
           <AccountCard label="Due" tone={currentBalance > 0 ? "debit" : "neutral"} value={formatCurrency(currentBalance)} />
           <AccountCard label="Advance Available" tone="credit" value={formatCurrency(Number(summary.data?.availableAdvance ?? 0))} />
         </div>
+
+        {openingBalance ? (
+          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Opening Balance</p>
+                <p className="text-sm font-medium text-amber-900">
+                  Opening Balance: {formatCurrency(openingBalanceAmount)} {openingBalanceLabel}
+                </p>
+                <p className="text-xs text-amber-700">As of {formatDisplayDate(openingBalanceDate)}</p>
+              </div>
+              <button
+                className="inline-flex items-center justify-center rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
+                onClick={() => setShowOpeningBalanceDetails((value) => !value)}
+                type="button"
+              >
+                View details
+              </button>
+            </div>
+            {showOpeningBalanceDetails ? (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-white/80 px-3 py-2 text-xs text-slate-700">
+                <p>This is the vendor&apos;s starting position before BrickOps transactions.</p>
+                <p className="mt-1">
+                  It does not create a payment, cashier movement, or purchase entry.
+                </p>
+                {openingBalance.remarks ? <p className="mt-1 text-slate-600">Remarks: {openingBalance.remarks}</p> : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -409,8 +467,8 @@ export default function VendorAccountPage() {
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="border-b border-slate-200 bg-slate-50 p-4">
-            <h3 className="text-lg font-semibold text-slate-900">Payments & Advance</h3>
-            <p className="text-sm text-slate-600">Real money movement, opening advance, and reversals</p>
+            <h3 className="text-lg font-semibold text-slate-900">Payments</h3>
+            <p className="text-sm text-slate-600">Real payments made after BrickOps started</p>
           </div>
           <div className="hidden md:block">
             <div className={`${vendorPaymentEqualGridClass} border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700`}>
@@ -423,63 +481,61 @@ export default function VendorAccountPage() {
               <span className={`${vendorLedgerCellClass} text-left`}>Remarks</span>
               <span className={`${vendorLedgerCellClass} text-center`}>Action</span>
             </div>
-            {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payment entries found.</p> : null}
+            {paymentRows.length === 0 ? <p className="p-4 text-sm text-slate-500">No payments recorded yet.</p> : null}
             {paymentRows.map((row) => (
               <div key={row.id} className={`${vendorPaymentEqualGridClass} border-b border-slate-100 text-sm items-center hover:bg-slate-50/70 transition`}>
-                <span className={`${vendorLedgerCellClass} text-left`}>{formatLedgerDate(row)}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{formatPaymentDate(row)}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>
-                  <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">{formatLedgerEntryType(row.entryType)}</span>
+                  <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${row.purpose === "ADVANCE" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+                    {formatPaymentType(row)}
+                  </span>
                 </span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.paymentMethod ?? "-"}</span>
-                <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.credit))}</span>
+                <span className={`${vendorLedgerCellClass} text-right font-semibold text-emerald-600`}>{formatCurrency(Number(row.amount))}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.cashier?.user?.fullName ?? "Not Assigned"}</span>
-                <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser ?? row.createdByUser ?? null)}</span>
+                <span className={`${vendorLedgerCellClass} text-left`}>{formatRecordedBy(row.paidByUser ?? null)}</span>
                 <span className={`${vendorLedgerCellClass} text-left`}>{row.notes ?? "-"}</span>
                 <div className={`${vendorLedgerCellClass} flex justify-center`}>
-                  {row.entryType === "PAYMENT" ? (
-                    <button
-                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
-                      onClick={() => {
-                        setReversalError(null);
-                        setConfirmReversePayment(row);
-                      }}
-                      type="button"
-                    >
-                      Reverse
-                      </button>
-                  ) : (
-                    <span className="text-xs text-slate-400 font-medium italic">{formatLedgerEntryType(row.entryType)}</span>
-                  )}
+                  <button
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                    onClick={() => {
+                      setReversalError(null);
+                      setConfirmReversePayment(row);
+                    }}
+                    type="button"
+                  >
+                    Reverse
+                  </button>
                 </div>
               </div>
             ))}
           </div>
           <div className="space-y-3 p-3.5 md:hidden">
-            {paymentRows.length === 0 ? <p className="text-sm text-slate-500 text-center py-4">No payment entries found.</p> : null}
+            {paymentRows.length === 0 ? <p className="text-sm text-slate-500 text-center py-4">No payments recorded yet.</p> : null}
             {paymentRows.map((row) => (
               <article
                 key={row.id}
                 className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-6 shadow-sm hover:shadow-md transition space-y-3"
               >
-                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${row.entryType === "PAYMENT" ? "bg-emerald-600" : row.entryType === "OPENING_BALANCE" ? "bg-amber-500" : row.entryType === "ADVANCE_APPLIED" ? "bg-teal-600" : row.entryType === "ADVANCE_REVERSAL" ? "bg-rose-600" : "bg-slate-500"}`} />
+                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${row.purpose === "ADVANCE" ? "bg-amber-500" : "bg-emerald-600"}`} />
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-slate-900">
-                      {new Date(row.paymentDate ?? row.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                      {formatDisplayDate(row.paymentDate ?? row.createdAt)}
                     </span>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border ${row.entryType === "PAYMENT" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : row.entryType === "OPENING_BALANCE" ? "bg-amber-50 text-amber-800 border-amber-200" : row.entryType === "ADVANCE_APPLIED" ? "bg-teal-50 text-teal-800 border-teal-200" : row.entryType === "ADVANCE_REVERSAL" ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-slate-50 text-slate-700 border-slate-200"}`}>
-                      {formatLedgerEntryType(row.entryType)}
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border ${row.purpose === "ADVANCE" ? "bg-amber-50 text-amber-800 border-amber-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"}`}>
+                      {formatPaymentType(row)}
                     </span>
                   </div>
                   <span className="text-sm font-bold font-mono text-emerald-700 bg-emerald-50/80 px-2.5 py-0.5 rounded-lg border border-emerald-100">
-                    {formatCurrency(Number(row.credit))}
+                    {formatCurrency(Number(row.amount))}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-[11px] text-slate-400 block font-medium">Type</span>
-                    <span className="font-semibold text-slate-800">{formatLedgerEntryType(row.entryType)}</span>
+                    <span className="font-semibold text-slate-800">{formatPaymentType(row)}</span>
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-[11px] text-slate-400 block font-medium">Mode</span>
@@ -487,7 +543,7 @@ export default function VendorAccountPage() {
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-[11px] text-slate-400 block font-medium">Amount</span>
-                    <span className="font-semibold text-emerald-700">{formatCurrency(Number(row.credit))}</span>
+                    <span className="font-semibold text-emerald-700">{formatCurrency(Number(row.amount))}</span>
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="text-[11px] text-slate-400 block font-medium">Cashier</span>
@@ -496,7 +552,7 @@ export default function VendorAccountPage() {
                 </div>
 
                 <div className="text-xs space-y-1">
-                  <p className="text-[11px] text-slate-400 font-medium">Recorded By: <span className="text-slate-700 font-semibold">{formatRecordedBy(row.paidByUser ?? row.createdByUser ?? null)}</span></p>
+                  <p className="text-[11px] text-slate-400 font-medium">Recorded By: <span className="text-slate-700 font-semibold">{formatRecordedBy(row.paidByUser ?? null)}</span></p>
                   {row.notes ? (
                     <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100 italic">
                       {row.notes}
@@ -504,18 +560,16 @@ export default function VendorAccountPage() {
                   ) : null}
                 </div>
 
-                {row.entryType === "PAYMENT" ? (
-                  <button
-                    className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
-                    onClick={() => {
-                      setReversalError(null);
-                      setConfirmReversePayment(row);
-                    }}
-                    type="button"
-                  >
-                    Reverse Payment
-                  </button>
-                ) : null}
+                <button
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                  onClick={() => {
+                    setReversalError(null);
+                    setConfirmReversePayment(row);
+                  }}
+                  type="button"
+                >
+                  Reverse Payment
+                </button>
               </article>
             ))}
           </div>
@@ -707,9 +761,9 @@ export default function VendorAccountPage() {
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <h4 className="text-sm font-semibold text-slate-900 mb-3">Payment Details</h4>
               <div className="grid gap-3 sm:grid-cols-2">
-                <CompactDetailRow label="Payment No." value={(confirmReversePayment.referenceId ?? confirmReversePayment.id).slice(0, 8).toUpperCase()} />
-                <CompactDetailRow label="Date" value={new Date(confirmReversePayment.paymentDate ?? confirmReversePayment.createdAt).toLocaleDateString()} />
-                <CompactDetailRow label="Amount" value={formatCurrency(Number(confirmReversePayment.credit))} valueClassName="font-semibold text-emerald-600" />
+                <CompactDetailRow label="Payment No." value={confirmReversePayment.id.slice(0, 8).toUpperCase()} />
+                <CompactDetailRow label="Date" value={formatDisplayDate(confirmReversePayment.paymentDate ?? confirmReversePayment.createdAt)} />
+                <CompactDetailRow label="Amount" value={formatCurrency(Number(confirmReversePayment.amount))} valueClassName="font-semibold text-emerald-600" />
                 <CompactDetailRow label="Payment Mode" value={confirmReversePayment.paymentMethod ?? "-"} />
                 <div className="sm:col-span-2">
                   <CompactDetailRow label="Cashier" value={confirmReversePayment.cashier?.user?.fullName ?? "Not Assigned"} />
@@ -877,33 +931,28 @@ function formatPurchasePaymentLabel(row: VendorLedgerDto) {
   return method;
 }
 
-function formatLedgerEntryType(entryType: VendorLedgerDto["entryType"]) {
-  switch (entryType) {
-    case "PURCHASE":
-      return "Purchase";
-    case "PAYMENT":
-      return "Payment";
-    case "ADJUSTMENT":
-      return "Adjustment";
-    case "OPENING_BALANCE":
-      return "Opening Advance";
-    case "ADVANCE_APPLIED":
-      return "Advance Used";
-    case "ADVANCE_REVERSAL":
-      return "Advance Reversal";
-    default:
-      return entryType;
-  }
-}
-
 function formatLedgerDate(row: VendorLedgerDto) {
   const value = row.paymentDate ?? row.purchaseMeta?.purchaseDate ?? row.createdAt;
   return formatDate(value);
 }
 
-function formatRecordedBy(user?: { id: string; fullName: string; role?: string } | null) {
+function formatPaymentDate(row: VendorPaymentDto) {
+  return formatDisplayDate(row.paymentDate ?? row.createdAt);
+}
+
+function formatPaymentType(row: VendorPaymentDto) {
+  return row.purpose === "ADVANCE" ? "Advance Payment" : "Payment";
+}
+
+function formatDisplayDate(value?: string | null) {
+  if (!value) return "-";
+  return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function formatRecordedBy(user?: { id: string; fullName: string; role?: string | { name: string } | null } | null) {
   if (!user?.fullName) return "-";
-  return user.role ? `${user.fullName} (${user.role})` : user.fullName;
+  const role = typeof user.role === "string" ? user.role : user.role?.name;
+  return role ? `${user.fullName} (${role})` : user.fullName;
 }
 
 function formatNumber(value: string | number) {
