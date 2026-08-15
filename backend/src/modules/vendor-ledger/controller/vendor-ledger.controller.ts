@@ -25,7 +25,9 @@ export class VendorLedgerController {
           ? (req.query.entryType as "PURCHASE" | "PAYMENT" | "ADJUSTMENT" | "OPENING_BALANCE" | "ADVANCE_APPLIED" | "ADVANCE_REVERSAL")
           : undefined,
       referenceType:
-        typeof req.query.referenceType === "string" ? (req.query.referenceType as "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT") : undefined,
+        typeof req.query.referenceType === "string"
+          ? (req.query.referenceType as "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT" | "OPENING_BALANCE" | "ADVANCE_SETTLEMENT")
+          : undefined,
       referenceId: typeof req.query.referenceId === "string" ? req.query.referenceId : undefined,
       dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined,
       dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : undefined

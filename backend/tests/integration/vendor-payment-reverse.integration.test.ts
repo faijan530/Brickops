@@ -150,6 +150,76 @@ test("integration: purchase-allocated payment reversal updates purchase dueAmoun
   assert.equal(String(summary.currentOutstanding), "1050");
 });
 
+test("integration: legacy purchase payment reversal restores outstanding when appliedToOutstanding was defaulted to zero", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+  const vendorResp = await createVendor(token, { name: `Legacy Purchase Rev Vendor ${Date.now()}` });
+  assert.equal(vendorResp.status, 201);
+  const vendorId = vendorResp.body.data.id as string;
+
+  const { plant, material, cashierId } = await setupMaterialContext(tenantId, userId, request, token);
+
+  const purchaseKey = `legacy-purchase-rev-key-${Date.now()}`;
+  const purchaseRes = await request
+    .post("/api/v1/material-purchases")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      vendorId,
+      materialId: material.id,
+      quantity: 10,
+      rate: 100,
+      transportCost: 50,
+      paymentStatus: "PAID",
+      paidAmount: 1050,
+      paymentMethod: "CASH",
+      purchaseDate: new Date().toISOString(),
+      idempotencyKey: purchaseKey,
+      cashierId
+    });
+  assert.equal(purchaseRes.status, 201);
+  const purchaseId = purchaseRes.body.data.id as string;
+
+  const payment = await prisma.vendorPayment.findFirstOrThrow({
+    where: { tenantId, idempotencyKey: `${purchaseKey}:pay` }
+  });
+
+  await prisma.vendorPayment.update({
+    where: { id: payment.id },
+    data: {
+      appliedToOutstanding: 0,
+      advanceCreated: 0
+    }
+  });
+
+  const summaryBefore = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(String(summaryBefore.currentOutstanding), "0");
+
+  const reverseRes = await request
+    .post(`/api/v1/vendor-payments/${payment.id}/reverse`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ reason: "legacy payment correction" });
+  assert.equal(reverseRes.status, 200);
+
+  const purchaseAfter = await prisma.materialPurchase.findFirstOrThrow({ where: { tenantId, id: purchaseId } });
+  assert.equal(String(purchaseAfter.paidAmount), "0");
+  assert.equal(String(purchaseAfter.dueAmount), "1050");
+  assert.equal(purchaseAfter.paymentStatus, "DUE");
+
+  const paymentAfter = await prisma.vendorPayment.findFirst({ where: { tenantId, id: payment.id } });
+  assert.equal(paymentAfter, null);
+
+  const paymentLedgerAfter = await prisma.vendorLedger.findMany({
+    where: { tenantId, vendorId, referenceType: "PAYMENT", referenceId: payment.id }
+  });
+  assert.equal(paymentLedgerAfter.length, 0);
+
+  const summaryAfter = await prisma.vendorAccountSummary.findFirstOrThrow({ where: { tenantId, vendorId } });
+  assert.equal(String(summaryAfter.totalPurchase), "1050");
+  assert.equal(String(summaryAfter.totalPaid), "0");
+  assert.equal(String(summaryAfter.currentOutstanding), "1050");
+  assert.equal(String(summaryAfter.availableAdvance), "0");
+});
+
 test("integration: payment reversal fails for wrong tenant or unauthorized plant access", async () => {
   const { request: requestA, token: tokenA, tenantId: tenantIdA, userId: userIdA } = await registerTenant();
   const { request: requestB, token: tokenB, tenantId: tenantIdB, userId: userIdB } = await registerTenant();

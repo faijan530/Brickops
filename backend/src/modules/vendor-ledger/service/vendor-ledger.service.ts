@@ -15,7 +15,7 @@ export class VendorLedgerService {
     page?: number;
     pageSize?: number;
     entryType?: "PURCHASE" | "PAYMENT" | "ADJUSTMENT" | "OPENING_BALANCE" | "ADVANCE_APPLIED" | "ADVANCE_REVERSAL";
-    referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT";
+    referenceType?: "PURCHASE" | "ADJUSTMENT" | "PRODUCTION" | "PAYMENT" | "OPENING_BALANCE" | "ADVANCE_SETTLEMENT";
     referenceId?: string;
     dateFrom?: string;
     dateTo?: string;

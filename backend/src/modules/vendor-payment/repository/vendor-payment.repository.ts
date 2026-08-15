@@ -1,6 +1,7 @@
 import { Prisma, VendorLedgerEntryType, VendorPaymentMethod, CashierLedgerTransactionType, CashierLedgerStatus, PaymentPurpose } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { reconcileVendorAccountSummaryTx } from "../../vendor-summary/service/reconciliation";
 
 export class VendorPaymentRepository {
   findVendor(tenantId: string, vendorId: string) {
@@ -305,6 +306,26 @@ export class VendorPaymentRepository {
         throw new AppError("Vendor payment not found", 404, "VENDOR_PAYMENT_NOT_FOUND");
       }
 
+      const paymentLedger = await tx.vendorLedger.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          vendorId: payment.vendorId,
+          referenceType: "PAYMENT",
+          referenceId: payment.id
+        }
+      });
+
+      let effectiveAppliedToOutstanding = payment.appliedToOutstanding;
+      let effectiveAdvanceCreated = payment.advanceCreated;
+      if (payment.purpose === PaymentPurpose.ADVANCE) {
+        effectiveAppliedToOutstanding = new Prisma.Decimal(0);
+        effectiveAdvanceCreated = payment.amount;
+      } else if (effectiveAppliedToOutstanding.eq(0) && effectiveAdvanceCreated.eq(0) && paymentLedger) {
+        const outstandingBeforePayment = paymentLedger.balanceAfter.add(payment.amount);
+        effectiveAppliedToOutstanding = Prisma.Decimal.min(payment.amount, Prisma.Decimal.max(new Prisma.Decimal(0), outstandingBeforePayment));
+        effectiveAdvanceCreated = payment.amount.sub(effectiveAppliedToOutstanding);
+      }
+
       // 2. Recalculate Vendor Account Summary balance
       const summary = await tx.vendorAccountSummary.findFirst({
         where: { tenantId: input.tenantId, vendorId: payment.vendorId }
@@ -313,7 +334,7 @@ export class VendorPaymentRepository {
         if (summary.totalPaid.sub(payment.amount).lt(0)) {
           throw new AppError("Cannot reverse payment: would result in negative total paid balance", 400, "VENDOR_PAYMENT_REVERSAL_INVALID_BALANCE");
         }
-        if (payment.advanceCreated.gt(0) && summary.availableAdvance.lt(payment.advanceCreated)) {
+        if (effectiveAdvanceCreated.gt(0) && summary.availableAdvance.lt(effectiveAdvanceCreated)) {
           throw new AppError("Some of this advance has already been used. Reverse the related advance settlements first.", 400, "VENDOR_PAYMENT_ADVANCE_CONSUMED");
         }
       }
@@ -360,8 +381,8 @@ export class VendorPaymentRepository {
           where: { id: summary.id },
           data: {
             totalPaid: { decrement: payment.amount },
-            currentOutstanding: { increment: payment.appliedToOutstanding },
-            availableAdvance: { decrement: payment.advanceCreated },
+            currentOutstanding: { increment: effectiveAppliedToOutstanding },
+            availableAdvance: { decrement: effectiveAdvanceCreated },
             lastPaymentDate: latestPayment ? latestPayment.paymentDate : null,
             lastPurchaseDate: latestPurchase ? latestPurchase.purchaseDate : null
           }
@@ -461,6 +482,8 @@ export class VendorPaymentRepository {
       await tx.vendorPayment.delete({
         where: { id: payment.id }
       });
+
+      await reconcileVendorAccountSummaryTx(tx, input.tenantId, payment.vendorId);
 
       // 8. Log the immutable audit log record
       await tx.auditLog.create({

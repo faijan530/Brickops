@@ -52,22 +52,40 @@ export const createVendor = async (token: string, payload?: Partial<{ name: stri
 };
 
 export const ensureVendorSummaryWithOutstanding = async (tenantId: string, vendorId: string, outstanding: number) => {
+  const user = await prisma.user.findFirstOrThrow({ where: { tenantId }, select: { id: true } });
   const existing = await prisma.vendorAccountSummary.findFirst({ where: { tenantId, vendorId } });
   if (existing) {
     await prisma.vendorAccountSummary.update({
       where: { id: existing.id },
       data: { totalPurchase: outstanding, totalPaid: 0, currentOutstanding: outstanding }
     });
-    return;
+  } else {
+    await prisma.vendorAccountSummary.create({
+      data: {
+        tenantId,
+        vendorId,
+        totalPurchase: outstanding,
+        totalPaid: 0,
+        currentOutstanding: outstanding
+      }
+    });
   }
 
-  await prisma.vendorAccountSummary.create({
+  await prisma.vendorLedger.deleteMany({
+    where: { tenantId, vendorId, entryType: "OPENING_BALANCE" }
+  });
+  await prisma.vendorLedger.create({
     data: {
       tenantId,
       vendorId,
-      totalPurchase: outstanding,
-      totalPaid: 0,
-      currentOutstanding: outstanding
+      createdBy: user.id,
+      referenceType: "OPENING_BALANCE",
+      referenceId: vendorId,
+      entryType: "OPENING_BALANCE",
+      debit: outstanding,
+      credit: 0,
+      balanceAfter: outstanding,
+      notes: "Test opening due"
     }
   });
 };

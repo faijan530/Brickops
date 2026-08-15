@@ -2,6 +2,7 @@ import { Prisma, VendorLedgerEntryType, PaymentPurpose } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { VendorPaymentRepository } from "../../vendor-payment/repository/vendor-payment.repository";
+import { reconcileVendorAccountSummaryTx } from "../../vendor-summary/service/reconciliation";
 
 export class MaterialPurchaseRepository {
   private readonly vendorPaymentRepo = new VendorPaymentRepository();
@@ -450,6 +451,8 @@ export class MaterialPurchaseRepository {
       await tx.materialPurchase.delete({
         where: { id: purchase.id }
       });
+
+      await reconcileVendorAccountSummaryTx(tx, input.tenantId, purchase.vendorId);
 
       // 10. Audit Logging
       await tx.auditLog.create({
