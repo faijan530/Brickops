@@ -204,7 +204,7 @@ describe("Material Purchases Pricing & Layout", () => {
     render(<MaterialPurchasesPage />);
 
     expect(await screen.findByText("PAID")).toBeInTheDocument();
-    expect(screen.getByText("₹5,200.00")).toBeInTheDocument();
+    expect(screen.getAllByText("₹5,200.00")).toHaveLength(2);
     expect(screen.getByText("Advance ₹5,200.00")).toBeInTheDocument();
   });
 

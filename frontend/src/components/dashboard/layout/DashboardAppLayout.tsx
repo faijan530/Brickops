@@ -26,6 +26,8 @@ const DashboardLayoutContext = createContext<DashboardLayoutContextValue | null>
 
 const titleMap: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Dashboard", subtitle: "Welcome to your operational workspace" },
+  "/dashboard/action-items": { title: "Action Center", subtitle: "Review the business items that need attention." },
+  "/dashboard/reports": { title: "Reports", subtitle: "Operational and financial reporting across your allowed plant scope." },
   "/dashboard/customers": { title: "Customers", subtitle: "Manage buyers, billing details and outstanding records." },
   "/dashboard/vendors": { title: "Vendors", subtitle: "Manage supplier records, contacts and GST details." },
   "/dashboard/masters": { title: "Configuration & Masters", subtitle: "Manage foundational system settings and operational defaults." },

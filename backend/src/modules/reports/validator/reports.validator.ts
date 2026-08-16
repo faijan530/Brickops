@@ -17,6 +17,16 @@ export const reportQuerySchema = z.object({
   })
 });
 
+export const reportEntityQuerySchema = z.object({
+  body: z.object({}),
+  params: z.object({}),
+  query: z.object({
+    plantId: z.string().uuid().optional(),
+    page: z.coerce.number().int().min(1).optional(),
+    pageSize: z.coerce.number().int().min(1).max(200).optional()
+  })
+});
+
 export const reportInventoryQuerySchema = z.object({
   body: z.object({}),
   params: z.object({}),
@@ -32,10 +42,33 @@ export const reportInventoryQuerySchema = z.object({
 export const reportExportQuerySchema = z.object({
   body: z.object({}),
   params: z.object({}),
-  query: z.object({
-    reportType: z.enum(["production", "inventory", "sales", "financial", "expenses"]),
-    plantId: z.string().uuid().optional(),
-    dateFrom: z.string().datetime().optional(),
-    dateTo: z.string().datetime().optional()
-  })
+  query: z
+    .object({
+      reportType: z.enum([
+        "production",
+        "inventory",
+        "sales",
+        "financial",
+        "expenses",
+        "customers",
+        "vendors",
+        "labour",
+        "cashiers",
+        "purchases",
+        "collections",
+        "vendor-payments"
+      ]),
+      plantId: z.string().uuid().optional(),
+      dateFrom: z.string().datetime().optional(),
+      dateTo: z.string().datetime().optional()
+    })
+    .superRefine((value, ctx) => {
+      const flowReports = new Set(["production", "sales", "expenses", "labour", "cashiers", "purchases", "collections", "vendor-payments"]);
+      if (flowReports.has(value.reportType) && (!value.dateFrom || !value.dateTo)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dateFrom"], message: "dateFrom and dateTo are required for this report" });
+      }
+      if (value.dateFrom && value.dateTo && value.dateFrom > value.dateTo) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dateFrom"], message: "dateFrom cannot be after dateTo" });
+      }
+    })
 });

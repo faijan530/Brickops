@@ -1,31 +1,101 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { AuditRepository } from "../../audit/repository/audit.repository";
+import { ReportsExtensionRepository } from "../repository/reports-extension.repository";
 import { ReportsRepository } from "../repository/reports.repository";
+
+type ReportKind =
+  | "production"
+  | "inventory"
+  | "sales"
+  | "financial"
+  | "expenses"
+  | "customers"
+  | "vendors"
+  | "labour"
+  | "cashiers"
+  | "purchases"
+  | "collections"
+  | "vendor-payments";
+
+type CommonReportInput = {
+  tenantId: string;
+  userId: string;
+  roleName: string;
+  plantId?: string;
+  ipAddress?: string;
+};
+
+type PagedReportInput = CommonReportInput & { page?: number; pageSize?: number };
+type FlowReportInput = PagedReportInput & { dateFrom: string; dateTo: string };
 
 export class ReportsService {
   private readonly repo = new ReportsRepository();
+  private readonly extensionRepo = new ReportsExtensionRepository();
   private readonly auditRepository = new AuditRepository();
 
-  private async listUserPlants(tenantId: string, userId: string) {
-    return prisma.userPlant.findMany({ where: { tenantId, userId }, select: { plantId: true } });
-  }
+  private async resolveScope(input: CommonReportInput) {
+    if (input.roleName === "Owner") {
+      if (input.plantId) {
+        const plant = await prisma.plant.findFirst({
+          where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null },
+          select: { id: true }
+        });
+        if (!plant) throw new AppError("You are not authorized to access reports for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      }
+      return {
+        tenantId: input.tenantId,
+        plantId: input.plantId,
+        plantIds: input.plantId ? [input.plantId] : undefined,
+        accountScope: input.plantId ? ("PLANTS" as const) : ("TENANT" as const)
+      };
+    }
 
-  private async resolveScope(input: { tenantId: string; userId: string; plantId?: string }) {
-    const plants = await this.listUserPlants(input.tenantId, input.userId);
-    if (input.plantId && plants.length > 0 && !plants.some((row) => row.plantId === input.plantId)) {
+    const memberships = await prisma.userPlant.findMany({
+      where: {
+        tenantId: input.tenantId,
+        userId: input.userId,
+        isActive: true,
+        plant: { status: "ACTIVE", deletedAt: null }
+      },
+      select: { plantId: true }
+    });
+    if (memberships.length === 0) throw new AppError("No active plant access is assigned to this user", 403, "PLANT_ACCESS_REQUIRED");
+    if (input.plantId && !memberships.some((row) => row.plantId === input.plantId)) {
       throw new AppError("You are not authorized to access reports for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
     }
-    return plants.length > 0 ? plants.map((row) => row.plantId) : undefined;
+    const plantIds = input.plantId ? [input.plantId] : memberships.map((row) => row.plantId);
+    return { tenantId: input.tenantId, plantId: input.plantId, plantIds, accountScope: "PLANTS" as const };
   }
 
-  private validateRoleAccess(roleName: string, kind: "production" | "inventory" | "sales" | "financial" | "expenses") {
-    if (roleName === "Supervisor" && !["production", "inventory"].includes(kind)) {
+  private validateRoleAccess(roleName: string, kind: ReportKind) {
+    const supervisorAllowed: ReportKind[] = ["production", "inventory", "labour"];
+    const accountantAllowed: ReportKind[] = [
+      "sales",
+      "financial",
+      "expenses",
+      "customers",
+      "vendors",
+      "labour",
+      "cashiers",
+      "purchases",
+      "collections",
+      "vendor-payments"
+    ];
+    if (roleName === "Supervisor" && !supervisorAllowed.includes(kind)) {
       throw new AppError("Supervisor role cannot access this report", 403, "REPORT_ACCESS_FORBIDDEN");
     }
-    if (roleName === "Accountant" && !["sales", "financial", "expenses"].includes(kind)) {
+    if (roleName === "Accountant" && !accountantAllowed.includes(kind)) {
       throw new AppError("Accountant role cannot access this report", 403, "REPORT_ACCESS_FORBIDDEN");
     }
+  }
+
+  private page(input: { page?: number; pageSize?: number }) {
+    return { page: input.page ?? 1, pageSize: input.pageSize ?? 50 };
+  }
+
+  private range(input: { dateFrom: string; dateTo: string }) {
+    return { from: new Date(input.dateFrom), to: new Date(input.dateTo) };
   }
 
   private async logGenerated(tenantId: string, userId: string, kind: string, ipAddress?: string) {
@@ -39,65 +109,124 @@ export class ReportsService {
     });
   }
 
-  async production(input: { tenantId: string; userId: string; roleName: string; plantId?: string; dateFrom: string; dateTo: string; page?: number; pageSize?: number; ipAddress?: string }) {
+  async production(input: FlowReportInput) {
     this.validateRoleAccess(input.roleName, "production");
-    const plantIds = await this.resolveScope(input);
-    const page = input.page ?? 1;
-    const pageSize = input.pageSize ?? 50;
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const { from, to } = this.range(input);
     const [rows, total] = await Promise.all([
-      this.repo.production({ tenantId: input.tenantId, plantId: input.plantId, plantIds, from: new Date(input.dateFrom), to: new Date(input.dateTo), page, pageSize }),
-      this.repo.productionCount({ tenantId: input.tenantId, plantId: input.plantId, plantIds, from: new Date(input.dateFrom), to: new Date(input.dateTo) })
+      this.repo.production({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds, from, to, page, pageSize }),
+      this.repo.productionCount({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds, from, to })
     ]);
     await this.logGenerated(input.tenantId, input.userId, "production", input.ipAddress);
     return { rows, total, page, pageSize };
   }
 
-  async inventory(input: { tenantId: string; userId: string; roleName: string; plantId?: string; ipAddress?: string }) {
+  async inventory(input: CommonReportInput) {
     this.validateRoleAccess(input.roleName, "inventory");
-    const plantIds = await this.resolveScope(input);
+    const scope = await this.resolveScope(input);
     const [rawMaterials, finishedGoods] = await Promise.all([
-      this.repo.inventoryRaw({ tenantId: input.tenantId, plantId: input.plantId, plantIds }),
-      this.repo.inventoryFinished({ tenantId: input.tenantId, plantId: input.plantId, plantIds })
+      this.repo.inventoryRaw({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds }),
+      this.repo.inventoryFinished({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds })
     ]);
     await this.logGenerated(input.tenantId, input.userId, "inventory", input.ipAddress);
     return { rawMaterials, finishedGoods };
   }
 
-  async sales(input: { tenantId: string; userId: string; roleName: string; plantId?: string; dateFrom: string; dateTo: string; page?: number; pageSize?: number; ipAddress?: string }) {
+  async sales(input: FlowReportInput) {
     this.validateRoleAccess(input.roleName, "sales");
-    const plantIds = await this.resolveScope(input);
-    const page = input.page ?? 1;
-    const pageSize = input.pageSize ?? 50;
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const { from, to } = this.range(input);
     const [rows, total] = await Promise.all([
-      this.repo.sales({ tenantId: input.tenantId, plantId: input.plantId, plantIds, from: new Date(input.dateFrom), to: new Date(input.dateTo), page, pageSize }),
-      this.repo.salesCount({ tenantId: input.tenantId, plantId: input.plantId, plantIds, from: new Date(input.dateFrom), to: new Date(input.dateTo) })
+      this.repo.sales({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds, from, to, page, pageSize }),
+      this.repo.salesCount({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds, from, to })
     ]);
     await this.logGenerated(input.tenantId, input.userId, "sales", input.ipAddress);
     return { rows, total, page, pageSize };
   }
 
-  async financial(input: { tenantId: string; userId: string; roleName: string; ipAddress?: string }) {
+  async financial(input: CommonReportInput) {
     this.validateRoleAccess(input.roleName, "financial");
-    const [customers, vendors, collected, paid] = await this.repo.financialSummary(input.tenantId);
+    const scope = await this.resolveScope(input);
+    const data = await this.extensionRepo.financialSummary(scope);
     await this.logGenerated(input.tenantId, input.userId, "financial", input.ipAddress);
-    return {
-      customerOutstanding: Number(customers._sum.currentOutstanding ?? 0),
-      vendorPayable: Number(vendors._sum.currentOutstanding ?? 0),
-      paymentCollected: Number(collected._sum.amount ?? 0),
-      paymentPaid: Number(paid._sum.amount ?? 0)
-    };
+    return data;
   }
 
-  async expenses(input: { tenantId: string; userId: string; roleName: string; plantId?: string; dateFrom: string; dateTo: string; page?: number; pageSize?: number; ipAddress?: string }) {
+  async expenses(input: FlowReportInput) {
     this.validateRoleAccess(input.roleName, "expenses");
-    const plantIds = await this.resolveScope(input);
-    const page = input.page ?? 1;
-    const pageSize = input.pageSize ?? 50;
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const { from, to } = this.range(input);
     const [rows, total] = await Promise.all([
-      this.repo.expenses({ tenantId: input.tenantId, plantId: input.plantId, plantIds, from: new Date(input.dateFrom), to: new Date(input.dateTo), page, pageSize }),
-      this.repo.expensesCount({ tenantId: input.tenantId, plantId: input.plantId, plantIds, from: new Date(input.dateFrom), to: new Date(input.dateTo) })
+      this.repo.expenses({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds, from, to, page, pageSize }),
+      this.repo.expensesCount({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds, from, to })
     ]);
     await this.logGenerated(input.tenantId, input.userId, "expenses", input.ipAddress);
     return { rows, total, page, pageSize };
+  }
+
+  async customers(input: PagedReportInput) {
+    this.validateRoleAccess(input.roleName, "customers");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.customers(scope, page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "customers", input.ipAddress);
+    return { ...data, page, pageSize };
+  }
+
+  async vendors(input: PagedReportInput) {
+    this.validateRoleAccess(input.roleName, "vendors");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.vendors(scope, page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "vendors", input.ipAddress);
+    return { ...data, page, pageSize };
+  }
+
+  async labour(input: FlowReportInput) {
+    this.validateRoleAccess(input.roleName, "labour");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.labour(scope, this.range(input), page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "labour", input.ipAddress);
+    return { ...data, page, pageSize };
+  }
+
+  async cashiers(input: FlowReportInput) {
+    this.validateRoleAccess(input.roleName, "cashiers");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.cashiers(scope, this.range(input), page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "cashiers", input.ipAddress);
+    return { ...data, page, pageSize };
+  }
+
+  async purchases(input: FlowReportInput) {
+    this.validateRoleAccess(input.roleName, "purchases");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.purchases(scope, this.range(input), page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "purchases", input.ipAddress);
+    return { ...data, page, pageSize };
+  }
+
+  async collections(input: FlowReportInput) {
+    this.validateRoleAccess(input.roleName, "collections");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.collections(scope, this.range(input), page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "collections", input.ipAddress);
+    return { ...data, page, pageSize };
+  }
+
+  async vendorPayments(input: FlowReportInput) {
+    this.validateRoleAccess(input.roleName, "vendor-payments");
+    const scope = await this.resolveScope(input);
+    const { page, pageSize } = this.page(input);
+    const data = await this.extensionRepo.vendorPayments(scope, this.range(input), page, pageSize);
+    await this.logGenerated(input.tenantId, input.userId, "vendor-payments", input.ipAddress);
+    return { ...data, page, pageSize };
   }
 }

@@ -13,9 +13,26 @@ export class ReportsRepository {
       select: {
         id: true,
         productionDate: true,
+        shift: true,
         quantityProduced: true,
+        recipeId: true,
+        recipeName: true,
+        recipeVersion: true,
         plant: { select: { id: true, name: true } },
-        brickSize: { select: { id: true, name: true } }
+        brickSize: { select: { id: true, name: true } },
+        materialConsumptions: {
+          select: {
+            material: { select: { id: true, name: true } },
+            unit: { select: { id: true, code: true } },
+            quantityConsumed: true,
+            calculatedQuantity: true,
+            isOverridden: true,
+            overrideReason: true
+          },
+          orderBy: { material: { name: "asc" } }
+        },
+        labourEntries: { select: { id: true, labourGroupName: true, workerCount: true, wageAmount: true } },
+        costSnapshot: { select: { totalMaterialCost: true, costPerBrick: true } }
       },
       orderBy: [{ productionDate: "desc" }, { id: "desc" }],
       skip: (input.page - 1) * input.pageSize,
@@ -29,20 +46,30 @@ export class ReportsRepository {
     });
   }
 
-  inventoryRaw(input: { tenantId: string; plantId?: string; plantIds?: string[] }) {
+  inventoryRaw(input: { tenantId: string; plantId?: string; plantIds?: string[]; page?: number; pageSize?: number }) {
     return prisma.materialStock.findMany({
       where: { tenantId: input.tenantId, ...this.plantFilter(input) },
       include: { plant: { select: { id: true, name: true } }, material: { select: { id: true, name: true } }, unit: { select: { code: true } } },
-      orderBy: [{ plant: { name: "asc" } }, { material: { name: "asc" } }]
+      orderBy: [{ plant: { name: "asc" } }, { material: { name: "asc" } }],
+      ...(input.page && input.pageSize ? { skip: (input.page - 1) * input.pageSize, take: input.pageSize } : {})
     });
   }
 
-  inventoryFinished(input: { tenantId: string; plantId?: string; plantIds?: string[] }) {
+  inventoryRawCount(input: { tenantId: string; plantId?: string; plantIds?: string[] }) {
+    return prisma.materialStock.count({ where: { tenantId: input.tenantId, ...this.plantFilter(input) } });
+  }
+
+  inventoryFinished(input: { tenantId: string; plantId?: string; plantIds?: string[]; page?: number; pageSize?: number }) {
     return prisma.finishedGoodsStock.findMany({
       where: { tenantId: input.tenantId, ...this.plantFilter(input) },
       include: { plant: { select: { id: true, name: true } }, brickSize: { select: { id: true, name: true } } },
-      orderBy: [{ plant: { name: "asc" } }, { brickSize: { name: "asc" } }]
+      orderBy: [{ plant: { name: "asc" } }, { brickSize: { name: "asc" } }],
+      ...(input.page && input.pageSize ? { skip: (input.page - 1) * input.pageSize, take: input.pageSize } : {})
     });
+  }
+
+  inventoryFinishedCount(input: { tenantId: string; plantId?: string; plantIds?: string[] }) {
+    return prisma.finishedGoodsStock.count({ where: { tenantId: input.tenantId, ...this.plantFilter(input) } });
   }
 
   sales(input: { tenantId: string; plantId?: string; plantIds?: string[]; from: Date; to: Date; page: number; pageSize: number }) {

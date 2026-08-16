@@ -4,6 +4,7 @@ import "./customer-reconciliation.test";
 import "./customer-outstanding-report-pdf.test";
 import "./customer-summary.validator.test";
 import "./customer.validator.test";
+import "./dashboard-period.test";
 import "./decimal-policy.test";
 import "./expense.validator.test";
 import "./jwt.test";

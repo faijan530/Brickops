@@ -4,15 +4,16 @@ import { asyncHandler } from "../../../shared/utils/async-handler";
 import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
 import { requireRoles } from "../../rbac/middleware/role.middleware";
 import { DashboardController } from "../controller/dashboard.controller";
-import { dashboardAlertsQuerySchema, dashboardSummaryQuerySchema } from "../validator/dashboard.validator";
+import { dashboardAlertsQuerySchema, dashboardAnalyticsQuerySchema, dashboardSummaryQuerySchema } from "../validator/dashboard.validator";
 
 const router = Router();
 const controller = new DashboardController();
+const dashboardRoles = requireRoles("Owner", "Manager", "Supervisor", "Accountant");
 
 router.get(
   "/summary",
   jwtAuthMiddleware,
-  requireRoles("Owner", "Manager", "Supervisor", "Accountant"),
+  dashboardRoles,
   validateRequest(dashboardSummaryQuerySchema),
   asyncHandler(controller.summary)
 );
@@ -20,10 +21,41 @@ router.get(
 router.get(
   "/alerts",
   jwtAuthMiddleware,
-  requireRoles("Owner", "Manager", "Supervisor", "Accountant"),
+  dashboardRoles,
   validateRequest(dashboardAlertsQuerySchema),
   asyncHandler(controller.alerts)
 );
 
-export { router as dashboardRoutes };
+router.get(
+  "/overview",
+  jwtAuthMiddleware,
+  dashboardRoles,
+  validateRequest(dashboardAnalyticsQuerySchema),
+  asyncHandler(controller.overview)
+);
 
+router.get(
+  "/trends",
+  jwtAuthMiddleware,
+  dashboardRoles,
+  validateRequest(dashboardAnalyticsQuerySchema),
+  asyncHandler(controller.trends)
+);
+
+router.get(
+  "/action-items",
+  jwtAuthMiddleware,
+  dashboardRoles,
+  validateRequest(dashboardAnalyticsQuerySchema),
+  asyncHandler(controller.actionItems)
+);
+
+router.get(
+  "/plant-comparison",
+  jwtAuthMiddleware,
+  dashboardRoles,
+  validateRequest(dashboardAnalyticsQuerySchema),
+  asyncHandler(controller.plantComparison)
+);
+
+export { router as dashboardRoutes };

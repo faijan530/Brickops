@@ -2,6 +2,7 @@
 import "./customer.error-flow.test";
 import "./customer.credit-sale-outstanding.flow.test";
 import "./customer.statement.flow.test";
+import "./dashboard.p2a01.flow.test";
 import "./vendor.module2a.flow.test";
 import "./material-purchase.feature1.flow.test";
 import "./inventory.feature4-5.flow.test";
