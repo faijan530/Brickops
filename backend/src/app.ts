@@ -12,6 +12,12 @@ import { errorLoggerMiddleware } from "./core/middleware/error-logger.middleware
 import { correlationIdMiddleware } from "./core/middleware/correlation-id.middleware";
 import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
 import { authRoutes } from "./modules/auth/routes/auth.routes";
+import { platformAdminAuthRoutes } from "./modules/platform-admin-auth/routes/platform-admin-auth.routes";
+import { platformAdminRoutes } from "./modules/platform-admin/routes/platform-admin.routes";
+import { saasPlanRoutes } from "./modules/saas-plan/routes/saas-plan.routes";
+import { subscriptionAdminRoutes } from "./modules/subscription-admin/routes/subscription-admin.routes";
+import { subscriptionPaymentRoutes } from "./modules/subscription-payment/routes/subscription-payment.routes";
+import { tenantSubscriptionRoutes } from "./modules/subscription/routes/tenant-subscription.routes";
 import { tenantRoutes } from "./modules/tenant/routes/tenant.routes";
 import { plantRoutes } from "./modules/plant/routes/plant.routes";
 import { onboardingRoutes } from "./modules/onboarding/routes/onboarding.routes";
@@ -96,6 +102,17 @@ app.use(requestLoggerMiddleware);
 app.get("/health", (_req, res) => successResponse(res, "OK", { status: "healthy" }));
 
 app.use("/api/v1/auth", authRoutes);
+
+// Platform control plane. These routes use a separate JWT audience, secret and session table.
+app.use("/api/v1/platform-admin/auth", platformAdminAuthRoutes);
+app.use("/api/v1/platform-admin/plans", saasPlanRoutes);
+app.use("/api/v1/platform-admin/tenants/:tenantId/subscription", subscriptionAdminRoutes);
+app.use("/api/v1/platform-admin/tenants/:tenantId/payments", subscriptionPaymentRoutes);
+app.use("/api/v1/platform-admin", platformAdminRoutes);
+
+// Tenant-visible subscription state and public plan catalogue.
+app.use("/api/v1/subscription", tenantSubscriptionRoutes);
+
 app.use("/api/v1/tenants", tenantRoutes);
 app.use("/api/v1/plants", plantRoutes);
 app.use("/api/v1/onboarding", onboardingRoutes);

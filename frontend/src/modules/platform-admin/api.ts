@@ -1,0 +1,72 @@
+import { platformAdminClient } from "@/services/api/platform-admin-client";
+import type { ApiResponse } from "@/types/api";
+import type { PlatformAdminIdentity } from "@/store/platform-admin.store";
+
+export type PlatformLoginResponse = {
+  mfaRequired: boolean;
+  challengeToken?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  sessionId?: string;
+  admin?: PlatformAdminIdentity;
+};
+
+export type PlatformDashboard = {
+  tenants: { total: number; active: number; inactive: number };
+  subscriptions: Record<string, number>;
+  trialsExpiringIn7Days: number;
+  confirmedRevenueThisMonth: number;
+  confirmedPaymentsThisMonth: number;
+  activePlans: number;
+  generatedAt: string;
+};
+
+export type SaasPlan = {
+  id: string;
+  code: string;
+  name: string;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  price: number;
+  currency: string;
+  trialDays: number;
+  maxPlants: number | null;
+  maxUsers: number | null;
+  features: Record<string, boolean>;
+  status: "ACTIVE" | "INACTIVE";
+  isPublic: boolean;
+  sortOrder: number;
+};
+
+export type PlatformTenantRow = {
+  id: string;
+  businessName: string;
+  businessType?: string | null;
+  gstin?: string | null;
+  status: "ACTIVE" | "INACTIVE";
+  createdAt: string;
+  owner: { fullName: string; email?: string | null; mobile: string } | null;
+  subscription: { status: string; effectiveStatus: string; trialEndsAt?: string | null; currentPeriodEnd?: string | null; plan: { id: string; code: string; name: string } } | null;
+  _count: { plants: number; users: number };
+};
+
+export const platformLogin = async (input: { email: string; password: string }) =>
+  (await platformAdminClient.post<ApiResponse<PlatformLoginResponse>>("/platform-admin/auth/login", input)).data.data;
+export const platformVerifyMfa = async (input: { challengeToken: string; code: string }) =>
+  (await platformAdminClient.post<ApiResponse<Required<Pick<PlatformLoginResponse, "accessToken" | "refreshToken" | "sessionId" | "admin">>>>("/platform-admin/auth/mfa/verify", input)).data.data;
+export const platformLogout = async () => platformAdminClient.post("/platform-admin/auth/logout");
+export const getPlatformDashboard = async () => (await platformAdminClient.get<ApiResponse<PlatformDashboard>>("/platform-admin/dashboard")).data.data;
+export const getPlatformTenants = async (params: Record<string, string | number | undefined>) => (await platformAdminClient.get<ApiResponse<{ rows: PlatformTenantRow[]; total: number; page: number; pageSize: number }>>("/platform-admin/tenants", { params })).data.data;
+export const getPlatformTenant = async (tenantId: string) => {
+  const data = (await platformAdminClient.get<ApiResponse<any>>(`/platform-admin/tenants/${tenantId}`)).data.data;
+  if (data?.subscription?.effectiveStatus) data.subscription.status = data.subscription.effectiveStatus;
+  return data;
+};
+export const getSaasPlans = async (params?: Record<string, string | boolean | undefined>) => (await platformAdminClient.get<ApiResponse<SaasPlan[]>>("/platform-admin/plans", { params })).data.data;
+export const createSaasPlan = async (input: Omit<SaasPlan, "id" | "status"> & { reason?: string }) => (await platformAdminClient.post<ApiResponse<SaasPlan>>("/platform-admin/plans", input)).data.data;
+export const updateSaasPlan = async (planId: string, input: Partial<Omit<SaasPlan, "id" | "code" | "status">> & { reason?: string }) => (await platformAdminClient.patch<ApiResponse<SaasPlan>>(`/platform-admin/plans/${planId}`, input)).data.data;
+export const setSaasPlanStatus = async (planId: string, active: boolean, reason: string) => (await platformAdminClient.post<ApiResponse<SaasPlan>>(`/platform-admin/plans/${planId}/${active ? "activate" : "deactivate"}`, { reason })).data.data;
+export const getAdminSubscription = async (tenantId: string) => (await platformAdminClient.get<ApiResponse<any>>(`/platform-admin/tenants/${tenantId}/subscription`)).data.data;
+export const subscriptionAction = async (tenantId: string, action: "activate" | "renew" | "extend-trial" | "suspend" | "reactivate" | "cancel", input: Record<string, unknown>) => (await platformAdminClient.post<ApiResponse<any>>(`/platform-admin/tenants/${tenantId}/subscription/${action}`, input)).data.data;
+export const getSubscriptionPayments = async (tenantId: string) => (await platformAdminClient.get<ApiResponse<any>>(`/platform-admin/tenants/${tenantId}/payments`)).data.data;
+export const recordSubscriptionPayment = async (tenantId: string, input: Record<string, unknown>) => (await platformAdminClient.post<ApiResponse<any>>(`/platform-admin/tenants/${tenantId}/payments`, input)).data.data;
+export const reverseSubscriptionPayment = async (tenantId: string, paymentId: string, input: { reason: string; idempotencyKey: string }) => (await platformAdminClient.post<ApiResponse<any>>(`/platform-admin/tenants/${tenantId}/payments/${paymentId}/reverse`, input)).data.data;

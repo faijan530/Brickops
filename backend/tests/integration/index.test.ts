@@ -4,6 +4,7 @@ import "./customer-profile.integration.test";
 import "./customer-financial.integration.test";
 import "./dashboard-analytics.integration.test";
 import "./dashboard-reports.p2a01.integration.test";
+import "./platform-subscription.p2a02.integration.test";
 import "./expense.integration.test";
 import "./material-purchase.integration.test";
 import "./inventory.integration.test";

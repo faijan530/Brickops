@@ -11,6 +11,7 @@ import "./jwt.test";
 import "./material-adjustment.service.test";
 import "./material-purchase.service.test";
 import "./password.test";
+import "./platform-admin-mfa.test";
 import "./production-recipe.validator.test";
 import "./production.override.validator.test";
 import "./sales-calculation.test";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Zap } from "lucide-react";
+import { Bell, CreditCard, Zap } from "lucide-react";
 
 type DashboardTopbarProps = {
   title: string;
@@ -38,6 +38,9 @@ export function DashboardTopbar({ title, subtitle, userInitial, onMenuToggle }: 
           </div>
           <Link href="/dashboard/action-items" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#C2410C]" aria-label="Action Center" title="Action Center">
             <Bell className="h-4 w-4" />
+          </Link>
+          <Link href="/dashboard/subscription" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#C2410C]" aria-label="Subscription" title="Subscription">
+            <CreditCard className="h-4 w-4" />
           </Link>
           <Link href="/dashboard" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#C2410C]" aria-label="Quick dashboard" title="Quick dashboard">
             <Zap className="h-4 w-4" />

@@ -9,6 +9,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:check": "prisma validate && prisma migrate status",
+    "platform-admin:bootstrap": "tsx src/scripts/create-platform-admin.ts",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test:unit": "tsx --test tests/unit/index.test.ts",
     "test:integration": "tsx --test tests/integration/index.test.ts",

@@ -178,6 +178,42 @@ enum AlertSeverity {
   CRITICAL
 }
 
+enum PlatformAdminRole {
+  SUPER_ADMIN
+  SUPPORT_ADMIN
+}
+
+enum SaasBillingCycle {
+  MONTHLY
+  YEARLY
+  CUSTOM
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  GRACE
+  SUSPENDED
+  EXPIRED
+  CANCELLED
+}
+
+enum SubscriptionPaymentMethod {
+  UPI
+  BANK_TRANSFER
+  CASH
+  CHEQUE
+  ONLINE
+  OTHER
+}
+
+enum SubscriptionPaymentStatus {
+  RECORDED
+  CONFIRMED
+  REVERSED
+}
+
 model Tenant {
   id                             String                          @id @default(uuid()) @db.Uuid
   businessName                   String
@@ -245,6 +281,10 @@ model Tenant {
   labourLedgers                  LabourLedger[]
   labourAccountSummaries         LabourAccountSummary[]
   labourCategories               LabourCategory[]
+  subscription                   TenantSubscription?
+  subscriptionPayments           SubscriptionPayment[]
+  subscriptionEvents             SubscriptionEvent[]
+  platformAdminAuditLogs         PlatformAdminAuditLog[]
 
   @@index([createdAt])
 }
@@ -419,8 +459,8 @@ model BrickSize {
   sizeLabel           String
   description         String?
   status              EntityStatus         @default(ACTIVE)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
   deletedAt           DateTime?
   tenant              Tenant               @relation(fields: [tenantId], references: [id])
   productions         Production[]
@@ -1734,4 +1774,165 @@ model AdvanceSettlement {
   @@index([tenantId, saleId])
 }
 
+model PlatformAdmin {
+  id                 String            @id @default(uuid()) @db.Uuid
+  fullName           String
+  email              String            @unique
+  mobile             String?           @unique
+  passwordHash       String
+  role               PlatformAdminRole @default(SUPER_ADMIN)
+  permissions        Json?
+  status             EntityStatus      @default(ACTIVE)
+  mfaSecretEncrypted String?
+  mfaEnabled         Boolean           @default(false)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  lastLoginAt        DateTime?
+  sessions           PlatformAdminSession[]
+  recordedPayments   SubscriptionPayment[] @relation("SubscriptionPaymentRecordedBy")
+  reversedPayments   SubscriptionPayment[] @relation("SubscriptionPaymentReversedBy")
+  subscriptionEvents SubscriptionEvent[]
+  auditLogs          PlatformAdminAuditLog[]
 
+  @@index([status])
+  @@index([role, status])
+}
+
+model PlatformAdminSession {
+  id              String        @id @default(uuid()) @db.Uuid
+  platformAdminId String        @db.Uuid
+  refreshTokenId  String        @unique
+  status          SessionStatus @default(ACTIVE)
+  expiresAt       DateTime
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  revokedAt       DateTime?
+  platformAdmin   PlatformAdmin @relation(fields: [platformAdminId], references: [id])
+
+  @@index([platformAdminId, status])
+  @@index([expiresAt])
+}
+
+model SaasPlan {
+  id           String           @id @default(uuid()) @db.Uuid
+  code         String           @unique
+  name         String
+  billingCycle SaasBillingCycle
+  price        Decimal          @db.Decimal(14, 2)
+  currency     String           @default("INR")
+  trialDays    Int              @default(0)
+  maxPlants    Int?
+  maxUsers     Int?
+  features     Json
+  status       EntityStatus     @default(ACTIVE)
+  isPublic     Boolean          @default(false)
+  sortOrder    Int              @default(0)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  subscriptions TenantSubscription[]
+
+  @@index([status, isPublic, sortOrder])
+}
+
+model TenantSubscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  tenantId           String             @unique @db.Uuid
+  planId             String             @db.Uuid
+  status             SubscriptionStatus
+  trialStartedAt     DateTime?
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  graceEndsAt        DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  cancelledAt        DateTime?
+  suspendedAt        DateTime?
+  suspensionReason   String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  tenant             Tenant             @relation(fields: [tenantId], references: [id])
+  plan               SaasPlan           @relation(fields: [planId], references: [id])
+  payments           SubscriptionPayment[]
+  events             SubscriptionEvent[]
+
+  @@index([status, currentPeriodEnd])
+  @@index([planId, status])
+  @@index([trialEndsAt])
+}
+
+model SubscriptionPayment {
+  id                        String                    @id @default(uuid()) @db.Uuid
+  tenantId                  String                    @db.Uuid
+  subscriptionId            String                    @db.Uuid
+  amount                    Decimal                   @db.Decimal(14, 2)
+  currency                  String                    @default("INR")
+  paymentMethod             SubscriptionPaymentMethod
+  paymentDate               DateTime
+  provider                  String?
+  providerReference         String?
+  receiptReference          String?
+  status                    SubscriptionPaymentStatus @default(RECORDED)
+  recordedByPlatformAdminId String                    @db.Uuid
+  notes                     String?
+  idempotencyKey            String?
+  createdAt                 DateTime                  @default(now())
+  reversedAt                DateTime?
+  reversedBy                String?                   @db.Uuid
+  reversalReason            String?
+  tenant                    Tenant                    @relation(fields: [tenantId], references: [id])
+  subscription              TenantSubscription        @relation(fields: [subscriptionId], references: [id])
+  recordedByPlatformAdmin   PlatformAdmin             @relation("SubscriptionPaymentRecordedBy", fields: [recordedByPlatformAdminId], references: [id])
+  reversedByPlatformAdmin   PlatformAdmin?            @relation("SubscriptionPaymentReversedBy", fields: [reversedBy], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, paymentDate])
+  @@index([subscriptionId, paymentDate])
+  @@index([status, paymentDate])
+}
+
+model SubscriptionEvent {
+  id                   String              @id @default(uuid()) @db.Uuid
+  tenantId             String              @db.Uuid
+  subscriptionId       String              @db.Uuid
+  eventType            String
+  previousStatus       SubscriptionStatus?
+  newStatus            SubscriptionStatus?
+  metadata             Json?
+  reason               String?
+  idempotencyKey       String?
+  actorPlatformAdminId String?             @db.Uuid
+  correlationId        String?
+  createdAt            DateTime            @default(now())
+  tenant               Tenant              @relation(fields: [tenantId], references: [id])
+  subscription         TenantSubscription  @relation(fields: [subscriptionId], references: [id])
+  actorPlatformAdmin   PlatformAdmin?      @relation(fields: [actorPlatformAdminId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+  @@index([subscriptionId, createdAt])
+  @@index([eventType, createdAt])
+}
+
+model PlatformAdminAuditLog {
+  id              String        @id @default(uuid()) @db.Uuid
+  platformAdminId String        @db.Uuid
+  tenantId        String?       @db.Uuid
+  action          String
+  entityType      String
+  entityId        String?
+  oldValue        Json?
+  newValue        Json?
+  reason          String?
+  correlationId   String?
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime      @default(now())
+  platformAdmin   PlatformAdmin @relation(fields: [platformAdminId], references: [id])
+  tenant          Tenant?       @relation(fields: [tenantId], references: [id])
+
+  @@index([platformAdminId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([action, createdAt])
+}

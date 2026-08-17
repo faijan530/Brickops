@@ -3,6 +3,9 @@ import { DEFAULT_ROLES } from "../../../shared/constants/roles";
 import { hashPassword } from "../../auth/utils/password";
 import { AppError } from "../../../core/exceptions/app-error";
 
+const DEFAULT_SAAS_PLAN_CODE = "STARTER";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export class TenantRepository {
   async getTenantById(tenantId: string) {
     return prisma.tenant.findUnique({ where: { id: tenantId } });
@@ -30,6 +33,11 @@ export class TenantRepository {
         if (existingTenantByGstin) {
           throw new AppError("GSTIN already registered", 409, "TENANT_DUPLICATE_GSTIN");
         }
+      }
+
+      const defaultPlan = await tx.saasPlan.findUnique({ where: { code: DEFAULT_SAAS_PLAN_CODE } });
+      if (!defaultPlan || defaultPlan.status !== "ACTIVE") {
+        throw new AppError("SaaS default plan is not configured", 503, "SAAS_DEFAULT_PLAN_UNAVAILABLE");
       }
 
       const tenant = await tx.tenant.create({
@@ -69,7 +77,37 @@ export class TenantRepository {
         }
       });
 
-      return { tenant, owner, onboardingStatus };
+      const now = new Date();
+      const trialEndsAt = defaultPlan.trialDays > 0 ? new Date(now.getTime() + defaultPlan.trialDays * DAY_MS) : null;
+      const subscription = await tx.tenantSubscription.create({
+        data: {
+          tenantId: tenant.id,
+          planId: defaultPlan.id,
+          status: defaultPlan.trialDays > 0 ? "TRIAL" : "ACTIVE",
+          trialStartedAt: defaultPlan.trialDays > 0 ? now : null,
+          trialEndsAt,
+          currentPeriodStart: defaultPlan.trialDays > 0 ? null : now
+        }
+      });
+
+      await tx.subscriptionEvent.create({
+        data: {
+          tenantId: tenant.id,
+          subscriptionId: subscription.id,
+          eventType: defaultPlan.trialDays > 0 ? "TRIAL_STARTED" : "SUBSCRIPTION_ACTIVATED",
+          newStatus: subscription.status,
+          reason: "Tenant registration",
+          idempotencyKey: `tenant-registration-${tenant.id}`,
+          metadata: {
+            planId: defaultPlan.id,
+            planCode: defaultPlan.code,
+            trialDays: defaultPlan.trialDays,
+            trialEndsAt: trialEndsAt?.toISOString() ?? null
+          }
+        }
+      });
+
+      return { tenant, owner, onboardingStatus, subscription };
     });
   }
 }

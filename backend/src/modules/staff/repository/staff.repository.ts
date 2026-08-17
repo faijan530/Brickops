@@ -1,5 +1,6 @@
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
 import { EntityStatus, Prisma } from "@prisma/client";
 
 export interface ListStaffFilters {
@@ -12,6 +13,8 @@ export interface ListStaffFilters {
 }
 
 export class StaffRepository {
+  private readonly subscriptionAccess = new SubscriptionAccessService();
+
   async list(tenantId: string, filters: ListStaffFilters) {
     const page = Number(filters.page) || 1;
     const pageSize = Number(filters.pageSize) || 10;
@@ -135,7 +138,16 @@ export class StaffRepository {
         throw new AppError("A staff member with this mobile or email already exists", 409, "STAFF_DUPLICATE");
       }
 
-      // 4. Create User
+      // 4. Serialize quota-sensitive creation by tenant so concurrent requests cannot
+      // both observe the same remaining slot.
+      if (input.status === EntityStatus.ACTIVE) {
+        await tx.$queryRaw`SELECT 1::int AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${tenantId} || ':user-plan-limit')::bigint)) AS lock_call`;
+        await this.subscriptionAccess.assertUserLimit(tenantId, tx);
+      } else {
+        await this.subscriptionAccess.assertTenantOperationalAccess(tenantId, tx);
+      }
+
+      // 5. Create User
       const user = await tx.user.create({
         data: {
           tenantId,
@@ -148,7 +160,7 @@ export class StaffRepository {
         }
       });
 
-      // 5. Create UserPlant memberships
+      // 6. Create UserPlant memberships
       await tx.userPlant.createMany({
         data: input.plantIds.map((plantId) => ({
           tenantId,
@@ -158,7 +170,7 @@ export class StaffRepository {
         }))
       });
 
-      // 6. Optional Cashier creation
+      // 7. Optional Cashier creation
       let cashier = null;
       if (input.createCashier && input.cashierPlantId) {
         cashier = await tx.cashier.create({
@@ -193,7 +205,7 @@ export class StaffRepository {
         }
       }
 
-      // 7. Write AuditLogs
+      // 8. Write AuditLogs
       await tx.auditLog.create({
         data: {
           tenantId,
@@ -243,6 +255,13 @@ export class StaffRepository {
         where: { id, tenantId, deletedAt: null }
       });
       if (!existingUser) throw new AppError("Staff member not found", 404, "STAFF_NOT_FOUND");
+
+      if (input.status === EntityStatus.ACTIVE && existingUser.status !== EntityStatus.ACTIVE) {
+        await tx.$queryRaw`SELECT 1::int AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${tenantId} || ':user-plan-limit')::bigint)) AS lock_call`;
+        await this.subscriptionAccess.assertUserLimit(tenantId, tx);
+      } else {
+        await this.subscriptionAccess.assertTenantOperationalAccess(tenantId, tx);
+      }
 
       const ownerRole = await tx.role.findFirst({
         where: { tenantId, name: "Owner" }

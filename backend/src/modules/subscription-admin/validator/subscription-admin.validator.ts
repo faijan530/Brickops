@@ -1,0 +1,10 @@
+import { z } from "zod";
+const empty = z.object({});
+const params = z.object({ tenantId: z.string().uuid() });
+const meta = { reason: z.string().trim().min(3).max(500), idempotencyKey: z.string().trim().min(8).max(120) };
+export const getAdminSubscriptionSchema = z.object({ body: empty, params, query: empty });
+export const activateSubscriptionSchema = z.object({ body: z.object({ ...meta, planId: z.string().uuid(), currentPeriodEnd: z.string().datetime().optional() }), params, query: empty });
+export const renewSubscriptionSchema = z.object({ body: z.object({ ...meta, planId: z.string().uuid().optional(), currentPeriodEnd: z.string().datetime().optional() }), params, query: empty });
+export const extendTrialSchema = z.object({ body: z.object({ ...meta, days: z.coerce.number().int().positive().max(365) }), params, query: empty });
+export const subscriptionReasonSchema = z.object({ body: z.object(meta), params, query: empty });
+export const cancelSubscriptionSchema = z.object({ body: z.object({ ...meta, atPeriodEnd: z.boolean().default(false) }), params, query: empty });
