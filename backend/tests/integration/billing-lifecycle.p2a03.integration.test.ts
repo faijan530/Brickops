@@ -129,6 +129,7 @@ test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation reco
 
     const reconciliation = new BillingChangeReconciliationService();
     const applied = await reconciliation.reconcileProviderSubscriptionCancelled({
+      provider: "stub",
       providerSubscriptionId,
       eventCreatedAt: new Date(),
       providerEventId: `evt-cancel-${randomUUID()}`
