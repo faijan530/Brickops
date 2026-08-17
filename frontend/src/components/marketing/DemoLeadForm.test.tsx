@@ -2,10 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const submitPublicLead = vi.fn();
-const readMarketingAttribution = vi.fn(() => ({ utmSource: "test-source" }));
+const mocks = vi.hoisted(() => ({
+  submitPublicLead: vi.fn(),
+  readMarketingAttribution: vi.fn(() => ({ utmSource: "test-source" }))
+}));
 
-vi.mock("@/modules/marketing/public-api", () => ({ submitPublicLead, readMarketingAttribution }));
+vi.mock("@/modules/marketing/public-api", () => ({
+  submitPublicLead: mocks.submitPublicLead,
+  readMarketingAttribution: mocks.readMarketingAttribution
+}));
 
 import { DemoLeadForm } from "./DemoLeadForm";
 
@@ -16,7 +21,7 @@ describe("P2A-03 DemoLeadForm", () => {
   });
 
   it("submits minimal contact data with attribution and shows a generic success confirmation", async () => {
-    submitPublicLead.mockResolvedValue({ enquiryId: "11111111-1111-4111-8111-111111111111", status: "NEW", submittedAt: new Date().toISOString() });
+    mocks.submitPublicLead.mockResolvedValue({ enquiryId: "11111111-1111-4111-8111-111111111111", status: "NEW", submittedAt: new Date().toISOString() });
     const user = userEvent.setup();
     render(<DemoLeadForm />);
 
@@ -25,8 +30,8 @@ describe("P2A-03 DemoLeadForm", () => {
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: /Request Free Demo/i }));
 
-    await waitFor(() => expect(submitPublicLead).toHaveBeenCalledTimes(1));
-    expect(submitPublicLead).toHaveBeenCalledWith(expect.objectContaining({ name: "Factory Owner", mobile: "9876543210", consent: true, utmSource: "test-source" }), "/book-demo");
+    await waitFor(() => expect(mocks.submitPublicLead).toHaveBeenCalledTimes(1));
+    expect(mocks.submitPublicLead).toHaveBeenCalledWith(expect.objectContaining({ name: "Factory Owner", mobile: "9876543210", consent: true, utmSource: "test-source" }), "/book-demo");
     expect(await screen.findByText(/Demo request received/i)).toBeInTheDocument();
     expect(screen.queryByText(/already exists/i)).not.toBeInTheDocument();
   });
@@ -35,6 +40,6 @@ describe("P2A-03 DemoLeadForm", () => {
     render(<DemoLeadForm />);
     fireEvent.submit(screen.getByRole("button", { name: /Request Free Demo/i }).closest("form")!);
     expect(screen.getByRole("alert")).toHaveTextContent(/confirm that we may contact you/i);
-    expect(submitPublicLead).not.toHaveBeenCalled();
+    expect(mocks.submitPublicLead).not.toHaveBeenCalled();
   });
 });
