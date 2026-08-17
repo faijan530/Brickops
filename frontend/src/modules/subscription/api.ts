@@ -108,6 +108,44 @@ export type BillingPayment = {
   receiptNumber: string | null;
 };
 
+export type PlanChangePreview = {
+  current: {
+    planId: string;
+    code: string;
+    name: string;
+    billingCycle: string;
+    amount: number;
+    currency: string;
+    periodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  };
+  target: {
+    planId: string;
+    priceVersionId: string;
+    code: string;
+    name: string;
+    billingCycle: string;
+    amount: number;
+    currency: string;
+  };
+  changeType: "UPGRADE" | "DOWNGRADE" | "TO_FREE";
+  effectiveAt: string;
+  providerReplacementRequired: boolean;
+  providerUpdateCapability: "IN_PLACE" | "REPLACEMENT_AUTH_REQUIRED" | "NEW_SUBSCRIPTION";
+  commercialAdjustment: "PROVIDER_PRORATION_QUOTE_REQUIRED" | "NONE_AT_PREVIEW";
+  confirmationReady: boolean;
+  nextAction: string;
+};
+
+export type PlanChangeConfirmResult = {
+  changeRequestId: string;
+  status: "SCHEDULED";
+  changeType: "DOWNGRADE";
+  effectiveAt: string;
+  currentPlanRemainsActive: boolean;
+  target: PlanChangePreview["target"];
+};
+
 export const getMySubscription = async () => (await apiClient.get<ApiResponse<TenantSubscriptionView>>("/subscription/me")).data.data;
 export const getPublicPlans = async () => (await apiClient.get<ApiResponse<any[]>>("/subscription/plans/public")).data.data;
 export const getBillingAccount = async () => (await apiClient.get<ApiResponse<BillingAccount>>("/subscription/billing-account")).data.data;
@@ -121,6 +159,12 @@ export const getCheckoutStatus = async (checkoutId: string) =>
 
 export const confirmCheckout = async (checkoutId: string, input: { providerSubscriptionId: string; providerPaymentId: string; providerSignature: string }) =>
   (await apiClient.post<ApiResponse<any>>(`/subscription/checkout/${encodeURIComponent(checkoutId)}/confirm`, input)).data.data;
+
+export const previewPlanChange = async (input: { planCode: string; billingCycle: "MONTHLY" | "YEARLY" }) =>
+  (await apiClient.post<ApiResponse<PlanChangePreview>>("/subscription/change/preview", input)).data.data;
+
+export const confirmPlanChange = async (input: { planCode: string; billingCycle: "MONTHLY" | "YEARLY"; idempotencyKey: string }) =>
+  (await apiClient.post<ApiResponse<PlanChangeConfirmResult>>("/subscription/change/confirm", input)).data.data;
 
 export const listBillingInvoices = async () =>
   (await apiClient.get<ApiResponse<BillingInvoice[]>>("/subscription/invoices")).data.data;
