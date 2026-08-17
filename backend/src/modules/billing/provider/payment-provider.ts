@@ -82,5 +82,6 @@ export interface PaymentProvider {
     providerPlanId: string,
     schedule: SubscriptionUpdateSchedule
   ): Promise<ProviderSubscriptionUpdateResult>;
+  cancelScheduledUpdate(providerSubscriptionId: string): Promise<void>;
   cancelSubscription(providerSubscriptionId: string, cancelAtPeriodEnd: boolean): Promise<void>;
 }
