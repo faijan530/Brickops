@@ -62,8 +62,8 @@ export const publicFeatures: PublicFeature[] = [
     capabilities: ["Daily production entry", "Brick-size-wise quantity", "Recipe-based material consumption", "Material override with reason", "Labour capture", "Damage tracking", "Production history and cost snapshots"],
     workflow: ["Choose plant and production date", "Select brick size and recipe", "Record produced quantity", "Review calculated material use", "Save production and update stock history"],
     benefits: ["Clearer daily output visibility", "Connected material consumption", "Finished-stock updates from production", "Traceable overrides and production history"],
-    image: "/marketing/production-module.svg",
-    imageAlt: "BrickOps production management interface preview",
+    image: "/marketing/dashboard_img.png",
+    imageAlt: "Sanitized BrickOps production interface preview",
     related: ["inventory-management", "labour-management", "reports-dashboard"]
   },
   {
@@ -76,8 +76,8 @@ export const publicFeatures: PublicFeature[] = [
     capabilities: ["Material purchases", "Plant-level stock balance", "Material movement ledger", "Stock adjustments with reason", "Low-stock thresholds and alerts", "Opening stock support", "Vendor-linked purchases"],
     workflow: ["Configure materials and units", "Record purchase or opening stock", "Production consumes configured materials", "Use controlled adjustments when required", "Review current balance and movement history"],
     benefits: ["Less stock ambiguity", "Purchase-to-consumption traceability", "Plant-wise inventory visibility", "Earlier low-stock attention"],
-    image: "/marketing/inventory-module.svg",
-    imageAlt: "BrickOps raw material inventory interface preview",
+    image: "/marketing/dashboard_img.png",
+    imageAlt: "Sanitized BrickOps inventory interface preview",
     related: ["production-management", "customer-vendor-ledgers", "reports-dashboard"]
   },
   {
@@ -90,8 +90,8 @@ export const publicFeatures: PublicFeature[] = [
     capabilities: ["Brick-size-wise sales", "GST and non-GST invoices", "Partial and full payments", "Customer collections", "Customer outstanding", "Sales history", "Cancellation and reversal-aware records"],
     workflow: ["Choose customer and plant", "Add brick quantities and rates", "Record payment status", "Create sale and invoice", "Track remaining outstanding in the customer account"],
     benefits: ["Connected stock and sales records", "Faster customer due follow-up", "Clear invoice history", "Consistent payment trail"],
-    image: "/marketing/sales-module.svg",
-    imageAlt: "BrickOps sales and billing interface preview",
+    image: "/marketing/dashboard_img1.png",
+    imageAlt: "Sanitized BrickOps sales and billing interface preview",
     related: ["customer-vendor-ledgers", "reports-dashboard", "inventory-management"]
   },
   {
@@ -104,8 +104,8 @@ export const publicFeatures: PublicFeature[] = [
     capabilities: ["Customer outstanding", "Vendor payable", "Opening balances", "Advance receipts and payments", "Advance settlement", "Payment history", "Account statements"],
     workflow: ["Create customer or vendor account", "Record opening position when required", "Sales or purchases update the account", "Record payments or advances", "Review current balance and full history"],
     benefits: ["Clearer receivables and payables", "Traceable opening balances", "Advance handling without hidden adjustments", "Better payment follow-up"],
-    image: "/marketing/payments-module.svg",
-    imageAlt: "BrickOps customer and vendor ledger interface preview",
+    image: "/marketing/dashboard_img1.png",
+    imageAlt: "Sanitized BrickOps customer and vendor account preview",
     related: ["sales-and-billing", "inventory-management", "reports-dashboard"]
   },
   {
@@ -118,8 +118,8 @@ export const publicFeatures: PublicFeature[] = [
     capabilities: ["Day-wise and custom-work modes", "Labour categories", "Daily and custom rates", "Opening balance", "Work ledger", "Labour payments", "Payment/work reversals", "Outstanding reports"],
     workflow: ["Add labour account and category", "Record day-wise or custom work", "Outstanding updates from work", "Record payment through the labour flow", "Review ledger and remaining balance"],
     benefits: ["Dedicated labour accountability", "Clear work-to-payment history", "Accurate outstanding visibility", "Reversal-safe corrections"],
-    image: "/marketing/payments-module.svg",
-    imageAlt: "BrickOps labour account and payment interface preview",
+    image: "/marketing/dashboard_img1.png",
+    imageAlt: "Sanitized BrickOps labour interface preview",
     related: ["production-management", "expense-management", "reports-dashboard"]
   },
   {
@@ -132,8 +132,8 @@ export const publicFeatures: PublicFeature[] = [
     capabilities: ["Expense categories", "Plant-level expenses", "Cash/UPI/bank/cheque methods", "Cashier-linked payments", "Cancellation and reversal history", "Date and category filters", "Expense reports"],
     workflow: ["Choose plant and category", "Enter amount and date", "Record payment method/cashier", "Save expense", "Review totals and history"],
     benefits: ["Cleaner daily expense records", "Category-wise visibility", "Cashier accountability where used", "Better management reporting"],
-    image: "/marketing/expenses-module.svg",
-    imageAlt: "BrickOps expense management interface preview",
+    image: "/marketing/dashboard_img1.png",
+    imageAlt: "Sanitized BrickOps expense interface preview",
     related: ["reports-dashboard", "labour-management", "customer-vendor-ledgers"]
   },
   {
@@ -161,4 +161,4 @@ export const marketingFaqs = [
   { question: "Will your team help with setup?", answer: "A demo can include the setup approach for plants, materials, brick sizes, users and opening data based on your requirements." }
 ];
 
-export const publicFeatureBySlug = Object.fromEntries(publicFeatures.map((feature) => [feature.slug, feature])) as Record<string, PublicFeature>;
+export const publicFeatureBySlug = Object.fromEntries(publicFeatures.map((feature) => [feature.slug, feature])) as Partial<Record<string, PublicFeature>>;
