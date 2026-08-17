@@ -12,6 +12,7 @@ import { errorLoggerMiddleware } from "./core/middleware/error-logger.middleware
 import { correlationIdMiddleware } from "./core/middleware/correlation-id.middleware";
 import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
 import { authRoutes } from "./modules/auth/routes/auth.routes";
+import { billingWebhookRoutes } from "./modules/billing/routes/billing-webhook.routes";
 import { platformAdminAuthRoutes } from "./modules/platform-admin-auth/routes/platform-admin-auth.routes";
 import { platformAdminRoutes } from "./modules/platform-admin/routes/platform-admin.routes";
 import { saasPlanRoutes } from "./modules/saas-plan/routes/saas-plan.routes";
@@ -93,6 +94,11 @@ app.use(
     }
   })
 );
+
+// Payment webhooks must receive the exact raw bytes used by Razorpay to create
+// X-Razorpay-Signature. Mount this before express.json()/sanitization.
+app.use("/api/v1/webhooks", billingWebhookRoutes);
+
 app.use(express.json({ limit: "1mb" }));
 app.use(hpp());
 app.use(sanitizeRequest);

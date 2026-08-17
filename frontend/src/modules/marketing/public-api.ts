@@ -29,18 +29,27 @@ export type PublicLeadResult = {
   submittedAt: string;
 };
 
+export type PublicPlanPrice = {
+  priceVersionId: string;
+  version: number;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  amount: number;
+  currency: string;
+  taxBehavior: string;
+};
+
 export type PublicPlan = {
   id: string;
   code: string;
   name: string;
-  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
-  price: number;
-  currency: string;
-  trialDays: number;
   maxPlants: number | null;
   maxUsers: number | null;
   features: Record<string, boolean>;
   sortOrder: number;
+  isRecommended: boolean;
+  ctaMode: "START_FREE" | "CHOOSE_PLAN";
+  annualSavingPercent: number;
+  prices: PublicPlanPrice[];
 };
 
 export async function submitPublicLead(payload: PublicLeadPayload, sourcePage: string) {

@@ -1,18 +1,17 @@
 import { app } from "./app";
 import { config } from "./core/config";
-import { logger } from "./core/logger";
 import { verifyVendorSchemaHealth } from "./core/prisma/schema-health";
+import { startBillingReconciliationWorker } from "./modules/billing/service/billing-reconciliation.worker";
 import { backfillCashierRole } from "./core/prisma/backfill";
 
-const start = async () => {
+async function start() {
   await verifyVendorSchemaHealth();
   await backfillCashierRole();
-  app.listen(config.PORT, () => {
-    logger.info({ port: config.PORT }, "BrickOps backend started");
-  });
-};
+  app.listen(config.PORT, () => console.log(`BrickOps API running on port ${config.PORT}`));
+  startBillingReconciliationWorker();
+}
 
-start().catch((error) => {
-  logger.error({ err: error }, "Backend failed to start due to schema health check failure");
+void start().catch((error) => {
+  console.error("Failed to start BrickOps API", error);
   process.exit(1);
 });

@@ -1,28 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Check, ShieldCheck, Sparkles } from "lucide-react";
 import { fetchPublicPlans, type PublicPlan } from "@/modules/marketing/public-api";
 
 const featureLabels: Record<string, string> = {
-  advancedReports: "Advanced reports",
+  advancedReports: "Advanced business reports",
   exports: "Report exports",
-  offlinePwa: "Offline/PWA capability when released",
-  notifications: "Notifications when released",
-  transport: "Transport capability when released"
+  offlinePwa: "Offline/PWA when released",
+  notifications: "Automated notifications when released",
+  transport: "Transport workflows when released"
 };
+
+const bestFor: Record<string, string> = {
+  FREE: "For small plants starting digital operations",
+  PLANT: "For one plant running complete daily operations",
+  PRO: "For owners who need deeper reporting and automation",
+  MULTI_PLANT: "For businesses managing multiple plants",
+  ENTERPRISE: "For larger groups with custom requirements"
+};
+
+const defaultHighlights: Record<string, string[]> = {
+  FREE: ["1 plant", "Production, stock and sales", "Customer/vendor accounts", "Labour and expenses", "Standard dashboard & reports", "No card required"],
+  PLANT: ["1 plant", "Complete daily operations", "Exports", "Full operational history", "Owner-ready reporting", "Self-serve upgrade path"],
+  PRO: ["1 plant", "Everything in Plant", "Advanced reports", "Richer automation readiness", "Priority growth tier", "Self-serve billing"],
+  MULTI_PLANT: ["Up to 3 plants", "Everything in Pro", "Multi-plant scale", "Consolidated growth path", "Higher operational allowance", "Self-serve billing"]
+};
+
+type Cycle = "MONTHLY" | "YEARLY";
 
 export function PublicPricing({ preview = false }: { preview?: boolean }) {
   const [plans, setPlans] = useState<PublicPlan[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "fallback">("loading");
+  const [cycle, setCycle] = useState<Cycle>("YEARLY");
 
   useEffect(() => {
     let active = true;
     fetchPublicPlans()
       .then((rows) => {
         if (!active) return;
-        const safeRows = rows.filter((plan) => plan.code !== "LEGACY");
+        const safeRows = rows.filter((plan) => plan.code !== "LEGACY").sort((a, b) => a.sortOrder - b.sortOrder);
         setPlans(preview ? safeRows.slice(0, 3) : safeRows);
         setState(safeRows.length ? "ready" : "fallback");
       })
@@ -30,45 +48,110 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
     return () => { active = false; };
   }, [preview]);
 
+  const bestAnnualSaving = useMemo(
+    () => Math.max(0, ...plans.map((plan) => plan.annualSavingPercent ?? 0)),
+    [plans]
+  );
+
   if (state === "loading") {
-    return <div aria-label="Loading pricing" className="grid gap-4 md:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="h-72 animate-pulse rounded-3xl border border-slate-200 bg-slate-100" />)}</div>;
+    return (
+      <div aria-label="Loading pricing" className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {[1, 2, 3].map((item) => <div key={item} className="h-[440px] animate-pulse rounded-[28px] border border-slate-200 bg-slate-100" />)}
+      </div>
+    );
   }
 
   if (state === "fallback") {
     return (
-      <div className="rounded-3xl border border-orange-200 bg-orange-50 p-6 sm:p-8">
-        <p className="text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Plan guidance</p>
-        <h3 className="mt-2 text-2xl font-bold text-slate-950">Pricing is configured around your plant and operating requirements</h3>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">Public plan pricing is not currently published from the billing system. We can show the relevant plan, plant limits and enabled capabilities during a demo without exposing internal billing configuration.</p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Link href="/book-demo" className="inline-flex min-h-11 items-center rounded-xl bg-[#E9500E] px-5 text-sm font-semibold text-white">Book a Free Demo</Link>
-          <Link href="/contact" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800">Discuss Pricing</Link>
+      <div className="rounded-[28px] border border-orange-200 bg-[linear-gradient(135deg,#fff7ed_0%,#ffffff_75%)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.06)] sm:p-8">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-700"><Sparkles className="h-5 w-5" /></div>
+        <p className="mt-5 text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Pricing temporarily unavailable</p>
+        <h3 className="mt-2 max-w-2xl text-2xl font-bold tracking-tight text-slate-950">You can still start BrickOps free while paid-plan pricing refreshes.</h3>
+        <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">We do not invent or cache stale paid prices. The billing system remains the source of truth, and your FREE account does not require a card.</p>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <Link href="/register?plan=FREE" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)]">Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
+          <Link href="/book-demo" className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800">Book a Free Demo</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      {plans.map((plan) => {
-        const enabled = Object.entries(plan.features).filter(([, value]) => value === true).map(([key]) => featureLabels[key] ?? key);
-        return (
-          <article key={plan.id} className="flex rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
-            <div className="flex w-full flex-col">
-              <p className="text-sm font-bold uppercase tracking-[0.15em] text-orange-700">{plan.name}</p>
-              <p className="mt-4 text-4xl font-bold tracking-tight text-slate-950">{new Intl.NumberFormat("en-IN", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price)}</p>
-              <p className="mt-1 text-sm text-slate-500">{plan.billingCycle === "MONTHLY" ? "per month" : plan.billingCycle === "YEARLY" ? "per year" : "custom billing cycle"}</p>
-              <div className="mt-5 grid grid-cols-2 gap-2 text-sm text-slate-600">
-                <span>Plants: <strong>{plan.maxPlants ?? "Unlimited"}</strong></span>
-                <span>Users: <strong>{plan.maxUsers ?? "Unlimited"}</strong></span>
-                {plan.trialDays > 0 ? <span className="col-span-2">Trial: <strong>{plan.trialDays} days</strong></span> : null}
+    <div>
+      {!preview ? (
+        <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
+          <div>
+            <p className="text-sm font-semibold text-slate-950">Choose how you want to pay</p>
+            <p className="mt-1 text-sm text-slate-500">Switch anytime before checkout. The server confirms the final amount.</p>
+          </div>
+          <div className="inline-flex rounded-2xl bg-slate-100 p-1" role="group" aria-label="Billing cycle">
+            <button type="button" aria-pressed={cycle === "MONTHLY"} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${cycle === "MONTHLY" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"}`} onClick={() => setCycle("MONTHLY")}>Monthly</button>
+            <button type="button" aria-pressed={cycle === "YEARLY"} className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${cycle === "YEARLY" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"}`} onClick={() => setCycle("YEARLY")}>
+              Annual {bestAnnualSaving > 0 ? <span className="ml-1 text-emerald-700">Save up to {bestAnnualSaving}%</span> : null}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {plans.map((plan) => {
+          const selectedPrice = priceFor(plan, plan.code === "FREE" ? "MONTHLY" : cycle);
+          const fallbackPrice = priceFor(plan, "MONTHLY") ?? plan.prices[0];
+          const price = selectedPrice ?? fallbackPrice;
+          const isFree = plan.code === "FREE";
+          const selectedCycle = isFree ? "MONTHLY" : (selectedPrice?.billingCycle ?? cycle);
+          const enabled = Object.entries(plan.features).filter(([, value]) => value === true).map(([key]) => featureLabels[key] ?? humanize(key));
+          const highlights = [...(defaultHighlights[plan.code] ?? []), ...enabled].slice(0, 6);
+          const cta = plan.code === "ENTERPRISE" || !price
+            ? { label: "Talk to Sales", href: "/contact?intent=enterprise" }
+            : isFree
+              ? { label: "Start Free", href: "/register?plan=FREE" }
+              : { label: `Choose ${plan.name}`, href: `/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${selectedCycle}` };
+
+          return (
+            <article key={plan.id} className={`relative flex min-h-[470px] overflow-hidden rounded-[28px] border bg-white p-6 transition duration-200 hover:-translate-y-1 hover:shadow-[0_24px_70px_rgba(15,23,42,0.10)] ${plan.isRecommended ? "border-orange-300 shadow-[0_18px_60px_rgba(233,80,14,0.12)]" : "border-slate-200 shadow-[0_18px_50px_rgba(15,23,42,0.05)]"}`}>
+              {plan.isRecommended ? <div className="absolute right-4 top-4 rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800">Most Popular</div> : null}
+              <div className="flex w-full flex-col">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">{plan.name}</p>
+                  <h3 className="mt-3 text-xl font-bold tracking-tight text-slate-950">{bestFor[plan.code] ?? "A flexible BrickOps plan"}</h3>
+                  <div className="mt-5 min-h-[76px]">
+                    {isFree ? (
+                      <><p className="text-5xl font-bold tracking-[-0.04em] text-slate-950">₹0</p><p className="mt-1 text-sm font-medium text-emerald-700">Free · no card required</p></>
+                    ) : price ? (
+                      <>
+                        <div className="flex items-end gap-2"><p className="text-4xl font-bold tracking-[-0.04em] text-slate-950">{formatMoney(price.amount, price.currency)}</p><span className="pb-1 text-sm text-slate-500">/{price.billingCycle === "YEARLY" ? "year" : "month"}</span></div>
+                        {price.billingCycle === "YEARLY" ? <p className="mt-1 text-sm text-slate-500">≈ {formatMoney(price.amount / 12, price.currency)}/month · billed annually</p> : <p className="mt-1 text-sm text-slate-500">Billed monthly</p>}
+                      </>
+                    ) : <p className="text-2xl font-bold text-slate-950">Custom pricing</p>}
+                  </div>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-2 text-sm"><PlanStat label="Plants" value={plan.maxPlants ?? "Flexible"} /><PlanStat label="Users" value={plan.maxUsers ?? "Generous"} /></div>
+                <ul className="mt-6 space-y-3 text-sm text-slate-600">{(highlights.length ? highlights : ["Core BrickOps operations", "Role-based access", "Operational history"]).map((feature) => <li key={feature} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /><span>{feature}</span></li>)}</ul>
+
+                <div className="mt-auto pt-7">
+                  <Link href={cta.href} className={`inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-5 text-sm font-semibold transition ${plan.isRecommended || isFree ? "bg-[#E9500E] text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)] hover:bg-orange-700" : "bg-slate-950 text-white hover:bg-slate-800"}`}>
+                    {cta.label}<ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                  <p className="mt-3 text-center text-xs text-slate-500">{isFree ? "Start now. Upgrade later." : "Sign in or create an account; taxes are shown before secure payment."}</p>
+                </div>
               </div>
-              {enabled.length ? <ul className="mt-5 space-y-2 text-sm text-slate-600">{enabled.map((feature) => <li key={feature} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /><span>{feature}</span></li>)}</ul> : null}
-              <Link href="/book-demo" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white">Discuss this plan</Link>
-            </div>
-          </article>
-        );
-      })}
+            </article>
+          );
+        })}
+      </div>
+
+      {!preview ? (
+        <div className="mt-8 grid gap-3 rounded-[24px] border border-slate-200 bg-[#F8FAFC] p-5 text-sm text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
+          {["Role-based access", "Tenant-isolated records", "No per-transaction charge", "Core data integrity"].map((item) => <div key={item} className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 flex-none text-emerald-600" /><span>{item}</span></div>)}
+        </div>
+      ) : null}
     </div>
   );
 }
+
+function priceFor(plan: PublicPlan, cycle: Cycle) { return plan.prices.find((price) => price.billingCycle === cycle); }
+function formatMoney(amount: number, currency: string) { return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount); }
+function humanize(value: string) { return value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (char) => char.toUpperCase()); }
+function PlanStat({ label, value }: { label: string; value: string | number }) { return <div className="rounded-2xl bg-slate-50 px-3 py-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 font-bold text-slate-900">{value}</p></div>; }

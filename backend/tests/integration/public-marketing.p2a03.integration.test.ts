@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import supertest from "supertest";
+import { Prisma } from "@prisma/client";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
 
@@ -106,14 +108,24 @@ test("P2A-03 public lead: repeated legitimate enquiry is recorded separately and
   assertValidationFailure(falseConsent);
 });
 
-test("P2A-03 public catalogue exposes only active public plan fields and no platform-admin access", async () => {
+test("P2A-03 public catalogue exposes only active public versioned prices and no platform-admin access", async () => {
   const code = `P2A03_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
   const publicPlan = await prisma.saasPlan.create({
-    data: { code, name: "P2A03 Public Test", billingCycle: "MONTHLY", price: 1234, currency: "INR", trialDays: 7, maxPlants: 2, maxUsers: 8, features: { advancedReports: true, exports: false }, status: "ACTIVE", isPublic: true, sortOrder: 999 }
+    data: { code, name: "P2A03 Public Test", billingCycle: "MONTHLY", price: 1234, currency: "INR", trialDays: 0, maxPlants: 2, maxUsers: 8, features: { advancedReports: true, exports: false }, status: "ACTIVE", isPublic: true, sortOrder: 999 }
   });
   const internal = await prisma.saasPlan.create({
     data: { code: `${code}_INTERNAL`, name: "Internal Test", billingCycle: "MONTHLY", price: 9999, currency: "INR", trialDays: 0, features: {}, status: "ACTIVE", isPublic: false, sortOrder: 1000 }
   });
+  const priceVersionId = randomUUID();
+
+  await prisma.$executeRaw(Prisma.sql`
+    INSERT INTO billing."SaasPriceVersion" (
+      "id", "planId", "version", "billingCycle", "amount", "currency", "taxBehavior", "isDefault", "validFrom", "createdAt"
+    ) VALUES (
+      ${priceVersionId}::uuid, ${publicPlan.id}::uuid, 1, 'MONTHLY'::public."SaasBillingCycle", 1234, 'INR', 'EXCLUSIVE', true,
+      CURRENT_TIMESTAMP - INTERVAL '1 minute', CURRENT_TIMESTAMP
+    )
+  `);
 
   try {
     const response = await request.get("/api/v1/subscription/plans/public");
@@ -121,11 +133,25 @@ test("P2A-03 public catalogue exposes only active public plan fields and no plat
     const row = response.body.data.find((plan: { id: string }) => plan.id === publicPlan.id);
     assert.ok(row);
     assert.equal(response.body.data.some((plan: { id: string }) => plan.id === internal.id), false);
-    assert.deepEqual(Object.keys(row).sort(), ["billingCycle", "code", "currency", "features", "id", "maxPlants", "maxUsers", "name", "price", "sortOrder", "trialDays"].sort());
+    assert.deepEqual(
+      Object.keys(row).sort(),
+      ["annualSavingPercent", "code", "ctaMode", "features", "id", "isRecommended", "maxPlants", "maxUsers", "name", "prices", "sortOrder"].sort()
+    );
+    assert.equal(row.annualSavingPercent, 0);
+    assert.equal(row.ctaMode, "CHOOSE_PLAN");
+    assert.equal(row.prices.length, 1);
+    assert.deepEqual(
+      Object.keys(row.prices[0]).sort(),
+      ["amount", "billingCycle", "currency", "priceVersionId", "taxBehavior", "version"].sort()
+    );
+    assert.equal(row.prices[0].priceVersionId, priceVersionId);
+    assert.equal(row.prices[0].amount, 1234);
+    assert.equal(row.prices[0].billingCycle, "MONTHLY");
 
     const admin = await request.get("/api/v1/platform-admin/dashboard");
     assert.equal(admin.status, 401);
   } finally {
+    await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${priceVersionId}::uuid`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [publicPlan.id, internal.id] } } });
   }
 });

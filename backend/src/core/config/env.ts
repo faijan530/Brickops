@@ -30,7 +30,31 @@ const envSchema = z.object({
 
   SUBSCRIPTION_ENFORCEMENT_ENABLED: booleanFromEnv("true"),
   SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).max(90).default(7),
-  SUBSCRIPTION_TRIAL_MAX_EXTENSION_DAYS: z.coerce.number().int().min(0).max(365).default(30)
+  SUBSCRIPTION_TRIAL_MAX_EXTENSION_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+
+  // Self-serve SaaS billing. `stub` is deterministic for local/unit/integration tests only;
+  // BillingProviderFactory refuses it in production.
+  BILLING_PROVIDER: z.enum(["stub", "razorpay"]).default("stub"),
+  BILLING_CHECKOUT_TTL_MINUTES: z.coerce.number().int().min(5).max(180).default(30),
+  BILLING_GST_RATE_BPS: z.coerce.number().int().min(0).max(10000).default(0),
+  BILLING_SELLER_LEGAL_NAME: z.string().min(2).default("JASIQ Labs Private Limited"),
+  BILLING_SELLER_GSTIN: z.string().regex(/^[0-9A-Z]{15}$/).optional(),
+  BILLING_SELLER_ADDRESS: z.string().max(500).optional(),
+  BILLING_SELLER_STATE: z.string().max(120).optional(),
+  BILLING_SELLER_STATE_CODE: z.string().regex(/^\d{2}$/).optional(),
+  BILLING_SELLER_SUPPORT_EMAIL: z.string().email().optional(),
+  BILLING_INVOICE_PREFIX: z.string().regex(/^[A-Z0-9-]{2,20}$/).default("BOPS-INV"),
+  BILLING_RECEIPT_PREFIX: z.string().regex(/^[A-Z0-9-]{2,20}$/).default("BOPS-REC"),
+  BILLING_PAYMENT_PREFIX: z.string().regex(/^[A-Z0-9-]{2,20}$/).default("BOPS-PAY"),
+
+  RAZORPAY_MODE: z.enum(["test", "live"]).default("test"),
+  RAZORPAY_KEY_ID_TEST: z.string().min(4).optional(),
+  RAZORPAY_KEY_SECRET_TEST: z.string().min(8).optional(),
+  RAZORPAY_WEBHOOK_SECRET_TEST: z.string().min(8).optional(),
+  RAZORPAY_KEY_ID_LIVE: z.string().min(4).optional(),
+  RAZORPAY_KEY_SECRET_LIVE: z.string().min(8).optional(),
+  RAZORPAY_WEBHOOK_SECRET_LIVE: z.string().min(8).optional(),
+  RAZORPAY_API_BASE: z.string().url().default("https://api.razorpay.com")
 });
 
 export type AppConfig = z.infer<typeof envSchema>;
