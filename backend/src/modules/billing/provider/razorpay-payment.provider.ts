@@ -205,6 +205,10 @@ export class RazorpayPaymentProvider implements PaymentProvider {
     };
   }
 
+  async cancelScheduledUpdate(providerSubscriptionId: string): Promise<void> {
+    await this.request("POST", `/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}/cancel_scheduled_changes`);
+  }
+
   async cancelSubscription(providerSubscriptionId: string, cancelAtPeriodEnd: boolean): Promise<void> {
     await this.request("POST", `/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}/cancel`, {
       cancel_at_cycle_end: cancelAtPeriodEnd ? 1 : 0
