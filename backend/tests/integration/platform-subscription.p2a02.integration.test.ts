@@ -9,16 +9,18 @@ configurePlatformTestSecrets();
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const eventKey = (prefix: string) => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
 
-test("P2A-02: tenant registration creates an explicit STARTER trial and lifecycle event", async () => {
+test("P2A-02/P2A-03: tenant registration creates an explicit FREE active subscription and lifecycle event", async () => {
   const ctx = await registerTenant();
   const subscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: ctx.tenantId }, include: { plan: true } });
-  assert.equal(subscription.plan.code, "STARTER");
-  assert.equal(subscription.status, "TRIAL");
-  assert.ok(subscription.trialStartedAt);
-  assert.ok(subscription.trialEndsAt);
+  assert.equal(subscription.plan.code, "FREE");
+  assert.equal(subscription.status, "ACTIVE");
+  assert.equal(subscription.trialStartedAt, null);
+  assert.equal(subscription.trialEndsAt, null);
+  assert.ok(subscription.currentPeriodStart);
+  assert.equal(subscription.currentPeriodEnd, null);
   const events = await prisma.subscriptionEvent.findMany({ where: { tenantId: ctx.tenantId } });
   assert.equal(events.length, 1);
-  assert.equal(events[0].eventType, "TRIAL_STARTED");
+  assert.equal(events[0].eventType, "FREE_SUBSCRIPTION_STARTED");
 });
 
 test("P2A-02: tenant and platform authentication boundaries are non-interchangeable and Support Admin is read-only", async () => {
@@ -48,8 +50,21 @@ test("P2A-02: activation/payment/reversal/suspension/reactivation are explicit, 
   const tenant = await registerTenant();
   const admin = await createPlatformAdminSession();
   const plan = await createSaasPlanViaApi(admin.token);
+
+  // New customers start FREE/ACTIVE. Put this fixture into an explicit non-active legacy state
+  // so this test continues to exercise the platform-admin activation lifecycle itself.
+  await prisma.tenantSubscription.update({
+    where: { tenantId: tenant.tenantId },
+    data: {
+      status: "EXPIRED",
+      currentPeriodEnd: new Date(Date.now() - 60_000),
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false
+    }
+  });
+
   const activateKey = eventKey("activate");
-  const activateBody = { planId: plan.id, reason: "Customer converted from trial", idempotencyKey: activateKey };
+  const activateBody = { planId: plan.id, reason: "Customer manually activated by platform admin", idempotencyKey: activateKey };
 
   const activated = await admin.request.post(`/api/v1/platform-admin/tenants/${tenant.tenantId}/subscription/activate`).set(auth(admin.token)).send(activateBody);
   assert.equal(activated.status, 200, JSON.stringify(activated.body));
@@ -100,9 +115,20 @@ test("P2A-02: activation/payment/reversal/suspension/reactivation are explicit, 
   assert.ok(auditCount >= 5);
 });
 
-test("P2A-02: effective trial expiry blocks mutations while retained subscription reads remain available", async () => {
+test("P2A-02: legacy trial expiry still blocks mutations while retained subscription reads remain available", async () => {
   const tenant = await registerTenant();
-  await prisma.tenantSubscription.update({ where: { tenantId: tenant.tenantId }, data: { trialEndsAt: new Date(Date.now() - 60_000) } });
+  await prisma.tenantSubscription.update({
+    where: { tenantId: tenant.tenantId },
+    data: {
+      status: "TRIAL",
+      trialStartedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      trialEndsAt: new Date(Date.now() - 60_000),
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false
+    }
+  });
 
   const me = await tenant.request.get("/api/v1/subscription/me").set(auth(tenant.token));
   assert.equal(me.status, 200);
@@ -118,8 +144,19 @@ test("P2A-02: server-side feature gates protect reports, exports and offline syn
   const tenant = await registerTenant();
   const admin = await createPlatformAdminSession();
   const restricted = await createSaasPlanViaApi(admin.token, { features: { advancedReports: false, exports: false, offlinePwa: false, notifications: false, transport: false } });
-  const activated = await admin.request.post(`/api/v1/platform-admin/tenants/${tenant.tenantId}/subscription/activate`).set(auth(admin.token)).send({ planId: restricted.id, reason: "Assign restricted entitlement test plan", idempotencyKey: eventKey("restricted") });
-  assert.equal(activated.status, 200);
+  await prisma.tenantSubscription.update({
+    where: { tenantId: tenant.tenantId },
+    data: {
+      planId: restricted.id,
+      status: "ACTIVE",
+      trialStartedAt: null,
+      trialEndsAt: null,
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false
+    }
+  });
 
   const reports = await tenant.request.get("/api/v1/reports/financial").set(auth(tenant.token));
   assert.equal(reports.status, 403);
