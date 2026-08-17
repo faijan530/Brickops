@@ -1,14 +1,19 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { config } from "../../../core/config";
+import { prisma } from "../../../core/prisma/client";
 import type {
   ParsedProviderWebhook,
   PaymentProvider,
   ProviderCheckoutVerification,
+  ProviderPaymentRecoveryCheckout,
   ProviderPaymentSnapshot,
   ProviderPrice,
   ProviderSubscriptionCreateInput,
+  ProviderSubscriptionPayment,
   ProviderSubscriptionResult,
+  ProviderSubscriptionSnapshot,
   ProviderSubscriptionUpdateResult,
   SubscriptionUpdateCapability,
   SubscriptionUpdateSchedule
@@ -34,6 +39,10 @@ function safeCompareHex(expectedHex: string, suppliedHex: string) {
   const expected = Buffer.from(expectedHex, "hex");
   const supplied = Buffer.from(suppliedHex, "hex");
   return expected.length === supplied.length && timingSafeEqual(expected, supplied);
+}
+
+function unixDate(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? new Date(value * 1000) : null;
 }
 
 export class RazorpayPaymentProvider implements PaymentProvider {
@@ -75,20 +84,43 @@ export class RazorpayPaymentProvider implements PaymentProvider {
     if (price.billingCycle === "CUSTOM") {
       throw new AppError("Custom plans are not available for self-serve recurring checkout", 409, "BILLING_PLAN_NOT_SELF_SERVE");
     }
-    const period = price.billingCycle === "YEARLY" ? "yearly" : "monthly";
-    const created = await this.request<{ id: string }>("POST", "/v1/plans", {
-      period,
-      interval: 1,
-      item: {
-        name: `BrickOps ${price.planName}`,
-        amount: price.amountMinor,
-        currency: price.currency,
-        description: `BrickOps ${price.planName} ${period} subscription`
-      },
-      notes: { brickopsPriceVersionId: price.priceVersionId, brickopsPlanCode: price.planCode }
-    });
-    if (!created.id) throw new AppError("Razorpay plan creation failed", 502, "BILLING_PROVIDER_ERROR");
-    return created.id;
+
+    const lockKey = `billing-price-publication:${this.name}:${price.priceVersionId}`;
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+      const existing = await tx.$queryRaw<Array<{ provider: string | null; providerPlanId: string | null }>>(Prisma.sql`
+        SELECT "provider", "providerPlanId"
+        FROM billing."SaasPriceVersion"
+        WHERE "id" = ${price.priceVersionId}::uuid
+        FOR UPDATE
+      `);
+      if (!existing[0]) throw new AppError("Billing price version not found", 404, "BILLING_PRICE_NOT_FOUND");
+      if (existing[0].provider === this.name && existing[0].providerPlanId) return existing[0].providerPlanId;
+      if (existing[0].provider && existing[0].provider !== this.name) {
+        throw new AppError("Billing price is already mapped to another provider", 409, "BILLING_PRICE_PROVIDER_CONFLICT");
+      }
+
+      const period = price.billingCycle === "YEARLY" ? "yearly" : "monthly";
+      const created = await this.request<{ id: string }>("POST", "/v1/plans", {
+        period,
+        interval: 1,
+        item: {
+          name: `BrickOps ${price.planName}`,
+          amount: price.amountMinor,
+          currency: price.currency,
+          description: `BrickOps ${price.planName} ${period} subscription`
+        },
+        notes: { brickopsPriceVersionId: price.priceVersionId, brickopsPlanCode: price.planCode }
+      });
+      if (!created.id) throw new AppError("Razorpay plan creation failed", 502, "BILLING_PROVIDER_ERROR");
+
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE billing."SaasPriceVersion"
+        SET "provider" = ${this.name}, "providerPlanId" = ${created.id}
+        WHERE "id" = ${price.priceVersionId}::uuid
+      `);
+      return created.id;
+    }, { timeout: 20_000 });
   }
 
   async createSubscription(input: ProviderSubscriptionCreateInput): Promise<ProviderSubscriptionResult> {
@@ -151,6 +183,67 @@ export class RazorpayPaymentProvider implements PaymentProvider {
         captured: payment.captured,
         created_at: payment.created_at
       }
+    };
+  }
+
+  async fetchSubscription(providerSubscriptionId: string): Promise<ProviderSubscriptionSnapshot> {
+    const subscription = await this.request<Record<string, unknown>>("GET", `/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`);
+    return {
+      id: String(subscription.id ?? providerSubscriptionId),
+      providerPlanId: typeof subscription.plan_id === "string" ? subscription.plan_id : null,
+      status: String(subscription.status ?? "unknown"),
+      paymentMethodFamily: typeof subscription.payment_method === "string" ? subscription.payment_method : null,
+      currentStart: unixDate(subscription.current_start),
+      currentEnd: unixDate(subscription.current_end),
+      endedAt: unixDate(subscription.ended_at ?? subscription.end_at),
+      hasScheduledChanges: Boolean(subscription.has_scheduled_changes),
+      changeScheduledAt: unixDate(subscription.change_scheduled_at),
+      shortUrl: typeof subscription.short_url === "string" ? subscription.short_url : null,
+      raw: {
+        id: subscription.id,
+        plan_id: subscription.plan_id,
+        status: subscription.status,
+        payment_method: subscription.payment_method,
+        current_start: subscription.current_start,
+        current_end: subscription.current_end,
+        ended_at: subscription.ended_at,
+        has_scheduled_changes: subscription.has_scheduled_changes,
+        change_scheduled_at: subscription.change_scheduled_at,
+        short_url: subscription.short_url
+      }
+    };
+  }
+
+  async fetchLatestSubscriptionPayment(providerSubscriptionId: string): Promise<ProviderSubscriptionPayment | null> {
+    const collection = await this.request<{ items?: Array<Record<string, unknown>> }>(
+      "GET",
+      `/v1/invoices?subscription_id=${encodeURIComponent(providerSubscriptionId)}`
+    );
+    const paid = (collection.items ?? [])
+      .filter((invoice) => invoice.status === "paid" && typeof invoice.payment_id === "string")
+      .sort((a, b) => Number(b.paid_at ?? b.date ?? 0) - Number(a.paid_at ?? a.date ?? 0))[0];
+    if (!paid || typeof paid.payment_id !== "string") return null;
+    return {
+      paymentId: paid.payment_id,
+      providerInvoiceId: typeof paid.id === "string" ? paid.id : null,
+      paidAt: unixDate(paid.paid_at),
+      amountMinor: typeof paid.amount_paid === "number" ? paid.amount_paid : typeof paid.amount === "number" ? paid.amount : null,
+      currency: typeof paid.currency === "string" && paid.currency ? paid.currency : null
+    };
+  }
+
+  async preparePaymentRecoveryCheckout(providerSubscriptionId: string): Promise<ProviderPaymentRecoveryCheckout> {
+    const snapshot = await this.fetchSubscription(providerSubscriptionId);
+    if (!["active", "pending", "halted"].includes(snapshot.status)) {
+      throw new AppError("Subscription cannot update its payment method in the current provider state", 409, "BILLING_PAYMENT_RECOVERY_UNAVAILABLE", {
+        userMessage: "Payment recovery is not available for this subscription state. Refresh billing status or contact support if the issue persists."
+      });
+    }
+    return {
+      provider: this.name,
+      providerSubscriptionId,
+      publicKey: credentials().keyId,
+      subscriptionCardChange: true
     };
   }
 
