@@ -38,9 +38,8 @@ export default function SubscriptionChangePage() {
   const actionCopy = useMemo(() => {
     if (!preview) return null;
     if (preview.current.code === "FREE") return "Continue to Secure Checkout";
-    if (preview.changeType === "DOWNGRADE" && preview.confirmationReady) return `Schedule ${preview.target.name}`;
+    if ((preview.changeType === "UPGRADE" || preview.changeType === "DOWNGRADE") && preview.confirmationReady) return `Schedule ${preview.target.name}`;
     if (preview.providerReplacementRequired) return "New payment authorization required";
-    if (preview.changeType === "UPGRADE") return "Provider adjustment quote required";
     if (preview.changeType === "TO_FREE") return "Use cancellation flow";
     return "Review required";
   }, [preview]);
@@ -51,7 +50,11 @@ export default function SubscriptionChangePage() {
       setConfirming(true);
       setError(null);
       const key = `change-${crypto.randomUUID()}`;
-      const result = await confirmPlanChange({ planCode: preview.target.code, billingCycle: preview.target.billingCycle === "MONTHLY" ? "MONTHLY" : "YEARLY", idempotencyKey: key });
+      const result = await confirmPlanChange({
+        planCode: preview.target.code,
+        billingCycle: preview.target.billingCycle === "MONTHLY" ? "MONTHLY" : "YEARLY",
+        idempotencyKey: key
+      });
       setScheduled({ effectiveAt: result.effectiveAt, targetName: result.target.name });
     } catch (err) {
       setError(getErrorMessage(err, "Unable to schedule this plan change."));
@@ -80,7 +83,7 @@ export default function SubscriptionChangePage() {
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-8 w-8" /></div>
         <p className="mt-5 text-sm font-bold uppercase tracking-[0.16em] text-emerald-700">Plan change scheduled</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Your current plan stays active until the billing period ends</h1>
-        <p className="mt-4 text-base leading-7 text-slate-600">{scheduled.targetName} is scheduled for {formatDate(scheduled.effectiveAt)}. BrickOps will not switch entitlements before the provider confirms the scheduled plan is actually active.</p>
+        <p className="mt-4 text-base leading-7 text-slate-600">{scheduled.targetName} is scheduled for {formatDate(scheduled.effectiveAt)}. BrickOps will switch entitlements only after the provider confirms the scheduled plan is actually active.</p>
         <Link href="/dashboard/subscription" className="mt-7 inline-flex min-h-12 items-center rounded-2xl bg-[#E9500E] px-6 font-semibold text-white">Back to Billing Center</Link>
       </div>
     );
@@ -92,7 +95,7 @@ export default function SubscriptionChangePage() {
         <Link href="/dashboard/subscription" className="inline-flex min-h-10 items-center text-sm font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft className="mr-1.5 h-4 w-4" />Subscription & Billing</Link>
         <p className="mt-4 text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Plan change review</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Understand the change before you confirm it</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">BrickOps keeps the existing subscription as the source of truth until the provider confirms the applicable plan-change lifecycle.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">BrickOps keeps the current plan active until the provider confirms the scheduled change at the billing-period boundary.</p>
       </div>
 
       {error ? <div className="rounded-[22px] border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div> : null}
@@ -109,7 +112,7 @@ export default function SubscriptionChangePage() {
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-orange-50 text-orange-700"><CalendarClock className="h-5 w-5" /></div>
               <div>
-                <h2 className="text-xl font-bold text-slate-950">{preview.changeType === "DOWNGRADE" ? "Downgrade timing" : preview.changeType === "UPGRADE" ? "Upgrade authorization" : "Paid-to-FREE timing"}</h2>
+                <h2 className="text-xl font-bold text-slate-950">{preview.changeType === "TO_FREE" ? "Paid-to-FREE timing" : "Safe cycle-end change"}</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{description(preview)}</p>
               </div>
             </div>
@@ -122,9 +125,9 @@ export default function SubscriptionChangePage() {
             </div>
 
             {preview.providerReplacementRequired ? (
-              <div className="mt-6 flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"><TriangleAlert className="mt-0.5 h-5 w-5 flex-none" /><span>Your current mandate cannot be changed in place. BrickOps must obtain a replacement authorization before changing this subscription; the existing plan remains unchanged until that succeeds.</span></div>
+              <div className="mt-6 flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"><TriangleAlert className="mt-0.5 h-5 w-5 flex-none" /><span>Your current UPI/eMandate subscription cannot be changed in place. BrickOps will not create a second subscription or alter entitlements until a replacement payment authorization is implemented and completed.</span></div>
             ) : (
-              <div className="mt-6 flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><ShieldCheck className="mt-0.5 h-5 w-5 flex-none" /><span>No second recurring subscription will be created for an in-place scheduled downgrade. The existing provider subscription is updated at cycle end.</span></div>
+              <div className="mt-6 flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"><ShieldCheck className="mt-0.5 h-5 w-5 flex-none" /><span>This change is scheduled on the existing recurring subscription for the end of the current billing cycle, avoiding a surprise mid-cycle adjustment.</span></div>
             )}
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-end">
@@ -148,6 +151,11 @@ function PlanCard({ eyebrow, name, amount, currency, cycle, highlight = false }:
   return <article className={`rounded-[26px] border p-6 ${highlight ? "border-orange-300 bg-orange-50/40" : "border-slate-200 bg-white"}`}><p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{eyebrow}</p><h2 className="mt-2 text-2xl font-bold text-slate-950">{name}</h2><p className="mt-4 text-2xl font-bold text-slate-950">{formatMoney(amount, currency)}</p><p className="mt-1 text-sm text-slate-500">{cycle === "YEARLY" ? "per year" : "per month"}</p></article>;
 }
 function Detail({ label, value }: { label: string; value: string }) { return <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-sm font-bold text-slate-900">{value}</p></div>; }
-function description(preview: PlanChangePreview) { if (preview.changeType === "DOWNGRADE") return `Your current plan remains active until ${formatDate(preview.effectiveAt)}. No historical data is deleted automatically when the lower plan becomes effective.`; if (preview.changeType === "UPGRADE") return preview.providerReplacementRequired ? "This upgrade requires a new recurring payment authorization before BrickOps can switch entitlements." : "This upgrade needs the provider's exact proration/adjustment quote before it can be safely confirmed."; return "A move to FREE keeps the paid plan active until the current paid period ends and must use the dedicated cancellation flow."; }
+function description(preview: PlanChangePreview) {
+  if (preview.current.code === "FREE") return "Your FREE workspace stays active until secure checkout is provider-verified. Paid entitlements are never enabled from a browser-only success state.";
+  if (preview.changeType === "TO_FREE") return "A move to FREE keeps your paid plan active through the current paid period and uses the dedicated cancellation flow from Subscription & Billing.";
+  if (preview.providerReplacementRequired) return "The existing mandate cannot be changed in place. Your current plan remains unchanged until a replacement authorization flow is available and completed.";
+  return `Your current plan remains active until ${formatDate(preview.effectiveAt)}. The provider schedules the selected plan at cycle end, so BrickOps does not apply a surprise mid-cycle proration.`;
+}
 function formatMoney(amount: number, currency: string) { return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount); }
 function formatDate(value: string | null) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }); }
