@@ -133,6 +133,7 @@ export class BillingWebhookService {
 
     if (input.eventType === "subscription.updated" && providerSubscriptionId) {
       const result = await this.changeReconciliation.reconcileProviderSubscriptionUpdated({
+        provider: "razorpay",
         providerSubscriptionId,
         providerPlanId: text(subscriptionEntity.plan_id),
         hasScheduledChanges: Boolean(subscriptionEntity.has_scheduled_changes),
@@ -146,6 +147,7 @@ export class BillingWebhookService {
 
     if (input.eventType === "subscription.cancelled" && providerSubscriptionId) {
       const result = await this.changeReconciliation.reconcileProviderSubscriptionCancelled({
+        provider: "razorpay",
         providerSubscriptionId,
         eventCreatedAt,
         providerEventId: input.providerEventId
@@ -218,7 +220,7 @@ export class BillingWebhookService {
       const lockedRows = await tx.$queryRaw<ProviderSubscriptionRow[]>(Prisma.sql`
         SELECT "id", "tenantId", "subscriptionId", "status", "metadata"
         FROM billing."ProviderSubscription"
-        WHERE "id" = ${mapping.id}::uuid
+        WHERE "id" = ${mapping.id}::uuid AND "provider" = 'razorpay'
         FOR UPDATE
       `);
       const locked = lockedRows[0];
@@ -236,7 +238,7 @@ export class BillingWebhookService {
             "currentEnd" = COALESCE(${currentEnd}, "currentEnd"),
             "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ lastWebhookCreatedAt: eventCreatedAt.toISOString(), lastWebhookEvent: eventType, lastProviderEventId: providerEventId })} AS jsonb),
             "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${locked.id}::uuid
+        WHERE "id" = ${locked.id}::uuid AND "provider" = 'razorpay'
       `);
 
       const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
@@ -267,7 +269,7 @@ export class BillingWebhookService {
           newStatus: next?.status ?? subscription.status,
           reason: `Razorpay subscription lifecycle event: ${eventType}`,
           idempotencyKey: `provider-event-razorpay-${providerEventId}`,
-          metadata: { providerSubscriptionId, providerStatus: lifecycle, eventCreatedAt: eventCreatedAt.toISOString() }
+          metadata: { provider: "razorpay", providerSubscriptionId, providerStatus: lifecycle, eventCreatedAt: eventCreatedAt.toISOString() }
         },
         update: {}
       });
