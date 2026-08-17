@@ -131,7 +131,14 @@ test("P2A-03 billing change safety: paid tenant cannot create a second paid chec
     `);
     assert.equal(Number(pendingChanges[0]?.count ?? 0), 0);
   } finally {
-    if (tenantId) await prisma.tenant.deleteMany({ where: { id: tenantId } });
+    if (tenantId) {
+      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
+      if (free) await prisma.tenantSubscription.updateMany({ where: { tenantId }, data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false } });
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."CheckoutSession" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingAccount" WHERE "tenantId" = ${tenantId}::uuid`);
+    }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" IN (${high.priceVersionId}::uuid, ${low.priceVersionId}::uuid)`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [high.plan.id, low.plan.id] } } });
     (config as any).BILLING_PROVIDER = oldProvider;
