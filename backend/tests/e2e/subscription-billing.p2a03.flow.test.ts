@@ -191,8 +191,21 @@ test("P2A-03 paid self-serve E2E: FREE tenant upgrades, receives immutable docum
     `);
     assert.equal(Number(paymentCount[0]?.count ?? 0), 1);
   } finally {
-    if (buyerTenantId || otherTenantId) {
-      await prisma.tenant.deleteMany({ where: { id: { in: [buyerTenantId, otherTenantId].filter(Boolean) as string[] } } });
+    if (buyerTenantId) {
+      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
+      if (free) {
+        await prisma.tenantSubscription.updateMany({
+          where: { tenantId: buyerTenantId },
+          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
+        });
+      }
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId" = ${buyerTenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId" = ${buyerTenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId" = ${buyerTenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${buyerTenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId" = ${buyerTenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."CheckoutSession" WHERE "tenantId" = ${buyerTenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingAccount" WHERE "tenantId" = ${buyerTenantId}::uuid`);
     }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${paid.priceVersionId}::uuid`);
     await prisma.saasPlan.deleteMany({ where: { id: paid.plan.id } });
