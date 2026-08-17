@@ -568,8 +568,8 @@ export class BillingService {
             providerInvoiceId: input.providerInvoiceId ?? null,
             invoiceId: documents.invoiceId,
             receiptId: documents.receiptId,
-            periodStart,
-            periodEnd
+            periodStart: periodStart.toISOString(),
+            periodEnd: periodEnd.toISOString()
           }
         }
       });
