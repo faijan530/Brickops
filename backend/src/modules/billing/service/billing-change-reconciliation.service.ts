@@ -7,6 +7,7 @@ type ScheduledChangeRow = {
   tenantId: string;
   subscriptionId: string;
   changeRequestId: string;
+  changeType: string;
   toPlanId: string;
   toPriceVersionId: string | null;
   targetProviderPlanId: string | null;
@@ -27,13 +28,14 @@ export class BillingChangeReconciliationService {
 
     const rows = await prisma.$queryRaw<ScheduledChangeRow[]>(Prisma.sql`
       SELECT ps."id" AS "providerSubscriptionRowId", ps."tenantId", ps."subscriptionId",
-             cr."id" AS "changeRequestId", cr."toPlanId", cr."toPriceVersionId",
+             cr."id" AS "changeRequestId", cr."changeType", cr."toPlanId", cr."toPriceVersionId",
              pv."providerPlanId" AS "targetProviderPlanId"
       FROM billing."ProviderSubscription" ps
       JOIN billing."SubscriptionChangeRequest" cr
-        ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId" AND cr."status" = 'SCHEDULED'
+        ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
+       AND cr."status" = 'SCHEDULED' AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
       LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
-      WHERE ps."provider" = 'razorpay' AND ps."providerSubscriptionId" = ${input.providerSubscriptionId}
+      WHERE ps."providerSubscriptionId" = ${input.providerSubscriptionId}
       ORDER BY cr."createdAt" DESC
       LIMIT 1
     `);
@@ -49,11 +51,12 @@ export class BillingChangeReconciliationService {
     return prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<ScheduledChangeRow[]>(Prisma.sql`
         SELECT ps."id" AS "providerSubscriptionRowId", ps."tenantId", ps."subscriptionId",
-               cr."id" AS "changeRequestId", cr."toPlanId", cr."toPriceVersionId",
+               cr."id" AS "changeRequestId", cr."changeType", cr."toPlanId", cr."toPriceVersionId",
                pv."providerPlanId" AS "targetProviderPlanId"
         FROM billing."ProviderSubscription" ps
         JOIN billing."SubscriptionChangeRequest" cr
-          ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId" AND cr."status" = 'SCHEDULED'
+          ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
+         AND cr."status" = 'SCHEDULED' AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
         LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
         WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND cr."id" = ${scheduled.changeRequestId}::uuid
         FOR UPDATE OF ps, cr
@@ -74,7 +77,8 @@ export class BillingChangeReconciliationService {
           graceEndsAt: null,
           suspendedAt: null,
           suspensionReason: null,
-          cancelAtPeriodEnd: false
+          cancelAtPeriodEnd: false,
+          cancelledAt: null
         }
       });
 
@@ -88,14 +92,16 @@ export class BillingChangeReconciliationService {
               - 'pendingChangeRequestId'
               - 'pendingTargetPriceVersionId'
               - 'pendingTargetProviderPlanId'
-              - 'pendingChangeEffectiveAt',
+              - 'pendingChangeEffectiveAt'
+              - 'pendingChangeType',
             "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = ${locked.providerSubscriptionRowId}::uuid
       `);
 
       await tx.$executeRaw(Prisma.sql`
         UPDATE billing."SubscriptionChangeRequest"
-        SET "status" = 'COMPLETED', "effectiveAt" = ${input.eventCreatedAt}, "updatedAt" = CURRENT_TIMESTAMP
+        SET "status" = 'COMPLETED', "effectiveAt" = ${input.eventCreatedAt},
+            "completedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = ${locked.changeRequestId}::uuid AND "status" = 'SCHEDULED'
       `);
 
@@ -103,7 +109,7 @@ export class BillingChangeReconciliationService {
         where: {
           tenantId_idempotencyKey: {
             tenantId: locked.tenantId,
-            idempotencyKey: `plan-change-effective-razorpay-${input.providerEventId}`
+            idempotencyKey: `plan-change-effective-${input.providerEventId}`
           }
         },
         create: {
@@ -113,9 +119,10 @@ export class BillingChangeReconciliationService {
           previousStatus: subscription.status,
           newStatus: "ACTIVE",
           reason: "Scheduled provider plan change became effective",
-          idempotencyKey: `plan-change-effective-razorpay-${input.providerEventId}`,
+          idempotencyKey: `plan-change-effective-${input.providerEventId}`,
           metadata: {
             changeRequestId: locked.changeRequestId,
+            changeType: locked.changeType,
             fromPlanId: subscription.planId,
             toPlanId: locked.toPlanId,
             toPriceVersionId: locked.toPriceVersionId,
@@ -127,7 +134,108 @@ export class BillingChangeReconciliationService {
         update: {}
       });
 
-      return { applied: true, changeRequestId: locked.changeRequestId, planId: locked.toPlanId };
+      return { applied: true, changeRequestId: locked.changeRequestId, changeType: locked.changeType, planId: locked.toPlanId };
+    });
+  }
+
+  async reconcileProviderSubscriptionCancelled(input: {
+    providerSubscriptionId: string;
+    eventCreatedAt: Date;
+    providerEventId: string;
+  }) {
+    const rows = await prisma.$queryRaw<ScheduledChangeRow[]>(Prisma.sql`
+      SELECT ps."id" AS "providerSubscriptionRowId", ps."tenantId", ps."subscriptionId",
+             cr."id" AS "changeRequestId", cr."changeType", cr."toPlanId", cr."toPriceVersionId",
+             pv."providerPlanId" AS "targetProviderPlanId"
+      FROM billing."ProviderSubscription" ps
+      JOIN billing."SubscriptionChangeRequest" cr
+        ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
+       AND cr."status" = 'SCHEDULED' AND cr."changeType" = 'TO_FREE'
+      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
+      WHERE ps."providerSubscriptionId" = ${input.providerSubscriptionId}
+      ORDER BY cr."createdAt" DESC LIMIT 1
+    `);
+    const scheduled = rows[0];
+    if (!scheduled) return { applied: false, reason: "NO_TO_FREE_CANCELLATION" };
+
+    return prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<ScheduledChangeRow[]>(Prisma.sql`
+        SELECT ps."id" AS "providerSubscriptionRowId", ps."tenantId", ps."subscriptionId",
+               cr."id" AS "changeRequestId", cr."changeType", cr."toPlanId", cr."toPriceVersionId",
+               pv."providerPlanId" AS "targetProviderPlanId"
+        FROM billing."ProviderSubscription" ps
+        JOIN billing."SubscriptionChangeRequest" cr
+          ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
+         AND cr."status" = 'SCHEDULED' AND cr."changeType" = 'TO_FREE'
+        LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
+        WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND cr."id" = ${scheduled.changeRequestId}::uuid
+        FOR UPDATE OF ps, cr
+      `);
+      const locked = lockedRows[0];
+      if (!locked) return { applied: false, reason: "CANCELLATION_ALREADY_RECONCILED" };
+
+      const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
+      if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
+
+      await tx.tenantSubscription.update({
+        where: { tenantId: locked.tenantId },
+        data: {
+          planId: locked.toPlanId,
+          status: "ACTIVE",
+          trialStartedAt: null,
+          trialEndsAt: null,
+          currentPeriodStart: input.eventCreatedAt,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          cancelAtPeriodEnd: false,
+          cancelledAt: null,
+          suspendedAt: null,
+          suspensionReason: null
+        }
+      });
+
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE billing."ProviderSubscription"
+        SET "status" = 'CANCELLED', "cancelAtPeriodEnd" = false,
+            "metadata" = COALESCE("metadata", '{}'::jsonb) - 'pendingCancellationChangeRequestId',
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = ${locked.providerSubscriptionRowId}::uuid
+      `);
+
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE billing."SubscriptionChangeRequest"
+        SET "status" = 'COMPLETED', "effectiveAt" = ${input.eventCreatedAt},
+            "completedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = ${locked.changeRequestId}::uuid AND "status" = 'SCHEDULED'
+      `);
+
+      await tx.subscriptionEvent.upsert({
+        where: {
+          tenantId_idempotencyKey: {
+            tenantId: locked.tenantId,
+            idempotencyKey: `cancel-to-free-effective-${input.providerEventId}`
+          }
+        },
+        create: {
+          tenantId: locked.tenantId,
+          subscriptionId: locked.subscriptionId,
+          eventType: "PAID_SUBSCRIPTION_ENDED_TO_FREE",
+          previousStatus: subscription.status,
+          newStatus: "ACTIVE",
+          reason: "Paid provider subscription ended; BrickOps FREE plan activated automatically",
+          idempotencyKey: `cancel-to-free-effective-${input.providerEventId}`,
+          metadata: {
+            changeRequestId: locked.changeRequestId,
+            fromPlanId: subscription.planId,
+            toPlanId: locked.toPlanId,
+            providerSubscriptionId: input.providerSubscriptionId,
+            effectiveAt: input.eventCreatedAt.toISOString()
+          }
+        },
+        update: {}
+      });
+
+      return { applied: true, changeRequestId: locked.changeRequestId, planId: locked.toPlanId, nextPlanCode: "FREE" };
     });
   }
 }
