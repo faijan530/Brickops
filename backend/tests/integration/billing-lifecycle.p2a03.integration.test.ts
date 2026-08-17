@@ -150,9 +150,15 @@ test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation reco
     assert.equal(completed.some((row) => row.changeType === "TO_FREE" && row.status === "COMPLETED"), true);
   } finally {
     if (tenantId) {
+      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
+      if (free) {
+        await prisma.tenantSubscription.updateMany({
+          where: { tenantId },
+          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
+        });
+      }
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId" = ${tenantId}::uuid`);
-      await prisma.tenant.deleteMany({ where: { id: tenantId } });
     }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" IN (${current.priceVersionId}::uuid, ${higher.priceVersionId}::uuid)`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [current.plan.id, higher.plan.id] } } });
