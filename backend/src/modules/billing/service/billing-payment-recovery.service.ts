@@ -20,20 +20,20 @@ export class BillingPaymentRecoveryService {
 
     let checkout = await provider.preparePaymentRecoveryCheckout(context.mapping.providerSubscriptionId);
     const hostedUrl = provider.name === "razorpay" ? trustedRazorpayHostedUrl(snapshot.shortUrl) : null;
-    if (snapshot.status === "halted" && hostedUrl) {
+    if ((snapshot.status === "pending" || snapshot.status === "halted") && hostedUrl) {
       checkout = { provider: provider.name, providerSubscriptionId: context.mapping.providerSubscriptionId, mode: "HOSTED_PAGE", publicKey: checkout.publicKey, subscriptionCardChange: false, hostedUrl };
     }
     const eventKey = `payment-recovery-start-${idempotencyKey}`.slice(0, 120);
     await prisma.subscriptionEvent.upsert({
       where: { tenantId_idempotencyKey: { tenantId, idempotencyKey: eventKey } },
-      create: { tenantId, subscriptionId: context.subscription.id, eventType: "PAYMENT_RECOVERY_STARTED", previousStatus: context.subscription.status, newStatus: context.subscription.status, reason: "Tenant owner started self-serve subscription payment recovery", idempotencyKey: eventKey, metadata: { provider: provider.name, providerSubscriptionId: context.mapping.providerSubscriptionId, providerStatus: snapshot.status, recoveryMode: checkout.mode ?? "CHECKOUT" } },
+      create: { tenantId, subscriptionId: context.subscription.id, eventType: "PAYMENT_RECOVERY_STARTED", previousStatus: context.subscription.status, newStatus: context.subscription.status, reason: "Tenant owner started self-serve subscription payment recovery", idempotencyKey: eventKey, metadata: { provider: provider.name, providerSubscriptionId: context.mapping.providerSubscriptionId, providerStatus: snapshot.status, paymentMethodFamily: snapshot.paymentMethodFamily, recoveryMode: checkout.mode ?? "CHECKOUT" } },
       update: {}
     });
     return {
       checkout: { provider: checkout.provider, providerSubscriptionId: checkout.providerSubscriptionId, mode: checkout.mode ?? "CHECKOUT", publicKey: checkout.publicKey, subscriptionCardChange: checkout.subscriptionCardChange, hostedUrl: checkout.hostedUrl ?? null },
       providerStatus: snapshot.status,
       internalStatus: context.subscription.status,
-      message: snapshot.status === "halted" && checkout.hostedUrl ? "Complete the outstanding payment on Razorpay's secure subscription page, then return to BrickOps and refresh." : "Update the payment method in secure checkout. BrickOps restores paid access only after provider payment reconciliation."
+      message: checkout.hostedUrl ? "Complete payment recovery on Razorpay's secure subscription page, then return to BrickOps and refresh." : "Update the payment method in secure checkout. BrickOps restores paid access only after provider payment reconciliation."
     };
   }
 
@@ -78,8 +78,7 @@ export class BillingPaymentRecoveryService {
 function trustedRazorpayHostedUrl(value: string | null) {
   if (!value) return null;
   try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase();
+    const url = new URL(value); const host = url.hostname.toLowerCase();
     if (url.protocol !== "https:") return null;
     if (host === "rzp.io" || host.endsWith(".rzp.io") || host === "razorpay.com" || host.endsWith(".razorpay.com")) return url.toString();
     return null;
