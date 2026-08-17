@@ -3,6 +3,8 @@ import { z } from "zod";
 const empty = z.object({});
 const indianMobile = z.string().regex(/^[6-9]\d{9}$/);
 const gstin = z.string().regex(/^[0-9A-Z]{15}$/);
+const planCode = z.string().trim().regex(/^[A-Z0-9_\-]{2,40}$/).transform((value) => value.toUpperCase());
+const billingCycle = z.enum(["MONTHLY", "YEARLY"]);
 
 export const billingAccountUpdateSchema = z.object({
   body: z.object({
@@ -23,9 +25,18 @@ export const billingAccountUpdateSchema = z.object({
 
 export const checkoutCreateSchema = z.object({
   body: z.object({
-    planCode: z.string().trim().regex(/^[A-Z0-9_\-]{2,40}$/).transform((value) => value.toUpperCase()),
-    billingCycle: z.enum(["MONTHLY", "YEARLY"]),
+    planCode,
+    billingCycle,
     idempotencyKey: z.string().trim().min(12).max(120)
+  }).strict(),
+  params: empty,
+  query: empty
+});
+
+export const planChangePreviewSchema = z.object({
+  body: z.object({
+    planCode,
+    billingCycle
   }).strict(),
   params: empty,
   query: empty
@@ -53,3 +64,4 @@ export const billingReceiptIdSchema = z.object({ body: empty, params: z.object({
 export type BillingAccountInput = z.infer<typeof billingAccountUpdateSchema>["body"];
 export type CheckoutCreateInput = z.infer<typeof checkoutCreateSchema>["body"];
 export type CheckoutConfirmInput = z.infer<typeof checkoutConfirmSchema>["body"];
+export type PlanChangePreviewInput = z.infer<typeof planChangePreviewSchema>["body"];
