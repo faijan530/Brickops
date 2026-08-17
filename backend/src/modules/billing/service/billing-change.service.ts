@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { config } from "../../../core/config";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { getBillingProvider } from "../provider/billing-provider.factory";
@@ -174,7 +175,7 @@ export class BillingChangeService {
       planCode: context.targetPrice.planCode,
       planName: context.targetPrice.planName,
       billingCycle: context.targetPrice.billingCycle,
-      amountMinor: Math.round(Number(context.targetPrice.amount) * 100),
+      amountMinor: Math.round(providerChargeAmount(Number(context.targetPrice.amount)) * 100),
       currency: context.targetPrice.currency,
       providerPlanId: context.targetPrice.provider === provider.name ? context.targetPrice.providerPlanId : null
     });
@@ -309,4 +310,9 @@ export class BillingChangeService {
     `);
     return rows[0] ?? null;
   }
+}
+
+function providerChargeAmount(baseAmount: number) {
+  const tax = baseAmount * (config.BILLING_GST_RATE_BPS / 10000);
+  return Math.round((baseAmount + tax + Number.EPSILON) * 100) / 100;
 }
