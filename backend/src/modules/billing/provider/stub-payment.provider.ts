@@ -19,6 +19,7 @@ export class StubPaymentProvider implements PaymentProvider {
   private readonly subscriptionAmounts = new Map<string, { amountMinor: number; currency: string }>();
   private readonly paymentSubscriptions = new Map<string, string>();
   private readonly subscriptionPlans = new Map<string, string>();
+  private readonly scheduledPlans = new Map<string, string>();
 
   async ensurePrice(price: ProviderPrice): Promise<string> {
     return price.providerPlanId ?? `plan_stub_${price.priceVersionId.replace(/-/g, "").slice(0, 18)}`;
@@ -97,7 +98,11 @@ export class StubPaymentProvider implements PaymentProvider {
     providerPlanId: string,
     schedule: SubscriptionUpdateSchedule
   ): Promise<ProviderSubscriptionUpdateResult> {
-    this.subscriptionPlans.set(providerSubscriptionId, providerPlanId);
+    if (schedule === "cycle_end") this.scheduledPlans.set(providerSubscriptionId, providerPlanId);
+    else {
+      this.subscriptionPlans.set(providerSubscriptionId, providerPlanId);
+      this.scheduledPlans.delete(providerSubscriptionId);
+    }
     return {
       providerSubscriptionId,
       providerPlanId,
@@ -105,6 +110,10 @@ export class StubPaymentProvider implements PaymentProvider {
       hasScheduledChanges: schedule === "cycle_end",
       changeScheduledAt: schedule === "cycle_end" ? new Date(Date.now() + 60_000) : null
     };
+  }
+
+  async cancelScheduledUpdate(providerSubscriptionId: string): Promise<void> {
+    this.scheduledPlans.delete(providerSubscriptionId);
   }
 
   async cancelSubscription(_providerSubscriptionId: string, _cancelAtPeriodEnd: boolean): Promise<void> {
