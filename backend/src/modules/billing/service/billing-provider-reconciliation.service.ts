@@ -7,6 +7,7 @@ import { BillingChangeReconciliationService } from "./billing-change-reconciliat
 import { BillingService } from "./billing.service";
 
 type ProviderMappingRow = { id: string; tenantId: string; subscriptionId: string; provider: string; providerSubscriptionId: string; status: string };
+type PaymentReconciliationOutcome = { duplicate?: boolean } & Record<string, unknown>;
 export type BillingReconciliationSource = "PAYMENT_RECOVERY" | "SCHEDULED_RECONCILIATION";
 
 export class BillingProviderReconciliationService {
@@ -35,19 +36,20 @@ export class BillingProviderReconciliationService {
       if (toFree.applied) return { found: true, source, provider: provider.name, providerSubscriptionId, snapshot, outcome: "CANCELLED_TO_FREE" };
     }
 
-    let paymentOutcome: any = null;
+    let paymentOutcome: PaymentReconciliationOutcome | null = null;
     if (snapshot.status === "active") {
       const latest = await provider.fetchLatestSubscriptionPayment(providerSubscriptionId);
       if (latest?.paymentId) {
         const pendingCheckouts = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
           SELECT "id" FROM billing."CheckoutSession" WHERE "provider" = ${provider.name} AND "providerSubscriptionId" = ${providerSubscriptionId} AND "status" <> 'COMPLETED' ORDER BY "createdAt" DESC LIMIT 1
         `);
-        paymentOutcome = pendingCheckouts[0]
+        const outcome = pendingCheckouts[0]
           ? await this.billing.reconcileCheckoutPayment(providerSubscriptionId, latest.paymentId)
           : await this.billing.recordRecurringCharge({ providerSubscriptionId, providerPaymentId: latest.paymentId, currentStart: snapshot.currentStart, currentEnd: snapshot.currentEnd, providerInvoiceId: latest.providerInvoiceId });
+        if (outcome && typeof outcome === "object") paymentOutcome = outcome as PaymentReconciliationOutcome;
       }
     }
-    const paidEvidenceRecovered = Boolean(paymentOutcome && paymentOutcome.duplicate !== true);
+    const paidEvidenceRecovered = paymentOutcome !== null && paymentOutcome.duplicate !== true;
     const stateOutcome = await this.applyProviderState(mapping, snapshot, source, fingerprint, observedAt, paidEvidenceRecovered);
     return { found: true, source, provider: provider.name, providerSubscriptionId, snapshot, paymentOutcome, paidEvidenceRecovered, stateOutcome };
   }
@@ -61,7 +63,7 @@ export class BillingProviderReconciliationService {
       const locked = lockedRows[0];
       if (!locked) return { applied: false, reason: "MAPPING_DISAPPEARED" };
       await tx.$executeRaw(Prisma.sql`
-        UPDATE billing."ProviderSubscription" SET "status" = ${providerStatus(snapshot.status)}, "paymentMethodFamily" = COALESCE(${snapshot.paymentMethodFamily}, "paymentMethodFamily"), "currentStart" = COALESCE(${snapshot.currentStart}, "currentStart"), "currentEnd" = COALESCE(${snapshot.currentEnd}, "currentEnd"), "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ lastReconciledAt: observedAt.toISOString(), lastReconciliationSource: source, providerStatus: snapshot.status, providerPlanId: snapshot.providerPlanId, hasScheduledChanges: snapshot.hasScheduledChanges, changeScheduledAt: snapshot.changeScheduledAt?.toISOString() ?? null })} AS jsonb), "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = ${locked.id}::uuid
+        UPDATE billing."ProviderSubscription" SET "status" = ${providerStatus(snapshot.status)}, "paymentMethodFamily" = COALESCE(${snapshot.paymentMethodFamily}, "paymentMethodFamily"), "currentStart" = COALESCE(${snapshot.currentStart}, "currentStart"), "currentEnd" = COALESCE(${snapshot.currentEnd}, "currentEnd"), "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ lastReconciledAt: observedAt.toISOString(), lastReconciliationSource: source, providerStatus: snapshot.status, providerPlanId: snapshot.providerPlanId, hasScheduledChanges: snapshot.hasScheduledChanges, changeScheduledAt: snapshot.changeScheduledAt?.toISOString() ?? null, lastReconciliationError: null, lastReconciliationFailedAt: null })} AS jsonb), "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = ${locked.id}::uuid
       `);
       if (!transition) return { applied: true, internalStatusChanged: false, providerStatus: snapshot.status };
       const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
