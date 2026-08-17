@@ -110,7 +110,7 @@ test("P2A-03 billing change: downgrade stays scheduled until provider target pla
     await prisma.$executeRaw(Prisma.sql`
       UPDATE billing."ProviderSubscription"
       SET "paymentMethodFamily" = 'card'
-      WHERE "tenantId" = ${tenantId}::uuid AND "providerSubscriptionId" = ${providerSubscriptionId}
+      WHERE "tenantId" = ${tenantId}::uuid AND "provider" = 'stub' AND "providerSubscriptionId" = ${providerSubscriptionId}
     `);
 
     const preview = await request.post("/api/v1/subscription/change/preview").set(headers).send({
@@ -151,6 +151,7 @@ test("P2A-03 billing change: downgrade stays scheduled until provider target pla
 
     const reconciliation = new BillingChangeReconciliationService();
     const stillScheduled = await reconciliation.reconcileProviderSubscriptionUpdated({
+      provider: "stub",
       providerSubscriptionId,
       providerPlanId: targetProviderPlanId,
       hasScheduledChanges: true,
@@ -165,6 +166,7 @@ test("P2A-03 billing change: downgrade stays scheduled until provider target pla
 
     const effectiveEventId = `evt-effective-${randomUUID()}`;
     const effective = await reconciliation.reconcileProviderSubscriptionUpdated({
+      provider: "stub",
       providerSubscriptionId,
       providerPlanId: targetProviderPlanId,
       hasScheduledChanges: false,
@@ -178,6 +180,7 @@ test("P2A-03 billing change: downgrade stays scheduled until provider target pla
     assert.equal(subscription.planId, low.plan.id, "internal plan changes only after provider target becomes effective");
 
     const repeated = await reconciliation.reconcileProviderSubscriptionUpdated({
+      provider: "stub",
       providerSubscriptionId,
       providerPlanId: targetProviderPlanId,
       hasScheduledChanges: false,
@@ -193,7 +196,17 @@ test("P2A-03 billing change: downgrade stays scheduled until provider target pla
     `);
     assert.equal(changeRows[0]?.status, "COMPLETED");
   } finally {
-    if (tenantId) await prisma.tenant.deleteMany({ where: { id: tenantId } });
+    if (tenantId) {
+      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
+      if (free) await prisma.tenantSubscription.updateMany({ where: { tenantId }, data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false } });
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."CheckoutSession" WHERE "tenantId" = ${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingAccount" WHERE "tenantId" = ${tenantId}::uuid`);
+    }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" IN (${high.priceVersionId}::uuid, ${low.priceVersionId}::uuid)`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [high.plan.id, low.plan.id] } } });
     (config as any).BILLING_PROVIDER = oldProvider;
