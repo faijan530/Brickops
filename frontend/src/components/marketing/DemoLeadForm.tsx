@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, type ReactNode, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
 import { readMarketingAttribution, submitPublicLead } from "@/modules/marketing/public-api";
@@ -81,7 +81,7 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-7" noValidate={false}>
+    <form onSubmit={submit} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-7">
       <div className={compact ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
         <Field label="Your name" required><input required minLength={2} maxLength={120} autoComplete="name" value={form.name} onChange={(e) => update("name", e.target.value)} className={inputClass} /></Field>
         <Field label="Mobile number" hint="10-digit Indian mobile number" required><input required inputMode="numeric" pattern="[6-9][0-9]{9}" minLength={10} maxLength={10} autoComplete="tel" value={form.mobile} onChange={(e) => update("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))} className={inputClass} /></Field>
@@ -104,6 +104,6 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
 
 const inputClass = "mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-100";
 
-function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
+function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
   return <label className="block text-sm font-semibold text-slate-800"><span>{label}{required ? <span aria-hidden="true" className="text-red-600"> *</span> : null}</span>{children}{hint ? <span className="mt-1 block text-xs font-normal text-slate-500">{hint}</span> : null}</label>;
 }
