@@ -3,10 +3,13 @@ import type {
   ParsedProviderWebhook,
   PaymentProvider,
   ProviderCheckoutVerification,
+  ProviderPaymentRecoveryCheckout,
   ProviderPaymentSnapshot,
   ProviderPrice,
   ProviderSubscriptionCreateInput,
+  ProviderSubscriptionPayment,
   ProviderSubscriptionResult,
+  ProviderSubscriptionSnapshot,
   ProviderSubscriptionUpdateResult,
   SubscriptionUpdateCapability,
   SubscriptionUpdateSchedule
@@ -20,6 +23,7 @@ export class StubPaymentProvider implements PaymentProvider {
   private readonly paymentSubscriptions = new Map<string, string>();
   private readonly subscriptionPlans = new Map<string, string>();
   private readonly scheduledPlans = new Map<string, string>();
+  private readonly subscriptionStatuses = new Map<string, string>();
 
   async ensurePrice(price: ProviderPrice): Promise<string> {
     return price.providerPlanId ?? `plan_stub_${price.priceVersionId.replace(/-/g, "").slice(0, 18)}`;
@@ -30,6 +34,7 @@ export class StubPaymentProvider implements PaymentProvider {
     const providerSubscriptionId = `sub_stub_${input.checkoutId.replace(/-/g, "")}`;
     this.subscriptionAmounts.set(providerSubscriptionId, { amountMinor: input.price.amountMinor, currency: input.price.currency });
     this.subscriptionPlans.set(providerSubscriptionId, providerPlanId);
+    this.subscriptionStatuses.set(providerSubscriptionId, "created");
     return {
       provider: this.name,
       providerSubscriptionId,
@@ -48,7 +53,10 @@ export class StubPaymentProvider implements PaymentProvider {
         input.providerSignature === "stub-valid-signature" &&
         this.subscriptionAmounts.has(input.providerSubscriptionId)
     );
-    if (valid) this.paymentSubscriptions.set(input.providerPaymentId, input.providerSubscriptionId);
+    if (valid) {
+      this.paymentSubscriptions.set(input.providerPaymentId, input.providerSubscriptionId);
+      this.subscriptionStatuses.set(input.providerSubscriptionId, "active");
+    }
     return valid;
   }
 
@@ -67,6 +75,53 @@ export class StubPaymentProvider implements PaymentProvider {
       captured: true,
       paidAt: new Date(),
       raw: { testBoundary: true }
+    };
+  }
+
+  async fetchSubscription(providerSubscriptionId: string): Promise<ProviderSubscriptionSnapshot> {
+    const providerPlanId = this.subscriptionPlans.get(providerSubscriptionId) ?? null;
+    if (!providerPlanId && !this.subscriptionAmounts.has(providerSubscriptionId)) throw new Error("Unknown stub subscription");
+    const scheduledPlan = this.scheduledPlans.get(providerSubscriptionId);
+    const status = this.subscriptionStatuses.get(providerSubscriptionId) ?? "active";
+    return {
+      id: providerSubscriptionId,
+      providerPlanId: scheduledPlan ?? providerPlanId,
+      status,
+      paymentMethodFamily: "card",
+      currentStart: new Date(),
+      currentEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      endedAt: status === "cancelled" ? new Date() : null,
+      hasScheduledChanges: Boolean(scheduledPlan),
+      changeScheduledAt: scheduledPlan ? new Date(Date.now() + 60_000) : null,
+      shortUrl: null,
+      raw: { testBoundary: true }
+    };
+  }
+
+  async fetchLatestSubscriptionPayment(providerSubscriptionId: string): Promise<ProviderSubscriptionPayment | null> {
+    for (const [paymentId, subscriptionId] of this.paymentSubscriptions.entries()) {
+      if (subscriptionId !== providerSubscriptionId) continue;
+      const expected = this.subscriptionAmounts.get(subscriptionId);
+      return {
+        paymentId,
+        providerInvoiceId: `inv_stub_${paymentId.replace(/^pay_stub_/, "")}`,
+        paidAt: new Date(),
+        amountMinor: expected?.amountMinor ?? null,
+        currency: expected?.currency ?? null
+      };
+    }
+    return null;
+  }
+
+  async preparePaymentRecoveryCheckout(providerSubscriptionId: string): Promise<ProviderPaymentRecoveryCheckout> {
+    if (!this.subscriptionAmounts.has(providerSubscriptionId) && !this.subscriptionPlans.has(providerSubscriptionId)) {
+      throw new Error("Unknown stub subscription");
+    }
+    return {
+      provider: this.name,
+      providerSubscriptionId,
+      publicKey: "rzp_test_stub",
+      subscriptionCardChange: true
     };
   }
 
@@ -103,6 +158,7 @@ export class StubPaymentProvider implements PaymentProvider {
       this.subscriptionPlans.set(providerSubscriptionId, providerPlanId);
       this.scheduledPlans.delete(providerSubscriptionId);
     }
+    this.subscriptionStatuses.set(providerSubscriptionId, "active");
     return {
       providerSubscriptionId,
       providerPlanId,
@@ -116,7 +172,7 @@ export class StubPaymentProvider implements PaymentProvider {
     this.scheduledPlans.delete(providerSubscriptionId);
   }
 
-  async cancelSubscription(_providerSubscriptionId: string, _cancelAtPeriodEnd: boolean): Promise<void> {
-    return;
+  async cancelSubscription(providerSubscriptionId: string, cancelAtPeriodEnd: boolean): Promise<void> {
+    if (!cancelAtPeriodEnd) this.subscriptionStatuses.set(providerSubscriptionId, "cancelled");
   }
 }
