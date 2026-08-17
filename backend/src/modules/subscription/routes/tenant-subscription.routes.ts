@@ -3,6 +3,7 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { validateRequest } from "../../../core/middleware/validate-request";
 import { asyncHandler } from "../../../shared/utils/async-handler";
 import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
+import { BillingChangeController } from "../../billing/controller/billing-change.controller";
 import { BillingController } from "../../billing/controller/billing.controller";
 import {
   billingAccountUpdateSchema,
@@ -10,13 +11,15 @@ import {
   billingReceiptIdSchema,
   checkoutConfirmSchema,
   checkoutCreateSchema,
-  checkoutIdSchema
+  checkoutIdSchema,
+  planChangePreviewSchema
 } from "../../billing/validator/billing.validator";
 import { TenantSubscriptionController } from "../controller/tenant-subscription.controller";
 
 const router = Router();
 const controller = new TenantSubscriptionController();
 const billingController = new BillingController();
+const billingChangeController = new BillingChangeController();
 
 function requireBillingOwner(req: Request, _res: Response, next: NextFunction) {
   if (req.auth?.roleName !== "Owner") {
@@ -58,6 +61,13 @@ router.post(
   requireBillingOwner,
   validateRequest(checkoutConfirmSchema),
   asyncHandler(billingController.confirmCheckout)
+);
+router.post(
+  "/change/preview",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(planChangePreviewSchema),
+  asyncHandler(billingChangeController.preview)
 );
 router.get("/invoices", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.listInvoices));
 router.get(
