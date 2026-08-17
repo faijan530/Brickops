@@ -1,12 +1,79 @@
-import { Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
+import { AppError } from "../../../core/exceptions/app-error";
+import { validateRequest } from "../../../core/middleware/validate-request";
 import { asyncHandler } from "../../../shared/utils/async-handler";
 import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
+import { BillingController } from "../../billing/controller/billing.controller";
+import {
+  billingAccountUpdateSchema,
+  billingInvoiceIdSchema,
+  billingReceiptIdSchema,
+  checkoutConfirmSchema,
+  checkoutCreateSchema,
+  checkoutIdSchema
+} from "../../billing/validator/billing.validator";
 import { TenantSubscriptionController } from "../controller/tenant-subscription.controller";
 
 const router = Router();
 const controller = new TenantSubscriptionController();
+const billingController = new BillingController();
+
+function requireBillingOwner(req: Request, _res: Response, next: NextFunction) {
+  if (req.auth?.roleName !== "Owner") {
+    return next(new AppError("Only the account owner can manage subscription billing", 403, "BILLING_OWNER_REQUIRED", {
+      userMessage: "Only the account owner can manage the BrickOps subscription and billing details."
+    }));
+  }
+  next();
+}
 
 router.get("/plans/public", asyncHandler(controller.publicPlans));
 router.get("/me", jwtAuthMiddleware, asyncHandler(controller.current));
+
+router.get("/billing-account", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.getBillingAccount));
+router.patch(
+  "/billing-account",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(billingAccountUpdateSchema),
+  asyncHandler(billingController.updateBillingAccount)
+);
+router.post(
+  "/checkout",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(checkoutCreateSchema),
+  asyncHandler(billingController.createCheckout)
+);
+router.get(
+  "/checkout/:checkoutId/status",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(checkoutIdSchema),
+  asyncHandler(billingController.getCheckout)
+);
+router.post(
+  "/checkout/:checkoutId/confirm",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(checkoutConfirmSchema),
+  asyncHandler(billingController.confirmCheckout)
+);
+router.get("/invoices", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.listInvoices));
+router.get(
+  "/invoices/:invoiceId",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(billingInvoiceIdSchema),
+  asyncHandler(billingController.getInvoice)
+);
+router.get("/payments", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.listPayments));
+router.get(
+  "/receipts/:receiptId",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(billingReceiptIdSchema),
+  asyncHandler(billingController.getReceipt)
+);
 
 export { router as tenantSubscriptionRoutes };
