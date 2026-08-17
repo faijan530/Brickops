@@ -7,7 +7,9 @@ import type {
   ProviderPrice,
   ProviderSubscriptionCreateInput,
   ProviderSubscriptionResult,
-  SubscriptionUpdateCapability
+  ProviderSubscriptionUpdateResult,
+  SubscriptionUpdateCapability,
+  SubscriptionUpdateSchedule
 } from "./payment-provider";
 
 // Deterministic external-boundary fake for local/unit/integration tests only.
@@ -16,6 +18,7 @@ export class StubPaymentProvider implements PaymentProvider {
   readonly name = "stub";
   private readonly subscriptionAmounts = new Map<string, { amountMinor: number; currency: string }>();
   private readonly paymentSubscriptions = new Map<string, string>();
+  private readonly subscriptionPlans = new Map<string, string>();
 
   async ensurePrice(price: ProviderPrice): Promise<string> {
     return price.providerPlanId ?? `plan_stub_${price.priceVersionId.replace(/-/g, "").slice(0, 18)}`;
@@ -25,6 +28,7 @@ export class StubPaymentProvider implements PaymentProvider {
     const providerPlanId = await this.ensurePrice(input.price);
     const providerSubscriptionId = `sub_stub_${input.checkoutId.replace(/-/g, "")}`;
     this.subscriptionAmounts.set(providerSubscriptionId, { amountMinor: input.price.amountMinor, currency: input.price.currency });
+    this.subscriptionPlans.set(providerSubscriptionId, providerPlanId);
     return {
       provider: this.name,
       providerSubscriptionId,
@@ -86,6 +90,21 @@ export class StubPaymentProvider implements PaymentProvider {
     return normalized === "UPI" || normalized === "UPI_AUTOPAY" || normalized === "EMANDATE"
       ? "REPLACEMENT_AUTH_REQUIRED"
       : "IN_PLACE";
+  }
+
+  async updateSubscriptionPlan(
+    providerSubscriptionId: string,
+    providerPlanId: string,
+    schedule: SubscriptionUpdateSchedule
+  ): Promise<ProviderSubscriptionUpdateResult> {
+    this.subscriptionPlans.set(providerSubscriptionId, providerPlanId);
+    return {
+      providerSubscriptionId,
+      providerPlanId,
+      status: "active",
+      hasScheduledChanges: schedule === "cycle_end",
+      changeScheduledAt: schedule === "cycle_end" ? new Date(Date.now() + 60_000) : null
+    };
   }
 
   async cancelSubscription(_providerSubscriptionId: string, _cancelAtPeriodEnd: boolean): Promise<void> {
