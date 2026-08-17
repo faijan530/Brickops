@@ -58,10 +58,14 @@ jobs:
         run: npm run build
       - name: Unit tests
         run: npm run test:unit
-      - name: P2A-03 integration tests
+      - name: Focused P2A-03 integration tests
         run: npx tsx --test tests/integration/p2a03-current.index.test.ts
-      - name: P2A-03 E2E tests
+      - name: Focused P2A-03 E2E tests
         run: npx tsx --test tests/e2e/p2a03-current.index.test.ts
+      - name: Full BrickOps integration regression
+        run: npm run test:integration
+      - name: Full BrickOps E2E regression
+        run: npm run test:e2e
 
   frontend:
     runs-on: ubuntu-latest
