@@ -23,5 +23,116 @@ export type TenantSubscriptionView = {
   };
 };
 
+export type BillingAccount = {
+  id: string;
+  tenantId: string;
+  billingName: string;
+  billingEmail: string | null;
+  billingMobile: string;
+  gstin: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  stateCode: string | null;
+  postalCode: string | null;
+  country: string;
+};
+
+export type BillingAccountInput = Omit<BillingAccount, "id" | "tenantId" | "country">;
+
+export type CheckoutView = {
+  id: string;
+  requestedPlanId: string;
+  priceVersionId: string;
+  billingCycle: "MONTHLY" | "YEARLY";
+  currency: string;
+  subtotal: number;
+  discountAmount: number;
+  taxableAmount: number;
+  taxAmount: number;
+  totalDue: number;
+  status: string;
+  provider: string | null;
+  providerSubscriptionId: string | null;
+  expiresAt: string;
+  completedAt: string | null;
+};
+
+export type CheckoutCreateResult = {
+  checkout: CheckoutView;
+  providerCheckout: null | {
+    provider: string;
+    providerSubscriptionId: string;
+    publicKey: string;
+    amountMinor: number;
+    currency: string;
+  };
+};
+
+export type BillingInvoice = {
+  id: string;
+  invoiceNumber: string;
+  financialYear: string;
+  checkoutSessionId: string | null;
+  status: string;
+  currency: string;
+  subtotal: number;
+  discountAmount: number;
+  taxableAmount: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  totalTax: number;
+  totalAmount: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  issuedAt: string;
+  paidAt: string | null;
+};
+
+export type BillingPayment = {
+  id: string;
+  paymentNumber: string;
+  invoiceId: string | null;
+  checkoutSessionId: string | null;
+  amount: number;
+  currency: string;
+  paymentMethod: string | null;
+  provider: string;
+  providerPaymentId: string;
+  status: string;
+  paidAt: string | null;
+  createdAt: string;
+  receiptId: string | null;
+  receiptNumber: string | null;
+};
+
 export const getMySubscription = async () => (await apiClient.get<ApiResponse<TenantSubscriptionView>>("/subscription/me")).data.data;
 export const getPublicPlans = async () => (await apiClient.get<ApiResponse<any[]>>("/subscription/plans/public")).data.data;
+export const getBillingAccount = async () => (await apiClient.get<ApiResponse<BillingAccount>>("/subscription/billing-account")).data.data;
+export const updateBillingAccount = async (input: BillingAccountInput) => (await apiClient.patch<ApiResponse<BillingAccount>>("/subscription/billing-account", input)).data.data;
+
+export const createCheckout = async (input: { planCode: string; billingCycle: "MONTHLY" | "YEARLY"; idempotencyKey: string }) =>
+  (await apiClient.post<ApiResponse<CheckoutCreateResult>>("/subscription/checkout", input)).data.data;
+
+export const getCheckoutStatus = async (checkoutId: string) =>
+  (await apiClient.get<ApiResponse<CheckoutView>>(`/subscription/checkout/${encodeURIComponent(checkoutId)}/status`)).data.data;
+
+export const confirmCheckout = async (checkoutId: string, input: { providerSubscriptionId: string; providerPaymentId: string; providerSignature: string }) =>
+  (await apiClient.post<ApiResponse<any>>(`/subscription/checkout/${encodeURIComponent(checkoutId)}/confirm`, input)).data.data;
+
+export const listBillingInvoices = async () =>
+  (await apiClient.get<ApiResponse<BillingInvoice[]>>("/subscription/invoices")).data.data;
+
+export const listBillingPayments = async () =>
+  (await apiClient.get<ApiResponse<BillingPayment[]>>("/subscription/payments")).data.data;
+
+export const getBillingReceipt = async (receiptId: string) =>
+  (await apiClient.get<ApiResponse<Record<string, unknown>>>(`/subscription/receipts/${encodeURIComponent(receiptId)}`)).data.data;
+
+export const downloadBillingInvoicePdf = async (invoiceId: string) =>
+  (await apiClient.get<Blob>(`/subscription/invoices/${encodeURIComponent(invoiceId)}/pdf`, { responseType: "blob" })).data;
+
+export const downloadBillingReceiptPdf = async (receiptId: string) =>
+  (await apiClient.get<Blob>(`/subscription/receipts/${encodeURIComponent(receiptId)}/pdf`, { responseType: "blob" })).data;

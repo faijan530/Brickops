@@ -260,7 +260,7 @@ export class BillingRepository {
 
   listInvoices(tenantId: string) {
     return prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
-      SELECT "id", "invoiceNumber", "financialYear", "status", "currency", "subtotal", "discountAmount", "taxableAmount",
+      SELECT "id", "invoiceNumber", "financialYear", "checkoutSessionId", "status", "currency", "subtotal", "discountAmount", "taxableAmount",
              "cgstAmount", "sgstAmount", "igstAmount", "totalTax", "totalAmount", "periodStart", "periodEnd", "issuedAt", "paidAt"
       FROM billing."SubscriptionInvoice"
       WHERE "tenantId" = ${tenantId}::uuid
@@ -279,7 +279,7 @@ export class BillingRepository {
 
   listPayments(tenantId: string) {
     return prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
-      SELECT p."id", p."paymentNumber", p."invoiceId", p."amount", p."currency", p."paymentMethod", p."provider",
+      SELECT p."id", p."paymentNumber", p."invoiceId", p."checkoutSessionId", p."amount", p."currency", p."paymentMethod", p."provider",
              p."providerPaymentId", p."status", p."paidAt", p."createdAt", r."id" AS "receiptId", r."receiptNumber"
       FROM billing."BillingPayment" p
       LEFT JOIN billing."PaymentReceipt" r ON r."paymentId" = p."id"

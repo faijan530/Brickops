@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ReactNode, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -26,8 +26,17 @@ export default function RegisterPage() {
   const { register, handleSubmit, setError, watch, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
   const registerMutation = useRegisterBusiness();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const password = watch("password") ?? "";
+
+  const selectedPlan = (searchParams.get("plan") ?? "FREE").trim().toUpperCase();
+  const selectedCycle = searchParams.get("cycle") === "MONTHLY" ? "MONTHLY" : "YEARLY";
+  const requestedNext = searchParams.get("next");
+  const checkoutNext = requestedNext?.startsWith("/checkout")
+    ? requestedNext
+    : `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}`;
+  const isPaidSelection = selectedPlan !== "FREE";
 
   const passwordStrength = useMemo(() => {
     let score = 0;
@@ -50,6 +59,11 @@ export default function RegisterPage() {
         email: data.email || undefined,
         gstin: data.gstin || null
       });
+
+      if (isPaidSelection) {
+        router.push(checkoutNext);
+        return;
+      }
 
       if (!result.onboarding.plantSetupCompleted) {
         router.push("/onboarding/plant");
@@ -77,10 +91,22 @@ export default function RegisterPage() {
     <OnboardingShell
       title="Manage your brick factory digitally"
       subtitle="A complete solution for production, inventory, sales and billing."
-      trustPoints={["Production Tracking", "Stock Management", "Sales & Billing", "Multi-Plant Ready", "Offline Support"]}
-      footerNote="Your data is secure and isolated with enterprise-grade controls."
+      trustPoints={["Production Tracking", "Stock Management", "Sales & Billing", "Role-based Access", "Plant-level Records"]}
+      footerNote="Your BrickOps account keeps tenant records isolated with role-based access controls."
     >
       <OnboardingStepper current="account" />
+
+      {isPaidSelection ? (
+        <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950">
+          <p className="font-bold">Selected plan: {selectedPlan.replace(/_/g, " ")} · {selectedCycle === "YEARLY" ? "Annual" : "Monthly"}</p>
+          <p className="mt-1 leading-6 text-orange-900">Create your account once, then BrickOps will continue directly to secure billing review. You will not need to choose the plan again.</p>
+        </div>
+      ) : (
+        <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <p className="font-bold">FREE plan · ₹0 · No card required</p>
+          <p className="mt-1 leading-6">Your FREE subscription is created automatically with the account, then you can continue to factory setup.</p>
+        </div>
+      )}
 
       <div className="mb-6">
         <h2 className="text-4xl font-semibold tracking-tight text-[#1E293B]">Create your BrickOps account</h2>
@@ -161,7 +187,7 @@ export default function RegisterPage() {
         </div>
 
         <ButtonLoader className="onboard-btn-primary w-full" isLoading={registerMutation.isPending} loadingText="Creating account..." tone="light" type="submit">
-          Create account
+          {isPaidSelection ? "Create account & continue" : "Create FREE account"}
         </ButtonLoader>
         <p className="text-center text-sm text-slate-500">
           By creating an account, you agree to our <span className="text-[#C2410C]">Terms of Service</span> and <span className="text-[#C2410C]">Privacy Policy</span>.
@@ -260,4 +286,3 @@ function EyeOffIcon() {
     </svg>
   );
 }
-
