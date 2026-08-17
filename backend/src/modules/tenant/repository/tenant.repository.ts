@@ -3,8 +3,9 @@ import { DEFAULT_ROLES } from "../../../shared/constants/roles";
 import { hashPassword } from "../../auth/utils/password";
 import { AppError } from "../../../core/exceptions/app-error";
 
-const DEFAULT_SAAS_PLAN_CODE = "STARTER";
-const DAY_MS = 24 * 60 * 60 * 1000;
+// P2A-03 product-led signup: every new tenant starts on the genuine FREE plan.
+// Existing LEGACY/STARTER subscriptions are intentionally not rewritten.
+const DEFAULT_SAAS_PLAN_CODE = "FREE";
 
 export class TenantRepository {
   async getTenantById(tenantId: string) {
@@ -37,7 +38,10 @@ export class TenantRepository {
 
       const defaultPlan = await tx.saasPlan.findUnique({ where: { code: DEFAULT_SAAS_PLAN_CODE } });
       if (!defaultPlan || defaultPlan.status !== "ACTIVE") {
-        throw new AppError("SaaS default plan is not configured", 503, "SAAS_DEFAULT_PLAN_UNAVAILABLE");
+        throw new AppError("SaaS FREE plan is not configured", 503, "SAAS_DEFAULT_PLAN_UNAVAILABLE");
+      }
+      if (Number(defaultPlan.price) !== 0) {
+        throw new AppError("SaaS FREE plan is misconfigured", 503, "SAAS_FREE_PLAN_INVALID");
       }
 
       const tenant = await tx.tenant.create({
@@ -78,15 +82,17 @@ export class TenantRepository {
       });
 
       const now = new Date();
-      const trialEndsAt = defaultPlan.trialDays > 0 ? new Date(now.getTime() + defaultPlan.trialDays * DAY_MS) : null;
       const subscription = await tx.tenantSubscription.create({
         data: {
           tenantId: tenant.id,
           planId: defaultPlan.id,
-          status: defaultPlan.trialDays > 0 ? "TRIAL" : "ACTIVE",
-          trialStartedAt: defaultPlan.trialDays > 0 ? now : null,
-          trialEndsAt,
-          currentPeriodStart: defaultPlan.trialDays > 0 ? null : now
+          status: "ACTIVE",
+          trialStartedAt: null,
+          trialEndsAt: null,
+          currentPeriodStart: now,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          cancelAtPeriodEnd: false
         }
       });
 
@@ -94,15 +100,15 @@ export class TenantRepository {
         data: {
           tenantId: tenant.id,
           subscriptionId: subscription.id,
-          eventType: defaultPlan.trialDays > 0 ? "TRIAL_STARTED" : "SUBSCRIPTION_ACTIVATED",
+          eventType: "FREE_SUBSCRIPTION_STARTED",
           newStatus: subscription.status,
-          reason: "Tenant registration",
+          reason: "Tenant registration — FREE plan",
           idempotencyKey: `tenant-registration-${tenant.id}`,
           metadata: {
             planId: defaultPlan.id,
             planCode: defaultPlan.code,
-            trialDays: defaultPlan.trialDays,
-            trialEndsAt: trialEndsAt?.toISOString() ?? null
+            price: 0,
+            paymentMethodRequired: false
           }
         }
       });
