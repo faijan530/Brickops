@@ -9,9 +9,11 @@ import {
   billingAccountUpdateSchema,
   billingInvoiceIdSchema,
   billingReceiptIdSchema,
+  cancellationScheduleSchema,
   checkoutConfirmSchema,
   checkoutCreateSchema,
   checkoutIdSchema,
+  emptyBillingMutationSchema,
   planChangeConfirmSchema,
   planChangePreviewSchema
 } from "../../billing/validator/billing.validator";
@@ -76,6 +78,20 @@ router.post(
   requireBillingOwner,
   validateRequest(planChangeConfirmSchema),
   asyncHandler(billingChangeController.confirm)
+);
+router.post(
+  "/change/cancel-scheduled",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(emptyBillingMutationSchema),
+  asyncHandler(billingChangeController.cancelScheduledPlanChange)
+);
+router.post(
+  "/cancel-to-free",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(cancellationScheduleSchema),
+  asyncHandler(billingChangeController.scheduleCancellationToFree)
 );
 router.get("/invoices", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.listInvoices));
 router.get(
