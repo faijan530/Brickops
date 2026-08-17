@@ -1,13 +1,41 @@
 <svg width="900" height="1600" viewBox="0 0 900 1600" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="900" height="1600" rx="60" fill="#F8FAFC"/>
-  <rect x="180" y="48" width="540" height="1504" rx="72" fill="#0F172A"/>
-  <rect x="212" y="110" width="476" height="1380" rx="54" fill="white"/>
-  <rect x="264" y="172" width="180" height="16" rx="8" fill="#CBD5E1"/>
-  <rect x="456" y="164" width="180" height="32" rx="16" fill="#FFF7ED"/>
-  <rect x="244" y="248" width="412" height="188" rx="28" fill="#FFF7ED" stroke="#FED7AA" stroke-width="2"/>
-  <rect x="244" y="468" width="412" height="252" rx="28" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="2"/>
-  <rect x="244" y="752" width="412" height="216" rx="28" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="2"/>
-  <rect x="244" y="1000" width="412" height="228" rx="28" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
-  <text x="264" y="310" fill="#C2410C" font-family="Arial, sans-serif" font-size="26" font-weight="700">Mobile Experience Placeholder</text>
-  <text x="264" y="356" fill="#475569" font-family="Arial, sans-serif" font-size="20">Replace with real mobile captures for expense, production and sales flows.</text>
+  <rect width="900" height="1600" rx="60" fill="#F7F9FC"/>
+  <rect x="170" y="42" width="560" height="1516" rx="78" fill="#0F1B33"/>
+  <rect x="202" y="104" width="496" height="1392" rx="54" fill="white"/>
+  <rect x="360" y="70" width="180" height="18" rx="9" fill="#334155"/>
+  <text x="244" y="178" fill="#0F1B33" font-family="Arial, sans-serif" font-size="30" font-weight="700">BrickOps</text>
+  <text x="244" y="216" fill="#64748B" font-family="Arial, sans-serif" font-size="18">Plant Dashboard</text>
+  <rect x="244" y="252" width="412" height="112" rx="24" fill="#FFF7ED" stroke="#FED7AA" stroke-width="2"/>
+  <text x="272" y="296" fill="#C2410C" font-family="Arial, sans-serif" font-size="18" font-weight="700">Today</text>
+  <text x="272" y="334" fill="#334155" font-family="Arial, sans-serif" font-size="18">Production · Stock · Sales</text>
+  <rect x="244" y="396" width="198" height="150" rx="24" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+  <rect x="458" y="396" width="198" height="150" rx="24" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="270" y="438" fill="#64748B" font-family="Arial, sans-serif" font-size="16">Production</text>
+  <text x="484" y="438" fill="#64748B" font-family="Arial, sans-serif" font-size="16">Finished Stock</text>
+  <rect x="270" y="466" width="120" height="12" rx="6" fill="#CBD5E1"/>
+  <rect x="484" y="466" width="120" height="12" rx="6" fill="#CBD5E1"/>
+  <rect x="244" y="578" width="412" height="178" rx="24" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="2"/>
+  <text x="272" y="622" fill="#047857" font-family="Arial, sans-serif" font-size="18" font-weight="700">Accounts needing attention</text>
+  <text x="272" y="662" fill="#475569" font-family="Arial, sans-serif" font-size="17">Customer dues</text>
+  <rect x="272" y="680" width="320" height="10" rx="5" fill="#A7F3D0"/>
+  <text x="272" y="722" fill="#475569" font-family="Arial, sans-serif" font-size="17">Vendor dues</text>
+  <rect x="272" y="738" width="268" height="10" rx="5" fill="#A7F3D0"/>
+  <rect x="244" y="790" width="412" height="260" rx="24" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="272" y="836" fill="#0F1B33" font-family="Arial, sans-serif" font-size="20" font-weight="700">Quick actions</text>
+  <rect x="272" y="870" width="356" height="58" rx="16" fill="#E9500E"/>
+  <text x="390" y="906" fill="white" font-family="Arial, sans-serif" font-size="17" font-weight="700">Add Production</text>
+  <rect x="272" y="944" width="170" height="58" rx="16" fill="white" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="458" y="944" width="170" height="58" rx="16" fill="white" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="319" y="980" fill="#334155" font-family="Arial, sans-serif" font-size="16" font-weight="700">Sale</text>
+  <text x="495" y="980" fill="#334155" font-family="Arial, sans-serif" font-size="16" font-weight="700">Expense</text>
+  <rect x="244" y="1082" width="412" height="250" rx="24" fill="white" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="272" y="1126" fill="#0F1B33" font-family="Arial, sans-serif" font-size="20" font-weight="700">Recent activity</text>
+  <circle cx="288" cy="1172" r="9" fill="#E9500E"/>
+  <rect x="312" y="1164" width="280" height="14" rx="7" fill="#CBD5E1"/>
+  <circle cx="288" cy="1222" r="9" fill="#10B981"/>
+  <rect x="312" y="1214" width="242" height="14" rx="7" fill="#CBD5E1"/>
+  <circle cx="288" cy="1272" r="9" fill="#3B82F6"/>
+  <rect x="312" y="1264" width="304" height="14" rx="7" fill="#CBD5E1"/>
+  <rect x="264" y="1374" width="372" height="68" rx="24" fill="#0F1B33"/>
+  <text x="324" y="1417" fill="white" font-family="Arial, sans-serif" font-size="16" font-weight="700">Sanitized mobile layout preview</text>
 </svg>
