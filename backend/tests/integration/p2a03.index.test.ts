@@ -1,0 +1,3 @@
+import "./public-marketing.p2a03.integration.test";
+import "./billing-plan-change.p2a03.integration.test";
+import "./billing-plan-change-safety.p2a03.integration.test";
