@@ -9,7 +9,9 @@ import type {
   ProviderPrice,
   ProviderSubscriptionCreateInput,
   ProviderSubscriptionResult,
-  SubscriptionUpdateCapability
+  ProviderSubscriptionUpdateResult,
+  SubscriptionUpdateCapability,
+  SubscriptionUpdateSchedule
 } from "./payment-provider";
 
 type RazorpayConfig = { keyId: string; keySecret: string; webhookSecret: string };
@@ -177,6 +179,30 @@ export class RazorpayPaymentProvider implements PaymentProvider {
     const method = paymentMethodFamily?.toUpperCase();
     if (method === "UPI" || method === "UPI_AUTOPAY" || method === "EMANDATE") return "REPLACEMENT_AUTH_REQUIRED";
     return "IN_PLACE";
+  }
+
+  async updateSubscriptionPlan(
+    providerSubscriptionId: string,
+    providerPlanId: string,
+    schedule: SubscriptionUpdateSchedule
+  ): Promise<ProviderSubscriptionUpdateResult> {
+    const result = await this.request<Record<string, unknown>>(
+      "PATCH",
+      `/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`,
+      {
+        plan_id: providerPlanId,
+        schedule_change_at: schedule,
+        customer_notify: true
+      }
+    );
+    const changeScheduledAt = typeof result.change_scheduled_at === "number" ? new Date(result.change_scheduled_at * 1000) : null;
+    return {
+      providerSubscriptionId: String(result.id ?? providerSubscriptionId),
+      providerPlanId: String(result.plan_id ?? providerPlanId),
+      status: String(result.status ?? "unknown"),
+      hasScheduledChanges: Boolean(result.has_scheduled_changes),
+      changeScheduledAt
+    };
   }
 
   async cancelSubscription(providerSubscriptionId: string, cancelAtPeriodEnd: boolean): Promise<void> {
