@@ -1,25 +1,43 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../../core/prisma/client";
 import type { PublicLeadInput } from "../validator/public-lead.validator";
 
+type CreatedLeadRow = {
+  id: string;
+  status: "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "CLOSED";
+  createdAt: Date;
+};
+
 export class PublicLeadRepository {
-  create(input: PublicLeadInput & { sourcePage: string; referrer?: string | null }) {
-    return prisma.publicLead.create({
-      data: {
-        name: input.name,
-        mobile: input.mobile,
-        businessName: input.businessName || null,
-        cityDistrict: input.cityDistrict || null,
-        state: input.state || null,
-        numberOfPlants: input.numberOfPlants ?? null,
-        message: input.message || null,
-        sourcePage: input.sourcePage,
-        utmSource: input.utmSource || null,
-        utmMedium: input.utmMedium || null,
-        utmCampaign: input.utmCampaign || null,
-        referrer: input.referrer ?? null,
-        consent: input.consent ?? false
-      },
-      select: { id: true, status: true, createdAt: true }
-    });
+  async create(input: PublicLeadInput & { sourcePage: string; referrer?: string | null }) {
+    const id = randomUUID();
+    const now = new Date();
+    const rows = await prisma.$queryRaw<CreatedLeadRow[]>`
+      INSERT INTO "marketing"."PublicLead" (
+        "id", "name", "mobile", "businessName", "cityDistrict", "state", "numberOfPlants",
+        "message", "status", "sourcePage", "utmSource", "utmMedium", "utmCampaign", "referrer",
+        "consent", "createdAt", "updatedAt"
+      ) VALUES (
+        ${id}::uuid,
+        ${input.name},
+        ${input.mobile},
+        ${input.businessName || null},
+        ${input.cityDistrict || null},
+        ${input.state || null},
+        ${input.numberOfPlants ?? null},
+        ${input.message || null},
+        'NEW',
+        ${input.sourcePage},
+        ${input.utmSource || null},
+        ${input.utmMedium || null},
+        ${input.utmCampaign || null},
+        ${input.referrer ?? null},
+        ${input.consent ?? false},
+        ${now},
+        ${now}
+      )
+      RETURNING "id", "status", "createdAt"
+    `;
+    return rows[0]!;
   }
 }
