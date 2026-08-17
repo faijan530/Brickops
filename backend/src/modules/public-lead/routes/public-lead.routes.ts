@@ -12,7 +12,7 @@ const controller = new PublicLeadController();
 
 const leadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: config.NODE_ENV === "test" ? 100000 : 8,
+  max: config.NODE_ENV === "production" ? 8 : 100000,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, _res, next) => next(new AppError("Too many demo requests", 429, "PUBLIC_LEAD_RATE_LIMITED", { userMessage: "Too many requests. Please try again after a few minutes." }))

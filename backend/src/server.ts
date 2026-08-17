@@ -1,8 +1,8 @@
 import { app } from "./app";
 import { config } from "./core/config";
-import { verifyVendorSchemaHealth } from "./core/db/schema-health";
+import { verifyVendorSchemaHealth } from "./core/prisma/schema-health";
 import { startBillingReconciliationWorker } from "./modules/billing/service/billing-reconciliation.worker";
-import { backfillCashierRole } from "./modules/cashier/service/cashier-role.bootstrap";
+import { backfillCashierRole } from "./core/prisma/backfill";
 
 async function start() {
   await verifyVendorSchemaHealth();

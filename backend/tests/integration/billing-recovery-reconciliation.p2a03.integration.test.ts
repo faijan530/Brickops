@@ -30,7 +30,7 @@ test("P2A-03 billing recovery: owner recovers failed payment and worker repairs 
     const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
     assert.equal(login.status, 200, JSON.stringify(login.body));
     const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } }); tenantId = user.tenantId;
-    const headers = { Authorization: `Bearer ${login.body.data.tokens.accessToken}` };
+    const headers = { Authorization: `Bearer ${login.body.data.accessToken ?? login.body.data.tokens?.accessToken}` };
     const profile = await request.patch("/api/v1/subscription/billing-account").set(headers).send({ billingName: "Recovery Bricks", billingEmail: "recovery@example.com", billingMobile: mobile(), addressLine1: "Industrial Area", city: "Singrauli", state: "Madhya Pradesh", stateCode: "23", postalCode: "486886" });
     assert.equal(profile.status, 200, JSON.stringify(profile.body));
 
@@ -74,6 +74,13 @@ test("P2A-03 billing recovery: owner recovers failed payment and worker repairs 
     assert.equal(Number(workerPayments[0]?.count ?? 0), 1);
   } finally {
     if (tenantId) {
+      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
+      if (free) {
+        await prisma.tenantSubscription.updateMany({
+          where: { tenantId },
+          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
+        });
+      }
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId"=${tenantId}::uuid`);
@@ -81,7 +88,6 @@ test("P2A-03 billing recovery: owner recovers failed payment and worker repairs 
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."CheckoutSession" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingAccount" WHERE "tenantId"=${tenantId}::uuid`);
-      await prisma.tenant.deleteMany({ where: { id: tenantId } });
     }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id"=${priceVersionId}::uuid`);
     await prisma.saasPlan.deleteMany({ where: { id: plan.id } });

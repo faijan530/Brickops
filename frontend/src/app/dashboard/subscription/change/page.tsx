@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, CalendarClock, CheckCircle2, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { confirmPlanChange, previewPlanChange, type PlanChangePreview } from "@/modules/subscription/api";
 import { getErrorMessage } from "@/utils/error";
 
 export default function SubscriptionChangePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-slate-400">Loading plan change preview...</div>}>
+      <SubscriptionChangeContent />
+    </Suspense>
+  );
+}
+
+function SubscriptionChangeContent() {
   const searchParams = useSearchParams();
   const planCode = (searchParams.get("plan") ?? "").trim().toUpperCase();
   const billingCycle = searchParams.get("cycle") === "MONTHLY" ? "MONTHLY" : "YEARLY";

@@ -87,7 +87,7 @@ export class RazorpayPaymentProvider implements PaymentProvider {
 
     const lockKey = `billing-price-publication:${this.name}:${price.priceVersionId}`;
     return prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
       const existing = await tx.$queryRaw<Array<{ provider: string | null; providerPlanId: string | null }>>(Prisma.sql`
         SELECT "provider", "providerPlanId"
         FROM billing."SaasPriceVersion"
@@ -248,7 +248,9 @@ export class RazorpayPaymentProvider implements PaymentProvider {
   }
 
   verifyWebhook(rawBody: Buffer, signature: string): boolean {
-    const { webhookSecret } = credentials();
+    const live = config.RAZORPAY_MODE === "live";
+    const webhookSecret = live ? config.RAZORPAY_WEBHOOK_SECRET_LIVE : config.RAZORPAY_WEBHOOK_SECRET_TEST;
+    if (!webhookSecret) return false;
     const expected = createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
     return safeCompareHex(expected, signature);
   }

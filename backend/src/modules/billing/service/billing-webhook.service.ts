@@ -45,7 +45,7 @@ export class BillingWebhookService {
     const lockKey = `billing-webhook:razorpay:${providerEventId}`;
 
     const transactionResult = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
 
       const existing = await tx.$queryRaw<WebhookInboxRow[]>(Prisma.sql`
         SELECT "id", "processingStatus", "duplicateDeliveryCount"
@@ -83,9 +83,9 @@ export class BillingWebhookService {
         const outcome = await this.processEvent({
           providerEventId,
           eventType: parsed.eventType,
-          providerSubscriptionId: parsed.providerSubscriptionId,
-          providerPaymentId: parsed.providerPaymentId,
-          providerInvoiceId: parsed.providerInvoiceId,
+          providerSubscriptionId: parsed.providerSubscriptionId ?? null,
+          providerPaymentId: parsed.providerPaymentId ?? null,
+          providerInvoiceId: parsed.providerInvoiceId ?? null,
           payload: parsed.payload
         });
 

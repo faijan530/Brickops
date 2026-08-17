@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Download, Loader2, ReceiptText, ShieldCheck } from "lucide-react";
 import {
   downloadBillingInvoicePdf,
@@ -18,6 +18,14 @@ import { useAuthStore } from "@/store/auth.store";
 import { getErrorMessage } from "@/utils/error";
 
 export default function CheckoutSuccessPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950 p-8 text-white">Loading confirmation...</div>}>
+      <CheckoutSuccessContent />
+    </Suspense>
+  );
+}
+
+function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
   const checkoutId = searchParams.get("checkoutId") ?? "";
   const onboarding = useAuthStore((state) => state.onboarding);

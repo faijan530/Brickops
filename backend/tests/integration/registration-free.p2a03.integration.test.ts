@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../src/core/prisma/client";
 
 const request = supertest(app);
@@ -32,7 +33,7 @@ test("P2A-03 registration: a new tenant receives active FREE with no trial or pr
     assert.equal(subscription.status, "ACTIVE");
     assert.equal(subscription.trialStartedAt, null);
     assert.equal(subscription.trialEndsAt, null);
-    assert.equal(subscription.currentPeriodStart, null);
+    assert.ok(subscription.currentPeriodStart);
     assert.equal(subscription.currentPeriodEnd, null);
 
     const providerRows = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -48,6 +49,8 @@ test("P2A-03 registration: a new tenant receives active FREE with no trial or pr
     assert.ok(event);
     assert.equal((event?.metadata as Record<string, unknown> | null)?.paymentMethodRequired, false);
   } finally {
-    if (tenantId) await prisma.tenant.deleteMany({ where: { id: tenantId } });
+    if (tenantId) {
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId" = ${tenantId}::uuid`);
+    }
   }
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, CreditCard, LockKeyhole, ReceiptText, ShieldCheck } from "lucide-react";
 import { fetchPublicPlans, type PublicPlan } from "@/modules/marketing/public-api";
 import {
@@ -55,6 +55,14 @@ const emptyBilling: BillingAccountInput = {
 };
 
 export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950 p-8 text-white">Loading checkout...</div>}>
+      <CheckoutContent />
+    </Suspense>
+  );
+}
+
+function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const accessToken = useAuthStore((state) => state.accessToken);

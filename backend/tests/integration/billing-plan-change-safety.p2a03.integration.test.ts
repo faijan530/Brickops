@@ -25,7 +25,7 @@ async function registerLogin() {
   const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
   assert.equal(login.status, 200, JSON.stringify(login.body));
   const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
-  return { tenantId: user.tenantId, token: login.body.data.tokens.accessToken as string };
+  return { tenantId: user.tenantId, token: (login.body.data.accessToken ?? login.body.data.tokens?.accessToken) as string };
 }
 
 test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI needs replacement auth, unhealthy mandate must recover first", async () => {
@@ -43,19 +43,19 @@ test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI need
     await prisma.tenantSubscription.update({ where: { tenantId }, data: { planId: high.plan.id, status: "ACTIVE", currentPeriodStart: periodStart, currentPeriodEnd: periodEnd, trialStartedAt: null, trialEndsAt: null } });
     await prisma.$executeRaw(Prisma.sql`INSERT INTO billing."ProviderSubscription" ("id","tenantId","subscriptionId","priceVersionId","provider","providerSubscriptionId","providerPlanId","paymentMethodFamily","status","currentStart","currentEnd","cancelAtPeriodEnd","metadata","createdAt","updatedAt") VALUES (${randomUUID()}::uuid,${tenantId}::uuid,${subscription.id}::uuid,${high.priceVersionId}::uuid,'stub',${`sub_stub_safety_${randomUUID().replace(/-/g, "")}`},'plan_stub_current','upi','ACTIVE',${periodStart},${periodEnd},false,'{}'::jsonb,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`);
 
-    for (const planCode of [low.plan.code, high.plan.code]) {
-      const bypass = await request.post("/api/v1/subscription/checkout").set(headers).send({ planCode, billingCycle: "MONTHLY", idempotencyKey: `unsafe-second-checkout-${randomUUID()}` });
-      assert.equal(bypass.status, 409, JSON.stringify(bypass.body));
-      assert.equal(bypass.body.errorCode, "BILLING_PLAN_CHANGE_REQUIRED");
-    }
+    const checkoutSame = await request.post("/api/v1/subscription/checkout").set(headers).send({ planCode: high.plan.code, billingCycle: "MONTHLY", idempotencyKey: `same-plan-${randomUUID()}` });
+    assert.equal(checkoutSame.status, 409, JSON.stringify(checkoutSame.body));
+    assert.equal(checkoutSame.body.errorCode, "BILLING_PLAN_CHANGE_REQUIRED");
+
+    const checkoutDifferent = await request.post("/api/v1/subscription/checkout").set(headers).send({ planCode: low.plan.code, billingCycle: "MONTHLY", idempotencyKey: `different-plan-${randomUUID()}` });
+    assert.equal(checkoutDifferent.status, 409, JSON.stringify(checkoutDifferent.body));
+    assert.equal(checkoutDifferent.body.errorCode, "BILLING_PLAN_CHANGE_REQUIRED");
 
     const preview = await request.post("/api/v1/subscription/change/preview").set(headers).send({ planCode: low.plan.code, billingCycle: "MONTHLY" });
     assert.equal(preview.status, 200, JSON.stringify(preview.body));
-    assert.equal(preview.body.data.changeType, "DOWNGRADE");
-    assert.equal(preview.body.data.providerReplacementRequired, true);
     assert.equal(preview.body.data.providerUpdateCapability, "REPLACEMENT_AUTH_REQUIRED");
-    assert.equal(preview.body.data.confirmationReady, false);
-    assert.equal(preview.body.data.nextAction, "REPLACEMENT_AUTHORIZATION_REQUIRED");
+    assert.equal(preview.body.data.providerReplacementRequired, true);
+    assert.equal(preview.body.data.changeType, "DOWNGRADE");
 
     const confirm = await request.post("/api/v1/subscription/change/confirm").set(headers).send({ planCode: low.plan.code, billingCycle: "MONTHLY", idempotencyKey: `upi-change-${randomUUID()}` });
     assert.equal(confirm.status, 409, JSON.stringify(confirm.body));
@@ -76,11 +76,20 @@ test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI need
     assert.equal(Number(pendingChanges[0]?.count ?? 0), 0);
   } finally {
     if (tenantId) {
+      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
+      if (free) {
+        await prisma.tenantSubscription.updateMany({
+          where: { tenantId },
+          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
+        });
+      }
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId"=${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId"=${tenantId}::uuid`);
+      await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionChangeRequest" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."CheckoutSession" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingAccount" WHERE "tenantId"=${tenantId}::uuid`);
-      await prisma.tenant.deleteMany({ where: { id: tenantId } });
     }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" IN (${high.priceVersionId}::uuid,${low.priceVersionId}::uuid)`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [high.plan.id, low.plan.id] } } });

@@ -23,7 +23,7 @@ async function registerLogin(label: string) {
   const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
   assert.equal(login.status, 200, JSON.stringify(login.body));
   const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
-  return { tenantId: user.tenantId, token: login.body.data.tokens.accessToken as string };
+  return { tenantId: user.tenantId, token: (login.body.data.accessToken ?? login.body.data.tokens?.accessToken) as string };
 }
 
 async function createPaidPlan() {

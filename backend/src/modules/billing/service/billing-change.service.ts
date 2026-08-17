@@ -112,7 +112,7 @@ export class BillingChangeService {
     if (context.mapping.provider !== provider.name) throw new AppError("Payment provider mismatch", 409, "BILLING_PROVIDER_REFERENCE_MISMATCH");
     const lockKey = `billing-cancel:${tenantId}`;
     const openRequest = await prisma.$transaction(async (tx): Promise<OpenRequestResult> => {
-      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
       const existing = await tx.$queryRaw<OpenChangeRow[]>(Prisma.sql`SELECT "id", "toPlanId", "toPriceVersionId", "changeType", "requestedEffectiveAt", "effectiveAt", "status", "requiresNewMandate", "metadata" FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${tenantId}::uuid AND "subscriptionId" = ${context.subscription.id}::uuid AND "status" IN ('PROVIDER_PENDING','SCHEDULED') ORDER BY "createdAt" DESC LIMIT 1 FOR UPDATE`);
       const open = existing[0];
       if (open) {
@@ -160,7 +160,7 @@ export class BillingChangeService {
   private async createOpenChangeRequest(tenantId: string, context: Awaited<ReturnType<BillingChangeService["loadContext"]>>, idempotencyKey: string): Promise<OpenRequestResult> {
     const lockKey = `billing-plan-change:${tenantId}`;
     return prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
       const openRows = await tx.$queryRaw<OpenChangeRow[]>(Prisma.sql`SELECT "id", "toPlanId", "toPriceVersionId", "changeType", "requestedEffectiveAt", "effectiveAt", "status", "requiresNewMandate", "metadata" FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${tenantId}::uuid AND "subscriptionId" = ${context.subscription.id}::uuid AND "status" IN ('PENDING','PROVIDER_PENDING','AWAITING_AUTH','SCHEDULED') ORDER BY "createdAt" DESC LIMIT 1 FOR UPDATE`);
       const open = openRows[0];
       if (open) {

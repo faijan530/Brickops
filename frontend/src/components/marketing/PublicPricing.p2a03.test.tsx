@@ -2,13 +2,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicPricing } from "./PublicPricing";
-import { fetchPublicPlans } from "@/modules/marketing/public-api";
+import { fetchPublicPlans, type PublicPlan } from "@/modules/marketing/public-api";
 
 vi.mock("@/modules/marketing/public-api", () => ({
   fetchPublicPlans: vi.fn()
 }));
 
-const plans = [
+const plans: PublicPlan[] = [
   {
     id: "free-plan",
     code: "FREE",
