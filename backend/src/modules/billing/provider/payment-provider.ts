@@ -58,6 +58,15 @@ export type ParsedProviderWebhook = {
 };
 
 export type SubscriptionUpdateCapability = "IN_PLACE" | "REPLACEMENT_AUTH_REQUIRED";
+export type SubscriptionUpdateSchedule = "now" | "cycle_end";
+
+export type ProviderSubscriptionUpdateResult = {
+  providerSubscriptionId: string;
+  providerPlanId: string;
+  status: string;
+  hasScheduledChanges: boolean;
+  changeScheduledAt: Date | null;
+};
 
 export interface PaymentProvider {
   readonly name: string;
@@ -68,5 +77,10 @@ export interface PaymentProvider {
   verifyWebhook(rawBody: Buffer, signature: string): boolean;
   parseWebhook(rawBody: Buffer): ParsedProviderWebhook;
   subscriptionUpdateCapability(paymentMethodFamily?: string | null): SubscriptionUpdateCapability;
+  updateSubscriptionPlan(
+    providerSubscriptionId: string,
+    providerPlanId: string,
+    schedule: SubscriptionUpdateSchedule
+  ): Promise<ProviderSubscriptionUpdateResult>;
   cancelSubscription(providerSubscriptionId: string, cancelAtPeriodEnd: boolean): Promise<void>;
 }
