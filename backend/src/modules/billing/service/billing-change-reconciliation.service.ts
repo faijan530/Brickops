@@ -15,6 +15,7 @@ type ScheduledChangeRow = {
 
 export class BillingChangeReconciliationService {
   async reconcileProviderSubscriptionUpdated(input: {
+    provider: string;
     providerSubscriptionId: string;
     providerPlanId: string | null;
     hasScheduledChanges: boolean;
@@ -34,8 +35,8 @@ export class BillingChangeReconciliationService {
       JOIN billing."SubscriptionChangeRequest" cr
         ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
        AND cr."status" = 'SCHEDULED' AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
-      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
-      WHERE ps."providerSubscriptionId" = ${input.providerSubscriptionId}
+      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND pv."provider" = ${input.provider}
+      WHERE ps."provider" = ${input.provider} AND ps."providerSubscriptionId" = ${input.providerSubscriptionId}
       ORDER BY cr."createdAt" DESC
       LIMIT 1
     `);
@@ -57,8 +58,9 @@ export class BillingChangeReconciliationService {
         JOIN billing."SubscriptionChangeRequest" cr
           ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
          AND cr."status" = 'SCHEDULED' AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
-        LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
-        WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND cr."id" = ${scheduled.changeRequestId}::uuid
+        LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND pv."provider" = ${input.provider}
+        WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND ps."provider" = ${input.provider}
+          AND cr."id" = ${scheduled.changeRequestId}::uuid
         FOR UPDATE OF ps, cr
       `);
       const locked = lockedRows[0];
@@ -95,7 +97,7 @@ export class BillingChangeReconciliationService {
               - 'pendingChangeEffectiveAt'
               - 'pendingChangeType',
             "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${locked.providerSubscriptionRowId}::uuid
+        WHERE "id" = ${locked.providerSubscriptionRowId}::uuid AND "provider" = ${input.provider}
       `);
 
       await tx.$executeRaw(Prisma.sql`
@@ -109,7 +111,7 @@ export class BillingChangeReconciliationService {
         where: {
           tenantId_idempotencyKey: {
             tenantId: locked.tenantId,
-            idempotencyKey: `plan-change-effective-${input.providerEventId}`
+            idempotencyKey: `plan-change-effective-${input.provider}-${input.providerEventId}`
           }
         },
         create: {
@@ -119,13 +121,14 @@ export class BillingChangeReconciliationService {
           previousStatus: subscription.status,
           newStatus: "ACTIVE",
           reason: "Scheduled provider plan change became effective",
-          idempotencyKey: `plan-change-effective-${input.providerEventId}`,
+          idempotencyKey: `plan-change-effective-${input.provider}-${input.providerEventId}`,
           metadata: {
             changeRequestId: locked.changeRequestId,
             changeType: locked.changeType,
             fromPlanId: subscription.planId,
             toPlanId: locked.toPlanId,
             toPriceVersionId: locked.toPriceVersionId,
+            provider: input.provider,
             providerSubscriptionId: input.providerSubscriptionId,
             providerPlanId: input.providerPlanId,
             effectiveAt: input.eventCreatedAt.toISOString()
@@ -139,6 +142,7 @@ export class BillingChangeReconciliationService {
   }
 
   async reconcileProviderSubscriptionCancelled(input: {
+    provider: string;
     providerSubscriptionId: string;
     eventCreatedAt: Date;
     providerEventId: string;
@@ -151,8 +155,8 @@ export class BillingChangeReconciliationService {
       JOIN billing."SubscriptionChangeRequest" cr
         ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
        AND cr."status" = 'SCHEDULED' AND cr."changeType" = 'TO_FREE'
-      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
-      WHERE ps."providerSubscriptionId" = ${input.providerSubscriptionId}
+      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND (pv."provider" IS NULL OR pv."provider" = ${input.provider})
+      WHERE ps."provider" = ${input.provider} AND ps."providerSubscriptionId" = ${input.providerSubscriptionId}
       ORDER BY cr."createdAt" DESC LIMIT 1
     `);
     const scheduled = rows[0];
@@ -168,7 +172,8 @@ export class BillingChangeReconciliationService {
           ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
          AND cr."status" = 'SCHEDULED' AND cr."changeType" = 'TO_FREE'
         LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
-        WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND cr."id" = ${scheduled.changeRequestId}::uuid
+        WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND ps."provider" = ${input.provider}
+          AND cr."id" = ${scheduled.changeRequestId}::uuid
         FOR UPDATE OF ps, cr
       `);
       const locked = lockedRows[0];
@@ -199,7 +204,7 @@ export class BillingChangeReconciliationService {
         SET "status" = 'CANCELLED', "cancelAtPeriodEnd" = false,
             "metadata" = COALESCE("metadata", '{}'::jsonb) - 'pendingCancellationChangeRequestId',
             "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${locked.providerSubscriptionRowId}::uuid
+        WHERE "id" = ${locked.providerSubscriptionRowId}::uuid AND "provider" = ${input.provider}
       `);
 
       await tx.$executeRaw(Prisma.sql`
@@ -213,7 +218,7 @@ export class BillingChangeReconciliationService {
         where: {
           tenantId_idempotencyKey: {
             tenantId: locked.tenantId,
-            idempotencyKey: `cancel-to-free-effective-${input.providerEventId}`
+            idempotencyKey: `cancel-to-free-effective-${input.provider}-${input.providerEventId}`
           }
         },
         create: {
@@ -223,11 +228,12 @@ export class BillingChangeReconciliationService {
           previousStatus: subscription.status,
           newStatus: "ACTIVE",
           reason: "Paid provider subscription ended; BrickOps FREE plan activated automatically",
-          idempotencyKey: `cancel-to-free-effective-${input.providerEventId}`,
+          idempotencyKey: `cancel-to-free-effective-${input.provider}-${input.providerEventId}`,
           metadata: {
             changeRequestId: locked.changeRequestId,
             fromPlanId: subscription.planId,
             toPlanId: locked.toPlanId,
+            provider: input.provider,
             providerSubscriptionId: input.providerSubscriptionId,
             effectiveAt: input.eventCreatedAt.toISOString()
           }
