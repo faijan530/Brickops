@@ -4,6 +4,7 @@ import "./customer.credit-sale-outstanding.flow.test";
 import "./customer.statement.flow.test";
 import "./dashboard.p2a01.flow.test";
 import "./platform-subscription.p2a02.flow.test";
+import "./public-marketing.p2a03.flow.test";
 import "./vendor.module2a.flow.test";
 import "./material-purchase.feature1.flow.test";
 import "./inventory.feature4-5.flow.test";
