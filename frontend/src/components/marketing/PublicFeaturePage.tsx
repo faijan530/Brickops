@@ -8,7 +8,9 @@ import { publicFeatureBySlug } from "@/modules/marketing/public-content";
 const secondaryScreenshotFeatures = new Set(["sales-and-billing", "customer-vendor-ledgers", "labour-management", "expense-management"]);
 
 export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
-  const related = feature.related.map((slug) => publicFeatureBySlug[slug]).filter(Boolean);
+  const related = feature.related
+    .map((slug) => publicFeatureBySlug[slug])
+    .filter((item): item is PublicFeature => Boolean(item));
   const productImage = secondaryScreenshotFeatures.has(feature.slug) ? "/marketing/dashboard_img1.png" : "/marketing/dashboard_img.png";
   return (
     <PublicSiteShell>
