@@ -12,6 +12,7 @@ import {
   checkoutConfirmSchema,
   checkoutCreateSchema,
   checkoutIdSchema,
+  planChangeConfirmSchema,
   planChangePreviewSchema
 } from "../../billing/validator/billing.validator";
 import { TenantSubscriptionController } from "../controller/tenant-subscription.controller";
@@ -68,6 +69,13 @@ router.post(
   requireBillingOwner,
   validateRequest(planChangePreviewSchema),
   asyncHandler(billingChangeController.preview)
+);
+router.post(
+  "/change/confirm",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(planChangeConfirmSchema),
+  asyncHandler(billingChangeController.confirm)
 );
 router.get("/invoices", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.listInvoices));
 router.get(
