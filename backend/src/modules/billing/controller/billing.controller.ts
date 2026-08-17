@@ -1,10 +1,12 @@
 import type { Request, Response } from "express";
 import { successResponse } from "../../../shared/utils/api-response";
 import { buildBillingDocumentPdf } from "../service/billing-document-pdf";
+import { BillingChangeService } from "../service/billing-change.service";
 import { BillingService } from "../service/billing.service";
 
 export class BillingController {
   private readonly service = new BillingService();
+  private readonly changeService = new BillingChangeService();
 
   getBillingAccount = async (req: Request, res: Response) => {
     successResponse(res, "Billing account fetched", await this.service.getBillingAccount(req.auth!.tenantId));
@@ -15,6 +17,7 @@ export class BillingController {
   };
 
   createCheckout = async (req: Request, res: Response) => {
+    await this.changeService.assertDirectCheckoutAllowed(req.auth!.tenantId, req.body.planCode);
     successResponse(res, "Checkout created", await this.service.createCheckout(req.auth!.tenantId, req.body), 201);
   };
 
