@@ -120,8 +120,10 @@ export class StubPaymentProvider implements PaymentProvider {
     return {
       provider: this.name,
       providerSubscriptionId,
+      mode: "CHECKOUT",
       publicKey: "rzp_test_stub",
-      subscriptionCardChange: true
+      subscriptionCardChange: true,
+      hostedUrl: null
     };
   }
 
