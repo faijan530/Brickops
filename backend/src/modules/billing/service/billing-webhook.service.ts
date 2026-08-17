@@ -144,6 +144,15 @@ export class BillingWebhookService {
       return { kind: result.applied ? "PLAN_CHANGE_EFFECTIVE" : "PLAN_CHANGE_UPDATE_OBSERVED", result };
     }
 
+    if (input.eventType === "subscription.cancelled" && providerSubscriptionId) {
+      const result = await this.changeReconciliation.reconcileProviderSubscriptionCancelled({
+        providerSubscriptionId,
+        eventCreatedAt,
+        providerEventId: input.providerEventId
+      });
+      if (result.applied) return { kind: "CANCELLATION_TO_FREE_RECONCILED", result };
+    }
+
     if (input.eventType === "subscription.charged") {
       if (!providerSubscriptionId || !providerPaymentId) {
         throw new AppError("Charged webhook is missing provider references", 400, "BILLING_WEBHOOK_REFERENCE_MISSING");
