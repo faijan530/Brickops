@@ -8,6 +8,14 @@ ALTER TABLE billing."SubscriptionChangeRequest"
   ADD COLUMN IF NOT EXISTS "requiresNewMandate" BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS "metadata" JSONB;
 
+-- The original P2A-03 migration required preview/effectiveAt/idempotencyKey on every row.
+-- The hardened runtime stores authoritative request details in explicit columns + metadata.
+-- Keep the legacy columns for backward readability, but do not let them block the new state machine.
+ALTER TABLE billing."SubscriptionChangeRequest"
+  ALTER COLUMN "effectiveAt" DROP NOT NULL,
+  ALTER COLUMN "preview" DROP NOT NULL,
+  ALTER COLUMN "idempotencyKey" DROP NOT NULL;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
