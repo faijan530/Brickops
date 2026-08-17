@@ -83,12 +83,27 @@ test("P2A-03 public lead: repeated legitimate enquiry is recorded separately and
   assert.equal(second.status, 201, JSON.stringify(second.body));
   assert.notEqual(first.body.data.enquiryId, second.body.data.enquiryId);
 
-  const missingName = await request.post("/api/v1/public/leads").send({ mobile: mobile() });
-  assert.equal(missingName.status, 400);
-  const invalidMobile = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: "1234567890" });
-  assert.equal(invalidMobile.status, 400);
-  const oversized = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile(), message: "x".repeat(1001) });
-  assert.equal(oversized.status, 400);
+  const assertValidationFailure = (response: supertest.Response) => {
+    assert.equal(response.status, 422, JSON.stringify(response.body));
+    assert.equal(response.body.success, false);
+    assert.equal(response.body.errorCode, "VALIDATION_ERROR");
+    assert.equal(response.body.error?.statusCode, 422);
+  };
+
+  const missingName = await request.post("/api/v1/public/leads").send({ mobile: mobile(), consent: true });
+  assertValidationFailure(missingName);
+
+  const invalidMobile = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: "1234567890", consent: true });
+  assertValidationFailure(invalidMobile);
+
+  const oversized = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile(), message: "x".repeat(1001), consent: true });
+  assertValidationFailure(oversized);
+
+  const missingConsent = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile() });
+  assertValidationFailure(missingConsent);
+
+  const falseConsent = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile(), consent: false });
+  assertValidationFailure(falseConsent);
 });
 
 test("P2A-03 public catalogue exposes only active public plan fields and no platform-admin access", async () => {
