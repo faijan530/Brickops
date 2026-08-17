@@ -5,9 +5,26 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { BillingRepository, type BillingAccountRow, type CheckoutRow } from "../repository/billing.repository";
 import { getBillingProvider } from "../provider/billing-provider.factory";
+import type { ProviderPaymentSnapshot } from "../provider/payment-provider";
 import type { BillingAccountInput, CheckoutConfirmInput, CheckoutCreateInput } from "../validator/billing.validator";
 
 const MINUTE_MS = 60_000;
+
+type ProviderSubscriptionRow = {
+  id: string;
+  tenantId: string;
+  subscriptionId: string;
+  priceVersionId: string;
+  provider: string;
+  providerSubscriptionId: string;
+  providerPlanId: string | null;
+  paymentMethodFamily: string | null;
+  status: string;
+  currentStart: Date | null;
+  currentEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  metadata: Record<string, unknown> | null;
+};
 
 function asNumber(value: unknown) {
   return Number(value ?? 0);
@@ -181,7 +198,6 @@ export class BillingService {
     const discountAmount = 0;
     const taxableAmount = money(subtotal - discountAmount);
     const taxAmount = money(taxableAmount * (config.BILLING_GST_RATE_BPS / 10000));
-    // Fail before provider authorization if tax configuration would produce an invalid invoice.
     taxBreakdown(taxAmount, billingAccount);
     const totalDue = money(taxableAmount + taxAmount);
     const checkout = await this.repository.createCheckout({
@@ -282,29 +298,49 @@ export class BillingService {
     const verified = await provider.verifyCheckout(input);
     if (!verified) throw new AppError("Payment verification failed", 400, "BILLING_SIGNATURE_INVALID", { userMessage: "We could not verify this payment. Please do not pay again until the status is refreshed." });
 
-    await this.repository.setCheckoutStatus(tenantId, checkoutId, "CONFIRMING", input.providerPaymentId);
-    const payment = await provider.fetchPayment(input.providerPaymentId);
-    const expectedMinor = Math.round(asNumber(checkout.totalDue) * 100);
-    if (payment.id !== input.providerPaymentId || payment.amountMinor !== expectedMinor || payment.currency !== checkout.currency || payment.subscriptionId !== checkout.providerSubscriptionId || (payment.status !== "captured" && payment.status !== "authorized") || payment.captured === false) {
-      throw new AppError("Provider payment does not match checkout", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", { userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again." });
+    return this.completeCheckoutFromProvider(checkout, input.providerPaymentId, "BROWSER_CALLBACK");
+  }
+
+  async reconcileCheckoutPayment(providerSubscriptionId: string, providerPaymentId: string) {
+    const provider = getBillingProvider();
+    const rows = await prisma.$queryRaw<CheckoutRow[]>(Prisma.sql`
+      SELECT * FROM billing."CheckoutSession"
+      WHERE "provider" = ${provider.name} AND "providerSubscriptionId" = ${providerSubscriptionId}
+      ORDER BY "createdAt" DESC
+      LIMIT 1
+    `);
+    const checkout = rows[0];
+    if (!checkout) return null;
+    if (checkout.status === "COMPLETED") return this.completedCheckoutResult(checkout.tenantId, checkout.id);
+    return this.completeCheckoutFromProvider(checkout, providerPaymentId, "WEBHOOK_RECONCILIATION");
+  }
+
+  private async completeCheckoutFromProvider(checkout: CheckoutRow, providerPaymentId: string, source: "BROWSER_CALLBACK" | "WEBHOOK_RECONCILIATION") {
+    const provider = getBillingProvider();
+    if (!checkout.providerSubscriptionId || checkout.provider !== provider.name) {
+      throw new AppError("Payment provider mismatch", 400, "BILLING_PROVIDER_REFERENCE_MISMATCH");
     }
+
+    await this.repository.setCheckoutStatus(checkout.tenantId, checkout.id, "CONFIRMING", providerPaymentId);
+    const payment = await provider.fetchPayment(providerPaymentId);
+    this.assertCheckoutPayment(checkout, payment, providerPaymentId);
 
     return prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<CheckoutRow[]>(Prisma.sql`
         SELECT * FROM billing."CheckoutSession"
-        WHERE "id" = ${checkoutId}::uuid AND "tenantId" = ${tenantId}::uuid
+        WHERE "id" = ${checkout.id}::uuid AND "tenantId" = ${checkout.tenantId}::uuid
         FOR UPDATE
       `);
       const locked = lockedRows[0];
       if (!locked) throw new AppError("Checkout not found", 404, "BILLING_CHECKOUT_NOT_FOUND");
-      if (locked.status === "COMPLETED") return this.completedCheckoutResult(tenantId, checkoutId, tx);
-      if (locked.providerPaymentId && locked.providerPaymentId !== input.providerPaymentId) {
+      if (locked.status === "COMPLETED") return this.completedCheckoutResult(checkout.tenantId, checkout.id, tx);
+      if (locked.providerPaymentId && locked.providerPaymentId !== providerPaymentId) {
         throw new AppError("Checkout already has a different payment", 409, "BILLING_CHECKOUT_PAYMENT_CONFLICT");
       }
 
       const price = await this.repository.findPriceById(locked.priceVersionId, tx);
       if (!price || price.planId !== locked.requestedPlanId) throw new AppError("Checkout price snapshot is invalid", 409, "BILLING_PRICE_SNAPSHOT_INVALID");
-      const accountRows = await tx.$queryRaw<BillingAccountRow[]>(Prisma.sql`SELECT * FROM billing."BillingAccount" WHERE "tenantId" = ${tenantId}::uuid LIMIT 1`);
+      const accountRows = await tx.$queryRaw<BillingAccountRow[]>(Prisma.sql`SELECT * FROM billing."BillingAccount" WHERE "tenantId" = ${checkout.tenantId}::uuid LIMIT 1`);
       const account = accountRows[0];
       if (!account) throw new AppError("Billing account is missing", 409, "BILLING_ACCOUNT_MISSING");
 
@@ -312,16 +348,16 @@ export class BillingService {
         SELECT "id", "invoiceId" FROM billing."BillingPayment"
         WHERE "provider" = ${provider.name} AND "providerPaymentId" = ${payment.id} LIMIT 1
       `);
-      if (existingPayment[0]) return this.completedCheckoutResult(tenantId, checkoutId, tx);
+      if (existingPayment[0]) return this.completedCheckoutResult(checkout.tenantId, checkout.id, tx);
 
       const now = payment.paidAt ?? new Date();
       const periodEnd = addBillingPeriod(now, locked.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY");
-      const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId } });
+      const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: checkout.tenantId } });
       if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
       const previousStatus = subscription.status;
 
       await tx.tenantSubscription.update({
-        where: { tenantId },
+        where: { tenantId: checkout.tenantId },
         data: {
           planId: locked.requestedPlanId,
           status: "ACTIVE",
@@ -342,88 +378,55 @@ export class BillingService {
           "id", "tenantId", "subscriptionId", "priceVersionId", "provider", "providerSubscriptionId", "providerPlanId",
           "paymentMethodFamily", "status", "currentStart", "currentEnd", "cancelAtPeriodEnd", "metadata", "createdAt", "updatedAt"
         ) VALUES (
-          ${randomUUID()}::uuid, ${tenantId}::uuid, ${locked.subscriptionId}::uuid, ${locked.priceVersionId}::uuid, ${provider.name},
+          ${randomUUID()}::uuid, ${checkout.tenantId}::uuid, ${locked.subscriptionId}::uuid, ${locked.priceVersionId}::uuid, ${provider.name},
           ${locked.providerSubscriptionId}, ${price.providerPlanId ?? null}, ${payment.method ?? null}, 'ACTIVE', ${now}, ${periodEnd}, false,
-          CAST(${JSON.stringify({ lastPaymentId: payment.id })} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+          CAST(${JSON.stringify({ lastPaymentId: payment.id, lastConfirmationSource: source })} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT ("provider", "providerSubscriptionId") DO UPDATE SET
           "priceVersionId" = EXCLUDED."priceVersionId", "paymentMethodFamily" = EXCLUDED."paymentMethodFamily", "status" = 'ACTIVE',
-          "currentStart" = EXCLUDED."currentStart", "currentEnd" = EXCLUDED."currentEnd", "updatedAt" = CURRENT_TIMESTAMP
+          "currentStart" = EXCLUDED."currentStart", "currentEnd" = EXCLUDED."currentEnd", "metadata" = EXCLUDED."metadata", "updatedAt" = CURRENT_TIMESTAMP
       `);
 
-      const fy = indianFinancialYear(now);
-      const invoiceSeq = await this.repository.nextCounter(fy, "INVOICE", tx);
-      const paymentSeq = await this.repository.nextCounter(fy, "PAYMENT", tx);
-      const receiptSeq = await this.repository.nextCounter(fy, "RECEIPT", tx);
-      const invoiceId = randomUUID();
-      const paymentId = randomUUID();
-      const receiptId = randomUUID();
-      const invoiceNumber = formatNumber(config.BILLING_INVOICE_PREFIX, fy, invoiceSeq);
-      const paymentNumber = formatNumber(config.BILLING_PAYMENT_PREFIX, fy, paymentSeq);
-      const receiptNumber = formatNumber(config.BILLING_RECEIPT_PREFIX, fy, receiptSeq);
-      const subtotal = asNumber(locked.subtotal);
-      const discount = asNumber(locked.discountAmount);
-      const taxable = asNumber(locked.taxableAmount);
-      const tax = asNumber(locked.taxAmount);
-      const total = asNumber(locked.totalDue);
-      const splitTax = taxBreakdown(tax, account);
-      const supplier = sellerSnapshot();
-      const recipient = recipientSnapshot(account);
-      const lineItems = [{ description: `BrickOps ${price.planName} ${locked.billingCycle.toLowerCase()} subscription`, quantity: 1, unitAmount: subtotal, discountAmount: discount, taxableAmount: taxable, taxAmount: tax, totalAmount: total }];
-
-      await tx.$executeRaw(Prisma.sql`
-        INSERT INTO billing."SubscriptionInvoice" (
-          "id", "invoiceNumber", "financialYear", "tenantId", "subscriptionId", "priceVersionId", "checkoutSessionId",
-          "status", "currency", "subtotal", "discountAmount", "taxableAmount", "cgstAmount", "sgstAmount", "igstAmount", "totalTax", "totalAmount",
-          "placeOfSupply", "supplierSnapshot", "recipientSnapshot", "lineItems", "periodStart", "periodEnd", "issuedAt", "paidAt", "createdAt"
-        ) VALUES (
-          ${invoiceId}::uuid, ${invoiceNumber}, ${fy}, ${tenantId}::uuid, ${locked.subscriptionId}::uuid, ${locked.priceVersionId}::uuid, ${checkoutId}::uuid,
-          'PAID', ${locked.currency}, ${subtotal}, ${discount}, ${taxable}, ${splitTax.cgst}, ${splitTax.sgst}, ${splitTax.igst}, ${tax}, ${total},
-          ${account.stateCode ?? account.state ?? null}, CAST(${JSON.stringify(supplier)} AS jsonb), CAST(${JSON.stringify(recipient)} AS jsonb),
-          CAST(${JSON.stringify(lineItems)} AS jsonb), ${now}, ${periodEnd}, ${now}, ${now}, CURRENT_TIMESTAMP
-        )
-      `);
-
-      await tx.$executeRaw(Prisma.sql`
-        INSERT INTO billing."BillingPayment" (
-          "id", "paymentNumber", "tenantId", "subscriptionId", "invoiceId", "checkoutSessionId", "amount", "currency",
-          "paymentMethod", "provider", "providerPaymentId", "providerOrderId", "providerSubscriptionId", "status", "paidAt", "metadata", "createdAt", "updatedAt"
-        ) VALUES (
-          ${paymentId}::uuid, ${paymentNumber}, ${tenantId}::uuid, ${locked.subscriptionId}::uuid, ${invoiceId}::uuid, ${checkoutId}::uuid,
-          ${total}, ${locked.currency}, ${payment.method ?? null}, ${provider.name}, ${payment.id}, ${payment.orderId ?? null}, ${locked.providerSubscriptionId},
-          'CONFIRMED', ${now}, CAST(${JSON.stringify(payment.raw ?? {})} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-        )
-      `);
-
-      await tx.$executeRaw(Prisma.sql`
-        INSERT INTO billing."PaymentReceipt" (
-          "id", "receiptNumber", "tenantId", "invoiceId", "paymentId", "amount", "currency", "paymentMethod", "provider", "providerPaymentId",
-          "paidAt", "supplierSnapshot", "recipientSnapshot", "createdAt"
-        ) VALUES (
-          ${receiptId}::uuid, ${receiptNumber}, ${tenantId}::uuid, ${invoiceId}::uuid, ${paymentId}::uuid, ${total}, ${locked.currency},
-          ${payment.method ?? null}, ${provider.name}, ${payment.id}, ${now}, CAST(${JSON.stringify(supplier)} AS jsonb), CAST(${JSON.stringify(recipient)} AS jsonb), CURRENT_TIMESTAMP
-        )
-      `);
+      const documents = await this.insertPaymentDocuments(tx, {
+        tenantId: checkout.tenantId,
+        subscriptionId: locked.subscriptionId,
+        priceVersionId: locked.priceVersionId,
+        checkoutId: checkout.id,
+        priceName: price.planName,
+        billingCycle: locked.billingCycle,
+        currency: locked.currency,
+        subtotal: asNumber(locked.subtotal),
+        discount: asNumber(locked.discountAmount),
+        taxable: asNumber(locked.taxableAmount),
+        tax: asNumber(locked.taxAmount),
+        total: asNumber(locked.totalDue),
+        periodStart: now,
+        periodEnd,
+        account,
+        payment,
+        providerInvoiceId: null
+      });
 
       await tx.subscriptionEvent.create({
         data: {
-          tenantId,
+          tenantId: checkout.tenantId,
           subscriptionId: locked.subscriptionId,
           eventType: "SELF_SERVE_PAYMENT_CONFIRMED",
           previousStatus,
           newStatus: "ACTIVE",
-          reason: "Provider-verified self-serve checkout",
+          reason: source === "WEBHOOK_RECONCILIATION" ? "Provider webhook reconciled self-serve checkout" : "Provider-verified self-serve checkout",
           idempotencyKey: `billing-payment-${provider.name}-${payment.id}`,
           metadata: {
-            checkoutId,
+            checkoutId: checkout.id,
             planId: locked.requestedPlanId,
             planCode: price.planCode,
             priceVersionId: locked.priceVersionId,
             billingCycle: locked.billingCycle,
-            paymentId,
-            invoiceId,
-            receiptId,
-            provider: provider.name
+            paymentId: documents.paymentId,
+            invoiceId: documents.invoiceId,
+            receiptId: documents.receiptId,
+            provider: provider.name,
+            source
           }
         }
       });
@@ -431,17 +434,228 @@ export class BillingService {
       await tx.$executeRaw(Prisma.sql`
         UPDATE billing."CheckoutSession"
         SET "status" = 'COMPLETED', "providerPaymentId" = ${payment.id}, "completedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${checkoutId}::uuid AND "tenantId" = ${tenantId}::uuid
+        WHERE "id" = ${checkout.id}::uuid AND "tenantId" = ${checkout.tenantId}::uuid
       `);
 
       return {
         checkout: { ...checkoutView(locked), status: "COMPLETED", completedAt: new Date() },
         subscription: { planCode: price.planCode, status: "ACTIVE", currentPeriodStart: now, currentPeriodEnd: periodEnd },
-        invoice: { id: invoiceId, invoiceNumber, status: "PAID", totalAmount: total },
-        payment: { id: paymentId, paymentNumber, providerPaymentId: payment.id, amount: total, status: "CONFIRMED" },
-        receipt: { id: receiptId, receiptNumber }
+        invoice: { id: documents.invoiceId, invoiceNumber: documents.invoiceNumber, status: "PAID", totalAmount: documents.total },
+        payment: { id: documents.paymentId, paymentNumber: documents.paymentNumber, providerPaymentId: payment.id, amount: documents.total, status: "CONFIRMED" },
+        receipt: { id: documents.receiptId, receiptNumber: documents.receiptNumber }
       };
     });
+  }
+
+  async recordRecurringCharge(input: {
+    providerSubscriptionId: string;
+    providerPaymentId: string;
+    currentStart?: Date | null;
+    currentEnd?: Date | null;
+    providerInvoiceId?: string | null;
+  }) {
+    const provider = getBillingProvider();
+    const mappingRows = await prisma.$queryRaw<ProviderSubscriptionRow[]>(Prisma.sql`
+      SELECT * FROM billing."ProviderSubscription"
+      WHERE "provider" = ${provider.name} AND "providerSubscriptionId" = ${input.providerSubscriptionId}
+      LIMIT 1
+    `);
+    const mapping = mappingRows[0];
+    if (!mapping) return null;
+
+    const payment = await provider.fetchPayment(input.providerPaymentId);
+    if (payment.id !== input.providerPaymentId || payment.subscriptionId !== input.providerSubscriptionId || (payment.status !== "captured" && payment.status !== "authorized") || payment.captured === false) {
+      throw new AppError("Recurring provider payment is not confirmed", 409, "BILLING_RENEWAL_RECONCILIATION_FAILED");
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<ProviderSubscriptionRow[]>(Prisma.sql`
+        SELECT * FROM billing."ProviderSubscription"
+        WHERE "provider" = ${provider.name} AND "providerSubscriptionId" = ${input.providerSubscriptionId}
+        FOR UPDATE
+      `);
+      const locked = lockedRows[0];
+      if (!locked) return null;
+
+      const existingPayment = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT "id" FROM billing."BillingPayment"
+        WHERE "provider" = ${provider.name} AND "providerPaymentId" = ${payment.id}
+        LIMIT 1
+      `);
+      if (existingPayment[0]) return { duplicate: true, paymentId: existingPayment[0].id };
+
+      const price = await this.repository.findPriceById(locked.priceVersionId, tx);
+      if (!price) throw new AppError("Renewal price snapshot is missing", 409, "BILLING_PRICE_SNAPSHOT_INVALID");
+      const accountRows = await tx.$queryRaw<BillingAccountRow[]>(Prisma.sql`SELECT * FROM billing."BillingAccount" WHERE "tenantId" = ${locked.tenantId}::uuid LIMIT 1`);
+      const account = accountRows[0];
+      if (!account) throw new AppError("Billing account is missing", 409, "BILLING_ACCOUNT_MISSING");
+
+      const subtotal = money(asNumber(price.amount));
+      const discount = 0;
+      const taxable = subtotal;
+      const tax = money(taxable * (config.BILLING_GST_RATE_BPS / 10000));
+      taxBreakdown(tax, account);
+      const total = money(taxable + tax);
+      const expectedMinor = Math.round(total * 100);
+      if (payment.amountMinor !== expectedMinor || payment.currency !== price.currency) {
+        throw new AppError("Recurring charge amount does not match BrickOps price", 409, "BILLING_RENEWAL_AMOUNT_MISMATCH");
+      }
+
+      const now = payment.paidAt ?? new Date();
+      const cycle = price.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY";
+      const periodStart = input.currentStart ?? now;
+      const periodEnd = input.currentEnd ?? addBillingPeriod(periodStart, cycle);
+      const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
+      if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
+      const previousStatus = subscription.status;
+
+      await tx.tenantSubscription.update({
+        where: { tenantId: locked.tenantId },
+        data: {
+          planId: price.planId,
+          status: "ACTIVE",
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          graceEndsAt: null,
+          suspendedAt: null,
+          suspensionReason: null
+        }
+      });
+
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE billing."ProviderSubscription"
+        SET "priceVersionId" = ${price.id}::uuid,
+            "paymentMethodFamily" = COALESCE(${payment.method ?? null}, "paymentMethodFamily"),
+            "status" = 'ACTIVE', "currentStart" = ${periodStart}, "currentEnd" = ${periodEnd},
+            "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ lastPaymentId: payment.id })} AS jsonb),
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = ${locked.id}::uuid
+      `);
+
+      const documents = await this.insertPaymentDocuments(tx, {
+        tenantId: locked.tenantId,
+        subscriptionId: locked.subscriptionId,
+        priceVersionId: locked.priceVersionId,
+        checkoutId: null,
+        priceName: price.planName,
+        billingCycle: price.billingCycle,
+        currency: price.currency,
+        subtotal,
+        discount,
+        taxable,
+        tax,
+        total,
+        periodStart,
+        periodEnd,
+        account,
+        payment,
+        providerInvoiceId: input.providerInvoiceId ?? null
+      });
+
+      await tx.subscriptionEvent.create({
+        data: {
+          tenantId: locked.tenantId,
+          subscriptionId: locked.subscriptionId,
+          eventType: "RECURRING_PAYMENT_CONFIRMED",
+          previousStatus,
+          newStatus: "ACTIVE",
+          reason: "Provider-confirmed recurring subscription charge",
+          idempotencyKey: `billing-renewal-${provider.name}-${payment.id}`,
+          metadata: {
+            priceVersionId: locked.priceVersionId,
+            providerSubscriptionId: input.providerSubscriptionId,
+            providerPaymentId: payment.id,
+            providerInvoiceId: input.providerInvoiceId ?? null,
+            invoiceId: documents.invoiceId,
+            receiptId: documents.receiptId,
+            periodStart,
+            periodEnd
+          }
+        }
+      });
+
+      return { duplicate: false, ...documents, periodStart, periodEnd };
+    });
+  }
+
+  private assertCheckoutPayment(checkout: CheckoutRow, payment: ProviderPaymentSnapshot, providerPaymentId: string) {
+    const expectedMinor = Math.round(asNumber(checkout.totalDue) * 100);
+    if (payment.id !== providerPaymentId || payment.amountMinor !== expectedMinor || payment.currency !== checkout.currency || payment.subscriptionId !== checkout.providerSubscriptionId || (payment.status !== "captured" && payment.status !== "authorized") || payment.captured === false) {
+      throw new AppError("Provider payment does not match checkout", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", { userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again." });
+    }
+  }
+
+  private async insertPaymentDocuments(tx: Prisma.TransactionClient, input: {
+    tenantId: string;
+    subscriptionId: string;
+    priceVersionId: string;
+    checkoutId: string | null;
+    priceName: string;
+    billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+    currency: string;
+    subtotal: number;
+    discount: number;
+    taxable: number;
+    tax: number;
+    total: number;
+    periodStart: Date;
+    periodEnd: Date;
+    account: BillingAccountRow;
+    payment: ProviderPaymentSnapshot;
+    providerInvoiceId: string | null;
+  }) {
+    const provider = getBillingProvider();
+    const fy = indianFinancialYear(input.periodStart);
+    const invoiceSeq = await this.repository.nextCounter(fy, "INVOICE", tx);
+    const paymentSeq = await this.repository.nextCounter(fy, "PAYMENT", tx);
+    const receiptSeq = await this.repository.nextCounter(fy, "RECEIPT", tx);
+    const invoiceId = randomUUID();
+    const paymentId = randomUUID();
+    const receiptId = randomUUID();
+    const invoiceNumber = formatNumber(config.BILLING_INVOICE_PREFIX, fy, invoiceSeq);
+    const paymentNumber = formatNumber(config.BILLING_PAYMENT_PREFIX, fy, paymentSeq);
+    const receiptNumber = formatNumber(config.BILLING_RECEIPT_PREFIX, fy, receiptSeq);
+    const splitTax = taxBreakdown(input.tax, input.account);
+    const supplier = sellerSnapshot();
+    const recipient = recipientSnapshot(input.account);
+    const lineItems = [{ description: `BrickOps ${input.priceName} ${input.billingCycle.toLowerCase()} subscription`, quantity: 1, unitAmount: input.subtotal, discountAmount: input.discount, taxableAmount: input.taxable, taxAmount: input.tax, totalAmount: input.total }];
+
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO billing."SubscriptionInvoice" (
+        "id", "invoiceNumber", "financialYear", "tenantId", "subscriptionId", "priceVersionId", "checkoutSessionId", "providerInvoiceId",
+        "status", "currency", "subtotal", "discountAmount", "taxableAmount", "cgstAmount", "sgstAmount", "igstAmount", "totalTax", "totalAmount",
+        "placeOfSupply", "supplierSnapshot", "recipientSnapshot", "lineItems", "periodStart", "periodEnd", "issuedAt", "paidAt", "createdAt"
+      ) VALUES (
+        ${invoiceId}::uuid, ${invoiceNumber}, ${fy}, ${input.tenantId}::uuid, ${input.subscriptionId}::uuid, ${input.priceVersionId}::uuid,
+        ${input.checkoutId}::uuid, ${input.providerInvoiceId}, 'PAID', ${input.currency}, ${input.subtotal}, ${input.discount}, ${input.taxable},
+        ${splitTax.cgst}, ${splitTax.sgst}, ${splitTax.igst}, ${input.tax}, ${input.total}, ${input.account.stateCode ?? input.account.state ?? null},
+        CAST(${JSON.stringify(supplier)} AS jsonb), CAST(${JSON.stringify(recipient)} AS jsonb), CAST(${JSON.stringify(lineItems)} AS jsonb),
+        ${input.periodStart}, ${input.periodEnd}, ${input.periodStart}, ${input.periodStart}, CURRENT_TIMESTAMP
+      )
+    `);
+
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO billing."BillingPayment" (
+        "id", "paymentNumber", "tenantId", "subscriptionId", "invoiceId", "checkoutSessionId", "amount", "currency",
+        "paymentMethod", "provider", "providerPaymentId", "providerOrderId", "providerSubscriptionId", "status", "paidAt", "metadata", "createdAt", "updatedAt"
+      ) VALUES (
+        ${paymentId}::uuid, ${paymentNumber}, ${input.tenantId}::uuid, ${input.subscriptionId}::uuid, ${invoiceId}::uuid, ${input.checkoutId}::uuid,
+        ${input.total}, ${input.currency}, ${input.payment.method ?? null}, ${provider.name}, ${input.payment.id}, ${input.payment.orderId ?? null},
+        ${input.payment.subscriptionId ?? null}, 'CONFIRMED', ${input.periodStart}, CAST(${JSON.stringify(input.payment.raw ?? {})} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+      )
+    `);
+
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO billing."PaymentReceipt" (
+        "id", "receiptNumber", "tenantId", "invoiceId", "paymentId", "amount", "currency", "paymentMethod", "provider", "providerPaymentId",
+        "paidAt", "supplierSnapshot", "recipientSnapshot", "createdAt"
+      ) VALUES (
+        ${receiptId}::uuid, ${receiptNumber}, ${input.tenantId}::uuid, ${invoiceId}::uuid, ${paymentId}::uuid, ${input.total}, ${input.currency},
+        ${input.payment.method ?? null}, ${provider.name}, ${input.payment.id}, ${input.periodStart}, CAST(${JSON.stringify(supplier)} AS jsonb), CAST(${JSON.stringify(recipient)} AS jsonb), CURRENT_TIMESTAMP
+      )
+    `);
+
+    return { invoiceId, paymentId, receiptId, invoiceNumber, paymentNumber, receiptNumber, total: input.total };
   }
 
   private async completedCheckoutResult(tenantId: string, checkoutId: string, tx?: Prisma.TransactionClient) {
