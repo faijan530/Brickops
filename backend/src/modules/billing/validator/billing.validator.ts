@@ -25,33 +25,30 @@ export const billingAccountUpdateSchema = z.object({
 });
 
 export const checkoutCreateSchema = z.object({
-  body: z.object({
-    planCode,
-    billingCycle,
-    idempotencyKey
-  }).strict(),
+  body: z.object({ planCode, billingCycle, idempotencyKey }).strict(),
   params: empty,
   query: empty
 });
 
 export const planChangePreviewSchema = z.object({
-  body: z.object({
-    planCode,
-    billingCycle
-  }).strict(),
+  body: z.object({ planCode, billingCycle }).strict(),
   params: empty,
   query: empty
 });
 
 export const planChangeConfirmSchema = z.object({
-  body: z.object({
-    planCode,
-    billingCycle,
-    idempotencyKey
-  }).strict(),
+  body: z.object({ planCode, billingCycle, idempotencyKey }).strict(),
   params: empty,
   query: empty
 });
+
+export const cancellationScheduleSchema = z.object({
+  body: z.object({ idempotencyKey }).strict(),
+  params: empty,
+  query: empty
+});
+
+export const emptyBillingMutationSchema = z.object({ body: empty, params: empty, query: empty });
 
 export const checkoutIdSchema = z.object({
   body: empty,
@@ -77,3 +74,4 @@ export type CheckoutCreateInput = z.infer<typeof checkoutCreateSchema>["body"];
 export type CheckoutConfirmInput = z.infer<typeof checkoutConfirmSchema>["body"];
 export type PlanChangePreviewInput = z.infer<typeof planChangePreviewSchema>["body"];
 export type PlanChangeConfirmInput = z.infer<typeof planChangeConfirmSchema>["body"];
+export type CancellationScheduleInput = z.infer<typeof cancellationScheduleSchema>["body"];
