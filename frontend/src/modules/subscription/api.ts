@@ -21,6 +21,14 @@ export type TenantSubscriptionView = {
     maxUsers: number | null;
     features: Record<string, boolean>;
   };
+  pendingChange: null | {
+    id: string;
+    changeType: "UPGRADE" | "DOWNGRADE" | "TO_FREE" | string;
+    status: string;
+    effectiveAt: string | null;
+    toPriceVersionId: string | null;
+    targetPlan: { id: string; code: string; name: string };
+  };
 };
 
 export type BillingAccount = {
@@ -129,10 +137,10 @@ export type PlanChangePreview = {
     currency: string;
   };
   changeType: "UPGRADE" | "DOWNGRADE" | "TO_FREE";
-  effectiveAt: string;
+  effectiveAt: string | null;
   providerReplacementRequired: boolean;
   providerUpdateCapability: "IN_PLACE" | "REPLACEMENT_AUTH_REQUIRED" | "NEW_SUBSCRIPTION";
-  commercialAdjustment: "PROVIDER_PRORATION_QUOTE_REQUIRED" | "NONE_AT_PREVIEW";
+  commercialAdjustment: "NONE_AT_CYCLE_END" | "NONE_AT_PREVIEW";
   confirmationReady: boolean;
   nextAction: string;
 };
@@ -140,10 +148,19 @@ export type PlanChangePreview = {
 export type PlanChangeConfirmResult = {
   changeRequestId: string;
   status: "SCHEDULED";
-  changeType: "DOWNGRADE";
+  changeType: "UPGRADE" | "DOWNGRADE";
   effectiveAt: string;
   currentPlanRemainsActive: boolean;
   target: PlanChangePreview["target"];
+};
+
+export type CancellationToFreeResult = {
+  changeRequestId: string;
+  status: "SCHEDULED";
+  changeType: "TO_FREE";
+  effectiveAt: string;
+  currentPlanRemainsActive: boolean;
+  nextPlanCode: "FREE";
 };
 
 export const getMySubscription = async () => (await apiClient.get<ApiResponse<TenantSubscriptionView>>("/subscription/me")).data.data;
@@ -165,6 +182,12 @@ export const previewPlanChange = async (input: { planCode: string; billingCycle:
 
 export const confirmPlanChange = async (input: { planCode: string; billingCycle: "MONTHLY" | "YEARLY"; idempotencyKey: string }) =>
   (await apiClient.post<ApiResponse<PlanChangeConfirmResult>>("/subscription/change/confirm", input)).data.data;
+
+export const cancelScheduledPlanChange = async () =>
+  (await apiClient.post<ApiResponse<{ changeRequestId: string; status: "CANCELLED"; currentPlanRemainsActive: boolean }>>("/subscription/change/cancel-scheduled", {})).data.data;
+
+export const scheduleCancellationToFree = async (idempotencyKey: string) =>
+  (await apiClient.post<ApiResponse<CancellationToFreeResult>>("/subscription/cancel-to-free", { idempotencyKey })).data.data;
 
 export const listBillingInvoices = async () =>
   (await apiClient.get<ApiResponse<BillingInvoice[]>>("/subscription/invoices")).data.data;
