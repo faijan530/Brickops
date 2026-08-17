@@ -51,12 +51,8 @@ export class BillingChangeService {
   private readonly repository = new BillingRepository();
 
   async assertDirectCheckoutAllowed(tenantId: string, requestedPlanCode: string) {
-    const subscription = await prisma.tenantSubscription.findUnique({
-      where: { tenantId },
-      include: { plan: true }
-    });
+    const subscription = await prisma.tenantSubscription.findUnique({ where: { tenantId }, include: { plan: true } });
     if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
-
     if (subscription.plan.code !== "FREE" && subscription.plan.code !== requestedPlanCode) {
       throw new AppError("Existing paid subscriptions must use the plan-change flow", 409, "BILLING_PLAN_CHANGE_REQUIRED", {
         userMessage: "You already have a paid BrickOps subscription. Change plans from Subscription & Billing so the existing recurring mandate is updated safely."
@@ -131,28 +127,10 @@ export class BillingChangeService {
         userMessage: "Razorpay does not allow this UPI/eMandate subscription to be changed in place. A replacement authorization is required; your current plan remains unchanged."
       });
     }
-    if (!context.subscription.currentPeriodEnd) {
-      throw new AppError("Current billing period is missing", 409, "BILLING_PERIOD_MISSING");
-    }
+    if (!context.subscription.currentPeriodEnd) throw new AppError("Current billing period is missing", 409, "BILLING_PERIOD_MISSING");
 
     const openRequest = await this.createOpenChangeRequest(tenantId, context, input.idempotencyKey);
-    if (openRequest.replayed) {
-      return {
-        changeRequestId: openRequest.id,
-        status: "SCHEDULED" as const,
-        changeType: context.changeType,
-        effectiveAt: openRequest.effectiveAt ?? context.subscription.currentPeriodEnd,
-        currentPlanRemainsActive: true,
-        target: {
-          planId: context.targetPrice.planId,
-          code: context.targetPrice.planCode,
-          name: context.targetPrice.planName,
-          billingCycle: context.targetPrice.billingCycle,
-          amount: Number(context.targetPrice.amount),
-          currency: context.targetPrice.currency
-        }
-      };
-    }
+    if (openRequest.replayed) return this.scheduledResult(openRequest.id, openRequest.effectiveAt ?? context.subscription.currentPeriodEnd, context);
 
     const requestId = openRequest.id;
     const targetProviderPlanId = await provider.ensurePrice({
@@ -171,22 +149,29 @@ export class BillingChangeService {
       WHERE "id" = ${context.targetPrice.id}::uuid
     `);
 
+    let providerResult;
     try {
-      const result = await provider.updateSubscriptionPlan(mapping.providerSubscriptionId, targetProviderPlanId, "cycle_end");
-      const effectiveAt = result.changeScheduledAt ?? context.subscription.currentPeriodEnd;
+      providerResult = await provider.updateSubscriptionPlan(mapping.providerSubscriptionId, targetProviderPlanId, "cycle_end");
+    } catch (error) {
+      await this.failProviderPendingRequest(requestId, error);
+      throw error;
+    }
+
+    const effectiveAt = providerResult.changeScheduledAt ?? context.subscription.currentPeriodEnd;
+    try {
       await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw(Prisma.sql`
+        const changed = await tx.$executeRaw(Prisma.sql`
           UPDATE billing."SubscriptionChangeRequest"
           SET "status" = 'SCHEDULED', "effectiveAt" = ${effectiveAt},
               "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({
                 provider: provider.name,
                 providerSubscriptionId: mapping.providerSubscriptionId,
                 targetProviderPlanId,
-                hasScheduledChanges: result.hasScheduledChanges
-              })} AS jsonb),
-              "updatedAt" = CURRENT_TIMESTAMP
+                hasScheduledChanges: providerResult.hasScheduledChanges
+              })} AS jsonb), "updatedAt" = CURRENT_TIMESTAMP
           WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
         `);
+        if (changed === 0) throw new AppError("Plan change request state changed during provider update", 409, "BILLING_CHANGE_STATE_CONFLICT");
         await tx.$executeRaw(Prisma.sql`
           UPDATE billing."ProviderSubscription"
           SET "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({
@@ -220,31 +205,13 @@ export class BillingChangeService {
           }
         });
       });
-
-      return {
-        changeRequestId: requestId,
-        status: "SCHEDULED" as const,
-        changeType: context.changeType,
-        effectiveAt,
-        currentPlanRemainsActive: true,
-        target: {
-          planId: context.targetPrice.planId,
-          code: context.targetPrice.planCode,
-          name: context.targetPrice.planName,
-          billingCycle: context.targetPrice.billingCycle,
-          amount: Number(context.targetPrice.amount),
-          currency: context.targetPrice.currency
-        }
-      };
     } catch (error) {
-      await prisma.$executeRaw(Prisma.sql`
-        UPDATE billing."SubscriptionChangeRequest"
-        SET "status" = 'FAILED', "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ errorCode: error instanceof AppError ? error.code : "BILLING_PROVIDER_ERROR" })} AS jsonb),
-            "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
-      `);
-      throw error;
+      throw new AppError("Provider accepted the plan change but BrickOps reconciliation is pending", 503, "BILLING_CHANGE_RECONCILIATION_PENDING", {
+        userMessage: "Your plan change has reached the payment provider but confirmation is still syncing. Do not create another subscription; refresh Subscription & Billing."
+      });
     }
+
+    return this.scheduledResult(requestId, effectiveAt, context);
   }
 
   async cancelScheduledPlanChange(tenantId: string) {
@@ -273,8 +240,8 @@ export class BillingChangeService {
       if (changed === 0) throw new AppError("Scheduled plan change was already processed", 409, "BILLING_CHANGE_ALREADY_PROCESSED");
       await tx.$executeRaw(Prisma.sql`
         UPDATE billing."ProviderSubscription"
-        SET "metadata" = (COALESCE("metadata", '{}'::jsonb)
-          - 'pendingChangeRequestId' - 'pendingTargetPriceVersionId' - 'pendingTargetProviderPlanId' - 'pendingChangeEffectiveAt' - 'pendingChangeType'),
+        SET "metadata" = COALESCE("metadata", '{}'::jsonb)
+          - 'pendingChangeRequestId' - 'pendingTargetPriceVersionId' - 'pendingTargetProviderPlanId' - 'pendingChangeEffectiveAt' - 'pendingChangeType',
             "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = ${context.mapping!.id}::uuid AND "provider" = ${provider.name}
       `);
@@ -296,9 +263,7 @@ export class BillingChangeService {
 
   async scheduleCancellationToFree(tenantId: string, input: CancellationInput) {
     const context = await this.activeProviderContext(tenantId);
-    if (context.subscription.plan.code === "FREE") {
-      throw new AppError("FREE plan has no paid subscription to cancel", 409, "BILLING_ALREADY_FREE");
-    }
+    if (context.subscription.plan.code === "FREE") throw new AppError("FREE plan has no paid subscription to cancel", 409, "BILLING_ALREADY_FREE");
     if (!context.mapping) throw new AppError("Provider subscription is missing", 409, "BILLING_PROVIDER_SUBSCRIPTION_NOT_FOUND");
     if (!context.subscription.currentPeriodEnd) throw new AppError("Current billing period is missing", 409, "BILLING_PERIOD_MISSING");
 
@@ -328,7 +293,6 @@ export class BillingChangeService {
         }
         throw new AppError("Another subscription change is already pending", 409, "BILLING_CHANGE_ALREADY_PENDING");
       }
-
       const id = randomUUID();
       await tx.$executeRaw(Prisma.sql`
         INSERT INTO billing."SubscriptionChangeRequest" (
@@ -357,20 +321,22 @@ export class BillingChangeService {
     const requestId = openRequest.id;
     try {
       await provider.cancelSubscription(context.mapping.providerSubscriptionId, true);
+    } catch (error) {
+      await this.failProviderPendingRequest(requestId, error);
+      throw error;
+    }
+
+    try {
       await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw(Prisma.sql`
+        const changed = await tx.$executeRaw(Prisma.sql`
           UPDATE billing."SubscriptionChangeRequest"
           SET "status" = 'SCHEDULED', "effectiveAt" = ${context.subscription.currentPeriodEnd},
-              "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({
-                provider: provider.name,
-                providerSubscriptionId: context.mapping!.providerSubscriptionId
-              })} AS jsonb), "updatedAt" = CURRENT_TIMESTAMP
+              "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ provider: provider.name, providerSubscriptionId: context.mapping!.providerSubscriptionId })} AS jsonb),
+              "updatedAt" = CURRENT_TIMESTAMP
           WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
         `);
-        await tx.tenantSubscription.update({
-          where: { tenantId },
-          data: { cancelAtPeriodEnd: true }
-        });
+        if (changed === 0) throw new AppError("Cancellation request state changed during provider update", 409, "BILLING_CHANGE_STATE_CONFLICT");
+        await tx.tenantSubscription.update({ where: { tenantId }, data: { cancelAtPeriodEnd: true } });
         await tx.$executeRaw(Prisma.sql`
           UPDATE billing."ProviderSubscription"
           SET "cancelAtPeriodEnd" = true,
@@ -391,22 +357,48 @@ export class BillingChangeService {
           }
         });
       });
-      return {
-        changeRequestId: requestId,
-        status: "SCHEDULED" as const,
-        changeType: "TO_FREE" as const,
-        effectiveAt: context.subscription.currentPeriodEnd,
-        currentPlanRemainsActive: true,
-        nextPlanCode: "FREE" as const
-      };
     } catch (error) {
-      await prisma.$executeRaw(Prisma.sql`
-        UPDATE billing."SubscriptionChangeRequest"
-        SET "status" = 'FAILED', "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
-      `);
-      throw error;
+      throw new AppError("Provider accepted cancellation but BrickOps reconciliation is pending", 503, "BILLING_CHANGE_RECONCILIATION_PENDING", {
+        userMessage: "Your cancellation reached the payment provider but BrickOps is still syncing it. Do not create another subscription; refresh Subscription & Billing."
+      });
     }
+
+    return {
+      changeRequestId: requestId,
+      status: "SCHEDULED" as const,
+      changeType: "TO_FREE" as const,
+      effectiveAt: context.subscription.currentPeriodEnd,
+      currentPlanRemainsActive: true,
+      nextPlanCode: "FREE" as const
+    };
+  }
+
+  private scheduledResult(requestId: string, effectiveAt: Date, context: Awaited<ReturnType<BillingChangeService["loadContext"]>>) {
+    return {
+      changeRequestId: requestId,
+      status: "SCHEDULED" as const,
+      changeType: context.changeType,
+      effectiveAt,
+      currentPlanRemainsActive: true,
+      target: {
+        planId: context.targetPrice.planId,
+        code: context.targetPrice.planCode,
+        name: context.targetPrice.planName,
+        billingCycle: context.targetPrice.billingCycle,
+        amount: Number(context.targetPrice.amount),
+        currency: context.targetPrice.currency
+      }
+    };
+  }
+
+  private async failProviderPendingRequest(requestId: string, error: unknown) {
+    await prisma.$executeRaw(Prisma.sql`
+      UPDATE billing."SubscriptionChangeRequest"
+      SET "status" = 'FAILED',
+          "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ errorCode: error instanceof AppError ? error.code : "BILLING_PROVIDER_ERROR" })} AS jsonb),
+          "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
+    `);
   }
 
   private async createOpenChangeRequest(tenantId: string, context: Awaited<ReturnType<BillingChangeService["loadContext"]>>, idempotencyKey: string): Promise<OpenRequestResult> {
@@ -433,7 +425,6 @@ export class BillingChangeService {
           userMessage: "A subscription change is already pending. Review it in Subscription & Billing before starting another change."
         });
       }
-
       const id = randomUUID();
       await tx.$executeRaw(Prisma.sql`
         INSERT INTO billing."SubscriptionChangeRequest" (
@@ -452,15 +443,12 @@ export class BillingChangeService {
   private async loadContext(tenantId: string, input: PlanChangePreviewInput) {
     const subscription = await prisma.tenantSubscription.findUnique({ where: { tenantId }, include: { plan: true } });
     if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
-
     const targetCycle = input.planCode === "FREE" ? "MONTHLY" : input.billingCycle;
     const targetPrice = await this.repository.findPrice(input.planCode, targetCycle);
     if (!targetPrice) throw new AppError("Selected public price is unavailable", 404, "BILLING_PRICE_NOT_FOUND");
     if (targetPrice.planId === subscription.planId) throw new AppError("Selected plan is already active", 409, "BILLING_PLAN_ALREADY_ACTIVE");
-
     const targetPlan = await prisma.saasPlan.findUnique({ where: { id: targetPrice.planId } });
     if (!targetPlan || targetPlan.status !== "ACTIVE" || !targetPlan.isPublic) throw new AppError("Selected plan is unavailable", 404, "BILLING_PRICE_NOT_FOUND");
-
     const providerRows = await prisma.$queryRaw<ProviderSubscriptionRow[]>(Prisma.sql`
       SELECT "id", "priceVersionId", "provider", "providerSubscriptionId", "paymentMethodFamily", "status", "currentStart", "currentEnd", "cancelAtPeriodEnd"
       FROM billing."ProviderSubscription"
