@@ -34,7 +34,7 @@ export class BillingChangeReconciliationService {
       FROM billing."ProviderSubscription" ps
       JOIN billing."SubscriptionChangeRequest" cr
         ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
-       AND cr."status" = 'SCHEDULED' AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
+       AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
       LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND pv."provider" = ${input.provider}
       WHERE ps."provider" = ${input.provider} AND ps."providerSubscriptionId" = ${input.providerSubscriptionId}
       ORDER BY cr."createdAt" DESC
@@ -57,7 +57,7 @@ export class BillingChangeReconciliationService {
         FROM billing."ProviderSubscription" ps
         JOIN billing."SubscriptionChangeRequest" cr
           ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
-         AND cr."status" = 'SCHEDULED' AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
+         AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" IN ('UPGRADE','DOWNGRADE')
         LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND pv."provider" = ${input.provider}
         WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND ps."provider" = ${input.provider}
           AND cr."id" = ${scheduled.changeRequestId}::uuid
@@ -104,7 +104,7 @@ export class BillingChangeReconciliationService {
         UPDATE billing."SubscriptionChangeRequest"
         SET "status" = 'COMPLETED', "effectiveAt" = ${input.eventCreatedAt},
             "completedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${locked.changeRequestId}::uuid AND "status" = 'SCHEDULED'
+        WHERE "id" = ${locked.changeRequestId}::uuid AND "status" IN ('PROVIDER_PENDING','SCHEDULED')
       `);
 
       await tx.subscriptionEvent.upsert({
@@ -154,7 +154,7 @@ export class BillingChangeReconciliationService {
       FROM billing."ProviderSubscription" ps
       JOIN billing."SubscriptionChangeRequest" cr
         ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
-       AND cr."status" = 'SCHEDULED' AND cr."changeType" = 'TO_FREE'
+       AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" = 'TO_FREE'
       LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND (pv."provider" IS NULL OR pv."provider" = ${input.provider})
       WHERE ps."provider" = ${input.provider} AND ps."providerSubscriptionId" = ${input.providerSubscriptionId}
       ORDER BY cr."createdAt" DESC LIMIT 1
@@ -170,7 +170,7 @@ export class BillingChangeReconciliationService {
         FROM billing."ProviderSubscription" ps
         JOIN billing."SubscriptionChangeRequest" cr
           ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
-         AND cr."status" = 'SCHEDULED' AND cr."changeType" = 'TO_FREE'
+         AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" = 'TO_FREE'
         LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
         WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND ps."provider" = ${input.provider}
           AND cr."id" = ${scheduled.changeRequestId}::uuid
@@ -211,7 +211,7 @@ export class BillingChangeReconciliationService {
         UPDATE billing."SubscriptionChangeRequest"
         SET "status" = 'COMPLETED', "effectiveAt" = ${input.eventCreatedAt},
             "completedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${locked.changeRequestId}::uuid AND "status" = 'SCHEDULED'
+        WHERE "id" = ${locked.changeRequestId}::uuid AND "status" IN ('PROVIDER_PENDING','SCHEDULED')
       `);
 
       await tx.subscriptionEvent.upsert({
