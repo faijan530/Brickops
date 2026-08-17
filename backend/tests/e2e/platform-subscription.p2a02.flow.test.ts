@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { prisma } from "../../src/core/prisma/client";
 import { createPlatformAdminSession, createSaasPlanViaApi, configurePlatformTestSecrets } from "../helpers/platform-admin-test.utils";
 import { registerTenant } from "../helpers/vendor-test.utils";
 
@@ -7,16 +8,31 @@ configurePlatformTestSecrets();
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const key = (name: string) => `${name}-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
 
-test("P2A-02 E2E: trial converts to paid, suspension blocks writes, retained reads survive, and reactivation restores writes", async () => {
+test("P2A-02 E2E: legacy trial converts to paid, suspension blocks writes, retained reads survive, and reactivation restores writes", async () => {
   const tenant = await registerTenant();
   const admin = await createPlatformAdminSession();
   const plan = await createSaasPlanViaApi(admin.token, { name: "P2A-02 E2E Paid Plan", price: 2499 });
+
+  // New registrations are FREE/ACTIVE under P2A-03. This fixture explicitly enters a
+  // legacy trial state so P2A-02 backwards-compatible conversion semantics remain tested.
+  await prisma.tenantSubscription.update({
+    where: { tenantId: tenant.tenantId },
+    data: {
+      status: "TRIAL",
+      trialStartedAt: new Date(),
+      trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false
+    }
+  });
 
   const trial = await tenant.request.get("/api/v1/subscription/me").set(auth(tenant.token));
   assert.equal(trial.status, 200);
   assert.equal(trial.body.data.effectiveStatus, "TRIAL");
 
-  const activate = await admin.request.post(`/api/v1/platform-admin/tenants/${tenant.tenantId}/subscription/activate`).set(auth(admin.token)).send({ planId: plan.id, reason: "E2E trial conversion", idempotencyKey: key("activate") });
+  const activate = await admin.request.post(`/api/v1/platform-admin/tenants/${tenant.tenantId}/subscription/activate`).set(auth(admin.token)).send({ planId: plan.id, reason: "E2E legacy trial conversion", idempotencyKey: key("activate") });
   assert.equal(activate.status, 200, JSON.stringify(activate.body));
   assert.equal(activate.body.data.status, "ACTIVE");
 
