@@ -17,6 +17,18 @@ export type PlatformDashboard = {
   trialsExpiringIn7Days: number;
   confirmedRevenueThisMonth: number;
   confirmedPaymentsThisMonth: number;
+  revenueBreakdown: {
+    selfServe: number;
+    selfServePayments: number;
+    exceptionalManual: number;
+    exceptionalManualPayments: number;
+  };
+  billingHealth: {
+    pendingCheckouts: number;
+    openPlanChanges: number;
+    failedWebhookEvents: number;
+    activeProviderSubscriptions: number;
+  };
   activePlans: number;
   generatedAt: string;
 };
