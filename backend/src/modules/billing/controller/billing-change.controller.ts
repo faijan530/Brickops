@@ -8,4 +8,8 @@ export class BillingChangeController {
   preview = async (req: Request, res: Response) => {
     successResponse(res, "Plan change preview generated", await this.service.preview(req.auth!.tenantId, req.body));
   };
+
+  confirm = async (req: Request, res: Response) => {
+    successResponse(res, "Plan change scheduled", await this.service.confirm(req.auth!.tenantId, req.body));
+  };
 }
