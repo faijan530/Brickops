@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { RazorpayPaymentProvider } from "../provider/razorpay-payment.provider";
+import { BillingChangeReconciliationService } from "./billing-change-reconciliation.service";
 import { BillingService } from "./billing.service";
 
 type WebhookInboxRow = {
@@ -24,6 +25,7 @@ type ProcessingFailure = { message: string; statusCode: number; code: string };
 export class BillingWebhookService {
   private readonly provider = new RazorpayPaymentProvider();
   private readonly billing = new BillingService();
+  private readonly changeReconciliation = new BillingChangeReconciliationService();
 
   async handleRazorpay(rawBody: Buffer, signature: string | undefined, eventIdHeader: string | undefined) {
     if (!signature) throw new AppError("Missing Razorpay webhook signature", 400, "BILLING_WEBHOOK_SIGNATURE_MISSING");
@@ -128,6 +130,19 @@ export class BillingWebhookService {
     const currentStart = unixDate(subscriptionEntity.current_start);
     const currentEnd = unixDate(subscriptionEntity.current_end);
     const providerInvoiceId = input.providerInvoiceId ?? text(paymentEntity.invoice_id);
+
+    if (input.eventType === "subscription.updated" && providerSubscriptionId) {
+      const result = await this.changeReconciliation.reconcileProviderSubscriptionUpdated({
+        providerSubscriptionId,
+        providerPlanId: text(subscriptionEntity.plan_id),
+        hasScheduledChanges: Boolean(subscriptionEntity.has_scheduled_changes),
+        currentStart,
+        currentEnd,
+        eventCreatedAt,
+        providerEventId: input.providerEventId
+      });
+      return { kind: result.applied ? "PLAN_CHANGE_EFFECTIVE" : "PLAN_CHANGE_UPDATE_OBSERVED", result };
+    }
 
     if (input.eventType === "subscription.charged") {
       if (!providerSubscriptionId || !providerPaymentId) {
