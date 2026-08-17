@@ -67,6 +67,13 @@ router.get(
   validateRequest(billingInvoiceIdSchema),
   asyncHandler(billingController.getInvoice)
 );
+router.get(
+  "/invoices/:invoiceId/pdf",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(billingInvoiceIdSchema),
+  asyncHandler(billingController.getInvoicePdf)
+);
 router.get("/payments", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.listPayments));
 router.get(
   "/receipts/:receiptId",
@@ -74,6 +81,13 @@ router.get(
   requireBillingOwner,
   validateRequest(billingReceiptIdSchema),
   asyncHandler(billingController.getReceipt)
+);
+router.get(
+  "/receipts/:receiptId/pdf",
+  jwtAuthMiddleware,
+  requireBillingOwner,
+  validateRequest(billingReceiptIdSchema),
+  asyncHandler(billingController.getReceiptPdf)
 );
 
 export { router as tenantSubscriptionRoutes };
