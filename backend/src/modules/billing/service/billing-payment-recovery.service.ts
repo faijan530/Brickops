@@ -20,9 +20,15 @@ export class BillingPaymentRecoveryService {
 
     let checkout = await provider.preparePaymentRecoveryCheckout(context.mapping.providerSubscriptionId);
     const hostedUrl = provider.name === "razorpay" ? trustedRazorpayHostedUrl(snapshot.shortUrl) : null;
+    const paymentMethod = (snapshot.paymentMethodFamily ?? context.mapping.paymentMethodFamily ?? "").toUpperCase();
     if ((snapshot.status === "pending" || snapshot.status === "halted") && hostedUrl) {
       checkout = { provider: provider.name, providerSubscriptionId: context.mapping.providerSubscriptionId, mode: "HOSTED_PAGE", publicKey: checkout.publicKey, subscriptionCardChange: false, hostedUrl };
+    } else if (provider.name === "razorpay" && ["UPI", "UPI_AUTOPAY", "EMANDATE"].includes(paymentMethod)) {
+      throw new AppError("Secure hosted recovery link is unavailable for this mandate", 503, "BILLING_PAYMENT_RECOVERY_LINK_UNAVAILABLE", {
+        userMessage: "Secure payment recovery is temporarily unavailable for this mandate. Please retry shortly; your existing BrickOps data remains safe."
+      });
     }
+
     const eventKey = `payment-recovery-start-${idempotencyKey}`.slice(0, 120);
     await prisma.subscriptionEvent.upsert({
       where: { tenantId_idempotencyKey: { tenantId, idempotencyKey: eventKey } },
