@@ -14,7 +14,8 @@ import type {
 // BillingProviderFactory refuses this provider in production.
 export class StubPaymentProvider implements PaymentProvider {
   readonly name = "stub";
-  private readonly payments = new Map<string, ProviderPaymentSnapshot>();
+  private readonly subscriptionAmounts = new Map<string, { amountMinor: number; currency: string }>();
+  private readonly paymentSubscriptions = new Map<string, string>();
 
   async ensurePrice(price: ProviderPrice): Promise<string> {
     return price.providerPlanId ?? `plan_stub_${price.priceVersionId.replace(/-/g, "").slice(0, 18)}`;
@@ -22,9 +23,11 @@ export class StubPaymentProvider implements PaymentProvider {
 
   async createSubscription(input: ProviderSubscriptionCreateInput): Promise<ProviderSubscriptionResult> {
     const providerPlanId = await this.ensurePrice(input.price);
+    const providerSubscriptionId = `sub_stub_${input.checkoutId.replace(/-/g, "")}`;
+    this.subscriptionAmounts.set(providerSubscriptionId, { amountMinor: input.price.amountMinor, currency: input.price.currency });
     return {
       provider: this.name,
-      providerSubscriptionId: `sub_stub_${input.checkoutId.replace(/-/g, "")}`,
+      providerSubscriptionId,
       providerPlanId,
       publicKey: "rzp_test_stub",
       amountMinor: input.price.amountMinor,
@@ -34,27 +37,32 @@ export class StubPaymentProvider implements PaymentProvider {
   }
 
   async verifyCheckout(input: ProviderCheckoutVerification): Promise<boolean> {
-    return Boolean(
+    const valid = Boolean(
       input.providerSubscriptionId.startsWith("sub_stub_") &&
         input.providerPaymentId.startsWith("pay_stub_") &&
-        input.providerSignature === "stub-valid-signature"
+        input.providerSignature === "stub-valid-signature" &&
+        this.subscriptionAmounts.has(input.providerSubscriptionId)
     );
+    if (valid) this.paymentSubscriptions.set(input.providerPaymentId, input.providerSubscriptionId);
+    return valid;
   }
 
   async fetchPayment(paymentId: string): Promise<ProviderPaymentSnapshot> {
-    const stored = this.payments.get(paymentId);
-    if (stored) return stored;
-    const snapshot: ProviderPaymentSnapshot = {
+    const subscriptionId = this.paymentSubscriptions.get(paymentId);
+    if (!subscriptionId) throw new Error("Unknown stub payment");
+    const expected = this.subscriptionAmounts.get(subscriptionId);
+    if (!expected) throw new Error("Unknown stub subscription");
+    return {
       id: paymentId,
-      amountMinor: 0,
-      currency: "INR",
+      amountMinor: expected.amountMinor,
+      currency: expected.currency,
       status: "captured",
       method: "upi",
+      subscriptionId,
       captured: true,
-      paidAt: new Date()
+      paidAt: new Date(),
+      raw: { testBoundary: true }
     };
-    this.payments.set(paymentId, snapshot);
-    return snapshot;
   }
 
   verifyWebhook(_rawBody: Buffer, signature: string): boolean {
