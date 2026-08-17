@@ -41,6 +41,12 @@ type OpenChangeRow = {
   metadata: Record<string, unknown> | null;
 };
 
+type OpenRequestResult = {
+  id: string;
+  replayed: boolean;
+  effectiveAt: Date | null;
+};
+
 export class BillingChangeService {
   private readonly repository = new BillingRepository();
 
@@ -129,7 +135,26 @@ export class BillingChangeService {
       throw new AppError("Current billing period is missing", 409, "BILLING_PERIOD_MISSING");
     }
 
-    const requestId = await this.createOpenChangeRequest(tenantId, context, input.idempotencyKey);
+    const openRequest = await this.createOpenChangeRequest(tenantId, context, input.idempotencyKey);
+    if (openRequest.replayed) {
+      return {
+        changeRequestId: openRequest.id,
+        status: "SCHEDULED" as const,
+        changeType: context.changeType,
+        effectiveAt: openRequest.effectiveAt ?? context.subscription.currentPeriodEnd,
+        currentPlanRemainsActive: true,
+        target: {
+          planId: context.targetPrice.planId,
+          code: context.targetPrice.planCode,
+          name: context.targetPrice.planName,
+          billingCycle: context.targetPrice.billingCycle,
+          amount: Number(context.targetPrice.amount),
+          currency: context.targetPrice.currency
+        }
+      };
+    }
+
+    const requestId = openRequest.id;
     const targetProviderPlanId = await provider.ensurePrice({
       priceVersionId: context.targetPrice.id,
       planCode: context.targetPrice.planCode,
@@ -160,7 +185,7 @@ export class BillingChangeService {
                 hasScheduledChanges: result.hasScheduledChanges
               })} AS jsonb),
               "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "id" = ${requestId}::uuid
+          WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
         `);
         await tx.$executeRaw(Prisma.sql`
           UPDATE billing."ProviderSubscription"
@@ -171,7 +196,7 @@ export class BillingChangeService {
             pendingChangeEffectiveAt: effectiveAt.toISOString(),
             pendingChangeType: context.changeType
           })} AS jsonb), "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "id" = ${mapping.id}::uuid
+          WHERE "id" = ${mapping.id}::uuid AND "provider" = ${provider.name}
         `);
         await tx.subscriptionEvent.create({
           data: {
@@ -189,6 +214,7 @@ export class BillingChangeService {
               toPlanId: context.targetPrice.planId,
               toPriceVersionId: context.targetPrice.id,
               effectiveAt: effectiveAt.toISOString(),
+              provider: provider.name,
               providerSubscriptionId: mapping.providerSubscriptionId
             }
           }
@@ -197,7 +223,7 @@ export class BillingChangeService {
 
       return {
         changeRequestId: requestId,
-        status: "SCHEDULED",
+        status: "SCHEDULED" as const,
         changeType: context.changeType,
         effectiveAt,
         currentPlanRemainsActive: true,
@@ -215,7 +241,7 @@ export class BillingChangeService {
         UPDATE billing."SubscriptionChangeRequest"
         SET "status" = 'FAILED', "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ errorCode: error instanceof AppError ? error.code : "BILLING_PROVIDER_ERROR" })} AS jsonb),
             "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${requestId}::uuid
+        WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
       `);
       throw error;
     }
@@ -239,17 +265,18 @@ export class BillingChangeService {
     await provider.cancelScheduledUpdate(context.mapping.providerSubscriptionId);
 
     await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw(Prisma.sql`
+      const changed = await tx.$executeRaw(Prisma.sql`
         UPDATE billing."SubscriptionChangeRequest"
         SET "status" = 'CANCELLED', "completedAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
         WHERE "id" = ${change.id}::uuid AND "status" = 'SCHEDULED'
       `);
+      if (changed === 0) throw new AppError("Scheduled plan change was already processed", 409, "BILLING_CHANGE_ALREADY_PROCESSED");
       await tx.$executeRaw(Prisma.sql`
         UPDATE billing."ProviderSubscription"
         SET "metadata" = (COALESCE("metadata", '{}'::jsonb)
           - 'pendingChangeRequestId' - 'pendingTargetPriceVersionId' - 'pendingTargetProviderPlanId' - 'pendingChangeEffectiveAt' - 'pendingChangeType'),
             "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${context.mapping!.id}::uuid
+        WHERE "id" = ${context.mapping!.id}::uuid AND "provider" = ${provider.name}
       `);
       await tx.subscriptionEvent.create({
         data: {
@@ -260,11 +287,11 @@ export class BillingChangeService {
           newStatus: context.subscription.status,
           reason: "Scheduled self-serve plan change cancelled before taking effect",
           idempotencyKey: `plan-change-cancelled-${change.id}`,
-          metadata: { changeRequestId: change.id, changeType: change.changeType }
+          metadata: { changeRequestId: change.id, changeType: change.changeType, provider: provider.name }
         }
       });
     });
-    return { changeRequestId: change.id, status: "CANCELLED", currentPlanRemainsActive: true };
+    return { changeRequestId: change.id, status: "CANCELLED" as const, currentPlanRemainsActive: true };
   }
 
   async scheduleCancellationToFree(tenantId: string, input: CancellationInput) {
@@ -281,7 +308,7 @@ export class BillingChangeService {
     if (context.mapping.provider !== provider.name) throw new AppError("Payment provider mismatch", 409, "BILLING_PROVIDER_REFERENCE_MISMATCH");
 
     const lockKey = `billing-cancel:${tenantId}`;
-    const requestId = await prisma.$transaction(async (tx) => {
+    const openRequest = await prisma.$transaction(async (tx): Promise<OpenRequestResult> => {
       await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
       const existing = await tx.$queryRaw<OpenChangeRow[]>(Prisma.sql`
         SELECT "id", "toPlanId", "toPriceVersionId", "changeType", "requestedEffectiveAt", "effectiveAt", "status", "requiresNewMandate", "metadata"
@@ -293,7 +320,12 @@ export class BillingChangeService {
       const open = existing[0];
       if (open) {
         const key = open.metadata && typeof open.metadata.idempotencyKey === "string" ? open.metadata.idempotencyKey : null;
-        if (open.changeType === "TO_FREE" && key === input.idempotencyKey) return open.id;
+        if (open.changeType === "TO_FREE" && key === input.idempotencyKey) {
+          if (open.status === "SCHEDULED") return { id: open.id, replayed: true, effectiveAt: open.effectiveAt ?? open.requestedEffectiveAt };
+          throw new AppError("Cancellation request is still being processed", 409, "BILLING_CHANGE_IN_PROGRESS", {
+            userMessage: "Your cancellation request is still being processed. Refresh Subscription & Billing before retrying."
+          });
+        }
         throw new AppError("Another subscription change is already pending", 409, "BILLING_CHANGE_ALREADY_PENDING");
       }
 
@@ -308,9 +340,21 @@ export class BillingChangeService {
           CAST(${JSON.stringify({ idempotencyKey: input.idempotencyKey })} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
       `);
-      return id;
+      return { id, replayed: false, effectiveAt: null };
     });
 
+    if (openRequest.replayed) {
+      return {
+        changeRequestId: openRequest.id,
+        status: "SCHEDULED" as const,
+        changeType: "TO_FREE" as const,
+        effectiveAt: openRequest.effectiveAt ?? context.subscription.currentPeriodEnd,
+        currentPlanRemainsActive: true,
+        nextPlanCode: "FREE" as const
+      };
+    }
+
+    const requestId = openRequest.id;
     try {
       await provider.cancelSubscription(context.mapping.providerSubscriptionId, true);
       await prisma.$transaction(async (tx) => {
@@ -321,7 +365,7 @@ export class BillingChangeService {
                 provider: provider.name,
                 providerSubscriptionId: context.mapping!.providerSubscriptionId
               })} AS jsonb), "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "id" = ${requestId}::uuid
+          WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
         `);
         await tx.tenantSubscription.update({
           where: { tenantId },
@@ -332,7 +376,7 @@ export class BillingChangeService {
           SET "cancelAtPeriodEnd" = true,
               "metadata" = COALESCE("metadata", '{}'::jsonb) || CAST(${JSON.stringify({ pendingCancellationChangeRequestId: requestId })} AS jsonb),
               "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "id" = ${context.mapping!.id}::uuid
+          WHERE "id" = ${context.mapping!.id}::uuid AND "provider" = ${provider.name}
         `);
         await tx.subscriptionEvent.create({
           data: {
@@ -343,29 +387,29 @@ export class BillingChangeService {
             newStatus: context.subscription.status,
             reason: "Paid subscription will end at current-period boundary and tenant will continue on FREE",
             idempotencyKey: `cancel-to-free-${requestId}`,
-            metadata: { changeRequestId: requestId, effectiveAt: context.subscription.currentPeriodEnd!.toISOString() }
+            metadata: { changeRequestId: requestId, effectiveAt: context.subscription.currentPeriodEnd!.toISOString(), provider: provider.name }
           }
         });
       });
       return {
         changeRequestId: requestId,
-        status: "SCHEDULED",
-        changeType: "TO_FREE",
+        status: "SCHEDULED" as const,
+        changeType: "TO_FREE" as const,
         effectiveAt: context.subscription.currentPeriodEnd,
         currentPlanRemainsActive: true,
-        nextPlanCode: "FREE"
+        nextPlanCode: "FREE" as const
       };
     } catch (error) {
       await prisma.$executeRaw(Prisma.sql`
         UPDATE billing."SubscriptionChangeRequest"
         SET "status" = 'FAILED', "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${requestId}::uuid
+        WHERE "id" = ${requestId}::uuid AND "status" = 'PROVIDER_PENDING'
       `);
       throw error;
     }
   }
 
-  private async createOpenChangeRequest(tenantId: string, context: Awaited<ReturnType<BillingChangeService["loadContext"]>>, idempotencyKey: string) {
+  private async createOpenChangeRequest(tenantId: string, context: Awaited<ReturnType<BillingChangeService["loadContext"]>>, idempotencyKey: string): Promise<OpenRequestResult> {
     const lockKey = `billing-plan-change:${tenantId}`;
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
@@ -379,7 +423,12 @@ export class BillingChangeService {
       const open = openRows[0];
       if (open) {
         const openKey = open.metadata && typeof open.metadata.idempotencyKey === "string" ? open.metadata.idempotencyKey : null;
-        if (openKey === idempotencyKey && open.toPriceVersionId === context.targetPrice.id) return open.id;
+        if (openKey === idempotencyKey && open.toPriceVersionId === context.targetPrice.id) {
+          if (open.status === "SCHEDULED") return { id: open.id, replayed: true, effectiveAt: open.effectiveAt ?? open.requestedEffectiveAt };
+          throw new AppError("Plan change is still being processed", 409, "BILLING_CHANGE_IN_PROGRESS", {
+            userMessage: "Your plan change is still being processed. Refresh Subscription & Billing before retrying."
+          });
+        }
         throw new AppError("Another subscription change is already pending", 409, "BILLING_CHANGE_ALREADY_PENDING", {
           userMessage: "A subscription change is already pending. Review it in Subscription & Billing before starting another change."
         });
@@ -396,7 +445,7 @@ export class BillingChangeService {
           'PROVIDER_PENDING', false, CAST(${JSON.stringify({ idempotencyKey })} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
       `);
-      return id;
+      return { id, replayed: false, effectiveAt: null };
     });
   }
 
