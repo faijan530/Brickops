@@ -1,0 +1,69 @@
+import axios from "axios";
+import type { ApiResponse } from "@/types/api";
+
+const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+
+const publicClient = axios.create({
+  baseURL,
+  timeout: 20_000,
+  withCredentials: false
+});
+
+export type PublicLeadPayload = {
+  name: string;
+  mobile: string;
+  businessName?: string;
+  cityDistrict?: string;
+  state?: string;
+  numberOfPlants?: number;
+  message?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  consent?: boolean;
+};
+
+export type PublicLeadResult = {
+  enquiryId: string;
+  status: string;
+  submittedAt: string;
+};
+
+export type PublicPlan = {
+  id: string;
+  code: string;
+  name: string;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  price: number;
+  currency: string;
+  trialDays: number;
+  maxPlants: number | null;
+  maxUsers: number | null;
+  features: Record<string, boolean>;
+  sortOrder: number;
+};
+
+export async function submitPublicLead(payload: PublicLeadPayload, sourcePage: string) {
+  const response = await publicClient.post<ApiResponse<PublicLeadResult>>("/public/leads", payload, {
+    headers: { "x-brickops-source-page": sourcePage }
+  });
+  return response.data.data;
+}
+
+export async function fetchPublicPlans() {
+  const response = await publicClient.get<ApiResponse<PublicPlan[]>>("/subscription/plans/public");
+  return response.data.data;
+}
+
+export function readMarketingAttribution(search: string) {
+  const params = new URLSearchParams(search);
+  const clean = (key: string, max: number) => {
+    const value = params.get(key)?.trim();
+    return value ? value.slice(0, max) : undefined;
+  };
+  return {
+    utmSource: clean("utm_source", 120),
+    utmMedium: clean("utm_medium", 120),
+    utmCampaign: clean("utm_campaign", 160)
+  };
+}
