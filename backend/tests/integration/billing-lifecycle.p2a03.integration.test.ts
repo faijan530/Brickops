@@ -118,10 +118,16 @@ test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation reco
     currentSubscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId } });
     assert.equal(currentSubscription.planId, current.plan.id);
 
-    const cancellation = await changes.scheduleCancellationToFree(tenantId, { idempotencyKey: `cancel-${randomUUID()}` });
+    const cancellationKey = `cancel-${randomUUID()}`;
+    const cancellation = await changes.scheduleCancellationToFree(tenantId, { idempotencyKey: cancellationKey });
     assert.equal(cancellation.status, "SCHEDULED");
     assert.equal(cancellation.changeType, "TO_FREE");
     assert.equal(cancellation.currentPlanRemainsActive, true);
+
+    const cancellationReplay = await changes.scheduleCancellationToFree(tenantId, { idempotencyKey: cancellationKey });
+    assert.equal(cancellationReplay.status, "SCHEDULED");
+    assert.equal(cancellationReplay.changeRequestId, cancellation.changeRequestId);
+    assert.equal(await prisma.subscriptionEvent.count({ where: { tenantId, eventType: "CANCELLATION_TO_FREE_SCHEDULED", idempotencyKey: `cancel-to-free-${cancellation.changeRequestId}` } }), 1);
 
     currentSubscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId } });
     assert.equal(currentSubscription.planId, current.plan.id);
