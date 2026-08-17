@@ -243,7 +243,7 @@ export class BillingWebhookService {
           newStatus: next?.status ?? subscription.status,
           reason: `Razorpay subscription lifecycle event: ${eventType}`,
           idempotencyKey: `provider-event-razorpay-${providerEventId}`,
-          metadata: { providerSubscriptionId, providerStatus: lifecycle, eventCreatedAt }
+          metadata: { providerSubscriptionId, providerStatus: lifecycle, eventCreatedAt: eventCreatedAt.toISOString() }
         },
         update: {}
       });
