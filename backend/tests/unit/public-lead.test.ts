@@ -12,17 +12,21 @@ test("P2A-03 unit: public lead validator accepts minimal valid enquiry", () => {
   assert.equal(result.success, true);
 });
 
-test("P2A-03 unit: public lead validator rejects missing name and invalid Indian mobile", () => {
-  const missingName = publicLeadSchema.safeParse({ body: { mobile: "9876543210" }, params: {}, query: {} });
+test("P2A-03 unit: public lead validator rejects missing name, invalid mobile and missing/false consent", () => {
+  const missingName = publicLeadSchema.safeParse({ body: { mobile: "9876543210", consent: true }, params: {}, query: {} });
   assert.equal(missingName.success, false);
-  const invalidMobile = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "1234567890" }, params: {}, query: {} });
+  const invalidMobile = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "1234567890", consent: true }, params: {}, query: {} });
   assert.equal(invalidMobile.success, false);
+  const missingConsent = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "9876543210" }, params: {}, query: {} });
+  assert.equal(missingConsent.success, false);
+  const falseConsent = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "9876543210", consent: false }, params: {}, query: {} });
+  assert.equal(falseConsent.success, false);
 });
 
 test("P2A-03 unit: public lead validator bounds plants and message size", () => {
-  const tooManyPlants = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "9876543210", numberOfPlants: 101 }, params: {}, query: {} });
+  const tooManyPlants = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "9876543210", consent: true, numberOfPlants: 101 }, params: {}, query: {} });
   assert.equal(tooManyPlants.success, false);
-  const oversized = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "9876543210", message: "x".repeat(1001) }, params: {}, query: {} });
+  const oversized = publicLeadSchema.safeParse({ body: { name: "Owner", mobile: "9876543210", consent: true, message: "x".repeat(1001) }, params: {}, query: {} });
   assert.equal(oversized.success, false);
 });
 
