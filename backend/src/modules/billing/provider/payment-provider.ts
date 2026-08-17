@@ -73,8 +73,10 @@ export type ProviderSubscriptionPayment = {
 export type ProviderPaymentRecoveryCheckout = {
   provider: string;
   providerSubscriptionId: string;
-  publicKey: string;
+  mode: "CHECKOUT" | "HOSTED_PAGE";
+  publicKey: string | null;
   subscriptionCardChange: boolean;
+  hostedUrl: string | null;
 };
 
 export type ParsedProviderWebhook = {
