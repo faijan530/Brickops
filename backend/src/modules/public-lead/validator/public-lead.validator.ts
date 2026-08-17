@@ -15,7 +15,7 @@ export const publicLeadSchema = z.object({
     utmSource: optionalText(120),
     utmMedium: optionalText(120),
     utmCampaign: optionalText(160),
-    consent: z.boolean().optional().default(false)
+    consent: z.literal(true)
   }).strict(),
   params: empty,
   query: empty
