@@ -5,8 +5,11 @@ import { PublicSiteShell } from "./PublicSiteShell";
 import type { PublicFeature } from "@/modules/marketing/public-content";
 import { publicFeatureBySlug } from "@/modules/marketing/public-content";
 
+const secondaryScreenshotFeatures = new Set(["sales-and-billing", "customer-vendor-ledgers", "labour-management", "expense-management"]);
+
 export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
   const related = feature.related.map((slug) => publicFeatureBySlug[slug]).filter(Boolean);
+  const productImage = secondaryScreenshotFeatures.has(feature.slug) ? "/marketing/dashboard_img1.png" : "/marketing/dashboard_img.png";
   return (
     <PublicSiteShell>
       <main>
@@ -19,7 +22,10 @@ export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
               <p className="mt-5 text-lg leading-8 text-slate-600">{feature.description}</p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-semibold text-white">Book a Free Demo <ArrowRight className="ml-2 h-5 w-5" /></Link><Link href="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 bg-white px-6 font-semibold text-slate-800">View Pricing</Link></div>
             </div>
-            <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_30px_80px_rgba(15,27,51,0.12)]"><Image src={feature.image} alt={feature.imageAlt} width={1600} height={1000} sizes="(max-width: 1024px) 100vw, 50vw" className="h-auto w-full rounded-[22px] object-cover" /></div>
+            <div>
+              <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_30px_80px_rgba(15,27,51,0.12)]"><Image src={productImage} alt={`Sanitized BrickOps product interface preview for ${feature.eyebrow}`} width={1600} height={1000} sizes="(max-width: 1024px) 100vw, 50vw" className="h-auto w-full rounded-[22px] object-cover" /></div>
+              <p className="mt-3 text-xs leading-5 text-slate-500">Sanitized BrickOps product view. The live demo shows the exact workflow screens relevant to this module.</p>
+            </div>
           </div>
         </section>
 
