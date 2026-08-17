@@ -3,7 +3,7 @@ import type { ApiResponse } from "@/types/api";
 
 const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
-const publicClient = axios.create({
+export const publicClient = axios.create({
   baseURL,
   timeout: 20_000,
   withCredentials: false
