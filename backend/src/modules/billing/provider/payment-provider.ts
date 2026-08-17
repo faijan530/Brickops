@@ -48,6 +48,35 @@ export type ProviderPaymentSnapshot = {
   raw?: Record<string, unknown>;
 };
 
+export type ProviderSubscriptionSnapshot = {
+  id: string;
+  providerPlanId: string | null;
+  status: "created" | "authenticated" | "active" | "pending" | "halted" | "cancelled" | "completed" | "expired" | string;
+  paymentMethodFamily: string | null;
+  currentStart: Date | null;
+  currentEnd: Date | null;
+  endedAt: Date | null;
+  hasScheduledChanges: boolean;
+  changeScheduledAt: Date | null;
+  shortUrl: string | null;
+  raw?: Record<string, unknown>;
+};
+
+export type ProviderSubscriptionPayment = {
+  paymentId: string;
+  providerInvoiceId: string | null;
+  paidAt: Date | null;
+  amountMinor: number | null;
+  currency: string | null;
+};
+
+export type ProviderPaymentRecoveryCheckout = {
+  provider: string;
+  providerSubscriptionId: string;
+  publicKey: string;
+  subscriptionCardChange: boolean;
+};
+
 export type ParsedProviderWebhook = {
   providerEventId: string;
   eventType: string;
@@ -74,6 +103,9 @@ export interface PaymentProvider {
   createSubscription(input: ProviderSubscriptionCreateInput): Promise<ProviderSubscriptionResult>;
   verifyCheckout(input: ProviderCheckoutVerification): Promise<boolean>;
   fetchPayment(paymentId: string): Promise<ProviderPaymentSnapshot>;
+  fetchSubscription(providerSubscriptionId: string): Promise<ProviderSubscriptionSnapshot>;
+  fetchLatestSubscriptionPayment(providerSubscriptionId: string): Promise<ProviderSubscriptionPayment | null>;
+  preparePaymentRecoveryCheckout(providerSubscriptionId: string): Promise<ProviderPaymentRecoveryCheckout>;
   verifyWebhook(rawBody: Buffer, signature: string): boolean;
   parseWebhook(rawBody: Buffer): ParsedProviderWebhook;
   subscriptionUpdateCapability(paymentMethodFamily?: string | null): SubscriptionUpdateCapability;
