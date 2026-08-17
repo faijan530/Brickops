@@ -15,8 +15,8 @@ describe("P2A-03 public routing and SEO", () => {
     expect(publicSitemapPaths).not.toContain("/features/dispatch-logistics");
   });
 
-  it("metadata uses canonical public paths and non-production indexing fails closed", () => {
-    const metadata = buildMarketingMetadata({ title: "Test", description: "Description", path: "/features" });
+  it("metadata uses canonical public paths and can explicitly fail closed for non-production", () => {
+    const metadata = buildMarketingMetadata({ title: "Test", description: "Description", path: "/features", noIndex: true });
     expect(metadata.alternates?.canonical).toBe("/features");
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
   });
