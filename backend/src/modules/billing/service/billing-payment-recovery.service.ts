@@ -19,8 +19,9 @@ export class BillingPaymentRecoveryService {
     if (!recoveryRequired) throw new AppError("Subscription does not currently require payment recovery", 409, "BILLING_PAYMENT_RECOVERY_NOT_REQUIRED", { userMessage: "Your subscription does not currently need payment recovery. Refresh the billing page to see the latest status." });
 
     let checkout = await provider.preparePaymentRecoveryCheckout(context.mapping.providerSubscriptionId);
-    if (snapshot.status === "halted" && snapshot.shortUrl) {
-      checkout = { provider: provider.name, providerSubscriptionId: context.mapping.providerSubscriptionId, mode: "HOSTED_PAGE", publicKey: checkout.publicKey, subscriptionCardChange: false, hostedUrl: snapshot.shortUrl };
+    const hostedUrl = provider.name === "razorpay" ? trustedRazorpayHostedUrl(snapshot.shortUrl) : null;
+    if (snapshot.status === "halted" && hostedUrl) {
+      checkout = { provider: provider.name, providerSubscriptionId: context.mapping.providerSubscriptionId, mode: "HOSTED_PAGE", publicKey: checkout.publicKey, subscriptionCardChange: false, hostedUrl };
     }
     const eventKey = `payment-recovery-start-${idempotencyKey}`.slice(0, 120);
     await prisma.subscriptionEvent.upsert({
@@ -72,4 +73,15 @@ export class BillingPaymentRecoveryService {
     if (mapping.provider !== provider.name) throw new AppError("Payment provider mismatch", 409, "BILLING_PROVIDER_REFERENCE_MISMATCH");
     return { subscription, mapping };
   }
+}
+
+function trustedRazorpayHostedUrl(value: string | null) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:") return null;
+    if (host === "rzp.io" || host.endsWith(".rzp.io") || host === "razorpay.com" || host.endsWith(".razorpay.com")) return url.toString();
+    return null;
+  } catch { return null; }
 }
