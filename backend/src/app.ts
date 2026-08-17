@@ -18,6 +18,7 @@ import { saasPlanRoutes } from "./modules/saas-plan/routes/saas-plan.routes";
 import { subscriptionAdminRoutes } from "./modules/subscription-admin/routes/subscription-admin.routes";
 import { subscriptionPaymentRoutes } from "./modules/subscription-payment/routes/subscription-payment.routes";
 import { tenantSubscriptionRoutes } from "./modules/subscription/routes/tenant-subscription.routes";
+import { publicLeadRoutes } from "./modules/public-lead/routes/public-lead.routes";
 import { tenantRoutes } from "./modules/tenant/routes/tenant.routes";
 import { plantRoutes } from "./modules/plant/routes/plant.routes";
 import { onboardingRoutes } from "./modules/onboarding/routes/onboarding.routes";
@@ -109,6 +110,9 @@ app.use("/api/v1/platform-admin/plans", saasPlanRoutes);
 app.use("/api/v1/platform-admin/tenants/:tenantId/subscription", subscriptionAdminRoutes);
 app.use("/api/v1/platform-admin/tenants/:tenantId/payments", subscriptionPaymentRoutes);
 app.use("/api/v1/platform-admin", platformAdminRoutes);
+
+// Public marketing capture is deliberately unauthenticated and never tenant-scoped.
+app.use("/api/v1/public", publicLeadRoutes);
 
 // Tenant-visible subscription state and public plan catalogue.
 app.use("/api/v1/subscription", tenantSubscriptionRoutes);
