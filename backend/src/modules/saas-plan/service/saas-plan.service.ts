@@ -96,6 +96,19 @@ function snapshot(plan: PlanRecord, prices: SaasPriceVersionRow[] = [], usage = 
   };
 }
 
+function assertInitialPrice(code: string, input: PlanInput) {
+  if (code === "FREE" && input.price !== 0) {
+    throw new AppError("FREE plan price must remain zero", 409, "FREE_PLAN_PRICE_MUST_BE_ZERO", {
+      userMessage: "The FREE plan must be ₹0 and must not require a payment method."
+    });
+  }
+  if (code !== "FREE" && input.billingCycle !== "CUSTOM" && input.price <= 0) {
+    throw new AppError("Paid self-serve price must be positive", 422, "SAAS_PRICE_INVALID", {
+      userMessage: "Monthly and yearly paid plans must have a price greater than zero."
+    });
+  }
+}
+
 export class SaasPlanService {
   private readonly repository = new SaasPlanRepository();
   private readonly audit = new PlatformAdminAuditRepository();
@@ -119,6 +132,7 @@ export class SaasPlanService {
         userMessage: "A plan with this code already exists. Use a different plan code."
       });
     }
+    assertInitialPrice(code, input);
 
     return prisma.$transaction(async (tx) => {
       const currency = input.currency.toUpperCase();
@@ -222,12 +236,12 @@ export class SaasPlanService {
           userMessage: "Pricing for the Legacy migration plan cannot be changed."
         });
       }
-      if (plan.code === "FREE" && input.amount !== 0) {
-        throw new AppError("FREE plan price must remain zero", 409, "FREE_PLAN_PRICE_MUST_BE_ZERO", {
-          userMessage: "The FREE plan must remain ₹0. Create or update a paid plan for chargeable pricing."
+      if (plan.code === "FREE") {
+        throw new AppError("FREE plan pricing is fixed", 409, "FREE_PLAN_PRICE_LOCKED", {
+          userMessage: "The FREE plan is permanently ₹0 and does not need additional price versions."
         });
       }
-      if (plan.code !== "FREE" && input.billingCycle !== "CUSTOM" && input.amount <= 0) {
+      if (input.billingCycle !== "CUSTOM" && input.amount <= 0) {
         throw new AppError("Paid self-serve price must be positive", 422, "SAAS_PRICE_INVALID", {
           userMessage: "Monthly and yearly paid prices must be greater than zero."
         });
