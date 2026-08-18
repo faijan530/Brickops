@@ -18,6 +18,15 @@ type BackendErrorResponse = {
 };
 
 const DEFAULT_MESSAGE = "Something went wrong. Please try again.";
+const SUBSCRIPTION_ERROR_CODES = new Set([
+  "PLAN_FEATURE_NOT_AVAILABLE",
+  "PLAN_PLANT_LIMIT_REACHED",
+  "PLAN_USER_LIMIT_REACHED",
+  "SUBSCRIPTION_REQUIRED",
+  "SUBSCRIPTION_SUSPENDED",
+  "SUBSCRIPTION_CANCELLED",
+  "SUBSCRIPTION_EXPIRED"
+]);
 
 const mapValidationMessage = (message?: string): string => {
   if (!message) return "Please check the form fields and try again.";
@@ -103,11 +112,14 @@ export const errorMapper = (error: unknown): AppClientError => {
     }
 
     if (statusCode === 403) {
+      const isSubscriptionError = SUBSCRIPTION_ERROR_CODES.has(code);
       return {
         code,
         statusCode,
         message: errorData?.message ?? backendPayload.message ?? "Forbidden",
-        userMessage: "You do not have permission to perform this action.",
+        userMessage: isSubscriptionError
+          ? errorData?.userMessage ?? backendPayload.message ?? "This feature is not available on your current plan."
+          : "You do not have permission to perform this action.",
         field: errorData?.field
       };
     }
@@ -122,7 +134,6 @@ export const errorMapper = (error: unknown): AppClientError => {
         field: errorData?.field
       };
     }
-
 
     return {
       code,
