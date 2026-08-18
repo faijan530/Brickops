@@ -15,7 +15,42 @@ const planFields = {
   sortOrder: z.coerce.number().int().min(0).max(100000)
 };
 
-export const listSaasPlansSchema = z.object({ body: empty, params: empty, query: z.object({ status: z.enum(["ACTIVE", "INACTIVE"]).optional(), isPublic: z.enum(["true", "false"]).transform((v) => v === "true").optional() }) });
-export const createSaasPlanSchema = z.object({ body: z.object({ code: z.string().trim().regex(/^[A-Za-z0-9_-]{2,40}$/), ...planFields, reason: z.string().trim().min(3).max(500).optional() }), params: empty, query: empty });
-export const updateSaasPlanSchema = z.object({ body: z.object({ ...planFields, reason: z.string().trim().min(3).max(500).optional() }).partial().refine((v) => Object.keys(v).some((key) => key !== "reason"), "At least one plan field is required"), params: z.object({ planId: z.string().uuid() }), query: empty });
-export const planStatusSchema = z.object({ body: z.object({ reason: z.string().trim().min(3).max(500) }), params: z.object({ planId: z.string().uuid() }), query: empty });
+export const listSaasPlansSchema = z.object({
+  body: empty,
+  params: empty,
+  query: z.object({
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+    isPublic: z.enum(["true", "false"]).transform((v) => v === "true").optional()
+  })
+});
+
+export const createSaasPlanSchema = z.object({
+  body: z.object({
+    code: z.string().trim().regex(/^[A-Za-z0-9_-]{2,40}$/),
+    ...planFields,
+    reason: z.string().trim().min(3).max(500).optional()
+  }),
+  params: empty,
+  query: empty
+});
+
+export const updateSaasPlanSchema = z.object({
+  body: z.object({
+    ...planFields,
+    reason: z.string().trim().min(3).max(500).optional()
+  }).partial().refine((v) => Object.keys(v).some((key) => key !== "reason"), "At least one plan field is required"),
+  params: z.object({ planId: z.string().uuid() }),
+  query: empty
+});
+
+export const planStatusSchema = z.object({
+  body: z.object({ reason: z.string().trim().min(3).max(500) }),
+  params: z.object({ planId: z.string().uuid() }),
+  query: empty
+});
+
+export const deleteSaasPlanSchema = z.object({
+  body: z.object({ reason: z.string().trim().min(3).max(500) }),
+  params: z.object({ planId: z.string().uuid() }),
+  query: empty
+});
