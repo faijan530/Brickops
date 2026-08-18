@@ -31,30 +31,21 @@ const trustItems = [
 export function PremiumHero() {
   return (
     <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#F8F8F5]">
-      <img
-        src="/marketing/flyash-hero.webp"
-        alt=""
-        aria-hidden="true"
-        fetchPriority="high"
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover object-[57%_center] sm:object-[60%_center] lg:object-center"
-      />
+      {/* Desktop: keep the photo near native size instead of stretching it across the full viewport. */}
+      <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[58%] overflow-hidden lg:block xl:w-[60%]">
+        <img
+          src="/marketing/flyash-hero.webp"
+          alt=""
+          fetchPriority="high"
+          decoding="async"
+          className="h-full w-full object-cover object-[57%_center]"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,#F8F8F5_0%,rgba(248,248,245,0.96)_8%,rgba(248,248,245,0.70)_20%,rgba(248,248,245,0.26)_34%,rgba(248,248,245,0)_48%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#F8F8F5]/30 to-transparent" />
+      </div>
 
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(255,255,255,0.96)_48%,rgba(255,255,255,0.78)_66%,rgba(255,255,255,0.28)_84%,rgba(255,255,255,0.05)_100%)] lg:hidden"
-      />
-      <div
-        aria-hidden
-        className="absolute inset-y-0 left-0 hidden w-[64%] bg-[linear-gradient(90deg,rgba(255,255,255,1)_0%,rgba(255,255,255,0.99)_48%,rgba(255,255,255,0.94)_68%,rgba(255,255,255,0.55)_84%,rgba(255,255,255,0)_100%)] lg:block"
-      />
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-white/30 via-white/5 to-transparent"
-      />
-
-      <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-10 sm:px-6 sm:pb-9 sm:pt-12 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
-        <div className="flex min-h-[610px] items-start sm:min-h-[650px] lg:min-h-[610px] lg:items-center">
+      <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-9 sm:px-6 sm:pb-9 sm:pt-11 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
+        <div className="lg:flex lg:min-h-[610px] lg:items-center">
           <div className="relative z-20 max-w-[650px] lg:-mt-10 lg:w-[51%]">
             <p className="max-w-[560px] text-[11px] font-bold uppercase leading-5 tracking-[0.20em] text-[#D9470A] sm:text-xs lg:text-[13px]">
               Built specifically for fly-ash brick manufacturers
@@ -77,7 +68,7 @@ export function PremiumHero() {
               </Link>
               <Link
                 href="/book-demo"
-                className="inline-flex min-h-[54px] items-center justify-center rounded-xl border border-[#10203E] bg-white/90 px-7 text-base font-semibold text-[#10203E] shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+                className="inline-flex min-h-[54px] items-center justify-center rounded-xl border border-[#10203E] bg-white px-7 text-base font-semibold text-[#10203E] shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
               >
                 Book Free Demo
               </Link>
@@ -92,7 +83,19 @@ export function PremiumHero() {
           </div>
         </div>
 
-        <div className="relative z-30 overflow-hidden rounded-[24px] border border-white/70 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:-mt-[68px] lg:mb-[-30px]">
+        {/* Mobile/tablet: show the factory as an intentional photo panel, not washed-out wallpaper. */}
+        <div className="relative z-10 -mx-5 mt-7 overflow-hidden sm:-mx-6 sm:mt-8 lg:hidden">
+          <img
+            src="/marketing/flyash-hero.webp"
+            alt="Fly-ash brick manufacturing plant with brick-making machinery and finished bricks"
+            fetchPriority="high"
+            decoding="async"
+            className="h-[235px] w-full object-cover object-[57%_center] sm:h-[320px] sm:object-[55%_center]"
+          />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#F8F8F5]/45 to-transparent" />
+        </div>
+
+        <div className="relative z-30 -mt-5 overflow-hidden rounded-[24px] border border-white/80 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:-mt-7 lg:-mt-[68px] lg:mb-[-30px]">
           <div className="grid grid-cols-2 lg:grid-cols-4">
             {trustItems.map(({ title, description, icon: Icon, tone }, index) => (
               <div
