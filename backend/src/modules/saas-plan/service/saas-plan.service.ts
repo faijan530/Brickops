@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
-import { SaasPlanRepository } from "../repository/saas-plan.repository";
+import { SaasPlanRepository, type PlanBillingUsage, type SaasPriceVersionRow } from "../repository/saas-plan.repository";
 
 type PlanInput = {
   name: string;
@@ -25,6 +26,12 @@ type AuditMeta = {
   userAgent?: string;
 };
 
+type PriceInput = {
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  amount: number;
+  currency: string;
+};
+
 type PlanRecord = {
   id: string;
   code: string;
@@ -42,12 +49,50 @@ type PlanRecord = {
   _count?: { subscriptions: number };
 };
 
-function snapshot(plan: PlanRecord) {
+const emptyUsage = (planId: string): PlanBillingUsage => ({
+  planId,
+  priceVersionCount: 0,
+  providerMappedPriceCount: 0,
+  checkoutCount: 0,
+  providerSubscriptionCount: 0,
+  invoiceCount: 0,
+  changeRequestCount: 0
+});
+
+function priceSnapshot(price: SaasPriceVersionRow) {
+  return {
+    ...price,
+    amount: Number(price.amount),
+    validFrom: price.validFrom.toISOString(),
+    validTo: price.validTo?.toISOString() ?? null,
+    createdAt: price.createdAt.toISOString()
+  };
+}
+
+function canHardDelete(plan: PlanRecord, usage: PlanBillingUsage, subscriptionCount: number) {
+  return plan.code !== "LEGACY"
+    && plan.status === "INACTIVE"
+    && subscriptionCount === 0
+    && usage.providerMappedPriceCount === 0
+    && usage.checkoutCount === 0
+    && usage.providerSubscriptionCount === 0
+    && usage.invoiceCount === 0
+    && usage.changeRequestCount === 0;
+}
+
+function snapshot(plan: PlanRecord, prices: SaasPriceVersionRow[] = [], usage = emptyUsage(plan.id)) {
   const { _count, ...value } = plan;
+  const subscriptionCount = _count?.subscriptions ?? 0;
   return {
     ...value,
     price: Number(plan.price),
-    ...(_count ? { subscriptionCount: _count.subscriptions } : {})
+    subscriptionCount,
+    priceVersionCount: usage.priceVersionCount,
+    providerMappedPriceCount: usage.providerMappedPriceCount,
+    checkoutCount: usage.checkoutCount,
+    changeRequestCount: usage.changeRequestCount,
+    deletable: canHardDelete(plan, usage, subscriptionCount),
+    prices: prices.map(priceSnapshot)
   };
 }
 
@@ -55,8 +100,16 @@ export class SaasPlanService {
   private readonly repository = new SaasPlanRepository();
   private readonly audit = new PlatformAdminAuditRepository();
 
-  list(filters: { status?: "ACTIVE" | "INACTIVE"; isPublic?: boolean }) {
-    return this.repository.list(filters).then((rows) => rows.map(snapshot));
+  async list(filters: { status?: "ACTIVE" | "INACTIVE"; isPublic?: boolean }) {
+    const [rows, priceRows, usageRows] = await Promise.all([
+      this.repository.list(filters),
+      this.repository.listPriceVersions(),
+      this.repository.listBillingUsage()
+    ]);
+    const pricesByPlan = new Map<string, SaasPriceVersionRow[]>();
+    for (const price of priceRows) pricesByPlan.set(price.planId, [...(pricesByPlan.get(price.planId) ?? []), price]);
+    const usageByPlan = new Map(usageRows.map((usage) => [usage.planId, usage]));
+    return rows.map((row) => snapshot(row, pricesByPlan.get(row.id) ?? [], usageByPlan.get(row.id) ?? emptyUsage(row.id)));
   }
 
   async create(input: PlanInput & { code: string } & AuditMeta) {
@@ -68,13 +121,14 @@ export class SaasPlanService {
     }
 
     return prisma.$transaction(async (tx) => {
+      const currency = input.currency.toUpperCase();
       const plan = await tx.saasPlan.create({
         data: {
           code,
           name: input.name,
           billingCycle: input.billingCycle,
           price: input.price,
-          currency: input.currency.toUpperCase(),
+          currency,
           trialDays: input.trialDays,
           maxPlants: input.maxPlants,
           maxUsers: input.maxUsers,
@@ -83,20 +137,27 @@ export class SaasPlanService {
           sortOrder: input.sortOrder
         }
       });
+      const price = await this.repository.createImmediatePriceVersion({
+        id: randomUUID(),
+        planId: plan.id,
+        billingCycle: input.billingCycle,
+        amount: input.price,
+        currency
+      }, tx);
 
       await this.audit.create({
         platformAdminId: input.actorId,
         action: "SAAS_PLAN_CREATED",
         entityType: "saas_plan",
         entityId: plan.id,
-        newValue: snapshot(plan) as Prisma.InputJsonValue,
+        newValue: snapshot(plan, [price]) as Prisma.InputJsonValue,
         reason: input.reason,
         correlationId: input.correlationId,
         ipAddress: input.ipAddress,
         userAgent: input.userAgent
       }, tx);
 
-      return snapshot(plan);
+      return snapshot(plan, [price]);
     });
   }
 
@@ -114,23 +175,16 @@ export class SaasPlanService {
         (input.price !== undefined && Number(existing.price) !== input.price) ||
         (input.currency !== undefined && existing.currency !== input.currency.toUpperCase()) ||
         (input.billingCycle !== undefined && existing.billingCycle !== input.billingCycle);
-
       if (commercialTermsChanged) {
-        const subscriptionCount = await this.repository.countSubscriptions(id, tx);
-        if (subscriptionCount > 0) {
-          throw new AppError("Commercial terms are locked after plan usage", 409, "SAAS_PLAN_COMMERCIAL_TERMS_LOCKED", {
-            userMessage: "Price, currency and billing cycle cannot be changed after a plan has been used. Create a new plan version for new pricing, then disable the old plan for new sales."
-          });
-        }
+        throw new AppError("Versioned pricing must be used", 409, "SAAS_PLAN_USE_PRICE_VERSION", {
+          userMessage: "Do not overwrite a plan's historical price. Add a new price version for the required billing cycle instead. New checkouts will use the new price while existing billing evidence remains unchanged."
+        });
       }
 
       const plan = await tx.saasPlan.update({
         where: { id },
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.billingCycle !== undefined ? { billingCycle: input.billingCycle } : {}),
-          ...(input.price !== undefined ? { price: input.price } : {}),
-          ...(input.currency !== undefined ? { currency: input.currency.toUpperCase() } : {}),
           ...(input.trialDays !== undefined ? { trialDays: input.trialDays } : {}),
           ...(input.maxPlants !== undefined ? { maxPlants: input.maxPlants } : {}),
           ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
@@ -140,20 +194,68 @@ export class SaasPlanService {
         }
       });
 
+      const usage = await this.repository.billingUsage(id, tx);
+      const prices = (await this.repository.listPriceVersions(tx)).filter((price) => price.planId === id);
       await this.audit.create({
         platformAdminId: input.actorId,
         action: "SAAS_PLAN_UPDATED",
         entityType: "saas_plan",
         entityId: id,
-        oldValue: snapshot(existing) as Prisma.InputJsonValue,
-        newValue: snapshot(plan) as Prisma.InputJsonValue,
+        oldValue: snapshot(existing, prices, usage) as Prisma.InputJsonValue,
+        newValue: snapshot(plan, prices, usage) as Prisma.InputJsonValue,
         reason: input.reason,
         correlationId: input.correlationId,
         ipAddress: input.ipAddress,
         userAgent: input.userAgent
       }, tx);
 
-      return snapshot(plan);
+      return snapshot(plan, prices, usage);
+    });
+  }
+
+  async createPriceVersion(id: string, input: PriceInput & AuditMeta & { reason: string }) {
+    return prisma.$transaction(async (tx) => {
+      const plan = await this.repository.findById(id, tx);
+      if (!plan) throw new AppError("Plan not found", 404, "SAAS_PLAN_NOT_FOUND", { userMessage: "This plan could not be found." });
+      if (plan.code === "LEGACY") {
+        throw new AppError("Legacy migration plan is protected", 409, "LEGACY_PLAN_PROTECTED", {
+          userMessage: "Pricing for the Legacy migration plan cannot be changed."
+        });
+      }
+      if (plan.code === "FREE" && input.amount !== 0) {
+        throw new AppError("FREE plan price must remain zero", 409, "FREE_PLAN_PRICE_MUST_BE_ZERO", {
+          userMessage: "The FREE plan must remain ₹0. Create or update a paid plan for chargeable pricing."
+        });
+      }
+      if (plan.code !== "FREE" && input.billingCycle !== "CUSTOM" && input.amount <= 0) {
+        throw new AppError("Paid self-serve price must be positive", 422, "SAAS_PRICE_INVALID", {
+          userMessage: "Monthly and yearly paid prices must be greater than zero."
+        });
+      }
+
+      const previousPrices = (await this.repository.listPriceVersions(tx)).filter((price) => price.planId === id && price.billingCycle === input.billingCycle && price.validTo === null);
+      const price = await this.repository.createImmediatePriceVersion({
+        id: randomUUID(),
+        planId: id,
+        billingCycle: input.billingCycle,
+        amount: input.amount,
+        currency: input.currency.toUpperCase()
+      }, tx);
+
+      await this.audit.create({
+        platformAdminId: input.actorId,
+        action: "SAAS_PRICE_VERSION_CREATED",
+        entityType: "saas_price_version",
+        entityId: price.id,
+        oldValue: previousPrices.length ? previousPrices.map(priceSnapshot) as Prisma.InputJsonValue : undefined,
+        newValue: priceSnapshot(price) as Prisma.InputJsonValue,
+        reason: input.reason,
+        correlationId: input.correlationId,
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent
+      }, tx);
+
+      return priceSnapshot(price);
     });
   }
 
@@ -205,20 +307,25 @@ export class SaasPlanService {
         });
       }
 
-      const subscriptionCount = await this.repository.countSubscriptions(id, tx);
-      if (subscriptionCount > 0) {
-        throw new AppError("Plan has subscription history", 409, "SAAS_PLAN_IN_USE", {
-          userMessage: "This plan has subscription history and cannot be deleted. Keep it disabled so historical billing and tenant records remain intact."
+      const [subscriptionCount, usage] = await Promise.all([
+        this.repository.countSubscriptions(id, tx),
+        this.repository.billingUsage(id, tx)
+      ]);
+      if (!canHardDelete(existing, usage, subscriptionCount)) {
+        throw new AppError("Plan has billing or subscription history", 409, "SAAS_PLAN_IN_USE", {
+          userMessage: "This plan has subscription, checkout, provider, invoice or plan-change history and cannot be deleted. Keep it disabled so historical billing evidence remains intact."
         });
       }
 
+      const prices = (await this.repository.listPriceVersions(tx)).filter((price) => price.planId === id);
+      await this.repository.deleteLocalPriceVersions(id, tx);
       await tx.saasPlan.delete({ where: { id } });
       await this.audit.create({
         platformAdminId: input.actorId,
         action: "SAAS_PLAN_DELETED",
         entityType: "saas_plan",
         entityId: id,
-        oldValue: snapshot(existing) as Prisma.InputJsonValue,
+        oldValue: snapshot(existing, prices, usage) as Prisma.InputJsonValue,
         reason: input.reason,
         correlationId: input.correlationId,
         ipAddress: input.ipAddress,
