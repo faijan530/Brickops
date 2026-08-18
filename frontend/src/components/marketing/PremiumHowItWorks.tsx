@@ -94,6 +94,12 @@ const proofTone = {
   blue: "bg-blue-50 text-[#3157A3] ring-blue-100"
 } as const;
 
+const mobileProofTone = {
+  orange: "border-orange-300/20 bg-orange-300/[0.08] text-orange-300",
+  emerald: "border-emerald-300/20 bg-emerald-300/[0.08] text-emerald-300",
+  blue: "border-blue-300/20 bg-blue-300/[0.08] text-blue-300"
+} as const;
+
 export function PremiumHowItWorks() {
   return (
     <section id="how-it-works" className="relative overflow-hidden bg-[#FBFAF7] py-14 sm:py-16 lg:py-20">
@@ -180,16 +186,30 @@ export function PremiumHowItWorks() {
             })}
           </div>
 
-          <div className="relative mt-6 rounded-[22px] border border-white/10 bg-white px-3 py-3.5 text-[#0F1B33] shadow-[0_18px_42px_rgba(0,0,0,0.14)] sm:px-4">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0">
+          <div className="relative mt-5 grid grid-cols-2 gap-2 sm:hidden">
+            {proofItems.map(({ title, icon: Icon, tone: itemTone }, index) => (
+              <div
+                key={title}
+                className={`flex min-h-[54px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-2.5 py-2.5 shadow-[0_10px_24px_rgba(0,0,0,0.12)] ${index === 4 ? "col-span-2 justify-center" : ""}`}
+              >
+                <span className={`flex h-8 w-8 flex-none items-center justify-center rounded-lg border ${mobileProofTone[itemTone]}`}>
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <p className="text-[12px] font-semibold leading-4 text-slate-100">{title}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="relative mt-6 hidden rounded-[22px] border border-white/10 bg-white px-3 py-3.5 text-[#0F1B33] shadow-[0_18px_42px_rgba(0,0,0,0.14)] sm:block sm:px-4">
+            <div className="grid grid-cols-3 gap-2 lg:grid-cols-5 lg:gap-0">
               {proofItems.map(({ title, text, icon: Icon, tone: itemTone }, index) => (
-                <div key={title} className={`flex min-w-0 items-start gap-2.5 px-2 py-2 lg:px-3 ${index === 4 ? "col-span-2 sm:col-span-1" : ""} ${index > 0 ? "lg:border-l lg:border-slate-200" : ""}`}>
+                <div key={title} className={`flex min-w-0 items-start gap-2.5 px-2 py-2 lg:px-3 ${index > 0 ? "lg:border-l lg:border-slate-200" : ""}`}>
                   <span className={`flex h-9 w-9 flex-none items-center justify-center rounded-full ring-1 ${proofTone[itemTone]}`}>
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-bold leading-5">{title}</p>
-                    <p className="mt-0.5 hidden text-xs leading-5 text-slate-500 sm:block">{text}</p>
+                    <p className="mt-0.5 text-xs leading-5 text-slate-500">{text}</p>
                   </div>
                 </div>
               ))}
