@@ -39,7 +39,11 @@ export class SubscriptionAccessService {
 
   async getEffectiveSubscription(tenantId: string, tx?: Prisma.TransactionClient) {
     const subscription = await this.db(tx).tenantSubscription.findUnique({ where: { tenantId }, include: { plan: true } });
-    if (!subscription) throw new AppError("Subscription is not configured for this tenant", 403, "SUBSCRIPTION_REQUIRED");
+    if (!subscription) {
+      throw new AppError("Subscription is not configured for this tenant", 403, "SUBSCRIPTION_REQUIRED", {
+        userMessage: "A subscription is required to use this feature. Please choose a plan to continue."
+      });
+    }
     return { ...subscription, effectiveStatus: resolveEffectiveSubscriptionStatus(subscription), features: featureMap(subscription.plan.features) };
   }
 
@@ -52,13 +56,20 @@ export class SubscriptionAccessService {
       : subscription.effectiveStatus === "CANCELLED"
         ? "SUBSCRIPTION_CANCELLED"
         : "SUBSCRIPTION_EXPIRED";
-    throw new AppError("Subscription does not allow operational changes", 403, code);
+    const userMessage = subscription.effectiveStatus === "SUSPENDED"
+      ? "Your subscription is suspended. Please contact support or update your billing to continue."
+      : subscription.effectiveStatus === "CANCELLED"
+        ? "Your subscription has ended. Choose a plan to continue using BrickOps."
+        : "Your subscription has expired. Please renew or choose a plan to continue.";
+    throw new AppError("Subscription does not allow operational changes", 403, code, { userMessage });
   }
 
   async assertFeature(tenantId: string, feature: string, tx?: Prisma.TransactionClient) {
     const subscription = await this.getEffectiveSubscription(tenantId, tx);
     if (subscription.plan.code === "LEGACY" || subscription.features[feature] === true) return subscription;
-    throw new AppError(`Feature '${feature}' is not included in the current plan`, 403, "PLAN_FEATURE_NOT_AVAILABLE");
+    throw new AppError(`Feature '${feature}' is not included in the current plan`, 403, "PLAN_FEATURE_NOT_AVAILABLE", {
+      userMessage: "This feature is not included in your current plan. Please upgrade your plan to access it."
+    });
   }
 
   async assertPlantLimit(tenantId: string, tx?: Prisma.TransactionClient) {
@@ -66,7 +77,9 @@ export class SubscriptionAccessService {
     if (subscription.plan.maxPlants === null) return subscription;
     const count = await this.db(tx).plant.count({ where: { tenantId, status: "ACTIVE", deletedAt: null } });
     if (count >= subscription.plan.maxPlants) {
-      throw new AppError(`Plant limit of ${subscription.plan.maxPlants} reached for the current plan`, 403, "PLAN_PLANT_LIMIT_REACHED");
+      throw new AppError(`Plant limit of ${subscription.plan.maxPlants} reached for the current plan`, 403, "PLAN_PLANT_LIMIT_REACHED", {
+        userMessage: `Your current plan allows up to ${subscription.plan.maxPlants} active plant${subscription.plan.maxPlants === 1 ? "" : "s"}. Upgrade your plan to add another plant.`
+      });
     }
     return subscription;
   }
@@ -76,7 +89,9 @@ export class SubscriptionAccessService {
     if (subscription.plan.maxUsers === null) return subscription;
     const count = await this.db(tx).user.count({ where: { tenantId, status: "ACTIVE", deletedAt: null } });
     if (count >= subscription.plan.maxUsers) {
-      throw new AppError(`User limit of ${subscription.plan.maxUsers} reached for the current plan`, 403, "PLAN_USER_LIMIT_REACHED");
+      throw new AppError(`User limit of ${subscription.plan.maxUsers} reached for the current plan`, 403, "PLAN_USER_LIMIT_REACHED", {
+        userMessage: `Your current plan allows up to ${subscription.plan.maxUsers} active user${subscription.plan.maxUsers === 1 ? "" : "s"}. Upgrade your plan to add another user.`
+      });
     }
     return subscription;
   }
