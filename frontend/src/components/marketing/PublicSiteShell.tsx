@@ -5,10 +5,14 @@ import { MarketingHeader } from "./MarketingHeader";
 import { publicNavigation } from "@/modules/marketing/public-content";
 import { siteConfig } from "@/lib/seo/site";
 
+const siteNavigation = publicNavigation.map((group) =>
+  group.label === "Solutions" ? { label: "For Your Team", href: "/#for-roles" } : group
+);
+
 export function PublicSiteShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-white text-[#14213A]">
-      <MarketingHeader navigation={publicNavigation} demoHref={siteConfig.demoHref} loginHref={siteConfig.loginHref} />
+      <MarketingHeader navigation={siteNavigation} demoHref={siteConfig.demoHref} loginHref={siteConfig.loginHref} />
       {children}
       <footer className="border-t border-slate-200 bg-[#0F1B33] text-slate-200">
         <div className="mx-auto grid w-full max-w-[1240px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">

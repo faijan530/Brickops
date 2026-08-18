@@ -1,7 +1,8 @@
 import axios from "axios";
+import { resolveApiBaseUrl } from "@/services/api/base-url";
 import type { ApiResponse } from "@/types/api";
 
-const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+const baseURL = resolveApiBaseUrl();
 
 export const publicClient = axios.create({
   baseURL,
@@ -17,6 +18,7 @@ export type PublicLeadPayload = {
   state?: string;
   numberOfPlants?: number;
   message?: string;
+  intent?: string;
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -71,6 +73,7 @@ export function readMarketingAttribution(search: string) {
     return value ? value.slice(0, max) : undefined;
   };
   return {
+    intent: clean("intent", 80),
     utmSource: clean("utm_source", 120),
     utmMedium: clean("utm_medium", 120),
     utmCampaign: clean("utm_campaign", 160)
