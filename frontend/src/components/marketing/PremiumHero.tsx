@@ -76,7 +76,7 @@ export function PremiumHero() {
           <div className="relative z-10 lg:mr-0 xl:-mr-3">
             <div aria-hidden className="absolute -inset-6 rounded-[48px] bg-[radial-gradient(circle_at_center,rgba(15,27,51,0.09),transparent_68%)] blur-2xl" />
 
-            <div className="relative hidden overflow-hidden rounded-[26px] border border-slate-200/90 bg-white p-2 shadow-[0_28px_70px_rgba(15,27,51,0.16)] lg:block lg:rotate-[-0.35deg]">
+            <div className="relative mx-auto mt-1 max-w-[430px] overflow-hidden rounded-[26px] border border-slate-200 bg-white p-2 shadow-[0_24px_60px_rgba(15,27,51,0.14)] lg:mx-0 lg:mt-0 lg:max-w-none lg:rotate-[-0.35deg] lg:shadow-[0_28px_70px_rgba(15,27,51,0.16)]">
               <div className="overflow-hidden rounded-[20px] bg-slate-50">
                 <Image
                   src="/marketing/dashboard_img.png"
@@ -84,21 +84,8 @@ export function PremiumHero() {
                   width={1600}
                   height={1000}
                   priority
-                  sizes="(max-width: 1200px) 55vw, 720px"
-                  className="h-auto w-full"
-                />
-              </div>
-            </div>
-
-            <div className="relative mx-auto mt-1 h-[255px] max-w-[430px] overflow-hidden rounded-[26px] border border-slate-200 bg-white p-2 shadow-[0_24px_60px_rgba(15,27,51,0.14)] sm:h-[330px] lg:hidden">
-              <div className="relative h-full overflow-hidden rounded-[20px] bg-slate-50">
-                <Image
-                  src="/marketing/dashboard_img.png"
-                  alt="BrickOps responsive dashboard preview"
-                  fill
-                  priority
-                  sizes="(max-width: 640px) 100vw, 430px"
-                  className="object-cover object-[76%_center]"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1200px) 55vw, 720px"
+                  className="h-[255px] w-full object-cover object-[76%_center] sm:h-[330px] lg:h-auto lg:object-contain lg:object-center"
                 />
               </div>
             </div>
@@ -111,6 +98,7 @@ export function PremiumHero() {
             alt=""
             width={1300}
             height={200}
+            loading="lazy"
             className="h-full w-full object-cover object-bottom opacity-55 [mask-image:linear-gradient(to_right,black_66%,transparent_100%)]"
           />
         </div>
