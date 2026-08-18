@@ -77,7 +77,7 @@ export function PremiumHero() {
               </Link>
               <Link
                 href="/book-demo"
-                className="inline-flex min-h-[54px] items-center justify-center rounded-xl border border-[#10203E] bg-white/92 px-7 text-base font-semibold text-[#10203E] shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+                className="inline-flex min-h-[54px] items-center justify-center rounded-xl border border-[#10203E] bg-white/90 px-7 text-base font-semibold text-[#10203E] shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
               >
                 Book Free Demo
               </Link>
@@ -92,7 +92,7 @@ export function PremiumHero() {
           </div>
         </div>
 
-        <div className="relative z-30 overflow-hidden rounded-[24px] border border-white/70 bg-white/94 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:-mt-[68px] lg:mb-[-30px]">
+        <div className="relative z-30 overflow-hidden rounded-[24px] border border-white/70 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:-mt-[68px] lg:mb-[-30px]">
           <div className="grid grid-cols-2 lg:grid-cols-4">
             {trustItems.map(({ title, description, icon: Icon, tone }, index) => (
               <div
