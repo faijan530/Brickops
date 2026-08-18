@@ -178,7 +178,7 @@ export function PlantProblemSolution() {
                         <Icon className="h-5 w-5" />
                       </span>
                       <h3 className="mt-3 text-[13px] font-bold leading-5 text-[#0F1B33] sm:text-sm">{title}</h3>
-                      <p className="mt-1.5 text-[11px] leading-4.5 text-slate-500 sm:mt-2 sm:text-xs sm:leading-5">{description}</p>
+                      <p className="mt-1.5 text-[11px] leading-[18px] text-slate-500 sm:mt-2 sm:text-xs sm:leading-5">{description}</p>
                     </div>
                     {!isLast ? (
                       <span aria-hidden className="absolute -right-[17px] top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-emerald-100 bg-white text-emerald-600 shadow-sm lg:flex">
