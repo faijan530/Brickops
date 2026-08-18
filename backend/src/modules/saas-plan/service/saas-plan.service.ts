@@ -51,6 +51,7 @@ type PlanRecord = {
 
 const emptyUsage = (planId: string): PlanBillingUsage => ({
   planId,
+  subscriptionCount: 0,
   priceVersionCount: 0,
   providerMappedPriceCount: 0,
   checkoutCount: 0,
@@ -82,7 +83,7 @@ function canHardDelete(plan: PlanRecord, usage: PlanBillingUsage, subscriptionCo
 
 function snapshot(plan: PlanRecord, prices: SaasPriceVersionRow[] = [], usage = emptyUsage(plan.id)) {
   const { _count, ...value } = plan;
-  const subscriptionCount = _count?.subscriptions ?? 0;
+  const subscriptionCount = _count?.subscriptions ?? usage.subscriptionCount;
   return {
     ...value,
     price: Number(plan.price),
@@ -286,6 +287,8 @@ export class SaasPlanService {
       const plan = existing.status === status
         ? existing
         : await tx.saasPlan.update({ where: { id }, data: { status } });
+      const usage = await this.repository.billingUsage(id, tx);
+      const prices = (await this.repository.listPriceVersions(tx)).filter((price) => price.planId === id);
 
       if (existing.status !== status) {
         await this.audit.create({
@@ -293,8 +296,8 @@ export class SaasPlanService {
           action: status === "ACTIVE" ? "SAAS_PLAN_ACTIVATED" : "SAAS_PLAN_DEACTIVATED",
           entityType: "saas_plan",
           entityId: id,
-          oldValue: snapshot(existing) as Prisma.InputJsonValue,
-          newValue: snapshot(plan) as Prisma.InputJsonValue,
+          oldValue: snapshot(existing, prices, usage) as Prisma.InputJsonValue,
+          newValue: snapshot(plan, prices, usage) as Prisma.InputJsonValue,
           reason: input.reason,
           correlationId: input.correlationId,
           ipAddress: input.ipAddress,
@@ -302,7 +305,7 @@ export class SaasPlanService {
         }, tx);
       }
 
-      return snapshot(plan);
+      return snapshot(plan, prices, usage);
     });
   }
 
@@ -321,11 +324,8 @@ export class SaasPlanService {
         });
       }
 
-      const [subscriptionCount, usage] = await Promise.all([
-        this.repository.countSubscriptions(id, tx),
-        this.repository.billingUsage(id, tx)
-      ]);
-      if (!canHardDelete(existing, usage, subscriptionCount)) {
+      const usage = await this.repository.billingUsage(id, tx);
+      if (!canHardDelete(existing, usage, usage.subscriptionCount)) {
         throw new AppError("Plan has billing or subscription history", 409, "SAAS_PLAN_IN_USE", {
           userMessage: "This plan has subscription, checkout, provider, invoice or plan-change history and cannot be deleted. Keep it disabled so historical billing evidence remains intact."
         });
