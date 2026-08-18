@@ -8,6 +8,7 @@ import { PlatformAdminAuditRepository } from "../../platform-admin/repository/pl
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Meta = { actorId: string; reason: string; idempotencyKey: string; correlationId?: string; ipAddress?: string; userAgent?: string };
+type ActivePriceCycleRow = { billingCycle: SaasBillingCycle };
 
 function addCycle(start: Date, cycle: SaasBillingCycle, customEnd?: string) {
   if (cycle === "CUSTOM") {
@@ -47,13 +48,27 @@ export class SubscriptionAdminService {
 
   async get(tenantId: string) {
     const subscription = await this.access.getEffectiveSubscription(tenantId);
-    const [events, payments] = await Promise.all([
+    const [events, payments, providerRows] = await Promise.all([
       prisma.subscriptionEvent.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 100 }),
-      prisma.subscriptionPayment.findMany({ where: { tenantId }, orderBy: { paymentDate: "desc" }, take: 100 })
+      prisma.subscriptionPayment.findMany({ where: { tenantId }, orderBy: { paymentDate: "desc" }, take: 100 }),
+      prisma.$queryRaw<Array<{ billingCycle: SaasBillingCycle; amount: Prisma.Decimal; currency: string; priceVersionId: string }>>(Prisma.sql`
+        SELECT pv."billingCycle", pv."amount", pv."currency", ps."priceVersionId"
+        FROM billing."ProviderSubscription" ps
+        JOIN billing."SaasPriceVersion" pv ON pv."id" = ps."priceVersionId"
+        WHERE ps."tenantId" = ${tenantId}::uuid AND ps."subscriptionId" = ${subscription.id}::uuid
+        ORDER BY ps."updatedAt" DESC LIMIT 1
+      `)
     ]);
+    const providerPrice = providerRows[0] ?? null;
     return {
       ...subscription,
-      plan: { ...subscription.plan, price: Number(subscription.plan.price) },
+      plan: {
+        ...subscription.plan,
+        billingCycle: providerPrice?.billingCycle ?? subscription.plan.billingCycle,
+        price: providerPrice ? Number(providerPrice.amount) : Number(subscription.plan.price),
+        currency: providerPrice?.currency ?? subscription.plan.currency,
+        priceVersionId: providerPrice?.priceVersionId ?? null
+      },
       events,
       payments: payments.map((payment) => ({ ...payment, amount: Number(payment.amount) }))
     };
@@ -75,7 +90,26 @@ export class SubscriptionAdminService {
   private async activePlan(tx: Prisma.TransactionClient, planId: string) {
     const plan = await tx.saasPlan.findFirst({ where: { id: planId, status: "ACTIVE" } });
     if (!plan) throw new AppError("Active SaaS plan not found", 404, "SAAS_PLAN_NOT_FOUND");
-    return plan;
+
+    const activePriceCycles = await tx.$queryRaw<ActivePriceCycleRow[]>(Prisma.sql`
+      SELECT DISTINCT "billingCycle"
+      FROM billing."SaasPriceVersion"
+      WHERE "planId" = ${planId}::uuid
+        AND "validFrom" <= CURRENT_TIMESTAMP
+        AND ("validTo" IS NULL OR "validTo" > CURRENT_TIMESTAMP)
+      ORDER BY "billingCycle"
+    `);
+
+    if (activePriceCycles.length > 1) {
+      throw new AppError("Manual subscription activation is ambiguous for a multi-cycle plan", 409, "SUBSCRIPTION_SELF_SERVE_REQUIRED", {
+        userMessage: "This plan currently offers more than one billing cycle. Use the customer's self-serve checkout or plan-change flow so the exact monthly/yearly price and provider mandate are recorded correctly."
+      });
+    }
+
+    return {
+      ...plan,
+      billingCycle: activePriceCycles[0]?.billingCycle ?? plan.billingCycle
+    };
   }
 
   private async eventAndAudit(tx: Prisma.TransactionClient, before: any, after: any, eventType: string, meta: Meta, metadata?: Prisma.InputJsonValue) {
@@ -122,7 +156,7 @@ export class SubscriptionAdminService {
         data: { planId: plan.id, status: "ACTIVE", currentPeriodStart: now, currentPeriodEnd, graceEndsAt: null, cancelAtPeriodEnd: false, cancelledAt: null, suspendedAt: null, suspensionReason: null },
         include: { plan: true }
       });
-      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_ACTIVATED", input, { planCode: plan.code, currentPeriodEnd: currentPeriodEnd.toISOString() });
+      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_ACTIVATED", input, { planCode: plan.code, billingCycle: plan.billingCycle, currentPeriodEnd: currentPeriodEnd.toISOString() });
       return after;
     });
   }
@@ -142,7 +176,7 @@ export class SubscriptionAdminService {
         data: { planId: plan.id, status: "ACTIVE", currentPeriodStart: start, currentPeriodEnd, graceEndsAt: null, cancelAtPeriodEnd: false, cancelledAt: null },
         include: { plan: true }
       });
-      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_RENEWED", input, { planCode: plan.code, currentPeriodStart: start.toISOString(), currentPeriodEnd: currentPeriodEnd.toISOString() });
+      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_RENEWED", input, { planCode: plan.code, billingCycle: plan.billingCycle, currentPeriodStart: start.toISOString(), currentPeriodEnd: currentPeriodEnd.toISOString() });
       return after;
     });
   }
