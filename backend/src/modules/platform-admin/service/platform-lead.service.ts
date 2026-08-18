@@ -40,8 +40,8 @@ export class PlatformLeadService {
       search: input.search || undefined,
       status: input.status,
       sourcePage: input.sourcePage || undefined,
-      dateFrom: input.dateFrom ? new Date(`${input.dateFrom}T00:00:00.000Z`) : undefined,
-      dateTo: input.dateTo ? new Date(`${input.dateTo}T23:59:59.999Z`) : undefined
+      dateFrom: input.dateFrom ? new Date(`${input.dateFrom}T00:00:00.000+05:30`) : undefined,
+      dateTo: input.dateTo ? new Date(`${input.dateTo}T23:59:59.999+05:30`) : undefined
     };
     return this.repository.list(filters);
   }
