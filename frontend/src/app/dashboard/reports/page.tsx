@@ -3,11 +3,12 @@
 import { Suspense, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Download, FileText, Loader2 } from "lucide-react";
+import { AlertTriangle, Download, FileText, Loader2, LockKeyhole } from "lucide-react";
 import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 import { usePlants } from "@/modules/auth/hooks";
 import { reportsApi, type ReportParams, type ReportType } from "@/modules/reports/api";
 import { useReport } from "@/modules/reports/hooks";
+import type { AppClientError } from "@/utils/error";
 
 type ReportOption = { value: ReportType; label: string; flow: boolean };
 type Column = { label: string; value: (row: any) => ReactNode; align?: "left" | "right" };
@@ -30,6 +31,13 @@ const REPORTS: ReportOption[] = [
 const SUPERVISOR_REPORTS = new Set<ReportType>(["production", "inventory", "labour"]);
 const ACCOUNTANT_REPORTS = new Set<ReportType>([
   "sales", "financial", "expenses", "customers", "vendors", "labour", "cashiers", "purchases", "collections", "vendor-payments"
+]);
+const SUBSCRIPTION_ERROR_CODES = new Set([
+  "PLAN_FEATURE_NOT_AVAILABLE",
+  "SUBSCRIPTION_REQUIRED",
+  "SUBSCRIPTION_SUSPENDED",
+  "SUBSCRIPTION_CANCELLED",
+  "SUBSCRIPTION_EXPIRED"
 ]);
 const PAGE_SIZE = 50;
 
@@ -132,7 +140,7 @@ function ReportsContent() {
           {total !== undefined ? <span className="text-xs font-semibold text-slate-500">{total} records</span> : null}
         </div>
 
-        {query.isLoading ? <Loading /> : query.isError ? <ErrorState /> : !filtersApplied ? <Empty text="Update filters and select Generate." /> : <Result type={reportType} data={query.data} />}
+        {query.isLoading ? <Loading /> : query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : !filtersApplied ? <Empty text="Update filters and select Generate." /> : <Result type={reportType} data={query.data} />}
 
         {filtersApplied && total !== undefined && pages > 1 ? (
           <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
@@ -193,7 +201,62 @@ const COLUMNS: Partial<Record<ReportType, Column[]>> = {
 
 function Field({ label, muted, children }: { label: string; muted?: boolean; children: ReactNode }) { return <label className={`text-xs font-semibold text-slate-600 ${muted ? "opacity-50" : ""}`}>{label}{children}</label>; }
 function Loading() { return <div className="flex min-h-32 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Loading report…</div>; }
-function ErrorState() { return <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">This report could not be loaded. No data was changed.</div>; }
+function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const appError = error as Partial<AppClientError> | undefined;
+  const isPlanFeature = appError?.code === "PLAN_FEATURE_NOT_AVAILABLE";
+  const isSubscriptionError = Boolean(appError?.code && SUBSCRIPTION_ERROR_CODES.has(appError.code));
+
+  if (isPlanFeature) {
+    return (
+      <div className="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-3">
+          <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-amber-700 ring-1 ring-amber-200"><LockKeyhole className="h-5 w-5" /></span>
+          <div>
+            <p className="font-semibold text-amber-950">Advanced Reports are not included in your current plan.</p>
+            <p className="mt-1 text-sm leading-6 text-amber-800">Upgrade your plan to view and export this report. Your data is safe and no records were changed.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isSubscriptionError) {
+    return (
+      <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-amber-700 ring-1 ring-amber-200"><LockKeyhole className="h-5 w-5" /></span>
+        <div>
+          <p className="font-semibold text-amber-950">Reports are currently unavailable for this subscription.</p>
+          <p className="mt-1 text-sm leading-6 text-amber-800">{appError?.userMessage ?? "Please review your subscription and try again."}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (appError?.statusCode === 403) {
+    return (
+      <div className="flex gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200"><LockKeyhole className="h-5 w-5" /></span>
+        <div>
+          <p className="font-semibold text-slate-900">You don’t have access to this report.</p>
+          <p className="mt-1 text-sm leading-6 text-slate-600">Ask your BrickOps owner or administrator if you need access.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex gap-3">
+        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-rose-700 ring-1 ring-rose-200"><AlertTriangle className="h-5 w-5" /></span>
+        <div>
+          <p className="font-semibold text-rose-950">We couldn’t load this report.</p>
+          <p className="mt-1 text-sm leading-6 text-rose-700">{appError?.userMessage ?? "Please try again. Your data was not changed."}</p>
+        </div>
+      </div>
+      <button type="button" onClick={onRetry} className="h-10 rounded-xl border border-rose-300 bg-white px-4 text-sm font-semibold text-rose-800 transition hover:bg-rose-100">Try again</button>
+    </div>
+  );
+}
 function Empty({ text = "No records match the selected scope and filters." }: { text?: string }) { return <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">{text}</div>; }
 function allowed(role: string | undefined, type: ReportType) { if (role === "Supervisor") return SUPERVISOR_REPORTS.has(type); if (role === "Accountant") return ACCOUNTANT_REPORTS.has(type); return true; }
 function indiaDate() { const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()); const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ""; return `${get("year")}-${get("month")}-${get("day")}`; }
