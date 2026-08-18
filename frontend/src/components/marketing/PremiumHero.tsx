@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Factory, Landmark, ShieldCheck, Smartphone } from "lucide-react";
 
@@ -25,90 +24,80 @@ const trustItems = [
     title: "Plant-Level Operations",
     description: "Keep operating records connected to the right plant.",
     icon: Landmark,
-    tone: "bg-slate-100 text-slate-700 ring-slate-200"
+    tone: "bg-violet-50 text-violet-700 ring-violet-100"
   }
 ] as const;
 
 export function PremiumHero() {
   return (
-    <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#FCFDFE]">
-      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_78%_20%,rgba(15,27,51,0.055),transparent_34%),radial-gradient(circle_at_12%_12%,rgba(233,80,14,0.055),transparent_26%)]" />
-      <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[54%] opacity-[0.10] lg:block [background-image:radial-gradient(rgba(15,27,51,0.22)_1px,transparent_1px)] [background-size:20px_20px] [mask-image:linear-gradient(to_left,black,transparent_85%)]" />
+    <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#F8F8F5]">
+      <img
+        src="/marketing/flyash-plant-hero-photo.svg"
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover object-[58%_center] sm:object-[60%_center] lg:object-center"
+      />
 
-      <div className="relative mx-auto w-full max-w-[1360px] px-5 pb-8 pt-9 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8 lg:pb-0 lg:pt-11">
-        <div className="grid gap-8 lg:min-h-[535px] lg:grid-cols-[0.9fr_1.1fr] lg:items-center xl:grid-cols-[0.88fr_1.12fr] xl:gap-10">
-          <div className="relative z-20 lg:pb-16">
-            <p className="max-w-[520px] text-[11px] font-bold uppercase leading-5 tracking-[0.18em] text-[#D9470A] sm:text-xs lg:text-[13px]">
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.99)_0%,rgba(255,255,255,0.98)_52%,rgba(255,255,255,0.90)_70%,rgba(255,255,255,0.48)_100%)] lg:hidden"
+      />
+      <div
+        aria-hidden
+        className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(255,255,255,1)_0%,rgba(255,255,255,0.99)_28%,rgba(255,255,255,0.94)_38%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0.38)_57%,rgba(255,255,255,0.10)_72%,rgba(255,255,255,0)_100%)] lg:block"
+      />
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-white/70 via-white/20 to-transparent"
+      />
+
+      <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-10 sm:px-6 sm:pb-9 sm:pt-12 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
+        <div className="flex min-h-[610px] items-start sm:min-h-[650px] lg:min-h-[610px] lg:items-center">
+          <div className="relative z-20 max-w-[650px] lg:-mt-10 lg:w-[51%]">
+            <p className="max-w-[560px] text-[11px] font-bold uppercase leading-5 tracking-[0.20em] text-[#D9470A] sm:text-xs lg:text-[13px]">
               Built specifically for fly-ash brick manufacturers
             </p>
 
-            <h1 className="mt-4 max-w-[610px] text-[38px] font-bold leading-[1.04] tracking-[-0.045em] text-[#0F1B33] sm:text-[48px] lg:text-[56px] xl:text-[60px]">
+            <h1 className="mt-4 max-w-[650px] text-[40px] font-bold leading-[1.035] tracking-[-0.047em] text-[#0F1B33] sm:text-[49px] lg:text-[58px] xl:text-[62px]">
               Run your fly-ash brick plant from <span className="text-[#E9500E]">one simple platform.</span>
             </h1>
 
-            <p className="mt-4 max-w-[570px] text-[16px] leading-7 text-slate-600 sm:text-[18px] sm:leading-8">
+            <p className="mt-5 max-w-[590px] text-[16px] leading-7 text-slate-600 sm:text-[18px] sm:leading-8">
               Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for fly-ash brick plants.
             </p>
 
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/register?plan=FREE"
-                className="inline-flex min-h-[52px] items-center justify-center rounded-xl bg-[#E9500E] px-7 text-base font-semibold text-white shadow-[0_14px_30px_rgba(233,80,14,0.22)] transition hover:-translate-y-0.5 hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+                className="inline-flex min-h-[54px] items-center justify-center rounded-xl bg-[#E9500E] px-7 text-base font-semibold text-white shadow-[0_16px_34px_rgba(233,80,14,0.24)] transition hover:-translate-y-0.5 hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
               >
                 Start Free <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
               <Link
                 href="/book-demo"
-                className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-[#10203E] bg-white px-7 text-base font-semibold text-[#10203E] shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+                className="inline-flex min-h-[54px] items-center justify-center rounded-xl border border-[#10203E] bg-white/92 px-7 text-base font-semibold text-[#10203E] shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
               >
                 Book Free Demo
               </Link>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 text-sm font-semibold text-[#0F1B33]">
+            <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#0F1B33]">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <span>₹0 FREE plan</span>
               <span className="text-slate-300">·</span>
               <span className="font-medium text-slate-600">No card required</span>
             </div>
           </div>
-
-          <div className="relative z-10 lg:mr-0 xl:-mr-3">
-            <div aria-hidden className="absolute -inset-6 rounded-[48px] bg-[radial-gradient(circle_at_center,rgba(15,27,51,0.09),transparent_68%)] blur-2xl" />
-
-            <div className="relative mx-auto mt-1 max-w-[430px] overflow-hidden rounded-[26px] border border-slate-200 bg-white p-2 shadow-[0_24px_60px_rgba(15,27,51,0.14)] lg:mx-0 lg:mt-0 lg:max-w-none lg:rotate-[-0.35deg] lg:shadow-[0_28px_70px_rgba(15,27,51,0.16)]">
-              <div className="overflow-hidden rounded-[20px] bg-slate-50">
-                <Image
-                  src="/marketing/dashboard_img.png"
-                  alt="BrickOps dashboard showing production, stock, sales, collections and account summaries"
-                  width={1600}
-                  height={1000}
-                  priority
-                  sizes="(max-width: 640px) 100vw, (max-width: 1200px) 55vw, 720px"
-                  className="h-[255px] w-full object-cover object-[76%_center] sm:h-[330px] lg:h-auto lg:object-contain lg:object-center"
-                />
-              </div>
-            </div>
-          </div>
         </div>
 
-        <div aria-hidden className="pointer-events-none absolute bottom-[76px] left-0 z-0 hidden h-[112px] w-[49%] overflow-hidden lg:block">
-          <Image
-            src="/marketing/flyash-plant-hero.svg"
-            alt=""
-            width={1300}
-            height={200}
-            loading="lazy"
-            className="h-full w-full object-cover object-bottom opacity-55 [mask-image:linear-gradient(to_right,black_66%,transparent_100%)]"
-          />
-        </div>
-
-        <div className="relative z-30 mt-6 overflow-hidden rounded-[24px] border border-slate-200 bg-white/95 shadow-[0_16px_42px_rgba(15,23,42,0.09)] backdrop-blur lg:-mt-8 lg:mb-[-28px]">
+        <div className="relative z-30 overflow-hidden rounded-[24px] border border-white/70 bg-white/94 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:-mt-[68px] lg:mb-[-30px]">
           <div className="grid grid-cols-2 lg:grid-cols-4">
             {trustItems.map(({ title, description, icon: Icon, tone }, index) => (
               <div
                 key={title}
-                className={`flex gap-3 px-4 py-4 sm:gap-4 sm:px-5 lg:py-5 ${index % 2 ? "border-l border-slate-200" : ""} ${index >= 2 ? "border-t border-slate-200 lg:border-t-0" : ""} ${index > 0 ? "lg:border-l lg:border-slate-200" : ""}`}
+                className={`flex gap-3 px-4 py-4 sm:gap-4 sm:px-5 lg:px-6 lg:py-5 ${index % 2 ? "border-l border-slate-200/80" : ""} ${index >= 2 ? "border-t border-slate-200/80 lg:border-t-0" : ""} ${index > 0 ? "lg:border-l lg:border-slate-200/80" : ""}`}
               >
                 <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ring-1 sm:h-11 sm:w-11 ${tone}`}>
                   <Icon className="h-5 w-5" />
@@ -123,7 +112,7 @@ export function PremiumHero() {
         </div>
       </div>
 
-      <div className="h-5 lg:h-[52px]" aria-hidden />
+      <div className="h-4 lg:h-[46px]" aria-hidden />
     </section>
   );
 }
