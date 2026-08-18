@@ -21,6 +21,7 @@ export type SaasPriceVersionRow = {
 
 export type PlanBillingUsage = {
   planId: string;
+  subscriptionCount: number;
   priceVersionCount: number;
   providerMappedPriceCount: number;
   checkoutCount: number;
@@ -46,10 +47,6 @@ export class SaasPlanRepository {
     return (tx ?? prisma).saasPlan.findUnique({ where: { code } });
   }
 
-  countSubscriptions(id: string, tx?: Prisma.TransactionClient) {
-    return (tx ?? prisma).tenantSubscription.count({ where: { planId: id } });
-  }
-
   async listPriceVersions(db: QueryDb = prisma) {
     return db.$queryRaw<SaasPriceVersionRow[]>(Prisma.sql`
       SELECT "id", "planId", "version", "billingCycle", "amount", "currency", "taxBehavior",
@@ -63,6 +60,7 @@ export class SaasPlanRepository {
     return db.$queryRaw<PlanBillingUsage[]>(Prisma.sql`
       SELECT
         p."id" AS "planId",
+        (SELECT COUNT(*)::int FROM public."TenantSubscription" s WHERE s."planId" = p."id") AS "subscriptionCount",
         (SELECT COUNT(*)::int FROM billing."SaasPriceVersion" v WHERE v."planId" = p."id") AS "priceVersionCount",
         (SELECT COUNT(*)::int FROM billing."SaasPriceVersion" v WHERE v."planId" = p."id" AND (v."provider" IS NOT NULL OR v."providerPlanId" IS NOT NULL)) AS "providerMappedPriceCount",
         (SELECT COUNT(*)::int FROM billing."CheckoutSession" c WHERE c."requestedPlanId" = p."id") AS "checkoutCount",
@@ -77,6 +75,7 @@ export class SaasPlanRepository {
     const rows = await db.$queryRaw<PlanBillingUsage[]>(Prisma.sql`
       SELECT
         ${planId}::uuid AS "planId",
+        (SELECT COUNT(*)::int FROM public."TenantSubscription" s WHERE s."planId" = ${planId}::uuid) AS "subscriptionCount",
         (SELECT COUNT(*)::int FROM billing."SaasPriceVersion" v WHERE v."planId" = ${planId}::uuid) AS "priceVersionCount",
         (SELECT COUNT(*)::int FROM billing."SaasPriceVersion" v WHERE v."planId" = ${planId}::uuid AND (v."provider" IS NOT NULL OR v."providerPlanId" IS NOT NULL)) AS "providerMappedPriceCount",
         (SELECT COUNT(*)::int FROM billing."CheckoutSession" c WHERE c."requestedPlanId" = ${planId}::uuid) AS "checkoutCount",
