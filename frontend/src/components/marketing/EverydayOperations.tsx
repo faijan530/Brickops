@@ -114,7 +114,6 @@ const primaryTone = {
   orange: {
     shell: "border-orange-200 bg-[linear-gradient(145deg,#fffdfa_0%,#fff7ed_58%,#ffffff_100%)]",
     number: "bg-[#E9500E] text-white shadow-[0_10px_24px_rgba(233,80,14,0.22)]",
-    icon: "bg-orange-50 text-[#E9500E] ring-orange-100",
     line: "bg-orange-200",
     bullet: "bg-[#E9500E]",
     watermark: "text-orange-100/80",
@@ -123,7 +122,6 @@ const primaryTone = {
   emerald: {
     shell: "border-emerald-200 bg-[linear-gradient(145deg,#fbfffd_0%,#f1fbf5_58%,#ffffff_100%)]",
     number: "bg-emerald-700 text-white shadow-[0_10px_24px_rgba(4,120,87,0.20)]",
-    icon: "bg-emerald-50 text-emerald-700 ring-emerald-100",
     line: "bg-emerald-200",
     bullet: "bg-emerald-700",
     watermark: "text-emerald-100/90",
@@ -132,7 +130,6 @@ const primaryTone = {
   navy: {
     shell: "border-blue-200 bg-[linear-gradient(145deg,#fcfdff_0%,#f3f6fb_60%,#ffffff_100%)]",
     number: "bg-[#3157A3] text-white shadow-[0_10px_24px_rgba(49,87,163,0.18)]",
-    icon: "bg-blue-50 text-[#3157A3] ring-blue-100",
     line: "bg-blue-200",
     bullet: "bg-[#3157A3]",
     watermark: "text-blue-100/80",
@@ -151,9 +148,9 @@ export function EverydayOperations() {
     <section id="features" className="relative overflow-hidden border-b border-slate-200 bg-[#FBFAF7] py-16 sm:py-20 lg:py-24">
       <div
         aria-hidden
-        className="absolute inset-0 opacity-55 [background-image:radial-gradient(circle,rgba(15,27,51,0.055)_1px,transparent_1.2px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_30%,transparent_72%,black)]"
+        className="absolute inset-0 opacity-50 [background-image:radial-gradient(circle,rgba(15,27,51,0.055)_1px,transparent_1.2px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_30%,transparent_72%,black)]"
       />
-      <div aria-hidden className="absolute -left-24 top-24 h-64 w-64 rounded-full bg-orange-100/45 blur-3xl" />
+      <div aria-hidden className="absolute -left-24 top-24 h-64 w-64 rounded-full bg-orange-100/50 blur-3xl" />
       <div aria-hidden className="absolute -right-20 top-40 h-72 w-72 rounded-full bg-emerald-100/40 blur-3xl" />
 
       <div className="relative mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
@@ -230,7 +227,7 @@ export function EverydayOperations() {
             <Link
               key={title}
               href={href}
-              className="group flex min-h-full flex-col rounded-[24px] border border-slate-200 bg-white/92 p-4 shadow-[0_14px_38px_rgba(15,27,51,0.045)] transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_20px_48px_rgba(15,27,51,0.08)] sm:p-5"
+              className="group flex min-h-full flex-col rounded-[24px] border border-slate-200 bg-white/95 p-4 shadow-[0_14px_38px_rgba(15,27,51,0.045)] transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_20px_48px_rgba(15,27,51,0.08)] sm:p-5"
             >
               <div className="flex items-start gap-3">
                 <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ring-1 ${supportTone[accent]}`}>
