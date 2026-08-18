@@ -1,33 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BarChart3,
-  Boxes,
-  Factory,
-  FileText,
-  HandCoins,
-  Landmark,
-  Smartphone,
-  Users,
-  WalletCards
-} from "lucide-react";
+import { ArrowRight, FileText, Smartphone, Users } from "lucide-react";
+import { EverydayOperations } from "./EverydayOperations";
 import { PlantProblemSolution } from "./PlantProblemSolution";
 import { PremiumHero } from "./PremiumHero";
 import { PublicSiteShell } from "./PublicSiteShell";
 import { PublicPricing } from "./PublicPricing";
 import { getHomepageStructuredData, siteConfig } from "@/lib/seo/site";
-import { marketingFaqs, publicFeatures } from "@/modules/marketing/public-content";
-
-const capabilityIcons = [Factory, Boxes, WalletCards, Landmark, Users, HandCoins, BarChart3];
-const moduleArt: Record<string, string> = {
-  "production-management": "/marketing/production-module.svg",
-  "inventory-management": "/marketing/inventory-module.svg",
-  "sales-and-billing": "/marketing/sales-module.svg",
-  "customer-vendor-ledgers": "/marketing/payments-module.svg",
-  "expense-management": "/marketing/expenses-module.svg",
-  "reports-dashboard": "/marketing/reports-module.svg"
-};
+import { marketingFaqs } from "@/modules/marketing/public-content";
 
 const roles = [
   ["Owner", "One operating picture for production, stock, dues, expenses and reports."],
@@ -45,8 +25,6 @@ const recordPrinciples = [
 
 export function PublicHomepage() {
   const structuredData = getHomepageStructuredData();
-  const featured = publicFeatures.slice(0, 3);
-  const secondary = publicFeatures.slice(3);
 
   return (
     <PublicSiteShell>
@@ -56,56 +34,7 @@ export function PublicHomepage() {
 
         <PlantProblemSolution />
 
-        <section className="py-16 sm:py-20 lg:py-24" id="features">
-          <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-              <div className="max-w-3xl">
-                <p className="text-sm font-bold uppercase tracking-[0.16em] text-orange-700">See the product, not just a feature list</p>
-                <h2 className="mt-3 text-3xl font-bold tracking-[-0.03em] text-[#0F1B33] sm:text-4xl lg:text-[44px]">A connected operating system for the work your plant already does.</h2>
-                <p className="mt-4 text-base leading-7 text-slate-600">Start with daily records. BrickOps connects what happens next across materials, stock, sales, accounts and management reporting.</p>
-              </div>
-              <Link href="/features" className="inline-flex min-h-11 items-center font-semibold text-orange-700 hover:text-orange-800">Explore all capabilities <ArrowRight className="ml-2 h-4 w-4" /></Link>
-            </div>
-
-            <div className="mt-10 grid gap-5 lg:grid-cols-12">
-              {featured.map((feature, index) => {
-                const Icon = capabilityIcons[index];
-                const art = moduleArt[feature.slug];
-                const isPrimary = index === 0;
-                return (
-                  <Link key={feature.slug} href={`/features/${feature.slug}`} className={`group relative overflow-hidden rounded-[32px] border border-slate-200 transition hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_28px_70px_rgba(15,23,42,0.10)] ${isPrimary ? "bg-[#0F1B33] text-white lg:col-span-7" : "bg-[#F8FAFC] lg:col-span-5"}`}>
-                    <div className={`grid min-h-full ${isPrimary ? "lg:grid-cols-[0.9fr_1.1fr]" : "grid-rows-[auto_1fr]"}`}>
-                      <div className="p-6 sm:p-7 lg:p-8">
-                        <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${isPrimary ? "bg-white/10 text-orange-300 ring-1 ring-white/10" : "bg-white text-orange-700 shadow-sm ring-1 ring-slate-200"}`}><Icon className="h-5 w-5" /></span>
-                        <p className={`mt-6 text-xs font-bold uppercase tracking-[0.16em] ${isPrimary ? "text-orange-300" : "text-orange-700"}`}>{feature.eyebrow}</p>
-                        <h3 className={`mt-2 text-2xl font-bold tracking-tight ${isPrimary ? "text-white" : "text-slate-950"}`}>{feature.title}</h3>
-                        <p className={`mt-3 text-sm leading-6 ${isPrimary ? "text-slate-300" : "text-slate-600"}`}>{feature.description}</p>
-                        <span className={`mt-6 inline-flex items-center text-sm font-semibold ${isPrimary ? "text-orange-300" : "text-orange-700"}`}>Explore workflow <ArrowRight className="ml-1 h-4 w-4 transition group-hover:translate-x-1" /></span>
-                      </div>
-                      <div className={`relative min-h-[220px] overflow-hidden ${isPrimary ? "bg-white/5 p-4 lg:self-end" : "border-t border-slate-200 bg-white p-4"}`}>
-                        {art ? <Image src={art} alt={`${feature.eyebrow} interface illustration`} width={900} height={560} className="h-full max-h-[300px] w-full rounded-2xl object-cover object-top" /> : null}
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {secondary.map((feature, index) => {
-                const Icon = capabilityIcons[(index + 3) % capabilityIcons.length];
-                return (
-                  <Link key={feature.slug} href={`/features/${feature.slug}`} className="group flex min-h-[230px] flex-col rounded-[26px] border border-slate-200 bg-white p-5 transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_18px_45px_rgba(15,23,42,0.07)]">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Icon className="h-4.5 w-4.5" /></span>
-                    <h3 className="mt-5 text-lg font-bold text-slate-950">{feature.eyebrow}</h3>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">{feature.description}</p>
-                    <span className="mt-auto pt-5 text-sm font-semibold text-orange-700">View feature <ArrowRight className="ml-1 inline h-4 w-4 transition group-hover:translate-x-1" /></span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <EverydayOperations />
 
         <section className="relative overflow-hidden bg-[#0D1930] py-16 text-white sm:py-20 lg:py-24" id="how-it-works">
           <div aria-hidden className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_15%_20%,rgba(233,80,14,0.22),transparent_24%),linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] [background-size:auto,48px_48px,48px_48px]" />
