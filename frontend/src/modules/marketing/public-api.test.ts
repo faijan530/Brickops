@@ -16,8 +16,9 @@ describe("P2A-03 public marketing API", () => {
     expect(publicClient.defaults.headers.common.Authorization).toBeUndefined();
   });
 
-  it("reads only supported bounded marketing attribution fields", () => {
-    const result = readMarketingAttribution(`?utm_source=%20search%20&utm_medium=cpc&utm_campaign=${"x".repeat(200)}&token=secret`);
+  it("reads only supported bounded marketing attribution and intent fields", () => {
+    const result = readMarketingAttribution(`?intent=${"e".repeat(100)}&utm_source=%20search%20&utm_medium=cpc&utm_campaign=${"x".repeat(200)}&token=secret`);
+    expect(result.intent).toHaveLength(80);
     expect(result.utmSource).toBe("search");
     expect(result.utmMedium).toBe("cpc");
     expect(result.utmCampaign).toHaveLength(160);

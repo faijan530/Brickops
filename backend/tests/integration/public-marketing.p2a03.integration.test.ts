@@ -15,6 +15,7 @@ type LeadRow = {
   mobile: string;
   businessName: string | null;
   sourcePage: string;
+  intent: string | null;
   utmSource: string | null;
   utmMedium: string | null;
   utmCampaign: string | null;
@@ -23,7 +24,7 @@ type LeadRow = {
 };
 
 async function readLead(id: string) {
-  const rows = await prisma.$queryRaw<LeadRow[]>`SELECT "id", "name", "mobile", "businessName", "sourcePage", "utmSource", "utmMedium", "utmCampaign", "referrer", "consent" FROM "marketing"."PublicLead" WHERE "id" = ${id}::uuid`;
+  const rows = await prisma.$queryRaw<LeadRow[]>`SELECT "id", "name", "mobile", "businessName", "sourcePage", "intent", "utmSource", "utmMedium", "utmCampaign", "referrer", "consent" FROM "marketing"."PublicLead" WHERE "id" = ${id}::uuid`;
   return rows[0];
 }
 
@@ -44,7 +45,7 @@ test("P2A-03 public lead: minimal unauthenticated demo enquiry persists outside 
   assert.equal(tenantLeak, null, "public enquiry must not create or impersonate a tenant");
 });
 
-test("P2A-03 public lead: source/referrer are sanitized and UTMs are bounded request data", async () => {
+test("P2A-03 public lead: source/referrer are sanitized and attribution plus intent are bounded request data", async () => {
   const leadMobile = mobile();
   const response = await request
     .post("/api/v1/public/leads")
@@ -58,6 +59,7 @@ test("P2A-03 public lead: source/referrer are sanitized and UTMs are bounded req
       state: "Madhya Pradesh",
       numberOfPlants: 2,
       message: "Need production and stock demo",
+      intent: "enterprise",
       utmSource: "search",
       utmMedium: "cpc",
       utmCampaign: "brick-factory",
@@ -67,6 +69,7 @@ test("P2A-03 public lead: source/referrer are sanitized and UTMs are bounded req
   const row = await readLead(response.body.data.enquiryId);
   assert.equal(row.sourcePage, "/features/production-management");
   assert.equal(row.referrer, "https://search.example/results");
+  assert.equal(row.intent, "enterprise");
   assert.equal(row.utmSource, "search");
   assert.equal(row.utmMedium, "cpc");
   assert.equal(row.utmCampaign, "brick-factory");
@@ -100,6 +103,9 @@ test("P2A-03 public lead: repeated legitimate enquiry is recorded separately and
 
   const oversized = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile(), message: "x".repeat(1001), consent: true });
   assertValidationFailure(oversized);
+
+  const oversizedIntent = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile(), intent: "x".repeat(81), consent: true });
+  assertValidationFailure(oversizedIntent);
 
   const missingConsent = await request.post("/api/v1/public/leads").send({ name: "Owner", mobile: mobile() });
   assertValidationFailure(missingConsent);

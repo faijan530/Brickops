@@ -95,14 +95,23 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {plans.map((plan) => {
-          const selectedPrice = priceFor(plan, plan.code === "FREE" ? "MONTHLY" : cycle);
-          const fallbackPrice = priceFor(plan, "MONTHLY") ?? plan.prices[0];
-          const price = selectedPrice ?? fallbackPrice;
           const isFree = plan.code === "FREE";
-          const selectedCycle = isFree ? "MONTHLY" : (selectedPrice?.billingCycle ?? cycle);
+          const requestedCycle: Cycle = isFree ? "MONTHLY" : cycle;
+          const selectedPrice = priceFor(plan, requestedCycle);
+          const alternatePrice = isFree
+            ? plan.prices[0]
+            : priceFor(plan, requestedCycle === "YEARLY" ? "MONTHLY" : "YEARLY") ?? plan.prices[0];
+          const price = selectedPrice ?? alternatePrice;
+          const selfServePrice = price && (price.billingCycle === "MONTHLY" || price.billingCycle === "YEARLY") ? price : null;
+          const selectedCycle: Cycle = selfServePrice?.billingCycle === "MONTHLY"
+            ? "MONTHLY"
+            : selfServePrice?.billingCycle === "YEARLY"
+              ? "YEARLY"
+              : requestedCycle;
+          const showingAlternateCycle = !isFree && !selectedPrice && Boolean(selfServePrice);
           const enabled = Object.entries(plan.features).filter(([, value]) => value === true).map(([key]) => featureLabels[key] ?? humanize(key));
           const highlights = [...(defaultHighlights[plan.code] ?? []), ...enabled].slice(0, 6);
-          const cta = plan.code === "ENTERPRISE" || !price
+          const cta = plan.code === "ENTERPRISE" || !selfServePrice
             ? { label: "Talk to Sales", href: "/contact?intent=enterprise" }
             : isFree
               ? { label: "Start Free", href: "/register?plan=FREE" }
@@ -118,10 +127,11 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                   <div className="mt-5 min-h-[76px]">
                     {isFree ? (
                       <><p className="text-5xl font-bold tracking-[-0.04em] text-slate-950">₹0</p><p className="mt-1 text-sm font-medium text-emerald-700">Free · no card required</p></>
-                    ) : price ? (
+                    ) : selfServePrice ? (
                       <>
-                        <div className="flex items-end gap-2"><p className="text-4xl font-bold tracking-[-0.04em] text-slate-950">{formatMoney(price.amount, price.currency)}</p><span className="pb-1 text-sm text-slate-500">/{price.billingCycle === "YEARLY" ? "year" : "month"}</span></div>
-                        {price.billingCycle === "YEARLY" ? <p className="mt-1 text-sm text-slate-500">≈ {formatMoney(price.amount / 12, price.currency)}/month · billed annually</p> : <p className="mt-1 text-sm text-slate-500">Billed monthly</p>}
+                        <div className="flex items-end gap-2"><p className="text-4xl font-bold tracking-[-0.04em] text-slate-950">{formatMoney(selfServePrice.amount, selfServePrice.currency)}</p><span className="pb-1 text-sm text-slate-500">/{selfServePrice.billingCycle === "YEARLY" ? "year" : "month"}</span></div>
+                        {selfServePrice.billingCycle === "YEARLY" ? <p className="mt-1 text-sm text-slate-500">≈ {formatMoney(selfServePrice.amount / 12, selfServePrice.currency)}/month · billed annually</p> : <p className="mt-1 text-sm text-slate-500">Billed monthly</p>}
+                        {showingAlternateCycle ? <p className="mt-1 text-xs font-medium text-amber-700">{cycle === "YEARLY" ? "Annual" : "Monthly"} billing is not currently available for this plan; showing {selectedCycle === "YEARLY" ? "annual" : "monthly"} pricing.</p> : null}
                       </>
                     ) : <p className="text-2xl font-bold text-slate-950">Custom pricing</p>}
                   </div>

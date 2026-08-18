@@ -15,7 +15,7 @@ export class PublicLeadRepository {
     const rows = await prisma.$queryRaw<CreatedLeadRow[]>`
       INSERT INTO "marketing"."PublicLead" (
         "id", "name", "mobile", "businessName", "cityDistrict", "state", "numberOfPlants",
-        "message", "status", "sourcePage", "utmSource", "utmMedium", "utmCampaign", "referrer",
+        "message", "intent", "status", "sourcePage", "utmSource", "utmMedium", "utmCampaign", "referrer",
         "consent", "createdAt", "updatedAt"
       ) VALUES (
         ${id}::uuid,
@@ -26,6 +26,7 @@ export class PublicLeadRepository {
         ${input.state || null},
         ${input.numberOfPlants ?? null},
         ${input.message || null},
+        ${input.intent || null},
         'NEW',
         ${input.sourcePage},
         ${input.utmSource || null},

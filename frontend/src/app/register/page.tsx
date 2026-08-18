@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ReactNode, Suspense, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -45,6 +46,9 @@ function RegisterContent() {
     ? requestedNext
     : `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}`;
   const isPaidSelection = selectedPlan !== "FREE";
+  const loginHref = isPaidSelection
+    ? `/login?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}&next=${encodeURIComponent(checkoutNext)}`
+    : "/login";
 
   const passwordStrength = useMemo(() => {
     let score = 0;
@@ -198,7 +202,10 @@ function RegisterContent() {
           {isPaidSelection ? "Create account & continue" : "Create FREE account"}
         </ButtonLoader>
         <p className="text-center text-sm text-slate-500">
-          By creating an account, you agree to our <span className="text-[#C2410C]">Terms of Service</span> and <span className="text-[#C2410C]">Privacy Policy</span>.
+          By creating an account, you agree to our <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/terms">Terms of Service</Link> and <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/privacy">Privacy Policy</Link>.
+        </p>
+        <p className="text-center text-sm text-slate-600">
+          Already have an account? <Link className="font-semibold text-[#C2410C]" href={loginHref}>Login</Link>
         </p>
       </form>
     </OnboardingShell>

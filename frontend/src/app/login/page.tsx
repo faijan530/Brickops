@@ -37,7 +37,6 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const selectedPlan = (searchParams.get("plan") ?? "").trim().toUpperCase();
@@ -124,11 +123,7 @@ function LoginContent() {
               {errors.password ? <p className="mt-1 text-sm text-red-600">{errors.password.message}</p> : null}
             </label>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm text-[#0F172A]">
-                <input checked={rememberMe} className="h-4 w-4 accent-[#C2410C]" onChange={(e) => setRememberMe(e.target.checked)} type="checkbox" />
-                Keep me logged in
-              </label>
+            <div className="flex justify-end">
               <Link href="/contact" className="text-sm font-semibold text-[#C2410C]">Need login help?</Link>
             </div>
 
@@ -155,4 +150,4 @@ function LedgerIcon() { return <SvgBase><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16
 function FactoryIcon() { return <SvgBase><path d="M3 20V9l5 3V9l5 3V6h8v14H3Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8" /></SvgBase>; }
 function InputIconBase({ children }: { children: ReactNode }) { return <svg className="h-6 w-6 text-slate-500" fill="none" viewBox="0 0 24 24">{children}</svg>; }
 function MailIcon() { return <InputIconBase><rect height="14" rx="2" stroke="currentColor" strokeWidth="1.8" width="18" x="3" y="5" /><path d="m4 7 8 6 8-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></InputIconBase>; }
-function LockIcon() { return <InputIconBase><rect height="10" rx="2" stroke="currentColor" strokeWidth="1.8" width="14" x="5" y="10" /><path d="M8 10V8a4 4 0 1 1 8 0v2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></InputIconBase>; }
+function LockIcon() { return <InputIconBase><rect height="10" rx="2" stroke="currentColor" strokeWidth="1.8" width="14" x="5" y="10" /><path d="M8 10V8a4 4 0 1 1 8 0v2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></InputIconBase>; }

@@ -2,8 +2,9 @@ import axios from "axios";
 import { useAuthStore } from "@/store/auth.store";
 import { ApiResponse } from "@/types/api";
 import { AppClientError, errorMapper } from "@/utils/error";
+import { resolveApiBaseUrl } from "./base-url";
 
-const baseURL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
+const baseURL = resolveApiBaseUrl();
 const requestTimeoutMs = 180_000;
 
 export const apiClient = axios.create({ baseURL, timeout: requestTimeoutMs });
@@ -47,9 +48,9 @@ apiClient.interceptors.response.use(
       return new Promise((resolve, reject) => {
         queue.push({
           resolve: (token: string) => {
-          originalRequest.headers = originalRequest.headers ?? {};
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          resolve(apiClient(originalRequest));
+            originalRequest.headers = originalRequest.headers ?? {};
+            originalRequest.headers.Authorization = `Bearer ${token}`;
+            resolve(apiClient(originalRequest));
           },
           reject
         });

@@ -27,7 +27,7 @@ export function OnboardingShell({ children, title, subtitle, trustPoints, footer
   return (
     <main className="min-h-screen bg-[#F8FAFC] p-3 sm:p-6">
       <div className={`mx-auto grid max-w-[1400px] gap-4 rounded-[28px] bg-white shadow-[0_20px_60px_rgba(15,23,42,0.08)] lg:grid-cols-[35%_65%] lg:gap-6 lg:p-4 ${fullHeight ? "min-h-[calc(100vh-1.5rem)]" : ""}`}>
-        <aside className="relative overflow-hidden rounded-[24px] bg-[#1E293B] p-6 text-white sm:p-8 lg:p-9">
+        <aside className="relative order-2 overflow-hidden rounded-[24px] bg-[#1E293B] p-6 text-white sm:p-8 lg:order-1 lg:p-9">
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,23,42,0.72),rgba(15,23,42,0.9)),radial-gradient(circle_at_92%_14%,rgba(194,65,12,0.3),transparent_55%),radial-gradient(circle_at_8%_90%,rgba(37,99,235,0.16),transparent_55%)]" />
           <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(transparent_96%,rgba(255,255,255,0.18)_96%),linear-gradient(90deg,transparent_96%,rgba(255,255,255,0.18)_96%)] [background-size:44px_44px]" />
 
@@ -45,7 +45,7 @@ export function OnboardingShell({ children, title, subtitle, trustPoints, footer
                     {point.icon}
                   </span>
                   <span>
-                    <span className="block  text-[1.14rem] font-semibold leading-tight text-slate-100">{point.title}</span>
+                    <span className="block text-[1.14rem] font-semibold leading-tight text-slate-100">{point.title}</span>
                     <span className="mt-1 block text-[0.96rem] leading-6 text-slate-300">{point.description}</span>
                   </span>
                 </li>
@@ -63,7 +63,7 @@ export function OnboardingShell({ children, title, subtitle, trustPoints, footer
           </div>
         </aside>
 
-        <section className="rounded-[24px] bg-white p-4 sm:p-6 lg:p-8">{children}</section>
+        <section className="order-1 rounded-[24px] bg-white p-4 sm:p-6 lg:order-2 lg:p-8">{children}</section>
       </div>
     </main>
   );
@@ -73,7 +73,6 @@ function iconForPoint(point: string): ReactNode {
   const p = point.toLowerCase();
   if (p.includes("production")) return <TrendIcon className="h-6 w-6" />;
   if (p.includes("stock")) return <BoxIcon className="h-6 w-6" />;
-  
   if (p.includes("multi-plant") || p.includes("multi")) return <FactoryIcon className="h-6 w-6" />;
   if (p.includes("offline")) return <CloudOffIcon className="h-6 w-6" />;
   if (p.includes("secure")) return <ShieldIcon className="h-6 w-6" />;
@@ -83,9 +82,8 @@ function iconForPoint(point: string): ReactNode {
 
 function descriptionForPoint(point: string): string {
   const p = point.toLowerCase();
-  if (p.includes("production")) return "Track every batch in real-time";
+  if (p.includes("production")) return "Track every recorded production batch";
   if (p.includes("stock")) return "Accurate inventory at your fingertips";
-  
   if (p.includes("multi-plant") || p.includes("multi")) return "Manage single or multiple plants";
   if (p.includes("offline")) return "Works even in low internet areas";
   if (p.includes("secure")) return "Your data is private and isolated";
@@ -125,4 +123,3 @@ function ChartIcon({ className }: { className?: string }) {
 function CheckIcon({ className }: { className?: string }) {
   return <IconBase className={className}><path d="m5 12 4 4 10-10" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></IconBase>;
 }
-

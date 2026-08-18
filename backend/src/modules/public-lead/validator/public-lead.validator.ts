@@ -12,6 +12,7 @@ export const publicLeadSchema = z.object({
     state: optionalText(120),
     numberOfPlants: z.number().int().min(1).max(100).optional(),
     message: optionalText(1000),
+    intent: optionalText(80),
     utmSource: optionalText(120),
     utmMedium: optionalText(120),
     utmCampaign: optionalText(160),
