@@ -34,7 +34,7 @@ describe("MarketingHeader mobile dialog", () => {
     await user.click(screen.getByRole("button", { name: /open menu/i }));
     const dialog = screen.getByRole("dialog", { name: /marketing menu/i });
     const close = within(dialog).getByRole("button", { name: /^close menu$/i });
-    const brand = within(dialog).getByRole("link", { name: /^brickops$/i });
+    const brand = within(dialog).getByRole("link", { name: /^brick\s*ops$/i });
     const login = within(dialog).getByRole("link", { name: /customer login/i });
     expect(close).toHaveFocus();
 
