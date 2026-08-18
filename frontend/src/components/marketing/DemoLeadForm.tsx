@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, type ReactNode, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Send } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
 import { readMarketingAttribution, submitPublicLead } from "@/modules/marketing/public-api";
 
@@ -71,17 +71,17 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
 
   if (enquiryId) {
     return (
-      <div role="status" className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8">
-        <CheckCircle2 className="h-10 w-10 text-emerald-600" />
-        <h2 className="mt-4 text-2xl font-bold text-slate-950">Demo request received</h2>
+      <div role="status" className="rounded-[28px] border border-emerald-200 bg-[linear-gradient(145deg,#effdf6_0%,#ffffff_86%)] p-6 shadow-[0_18px_50px_rgba(5,150,105,0.08)] sm:p-8">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-6 w-6" /></span>
+        <h2 className="mt-5 text-2xl font-bold tracking-tight text-[#0F1B33]">Demo request received</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">Our team can use your enquiry details to contact you about BrickOps. Reference: <span className="font-mono text-xs">{enquiryId}</span>.</p>
-        <button type="button" onClick={() => setEnquiryId(null)} className="mt-5 min-h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-semibold text-emerald-800">Send another enquiry</button>
+        <button type="button" onClick={() => setEnquiryId(null)} className="mt-5 min-h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800">Send another enquiry</button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-7">
+    <form onSubmit={submit} className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_20px_60px_rgba(15,27,51,0.06)] sm:p-7">
       <div className={compact ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
         <Field label="Your name" required><input required minLength={2} maxLength={120} autoComplete="name" value={form.name} onChange={(e) => update("name", e.target.value)} className={inputClass} /></Field>
         <Field label="Mobile number" hint="10-digit Indian mobile number" required><input required inputMode="numeric" pattern="[6-9][0-9]{9}" minLength={10} maxLength={10} autoComplete="tel" value={form.mobile} onChange={(e) => update("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))} className={inputClass} /></Field>
@@ -91,19 +91,19 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
         <Field label="Number of plants"><input type="number" inputMode="numeric" min={1} max={100} value={form.numberOfPlants} onChange={(e) => update("numberOfPlants", e.target.value)} className={inputClass} /></Field>
         <div className={compact ? "" : "sm:col-span-2"}><Field label="What would you like to see in the demo?"><textarea maxLength={1000} rows={4} value={form.message} onChange={(e) => update("message", e.target.value)} className={`${inputClass} h-auto py-3`} /></Field></div>
       </div>
-      <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-600">
-        <input required type="checkbox" checked={form.consent} onChange={(e) => update("consent", e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300" />
-        <span>I agree that JASIQ Labs may contact me about this BrickOps enquiry. See the <Link href="/privacy" className="font-semibold text-orange-700 underline underline-offset-2">Privacy Policy</Link>.</span>
+      <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 text-sm leading-6 text-slate-600">
+        <input required type="checkbox" checked={form.consent} onChange={(e) => update("consent", e.target.checked)} className="mt-1 h-4 w-4 rounded border-slate-300 accent-[#E9500E]" />
+        <span>I agree that JASIQ Labs may contact me about this BrickOps enquiry. See the <Link href="/privacy" className="font-bold text-[#D9470A] underline underline-offset-2">Privacy Policy</Link>.</span>
       </label>
-      {error ? <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-      <button disabled={pending} type="submit" className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-semibold text-white transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Submitting..." : "Request Free Demo"}</button>
+      {error ? <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+      <button disabled={pending} type="submit" className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)] transition hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Submitting..." : <><span>Request Free Demo</span><Send className="ml-2 h-4 w-4" /></>}</button>
       <p className="mt-3 text-center text-xs leading-5 text-slate-500">No GSTIN or detailed operational data is required to request a demo.</p>
     </form>
   );
 }
 
-const inputClass = "mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-100";
+const inputClass = "mt-1.5 min-h-12 w-full rounded-2xl border border-slate-200 bg-[#F8FAFC] px-4 text-base text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100";
 
 function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
-  return <label className="block text-sm font-semibold text-slate-800"><span>{label}{required ? <span aria-hidden="true" className="text-red-600"> *</span> : null}</span>{children}{hint ? <span className="mt-1 block text-xs font-normal text-slate-500">{hint}</span> : null}</label>;
+  return <label className="block text-sm font-bold text-[#0F1B33]"><span>{label}{required ? <span aria-hidden="true" className="text-red-600"> *</span> : null}</span>{children}{hint ? <span className="mt-1 block text-xs font-normal text-slate-500">{hint}</span> : null}</label>;
 }
