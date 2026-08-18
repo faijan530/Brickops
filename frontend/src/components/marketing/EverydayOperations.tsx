@@ -29,6 +29,11 @@ const primaryCapabilities = [
     href: "/features/production-management",
     icon: Factory,
     accent: "orange",
+    mobileItems: [
+      "Daily production entry",
+      "Brick-size-wise output",
+      "Material consumption & damage"
+    ],
     items: [
       "Daily production entry",
       "Brick-size-wise quantity",
@@ -44,6 +49,11 @@ const primaryCapabilities = [
     href: "/features/inventory-management",
     icon: Boxes,
     accent: "emerald",
+    mobileItems: [
+      "Purchases & stock balance",
+      "Production consumption",
+      "Movement history & adjustments"
+    ],
     items: [
       "Material purchases",
       "Plant-level stock balance",
@@ -59,6 +69,11 @@ const primaryCapabilities = [
     href: "/features/sales-and-billing",
     icon: WalletCards,
     accent: "navy",
+    mobileItems: [
+      "Sales & invoices",
+      "Collections & payments",
+      "Customer outstanding"
+    ],
     items: [
       "Brick-size-wise sales",
       "GST and non-GST invoices",
@@ -184,26 +199,37 @@ export function EverydayOperations() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-3">
-          {primaryCapabilities.map(({ number, title, summary, href, icon: Icon, accent, items }) => {
+        <div className="mt-6 grid gap-4 sm:gap-5 lg:grid-cols-3">
+          {primaryCapabilities.map(({ number, title, summary, href, icon: Icon, accent, mobileItems, items }) => {
             const tone = primaryTone[accent];
             return (
-              <article key={title} className={`group relative overflow-hidden rounded-[30px] border p-5 shadow-[0_22px_60px_rgba(15,27,51,0.055)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_70px_rgba(15,27,51,0.09)] sm:p-6 lg:p-7 ${tone.shell}`}>
-                <div aria-hidden className={`absolute -bottom-12 -right-8 opacity-70 ${tone.watermark}`}>
-                  <Icon className="h-44 w-44 stroke-[1]" />
+              <article key={title} className={`group relative overflow-hidden rounded-[26px] border p-4 shadow-[0_22px_60px_rgba(15,27,51,0.055)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_70px_rgba(15,27,51,0.09)] sm:rounded-[30px] sm:p-6 lg:p-7 ${tone.shell}`}>
+                <div aria-hidden className={`absolute -bottom-8 -right-5 opacity-60 sm:-bottom-12 sm:-right-8 sm:opacity-70 ${tone.watermark}`}>
+                  <Icon className="h-32 w-32 stroke-[1] sm:h-44 sm:w-44" />
                 </div>
 
-                <div className="relative flex items-start gap-4">
-                  <span className={`flex h-10 min-w-10 items-center justify-center rounded-xl text-sm font-bold ${tone.number}`}>{number}</span>
+                <div className="relative flex items-start gap-3 sm:gap-4">
+                  <span className={`flex h-9 min-w-9 items-center justify-center rounded-xl text-xs font-bold sm:h-10 sm:min-w-10 sm:text-sm ${tone.number}`}>{number}</span>
                   <div className="min-w-0">
-                    <h3 className="text-xl font-bold tracking-tight text-[#0F1B33] sm:text-[22px]">{title}</h3>
-                    <p className="mt-1.5 text-sm leading-6 text-slate-600">{summary}</p>
+                    <h3 className="text-lg font-bold tracking-tight text-[#0F1B33] sm:text-[22px]">{title}</h3>
+                    <p className="mt-1 text-sm leading-5 text-slate-600 sm:mt-1.5 sm:leading-6">{summary}</p>
                   </div>
                 </div>
 
-                <div className={`relative my-5 h-px w-full ${tone.line}`} />
+                <div className={`relative my-4 h-px w-full sm:my-5 ${tone.line}`} />
 
-                <ul className="relative space-y-3">
+                <ul className="relative space-y-2 sm:hidden">
+                  {mobileItems.map((item) => (
+                    <li key={item} className="flex items-center gap-2.5 text-sm font-medium leading-5 text-slate-700">
+                      <span className={`flex h-5 w-5 flex-none items-center justify-center rounded-full ${tone.bullet}`}>
+                        <Check className="h-3 w-3 text-white" />
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+
+                <ul className="relative hidden space-y-3 sm:block">
                   {items.map((item) => (
                     <li key={item} className="flex items-center gap-3 text-sm font-medium text-slate-700">
                       <span className={`flex h-5 w-5 flex-none items-center justify-center rounded-full ${tone.bullet}`}>
@@ -214,7 +240,7 @@ export function EverydayOperations() {
                   ))}
                 </ul>
 
-                <Link href={href} className={`relative mt-6 inline-flex min-h-10 items-center text-sm font-bold ${tone.link}`}>
+                <Link href={href} className={`relative mt-5 inline-flex min-h-9 items-center text-sm font-bold sm:mt-6 sm:min-h-10 ${tone.link}`}>
                   Explore workflow <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
                 </Link>
               </article>
