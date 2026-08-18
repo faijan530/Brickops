@@ -5,21 +5,19 @@ import { MarketingHeader } from "./MarketingHeader";
 import { publicNavigation } from "@/modules/marketing/public-content";
 import { siteConfig } from "@/lib/seo/site";
 
-const siteNavigation = publicNavigation.map((group) =>
-  group.label === "Solutions" ? { label: "For Your Team", href: "/#for-roles" } : group
-);
+const siteNavigation = publicNavigation.filter((group) => group.label !== "Solutions");
 
 export function PublicSiteShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-white text-[#14213A]">
       <MarketingHeader navigation={siteNavigation} demoHref={siteConfig.demoHref} loginHref={siteConfig.loginHref} />
       {children}
-      <footer className="border-t border-white/10 bg-[#0A162B] text-slate-200">
-        <div className="mx-auto grid w-full max-w-[1280px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_0.8fr_0.8fr_1fr] lg:px-8 lg:py-16">
+      <footer className="border-t border-white/10 bg-[#09162B] text-slate-200">
+        <div className="mx-auto grid w-full max-w-[1280px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.45fr_0.75fr_0.75fr_1fr] lg:px-8 lg:py-14">
           <div>
-            <Link href="/" className="inline-flex min-h-11 items-center text-2xl font-bold text-white">Brick<span className="text-orange-400">Ops</span></Link>
+            <Link href="/" className="inline-flex min-h-11 items-center text-2xl font-bold tracking-[-0.04em] text-white">Brick<span className="text-orange-400">Ops</span></Link>
             <p className="mt-1 text-sm font-semibold text-slate-300">by JASIQ Labs</p>
-            <p className="mt-5 max-w-md text-sm leading-6 text-slate-400">Operations software built around the daily work of brick manufacturers — production, materials, stock, sales, payments, labour, expenses and reporting.</p>
+            <p className="mt-5 max-w-md text-sm leading-6 text-slate-400">Operations software built around the daily work of fly-ash brick manufacturers — production, materials, stock, sales, payments, labour, expenses and reporting.</p>
             <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />FREE plan · ₹0 · no card required</div>
           </div>
 
@@ -28,8 +26,8 @@ export function PublicSiteShell({ children }: { children: ReactNode }) {
             <div className="mt-5 space-y-3 text-sm text-slate-400">
               <Link className="block transition hover:text-white" href="/features">Features</Link>
               <Link className="block transition hover:text-white" href="/#how-it-works">How It Works</Link>
-              <Link className="block transition hover:text-white" href="/#for-roles">For Your Team</Link>
               <Link className="block transition hover:text-white" href="/pricing">Pricing</Link>
+              <Link className="block transition hover:text-white" href="/register?plan=FREE">Start Free</Link>
             </div>
           </div>
 
@@ -57,7 +55,7 @@ export function PublicSiteShell({ children }: { children: ReactNode }) {
         <div className="border-t border-white/10">
           <div className="mx-auto flex w-full max-w-[1280px] flex-col justify-between gap-3 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8">
             <span>© {new Date().getFullYear()} JASIQ Labs Private Limited. All rights reserved.</span>
-            <span>BrickOps · Built for brick manufacturing operations</span>
+            <span>BrickOps · Built for fly-ash brick manufacturing operations</span>
           </div>
         </div>
       </footer>
