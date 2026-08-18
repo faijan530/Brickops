@@ -81,9 +81,9 @@ export function MarketingHeader({
 
   return (
     <>
-      <header className={`sticky top-0 z-40 border-b transition ${scrolled ? "border-slate-200 bg-white/95 shadow-sm backdrop-blur" : "border-transparent bg-white/88 backdrop-blur"}`}>
-        <div className="mx-auto flex h-[76px] w-full max-w-[1240px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link className="flex min-h-[44px] items-center rounded-xl text-2xl font-semibold tracking-tight text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href="/">
+      <header className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-all duration-200 ${scrolled ? "border-slate-200/90 bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.05)]" : "border-slate-200/60 bg-white/90"}`}>
+        <div className="mx-auto flex h-[76px] w-full max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link className="flex min-h-[44px] items-center rounded-xl text-[25px] font-bold tracking-[-0.035em] text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href="/">
             Brick<span className="text-[#E9500E]">Ops</span>
           </Link>
 
@@ -123,13 +123,13 @@ export function MarketingHeader({
           </nav>
 
           <div className="hidden items-center gap-2 lg:flex">
-            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100" data-track="login-click" href={loginHref}>Login</Link>
-            <Link className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200" data-track="header-demo-click" href={demoHref}>Book Demo</Link>
-            <Link className="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(233,80,14,0.20)] transition hover:-translate-y-0.5 hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200" data-track="header-start-free-click" href={startFreeHref}>Start Free</Link>
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900" data-track="login-click" href={loginHref}>Login</Link>
+            <Link className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200" data-track="header-demo-click" href={demoHref}>Book Demo</Link>
+            <Link className="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(233,80,14,0.22)] transition hover:-translate-y-0.5 hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200" data-track="header-start-free-click" href={startFreeHref}>Start Free</Link>
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
-            <Link className="inline-flex min-h-[44px] items-center rounded-xl bg-[#E9500E] px-4 text-sm font-semibold text-white shadow-sm" data-track="header-start-free-mobile" href={startFreeHref}>Start Free</Link>
+            <Link className="inline-flex min-h-[44px] items-center rounded-xl bg-[#E9500E] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(233,80,14,0.18)]" data-track="header-start-free-mobile" href={startFreeHref}>Start Free</Link>
             <button ref={menuButtonRef} aria-controls="mobile-marketing-menu" aria-expanded={menuOpen} className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" onClick={() => setMenuOpen((current) => !current)} type="button">
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               <span className="sr-only">{menuOpen ? "Close menu" : "Open menu"}</span>
@@ -143,11 +143,11 @@ export function MarketingHeader({
           <button aria-label="Close menu overlay" className="absolute inset-0 cursor-default" onClick={() => setMenuOpen(false)} type="button" />
           <div ref={dialogRef} className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col overflow-y-auto bg-white px-5 pb-8 pt-5 shadow-2xl" id="mobile-marketing-menu" role="dialog" aria-modal="true" aria-label="Marketing menu">
             <div className="flex items-center justify-between">
-              <Link className="text-2xl font-semibold tracking-tight text-[#0F172A]" href="/" onClick={() => setMenuOpen(false)}>Brick<span className="text-[#E9500E]">Ops</span></Link>
+              <Link className="text-2xl font-bold tracking-[-0.035em] text-[#0F172A]" href="/" onClick={() => setMenuOpen(false)}>Brick<span className="text-[#E9500E]">Ops</span></Link>
               <button ref={closeButtonRef} className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-300 bg-white text-slate-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" onClick={() => setMenuOpen(false)} type="button"><X className="h-5 w-5" /><span className="sr-only">Close menu</span></button>
             </div>
 
-            <Link className="mt-6 inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-sm" href={startFreeHref} onClick={() => setMenuOpen(false)}>Start Free · No Card</Link>
+            <Link className="mt-6 inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_12px_26px_rgba(233,80,14,0.18)]" href={startFreeHref} onClick={() => setMenuOpen(false)}>Start Free · No Card</Link>
 
             <div className="mt-5 space-y-3">
               {navigation.map((group) => group.items?.length ? (
