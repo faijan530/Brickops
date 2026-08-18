@@ -33,6 +33,28 @@ select {
   text-overflow: ellipsis;
 }
 
+/*
+ * Public marketing performance + vertical rhythm.
+ * The first section is intentionally excluded so hero/LCP content renders immediately.
+ * Lower sections and the footer can skip layout/paint work until they approach the viewport.
+ */
+.public-marketing-site main > section:not(:first-child) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+  padding-top: clamp(2.5rem, 3.5vw, 3.5rem);
+  padding-bottom: clamp(2.5rem, 3.5vw, 3.5rem);
+}
+
+.public-marketing-site main > article,
+.public-marketing-site footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
+.public-marketing-site main > section[id] {
+  scroll-margin-top: 6rem;
+}
+
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]), select, textarea {
     font-size: 16px;
@@ -60,6 +82,7 @@ select {
     min-height: 52px;
   }
 }
+
 /* Keep native selects constrained to field width across dashboard forms */
 select {
   width: 100%;
