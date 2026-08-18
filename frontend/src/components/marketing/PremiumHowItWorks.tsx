@@ -124,13 +124,13 @@ export function PremiumHowItWorks() {
               return (
                 <article key={step.number} className={`relative min-w-0 px-1 sm:px-3 lg:px-6 ${index > 0 ? "lg:border-l lg:border-white/10" : ""}`}>
                   <div className="relative z-10 mx-auto flex w-fit flex-col items-center">
-                    <span className={`flex h-12 w-12 items-center justify-center rounded-full text-base font-bold sm:h-13 sm:w-13 lg:h-14 lg:w-14 lg:text-lg ${stepTone.badge}`}>
+                    <span className={`flex h-12 w-12 items-center justify-center rounded-full text-base font-bold sm:h-[52px] sm:w-[52px] lg:h-14 lg:w-14 lg:text-lg ${stepTone.badge}`}>
                       {step.number}
                     </span>
                   </div>
 
                   <div className="relative mx-auto mt-3 flex h-[104px] max-w-[260px] items-center justify-center sm:h-[112px] lg:h-[118px]">
-                    <div aria-hidden className={`absolute h-20 w-20 rounded-full border sm:h-22 sm:w-22 lg:h-24 lg:w-24 ${stepTone.orb}`} />
+                    <div aria-hidden className={`absolute h-20 w-20 rounded-full border sm:h-[88px] sm:w-[88px] lg:h-24 lg:w-24 ${stepTone.orb}`} />
                     <div className={`relative z-10 flex h-14 w-14 items-center justify-center rounded-[19px] border border-white/10 bg-[#132440] shadow-[0_14px_34px_rgba(0,0,0,0.22)] sm:h-16 sm:w-16 lg:h-[70px] lg:w-[70px] ${stepTone.orb}`}>
                       <MainIcon className="h-7 w-7 stroke-[1.7] sm:h-8 sm:w-8 lg:h-9 lg:w-9" />
                     </div>
