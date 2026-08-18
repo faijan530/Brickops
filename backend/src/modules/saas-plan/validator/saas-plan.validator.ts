@@ -2,17 +2,19 @@ import { z } from "zod";
 
 const empty = z.object({});
 const features = z.record(z.boolean());
-const planFields = {
+const catalogFields = {
   name: z.string().trim().min(2).max(100),
-  billingCycle: z.enum(["MONTHLY", "YEARLY", "CUSTOM"]),
-  price: z.coerce.number().min(0).max(100000000),
-  currency: z.string().regex(/^[A-Za-z]{3}$/),
   trialDays: z.coerce.number().int().min(0).max(365),
   maxPlants: z.coerce.number().int().positive().max(10000).nullable().optional(),
   maxUsers: z.coerce.number().int().positive().max(100000).nullable().optional(),
   features,
   isPublic: z.boolean(),
   sortOrder: z.coerce.number().int().min(0).max(100000)
+};
+const commercialFields = {
+  billingCycle: z.enum(["MONTHLY", "YEARLY", "CUSTOM"]),
+  price: z.coerce.number().min(0).max(100000000),
+  currency: z.string().regex(/^[A-Za-z]{3}$/)
 };
 
 export const listSaasPlansSchema = z.object({
@@ -27,7 +29,8 @@ export const listSaasPlansSchema = z.object({
 export const createSaasPlanSchema = z.object({
   body: z.object({
     code: z.string().trim().regex(/^[A-Za-z0-9_-]{2,40}$/),
-    ...planFields,
+    ...catalogFields,
+    ...commercialFields,
     reason: z.string().trim().min(3).max(500).optional()
   }),
   params: empty,
@@ -36,9 +39,20 @@ export const createSaasPlanSchema = z.object({
 
 export const updateSaasPlanSchema = z.object({
   body: z.object({
-    ...planFields,
+    ...catalogFields,
     reason: z.string().trim().min(3).max(500).optional()
   }).partial().refine((v) => Object.keys(v).some((key) => key !== "reason"), "At least one plan field is required"),
+  params: z.object({ planId: z.string().uuid() }),
+  query: empty
+});
+
+export const createSaasPriceVersionSchema = z.object({
+  body: z.object({
+    billingCycle: z.enum(["MONTHLY", "YEARLY", "CUSTOM"]),
+    amount: z.coerce.number().min(0).max(100000000),
+    currency: z.string().regex(/^[A-Za-z]{3}$/),
+    reason: z.string().trim().min(3).max(500)
+  }),
   params: z.object({ planId: z.string().uuid() }),
   query: empty
 });
