@@ -7,6 +7,7 @@ const routeParam = (value: string | string[]): string => (Array.isArray(value) ?
 
 export class SaasPlanController {
   private readonly service = new SaasPlanService();
+
   private meta(req: Request) {
     return {
       actorId: req.platformAuth!.platformAdminId,
@@ -21,4 +22,5 @@ export class SaasPlanController {
   update = async (req: Request, res: Response) => successResponse(res, "SaaS plan updated", await this.service.update(routeParam(req.params.planId), { ...req.body, ...this.meta(req) }));
   activate = async (req: Request, res: Response) => successResponse(res, "SaaS plan activated", await this.service.setStatus(routeParam(req.params.planId), "ACTIVE", { ...req.body, ...this.meta(req) }));
   deactivate = async (req: Request, res: Response) => successResponse(res, "SaaS plan deactivated", await this.service.setStatus(routeParam(req.params.planId), "INACTIVE", { ...req.body, ...this.meta(req) }));
+  delete = async (req: Request, res: Response) => successResponse(res, "SaaS plan deleted", await this.service.delete(routeParam(req.params.planId), { ...req.body, ...this.meta(req) }));
 }
