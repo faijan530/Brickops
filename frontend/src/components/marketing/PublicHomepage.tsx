@@ -12,20 +12,12 @@ import {
   Users,
   WalletCards
 } from "lucide-react";
+import { PlantProblemSolution } from "./PlantProblemSolution";
 import { PremiumHero } from "./PremiumHero";
 import { PublicSiteShell } from "./PublicSiteShell";
 import { PublicPricing } from "./PublicPricing";
 import { getHomepageStructuredData, siteConfig } from "@/lib/seo/site";
 import { marketingFaqs, publicFeatures } from "@/modules/marketing/public-content";
-
-const ownerQuestions = [
-  ["Production", "Aaj kitna production hua?", "See recorded daily output without waiting for a manually prepared update."],
-  ["Materials", "Raw material kitna available hai?", "Connect purchases, consumption and adjustments to the current material picture."],
-  ["Stock", "Finished stock kitna hai?", "Track finished brick stock from recorded production and stock movements."],
-  ["Customers", "Customers se kitna lena hai?", "Keep sales, collections, advances and customer outstanding in one account history."],
-  ["Vendors", "Vendors ko kitna dena hai?", "See purchase and payment history without maintaining a separate payable notebook."],
-  ["Factory costs", "Labour aur expense kya pending hai?", "Keep labour activity, payments and factory expenses visible from recorded transactions."]
-] as const;
 
 const capabilityIcons = [Factory, Boxes, WalletCards, Landmark, Users, HandCoins, BarChart3];
 const moduleArt: Record<string, string> = {
@@ -62,33 +54,7 @@ export function PublicHomepage() {
       <main className="overflow-hidden bg-white">
         <PremiumHero />
 
-        <section className="bg-[#F5F7FB] py-16 sm:py-20 lg:py-24">
-          <div className="mx-auto grid w-full max-w-[1280px] gap-10 px-4 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:items-start lg:px-8">
-            <div className="lg:sticky lg:top-28">
-              <p className="text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Questions owners ask every day</p>
-              <h2 className="mt-3 max-w-xl text-3xl font-bold tracking-[-0.03em] text-[#0F1B33] sm:text-4xl lg:text-[44px] lg:leading-[1.08]">Stop joining five different records to answer one factory question.</h2>
-              <p className="mt-5 max-w-lg text-base leading-7 text-slate-600">BrickOps connects the transactions your team records so production, stock, dues and factory costs can be reviewed from one operating picture.</p>
-
-              <div className="mt-8 overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_22px_60px_rgba(15,23,42,0.06)]">
-                <div className="border-b border-slate-200 px-5 py-4"><p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">Before</p><p className="mt-2 text-sm leading-6 text-slate-600">Registers · Excel · WhatsApp updates · separate payment notes · manually compiled reports</p></div>
-                <div className="bg-[linear-gradient(135deg,#fff7ed_0%,#ffffff_80%)] px-5 py-4"><p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">With BrickOps</p><p className="mt-2 text-sm font-medium leading-6 text-slate-700">Connected operating records · plant-level stock · customer/vendor accounts · role-aware dashboards · structured reports</p></div>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {ownerQuestions.map(([category, title, description], index) => (
-                <article key={title} className={`group rounded-[26px] border border-slate-200 bg-white p-5 shadow-[0_12px_35px_rgba(15,23,42,0.035)] transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_20px_45px_rgba(15,23,42,0.07)] ${index === 0 || index === 5 ? "sm:col-span-2" : ""}`}>
-                  <div className="flex items-start justify-between gap-4">
-                    <span className="rounded-full bg-orange-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-orange-700">{category}</span>
-                    <span className="text-xs font-bold text-slate-300">0{index + 1}</span>
-                  </div>
-                  <h3 className="mt-4 text-xl font-bold tracking-tight text-slate-950">{title}</h3>
-                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">{description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PlantProblemSolution />
 
         <section className="py-16 sm:py-20 lg:py-24" id="features">
           <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
