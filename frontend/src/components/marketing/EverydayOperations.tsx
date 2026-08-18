@@ -240,7 +240,7 @@ export function EverydayOperations() {
                   ))}
                 </ul>
 
-                <Link href={href} className={`relative mt-5 inline-flex min-h-9 items-center text-sm font-bold sm:mt-6 sm:min-h-10 ${tone.link}`}>
+                <Link href={href} className={`hidden relative mt-5 min-h-9 items-center text-sm font-bold sm:mt-6 sm:min-h-10 ${tone.link}`}>
                   Explore workflow <ArrowRight className="ml-2 h-4 w-4 transition group-hover:translate-x-1" />
                 </Link>
               </article>
@@ -274,7 +274,7 @@ export function EverydayOperations() {
                 ))}
               </ul>
 
-              <span className="mt-4 inline-flex items-center text-xs font-bold text-[#D9470A] sm:mt-auto sm:pt-5">
+              <span className="hidden mt-4 items-center text-xs font-bold text-[#D9470A] sm:mt-auto sm:pt-5">
                 Explore <ArrowRight className="ml-1 h-3.5 w-3.5 transition group-hover:translate-x-1" />
               </span>
             </Link>
