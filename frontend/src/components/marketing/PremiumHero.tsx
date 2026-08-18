@@ -31,23 +31,26 @@ const trustItems = [
 export function PremiumHero() {
   return (
     <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#F8F8F5]">
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-cover bg-[position:62%_center] sm:bg-[position:60%_center] lg:bg-center"
-        style={{ backgroundImage: "url('/marketing/flyash-plant-hero-photo.svg')" }}
+      <img
+        src="/marketing/flyash-hero.webp"
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover object-[57%_center] sm:object-[60%_center] lg:object-center"
       />
 
       <div
         aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(255,255,255,0.96)_52%,rgba(255,255,255,0.83)_68%,rgba(255,255,255,0.46)_82%,rgba(255,255,255,0.14)_100%)] lg:hidden"
+        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(255,255,255,0.96)_48%,rgba(255,255,255,0.78)_66%,rgba(255,255,255,0.28)_84%,rgba(255,255,255,0.05)_100%)] lg:hidden"
       />
       <div
         aria-hidden
-        className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(255,255,255,1)_0%,rgba(255,255,255,0.99)_30%,rgba(255,255,255,0.92)_39%,rgba(255,255,255,0.68)_47%,rgba(255,255,255,0.32)_54%,rgba(255,255,255,0.08)_62%,rgba(255,255,255,0)_70%)] lg:block"
+        className="absolute inset-y-0 left-0 hidden w-[64%] bg-[linear-gradient(90deg,rgba(255,255,255,1)_0%,rgba(255,255,255,0.99)_48%,rgba(255,255,255,0.94)_68%,rgba(255,255,255,0.55)_84%,rgba(255,255,255,0)_100%)] lg:block"
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white/45 via-white/10 to-transparent lg:h-36"
+        className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-white/30 via-white/5 to-transparent"
       />
 
       <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-10 sm:px-6 sm:pb-9 sm:pt-12 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
