@@ -4,6 +4,7 @@ import { ArrowRight, FileText, Smartphone, Users } from "lucide-react";
 import { EverydayOperations } from "./EverydayOperations";
 import { PlantProblemSolution } from "./PlantProblemSolution";
 import { PremiumHero } from "./PremiumHero";
+import { PremiumHowItWorks } from "./PremiumHowItWorks";
 import { PublicSiteShell } from "./PublicSiteShell";
 import { PublicPricing } from "./PublicPricing";
 import { getHomepageStructuredData, siteConfig } from "@/lib/seo/site";
@@ -36,37 +37,7 @@ export function PublicHomepage() {
 
         <EverydayOperations />
 
-        <section className="relative overflow-hidden bg-[#0D1930] py-16 text-white sm:py-20 lg:py-24" id="how-it-works">
-          <div aria-hidden className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_15%_20%,rgba(233,80,14,0.22),transparent_24%),linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] [background-size:auto,48px_48px,48px_48px]" />
-          <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
-            <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:items-end">
-              <div>
-                <p className="text-sm font-bold uppercase tracking-[0.16em] text-orange-300">How it works</p>
-                <h2 className="mt-3 text-3xl font-bold tracking-[-0.03em] sm:text-4xl lg:text-[44px]">Start with the factory you already run.</h2>
-                <p className="mt-4 max-w-xl text-base leading-7 text-slate-300">Configure the basics once. Record daily operations. Use the connected result to review stock, dues and what needs attention.</p>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
-                <Link href="/register?plan=FREE" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-semibold text-white shadow-[0_18px_38px_rgba(233,80,14,0.22)]">Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
-                <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/20 bg-white/5 px-6 font-semibold text-white hover:bg-white/10">Book Demo</Link>
-              </div>
-            </div>
-
-            <div className="relative mt-12 grid gap-6 md:grid-cols-3">
-              <div aria-hidden className="absolute left-[16.5%] right-[16.5%] top-7 hidden h-px bg-gradient-to-r from-orange-400/30 via-orange-300/80 to-orange-400/30 md:block" />
-              {[
-                ["01", "Configure your factory", "Add plants, materials, units, brick sizes, categories and authorized users."],
-                ["02", "Record daily operations", "Capture purchases, production, sales, payments, stock adjustments, labour and expenses."],
-                ["03", "Review and act", "Use stock, dues, operational alerts, dashboards and reports to decide what needs attention."]
-              ].map(([number, title, text]) => (
-                <article key={number} className="relative pt-1">
-                  <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-300/30 bg-[#162540] text-sm font-bold text-orange-300 shadow-[0_10px_30px_rgba(0,0,0,0.18)]">{number}</div>
-                  <h3 className="mt-6 text-xl font-bold">{title}</h3>
-                  <p className="mt-3 max-w-sm text-sm leading-6 text-slate-300">{text}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PremiumHowItWorks />
 
         <section className="bg-[#F7F9FC] py-16 sm:py-20 lg:py-24" id="for-roles">
           <div className="mx-auto grid w-full max-w-[1280px] gap-10 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:px-8">
