@@ -27,6 +27,8 @@ import { usePlatformAdminStore } from "@/store/platform-admin.store";
 import { getErrorMessage } from "@/utils/error";
 
 const idem = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+const activeCycles = (plan: SaasPlan) => new Set(plan.prices.filter((price) => price.validTo === null).map((price) => price.billingCycle));
+const isExceptionalPlanAmbiguous = (plan: SaasPlan) => activeCycles(plan).size > 1;
 
 export default function PlatformTenantDetailPage() {
   const params = useParams<{ tenantId: string }>();
@@ -54,7 +56,7 @@ export default function PlatformTenantDetailPage() {
       ]);
       setTenant(detail);
       setPlans(availablePlans);
-      setSelectedPlan((current) => current || detail.subscription?.planId || availablePlans.find((plan) => plan.code !== "LEGACY")?.id || "");
+      setSelectedPlan((current) => current || detail.subscription?.planId || availablePlans.find((plan) => plan.code !== "LEGACY" && !isExceptionalPlanAmbiguous(plan))?.id || "");
     } catch (err) {
       setError(getErrorMessage(err, "Unable to load tenant."));
     }
@@ -73,6 +75,8 @@ export default function PlatformTenantDetailPage() {
   const selfServePayments = billing.payments ?? [];
   const checkouts = billing.checkouts ?? [];
   const actionablePlans = useMemo(() => plans.filter((plan) => plan.code !== "LEGACY"), [plans]);
+  const selectedActionPlan = useMemo(() => actionablePlans.find((plan) => plan.id === selectedPlan) ?? null, [actionablePlans, selectedPlan]);
+  const selectedPlanAmbiguous = selectedActionPlan ? isExceptionalPlanAmbiguous(selectedActionPlan) : false;
 
   const run = async (action: "activate" | "renew" | "extend-trial" | "suspend" | "reactivate" | "cancel", extra: Record<string, unknown> = {}) => {
     setPending(true);
@@ -158,7 +162,21 @@ export default function PlatformTenantDetailPage() {
             <div className="mt-5 border-t border-slate-100 pt-5">
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"><strong>Exceptional controls only.</strong> Normal checkout, renewal, plan change and cancellation are customer self-serve/provider-driven. Use these controls only for audited support/offline cases.</div>
               <label className="mt-4 block text-sm font-medium">Reason for exceptional admin change<input value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>
-              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]"><select value={selectedPlan} onChange={(e) => setSelectedPlan(e.target.value)} className="h-11 rounded-xl border border-slate-300 px-3">{actionablePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — ₹{plan.price}</option>)}</select><div className="flex flex-wrap gap-2">{status !== "ACTIVE" && selectedPlan ? <Action label="Activate" pending={pending} onClick={() => void run("activate", { planId: selectedPlan })} /> : null}{["ACTIVE","PAST_DUE","GRACE"].includes(status ?? "") ? <Action label="Renew" pending={pending} onClick={() => void run("renew", { planId: selectedPlan || undefined })} /> : null}{["TRIAL","ACTIVE","PAST_DUE","GRACE"].includes(status ?? "") ? <Action label="Suspend" pending={pending} tone="danger" onClick={() => void run("suspend")} /> : null}{status === "SUSPENDED" ? <Action label="Reactivate" pending={pending} onClick={() => void run("reactivate")} /> : null}</div></div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <select value={selectedPlan} onChange={(e) => setSelectedPlan(e.target.value)} className="h-11 rounded-xl border border-slate-300 px-3">
+                  {actionablePlans.map((plan) => {
+                    const ambiguous = isExceptionalPlanAmbiguous(plan);
+                    return <option key={plan.id} value={plan.id} disabled={ambiguous}>{plan.name} ({plan.code}){ambiguous ? " — use self-serve" : ""}</option>;
+                  })}
+                </select>
+                <div className="flex flex-wrap gap-2">
+                  {status !== "ACTIVE" && selectedPlan && !selectedPlanAmbiguous ? <Action label="Activate" pending={pending} onClick={() => void run("activate", { planId: selectedPlan })} /> : null}
+                  {["ACTIVE","PAST_DUE","GRACE"].includes(status ?? "") && !selectedPlanAmbiguous ? <Action label="Renew" pending={pending} onClick={() => void run("renew", { planId: selectedPlan || undefined })} /> : null}
+                  {["TRIAL","ACTIVE","PAST_DUE","GRACE"].includes(status ?? "") ? <Action label="Suspend" pending={pending} tone="danger" onClick={() => void run("suspend")} /> : null}
+                  {status === "SUSPENDED" ? <Action label="Reactivate" pending={pending} onClick={() => void run("reactivate")} /> : null}
+                </div>
+              </div>
+              {selectedPlanAmbiguous ? <p className="mt-2 rounded-xl bg-blue-50 p-3 text-xs leading-5 text-blue-800">This plan has multiple active billing cycles. Use the customer self-serve checkout or plan-change flow so the exact monthly/yearly price and provider mandate are recorded correctly.</p> : null}
               {status === "TRIAL" ? <div className="mt-3 flex gap-2"><input type="number" min="1" value={trialDays} onChange={(e) => setTrialDays(e.target.value)} className="h-10 w-24 rounded-xl border border-slate-300 px-3" /><Action label="Extend legacy trial" pending={pending} onClick={() => void run("extend-trial", { days: Number(trialDays) })} /></div> : null}
               {status !== "CANCELLED" ? <button disabled={pending} onClick={() => void run("cancel", { atPeriodEnd: false })} className="mt-4 text-sm font-semibold text-red-700 disabled:opacity-50">Exceptional immediate cancellation</button> : null}
             </div>
