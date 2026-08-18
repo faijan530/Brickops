@@ -31,26 +31,23 @@ const trustItems = [
 export function PremiumHero() {
   return (
     <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#F8F8F5]">
-      <img
-        src="/marketing/flyash-plant-hero-photo.svg"
-        alt=""
-        aria-hidden="true"
-        fetchPriority="high"
-        decoding="async"
-        className="absolute inset-0 h-full w-full object-cover object-[58%_center] sm:object-[60%_center] lg:object-center"
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-cover bg-[position:62%_center] sm:bg-[position:60%_center] lg:bg-center"
+        style={{ backgroundImage: "url('/marketing/flyash-plant-hero-photo.svg')" }}
       />
 
       <div
         aria-hidden
-        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.99)_0%,rgba(255,255,255,0.98)_52%,rgba(255,255,255,0.90)_70%,rgba(255,255,255,0.48)_100%)] lg:hidden"
+        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.98)_0%,rgba(255,255,255,0.96)_52%,rgba(255,255,255,0.83)_68%,rgba(255,255,255,0.46)_82%,rgba(255,255,255,0.14)_100%)] lg:hidden"
       />
       <div
         aria-hidden
-        className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(255,255,255,1)_0%,rgba(255,255,255,0.99)_28%,rgba(255,255,255,0.94)_38%,rgba(255,255,255,0.75)_47%,rgba(255,255,255,0.38)_57%,rgba(255,255,255,0.10)_72%,rgba(255,255,255,0)_100%)] lg:block"
+        className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(255,255,255,1)_0%,rgba(255,255,255,0.99)_30%,rgba(255,255,255,0.92)_39%,rgba(255,255,255,0.68)_47%,rgba(255,255,255,0.32)_54%,rgba(255,255,255,0.08)_62%,rgba(255,255,255,0)_70%)] lg:block"
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-white/70 via-white/20 to-transparent"
+        className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white/45 via-white/10 to-transparent lg:h-36"
       />
 
       <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-10 sm:px-6 sm:pb-9 sm:pt-12 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
