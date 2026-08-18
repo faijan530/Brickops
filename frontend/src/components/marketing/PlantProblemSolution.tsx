@@ -112,8 +112,8 @@ export function PlantProblemSolution() {
           </p>
         </header>
 
-        <div className="relative mt-10 grid gap-5 lg:grid-cols-[0.9fr_1.35fr] lg:items-start lg:gap-6">
-          <article className="relative overflow-hidden rounded-[30px] border border-orange-100 bg-[linear-gradient(145deg,#fffaf7_0%,#fff7ed_48%,#ffffff_100%)] p-5 shadow-[0_20px_55px_rgba(15,23,42,0.05)] sm:p-6 lg:self-start lg:p-7">
+        <div className="relative mt-10 grid gap-5 lg:grid-cols-[0.9fr_1.35fr] lg:items-stretch lg:gap-6">
+          <article className="relative overflow-hidden rounded-[30px] border border-orange-100 bg-[linear-gradient(145deg,#fffaf7_0%,#fff7ed_48%,#ffffff_100%)] p-5 shadow-[0_20px_55px_rgba(15,23,42,0.05)] sm:p-6 lg:h-full lg:p-7">
             <div className="text-center">
               <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-sm font-bold text-orange-700 ring-1 ring-orange-100">
                 <X className="h-4 w-4" /> Without BrickOps
@@ -155,7 +155,7 @@ export function PlantProblemSolution() {
             </div>
           </article>
 
-          <article className="relative overflow-hidden rounded-[30px] border border-emerald-100 bg-[linear-gradient(145deg,#fbfffd_0%,#f0fdf4_50%,#ffffff_100%)] p-5 shadow-[0_20px_55px_rgba(15,23,42,0.05)] sm:p-6 lg:self-start lg:p-7">
+          <article className="relative overflow-hidden rounded-[30px] border border-emerald-100 bg-[linear-gradient(145deg,#fbfffd_0%,#f0fdf4_50%,#ffffff_100%)] p-5 shadow-[0_20px_55px_rgba(15,23,42,0.05)] sm:p-6 lg:flex lg:h-full lg:flex-col lg:p-7">
             <div className="text-center">
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-700 ring-1 ring-emerald-100">
                 <Check className="h-4 w-4" /> With BrickOps
@@ -190,7 +190,7 @@ export function PlantProblemSolution() {
               })}
             </div>
 
-            <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3 text-center text-sm font-semibold text-slate-700 lg:mt-5">
+            <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3 text-center text-sm font-semibold text-slate-700 lg:mt-auto">
               <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="h-4 w-4" /></span>
               <span>One connected operating view. <span className="hidden sm:inline">Clearer decisions from recorded plant data.</span><span className="sm:hidden">Clearer decisions.</span></span>
             </div>
