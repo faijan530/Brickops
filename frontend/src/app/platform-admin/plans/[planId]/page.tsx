@@ -59,7 +59,6 @@ export default function EditSaasPlanPage() {
       features: { ...selected.features },
       reason: "Updated from platform administration"
     });
-    if (selected.code === "FREE") setPriceForm((current) => ({ ...current, amount: "0" }));
   };
 
   useEffect(() => {
@@ -95,7 +94,7 @@ export default function EditSaasPlanPage() {
 
   const addPrice = async (event: FormEvent) => {
     event.preventDefault();
-    if (!plan) return;
+    if (!plan || plan.code === "FREE") return;
     setPending(true);
     setError(null);
     setSuccess(null);
@@ -107,7 +106,7 @@ export default function EditSaasPlanPage() {
         reason: priceForm.reason
       });
       await load();
-      setPriceForm((current) => ({ ...current, amount: plan.code === "FREE" ? "0" : "", reason: "New pricing version" }));
+      setPriceForm((current) => ({ ...current, amount: "", reason: "New pricing version" }));
       setSuccess(`${priceForm.billingCycle.toLowerCase()} price version activated for new billing activity.`);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to create price version."));
@@ -146,8 +145,12 @@ export default function EditSaasPlanPage() {
       <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
         <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white ring-1 ring-amber-200"><LockKeyhole className="h-5 w-5" /></span>
         <div>
-          <p className="font-semibold">Billing prices are versioned, never overwritten.</p>
-          <p className="mt-1 text-sm leading-6 text-amber-800">Adding a new monthly or yearly price closes the previous active price for that cycle and makes the new version authoritative for new checkouts and plan changes. Existing invoices, subscriptions and historical price records remain unchanged.</p>
+          <p className="font-semibold">{plan.code === "FREE" ? "FREE pricing is fixed at ₹0." : "Billing prices are versioned, never overwritten."}</p>
+          <p className="mt-1 text-sm leading-6 text-amber-800">
+            {plan.code === "FREE"
+              ? "The FREE plan never requires a payment method and does not need additional price versions. You can still manage its limits, visibility and feature entitlements below."
+              : "Adding a new monthly or yearly price closes the previous active price for that cycle and makes the new version authoritative for new checkouts and plan changes. Existing invoices, subscriptions and historical price records remain unchanged."}
+          </p>
         </div>
       </div>
 
@@ -188,17 +191,21 @@ export default function EditSaasPlanPage() {
           {activePrices.length ? activePrices.map((price) => <PriceCard key={price.id} price={price} />) : <div className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">No active price version.</div>}
         </div>
 
-        <form onSubmit={addPrice} className="mt-5 rounded-2xl bg-slate-50 p-4">
-          <div className="flex items-center gap-2"><Plus className="h-4 w-4 text-orange-700" /><h3 className="text-sm font-semibold">Activate a new price version</h3></div>
-          <p className="mt-1 text-xs leading-5 text-slate-500">This is immediate. The previous active price for the selected cycle becomes historical; existing customers are not repriced automatically.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-sm font-medium">Billing cycle<select value={priceForm.billingCycle} onChange={(e) => setPriceForm({ ...priceForm, billingCycle: e.target.value as SaasPriceVersion["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
-            <Field label="Amount" type="number" value={priceForm.amount} onChange={(value) => setPriceForm({ ...priceForm, amount: value })} required disabled={plan.code === "FREE"} />
-            <Field label="Currency" value={priceForm.currency} onChange={(value) => setPriceForm({ ...priceForm, currency: value.toUpperCase() })} required />
-            <Field label="Audit reason" value={priceForm.reason} onChange={(value) => setPriceForm({ ...priceForm, reason: value })} required />
-          </div>
-          <button disabled={pending || priceForm.amount === "" || priceForm.reason.trim().length < 3} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><IndianRupee className="h-4 w-4" />{pending ? "Saving..." : "Create price version"}</button>
-        </form>
+        {plan.code === "FREE" ? (
+          <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">FREE is intentionally fixed at ₹0. There is no price-change action for this plan.</div>
+        ) : (
+          <form onSubmit={addPrice} className="mt-5 rounded-2xl bg-slate-50 p-4">
+            <div className="flex items-center gap-2"><Plus className="h-4 w-4 text-orange-700" /><h3 className="text-sm font-semibold">Activate a new price version</h3></div>
+            <p className="mt-1 text-xs leading-5 text-slate-500">This is immediate. The previous active price for the selected cycle becomes historical; existing customers are not repriced automatically.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-sm font-medium">Billing cycle<select value={priceForm.billingCycle} onChange={(e) => setPriceForm({ ...priceForm, billingCycle: e.target.value as SaasPriceVersion["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
+              <Field label="Amount" type="number" value={priceForm.amount} onChange={(value) => setPriceForm({ ...priceForm, amount: value })} required />
+              <Field label="Currency" value={priceForm.currency} onChange={(value) => setPriceForm({ ...priceForm, currency: value.toUpperCase() })} required />
+              <Field label="Audit reason" value={priceForm.reason} onChange={(value) => setPriceForm({ ...priceForm, reason: value })} required />
+            </div>
+            <button disabled={pending || priceForm.amount === "" || priceForm.reason.trim().length < 3} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><IndianRupee className="h-4 w-4" />{pending ? "Saving..." : "Create price version"}</button>
+          </form>
+        )}
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
