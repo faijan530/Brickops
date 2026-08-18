@@ -23,6 +23,22 @@ export type PlatformDashboard = {
   generatedAt: string;
 };
 
+export type SaasPriceVersion = {
+  id: string;
+  planId: string;
+  version: number;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  amount: number;
+  currency: string;
+  taxBehavior: string;
+  validFrom: string;
+  validTo: string | null;
+  isDefault: boolean;
+  provider: string | null;
+  providerPlanId: string | null;
+  createdAt: string;
+};
+
 export type SaasPlan = {
   id: string;
   code: string;
@@ -37,7 +53,13 @@ export type SaasPlan = {
   status: "ACTIVE" | "INACTIVE";
   isPublic: boolean;
   sortOrder: number;
-  subscriptionCount?: number;
+  subscriptionCount: number;
+  priceVersionCount: number;
+  providerMappedPriceCount: number;
+  checkoutCount: number;
+  changeRequestCount: number;
+  deletable: boolean;
+  prices: SaasPriceVersion[];
 };
 
 export type PlatformTenantRow = {
@@ -115,11 +137,38 @@ export const updatePlatformLeadStatus = async (leadId: string, status: PublicLea
 export const getSaasPlans = async (params?: Record<string, string | boolean | undefined>) =>
   (await platformAdminClient.get<ApiResponse<SaasPlan[]>>("/platform-admin/plans", { params })).data.data;
 
-export const createSaasPlan = async (input: Omit<SaasPlan, "id" | "status" | "subscriptionCount"> & { reason?: string }) =>
-  (await platformAdminClient.post<ApiResponse<SaasPlan>>("/platform-admin/plans", input)).data.data;
+export const createSaasPlan = async (input: {
+  code: string;
+  name: string;
+  billingCycle: SaasPlan["billingCycle"];
+  price: number;
+  currency: string;
+  trialDays: number;
+  maxPlants: number | null;
+  maxUsers: number | null;
+  features: Record<string, boolean>;
+  isPublic: boolean;
+  sortOrder: number;
+  reason?: string;
+}) => (await platformAdminClient.post<ApiResponse<SaasPlan>>("/platform-admin/plans", input)).data.data;
 
-export const updateSaasPlan = async (planId: string, input: Partial<Omit<SaasPlan, "id" | "code" | "status" | "subscriptionCount">> & { reason?: string }) =>
-  (await platformAdminClient.patch<ApiResponse<SaasPlan>>(`/platform-admin/plans/${planId}`, input)).data.data;
+export const updateSaasPlan = async (planId: string, input: {
+  name?: string;
+  trialDays?: number;
+  maxPlants?: number | null;
+  maxUsers?: number | null;
+  features?: Record<string, boolean>;
+  isPublic?: boolean;
+  sortOrder?: number;
+  reason?: string;
+}) => (await platformAdminClient.patch<ApiResponse<SaasPlan>>(`/platform-admin/plans/${planId}`, input)).data.data;
+
+export const createSaasPriceVersion = async (planId: string, input: {
+  billingCycle: SaasPriceVersion["billingCycle"];
+  amount: number;
+  currency: string;
+  reason: string;
+}) => (await platformAdminClient.post<ApiResponse<SaasPriceVersion>>(`/platform-admin/plans/${planId}/prices`, input)).data.data;
 
 export const setSaasPlanStatus = async (planId: string, active: boolean, reason: string) =>
   (await platformAdminClient.post<ApiResponse<SaasPlan>>(`/platform-admin/plans/${planId}/${active ? "activate" : "deactivate"}`, { reason })).data.data;
