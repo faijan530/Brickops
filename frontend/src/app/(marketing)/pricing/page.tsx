@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BadgeIndianRupee, CheckCircle2, HelpCircle, ShieldCheck, Sparkles } from "lucide-react";
-import { PublicPricing } from "@/components/marketing/PublicPricing";
+import { DeferredPublicPricing } from "@/components/marketing/DeferredMarketingWidgets";
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { buildMarketingMetadata } from "@/lib/seo/site";
 
@@ -14,34 +14,34 @@ export default function PricingPage() {
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7]">
-        <section className="relative overflow-hidden border-b border-slate-200 py-16 sm:py-20 lg:py-24">
+        <section className="relative overflow-hidden border-b border-slate-200 py-12 sm:py-14 lg:py-16">
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_82%_8%,rgba(233,80,14,0.13),transparent_28%),radial-gradient(circle_at_15%_75%,rgba(5,150,105,0.08),transparent_30%)]" />
           <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-4xl text-center">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#E9500E] ring-1 ring-orange-100"><BadgeIndianRupee className="h-6 w-6" /></span>
-              <p className="mt-5 text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Simple public pricing</p>
+              <p className="mt-4 text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Simple public pricing</p>
               <h1 className="mt-3 text-4xl font-bold tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Start free. Pay for more capacity only when your factory needs it.</h1>
-              <p className="mx-auto mt-5 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">The FREE plan is ₹0 and needs no card. Paid plan amounts come from the current BrickOps public billing configuration rather than hard-coded website prices.</p>
-              <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm font-semibold text-slate-600">
+              <p className="mx-auto mt-4 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">The FREE plan is ₹0 and needs no card. Paid plan amounts come from the current BrickOps public billing configuration rather than hard-coded website prices.</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm font-semibold text-slate-600">
                 {["FREE plan available", "Monthly or annual where configured", "Server-confirmed checkout amount", "Self-serve upgrade path"].map((item) => <span key={item} className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />{item}</span>)}
               </div>
             </div>
           </div>
         </section>
 
-        <section className="py-12 sm:py-14 lg:py-16">
+        <section className="py-10 sm:py-12 lg:py-14">
           <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <PublicPricing />
+            <DeferredPublicPricing />
           </div>
         </section>
 
-        <section className="border-y border-slate-200 bg-white py-14 sm:py-16 lg:py-20">
+        <section className="border-y border-slate-200 bg-white py-10 sm:py-12 lg:py-14">
           <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-3xl text-center">
               <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Before you choose</p>
               <h2 className="mt-3 text-3xl font-bold tracking-[-0.035em] text-[#0F1B33] sm:text-4xl">Commercially simple. Operationally safe.</h2>
             </div>
-            <div className="mt-8 grid gap-4 lg:grid-cols-3">
+            <div className="mt-6 grid gap-4 lg:grid-cols-3">
               <article className="rounded-[28px] border border-emerald-200 bg-[linear-gradient(145deg,#f2fff8_0%,#ffffff_82%)] p-6">
                 <ShieldCheck className="h-6 w-6 text-emerald-700" />
                 <h3 className="mt-4 text-xl font-bold text-[#0F1B33]">Core controls stay fundamental</h3>
@@ -64,11 +64,11 @@ export default function PricingPage() {
           </div>
         </section>
 
-        <section className="bg-[#F6F7F4] py-14 sm:py-16">
+        <section className="bg-[#F6F7F4] py-10 sm:py-12 lg:py-14">
           <div className="mx-auto flex w-full max-w-[980px] flex-col items-center px-4 text-center sm:px-6">
             <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A]">Need help deciding?</p>
             <h2 className="mt-3 text-3xl font-bold tracking-[-0.035em] text-[#0F1B33] sm:text-4xl">Show us how your plant works. We can focus the demo on the right workflows.</h2>
-            <div className="mt-7 flex w-full max-w-lg flex-col gap-3 sm:flex-row">
+            <div className="mt-6 flex w-full max-w-lg flex-col gap-3 sm:flex-row">
               <Link href="/register?plan=FREE" className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white">Start Free</Link>
               <Link href="/book-demo" className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl border border-slate-300 bg-white px-6 font-bold text-[#0F1B33]">Book Demo</Link>
             </div>
