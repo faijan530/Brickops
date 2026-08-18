@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BarChart3,
   Boxes,
-  CheckCircle2,
   Factory,
   FileText,
   HandCoins,
@@ -13,6 +12,7 @@ import {
   Users,
   WalletCards
 } from "lucide-react";
+import { PremiumHero } from "./PremiumHero";
 import { PublicSiteShell } from "./PublicSiteShell";
 import { PublicPricing } from "./PublicPricing";
 import { getHomepageStructuredData, siteConfig } from "@/lib/seo/site";
@@ -25,15 +25,6 @@ const ownerQuestions = [
   ["Customers", "Customers se kitna lena hai?", "Keep sales, collections, advances and customer outstanding in one account history."],
   ["Vendors", "Vendors ko kitna dena hai?", "See purchase and payment history without maintaining a separate payable notebook."],
   ["Factory costs", "Labour aur expense kya pending hai?", "Keep labour activity, payments and factory expenses visible from recorded transactions."]
-] as const;
-
-const workflow = [
-  { label: "Materials", icon: Boxes },
-  { label: "Production", icon: Factory },
-  { label: "Finished Stock", icon: Landmark },
-  { label: "Sales", icon: WalletCards },
-  { label: "Payments", icon: HandCoins },
-  { label: "Reports", icon: BarChart3 }
 ] as const;
 
 const capabilityIcons = [Factory, Boxes, WalletCards, Landmark, Users, HandCoins, BarChart3];
@@ -69,70 +60,7 @@ export function PublicHomepage() {
     <PublicSiteShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <main className="overflow-hidden bg-white">
-        <section className="relative overflow-hidden border-b border-slate-200 bg-[#FBFCFE]">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_12%_8%,rgba(233,80,14,0.14),transparent_28%),radial-gradient(circle_at_88%_18%,rgba(15,27,51,0.10),transparent_30%)]" />
-          <div aria-hidden className="absolute inset-0 opacity-[0.28] [background-image:linear-gradient(rgba(15,27,51,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(15,27,51,0.04)_1px,transparent_1px)] [background-size:42px_42px]" />
-
-          <div className="relative mx-auto grid w-full max-w-[1280px] gap-12 px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:grid-cols-[0.86fr_1.14fr] lg:items-center lg:px-8 lg:pb-28 lg:pt-24">
-            <div className="relative z-10">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="inline-flex rounded-full border border-orange-200 bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-orange-700 shadow-sm">Built for brick manufacturers</p>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />FREE plan available</span>
-              </div>
-
-              <h1 className="mt-6 max-w-[650px] text-[42px] font-bold leading-[1.02] tracking-[-0.048em] text-[#0F1B33] sm:text-[54px] lg:text-[66px]">Run your brick factory from one place.</h1>
-              <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600 sm:text-xl sm:leading-9">Production, materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — connected around the way your plant actually works.</p>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link href="/register?plan=FREE" className="inline-flex min-h-[56px] items-center justify-center rounded-2xl bg-[#E9500E] px-7 text-base font-semibold text-white shadow-[0_20px_42px_rgba(233,80,14,0.24)] transition hover:-translate-y-0.5 hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200">Start Free <ArrowRight className="ml-2 h-5 w-5" /></Link>
-                <Link href="/book-demo" className="inline-flex min-h-[56px] items-center justify-center rounded-2xl border border-slate-300 bg-white/90 px-7 text-base font-semibold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200">Book a Free Demo</Link>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                <span className="font-semibold text-emerald-700">₹0 FREE plan · no card required</span>
-                <Link href="/pricing" className="inline-flex items-center font-semibold text-orange-700 hover:text-orange-800">See paid plans <ArrowRight className="ml-1 h-4 w-4" /></Link>
-              </div>
-
-              <ul className="mt-8 grid gap-3 border-t border-slate-200 pt-6 text-sm text-slate-600 sm:grid-cols-3">
-                {["Mobile friendly", "Role-based access", "Plant-level records"].map((item) => <li key={item} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" />{item}</li>)}
-              </ul>
-            </div>
-
-            <div className="relative lg:pl-4">
-              <div aria-hidden className="absolute -inset-8 rounded-[48px] bg-[radial-gradient(circle,rgba(233,80,14,0.16),transparent_62%)] blur-2xl" />
-              <div className="relative rounded-[34px] border border-white/80 bg-white/90 p-2.5 shadow-[0_40px_100px_rgba(15,27,51,0.18)] backdrop-blur">
-                <div className="flex items-center justify-between px-4 py-3 text-xs font-semibold text-slate-500">
-                  <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-emerald-500" />BrickOps operating picture</span>
-                  <span className="hidden sm:inline">Production · Stock · Dues · Reports</span>
-                </div>
-                <Image src="/marketing/dashboard_img.png" width={1600} height={1000} priority sizes="(max-width: 1024px) 100vw, 58vw" alt="Sanitized BrickOps dashboard showing production, stock and account summaries" className="h-auto w-full rounded-[26px] border border-slate-100" />
-              </div>
-
-              <div className="relative mt-4 grid grid-cols-3 gap-2 sm:gap-3 lg:absolute lg:-bottom-7 lg:left-12 lg:right-2">
-                {[
-                  ["Production", "Recorded"],
-                  ["Stock", "Connected"],
-                  ["Dues", "Visible"]
-                ].map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-3 shadow-[0_14px_35px_rgba(15,23,42,0.12)] backdrop-blur sm:px-4"><p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-slate-900">{value}</p></div>)}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="relative z-10 border-b border-slate-200 bg-white">
-          <div className="mx-auto w-full max-w-[1280px] px-4 py-7 sm:px-6 lg:px-8">
-            <p className="mb-5 text-center text-xs font-bold uppercase tracking-[0.18em] text-slate-400">One connected factory flow</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              {workflow.map(({ label, icon: Icon }, index) => (
-                <div key={label} className="group relative flex min-h-[72px] items-center gap-3 rounded-2xl border border-slate-200 bg-[#FAFBFD] px-4 transition hover:border-orange-200 hover:bg-orange-50/40">
-                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-white text-orange-700 shadow-sm ring-1 ring-slate-200"><Icon className="h-4 w-4" /></span>
-                  <span className="text-sm font-semibold text-slate-800">{label}</span>
-                  {index < workflow.length - 1 ? <ArrowRight className="absolute -right-3 top-1/2 z-10 hidden h-4 w-4 -translate-y-1/2 text-slate-300 lg:block" /> : null}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PremiumHero />
 
         <section className="bg-[#F5F7FB] py-16 sm:py-20 lg:py-24">
           <div className="mx-auto grid w-full max-w-[1280px] gap-10 px-4 sm:px-6 lg:grid-cols-[0.82fr_1.18fr] lg:items-start lg:px-8">
