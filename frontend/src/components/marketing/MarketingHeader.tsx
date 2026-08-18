@@ -92,7 +92,7 @@ export function MarketingHeader({
 
           <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
             {navigation.map((group) =>
-              group.items?.length ? (
+              group.label !== "Product" && group.items?.length ? (
                 <div className="relative" key={group.label}>
                   <button
                     aria-expanded={openDesktopGroup === group.label}
@@ -118,7 +118,7 @@ export function MarketingHeader({
                   ) : null}
                 </div>
               ) : (
-                <Link className="inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" data-track={`nav-${group.label.toLowerCase().replace(/\s+/g, "-")}`} href={group.href ?? "#"} key={group.label}>
+                <Link className="inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" data-track={`nav-${group.label.toLowerCase().replace(/\s+/g, "-")}`} href={group.label === "Product" ? "#features" : group.href ?? "#"} key={group.label}>
                   {group.label}
                 </Link>
               )
@@ -156,14 +156,14 @@ export function MarketingHeader({
             <Link className="mt-6 inline-flex min-h-[52px] items-center justify-center rounded-xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_12px_26px_rgba(233,80,14,0.18)]" href={startFreeHref} onClick={() => setMenuOpen(false)}>Start Free · No Card</Link>
 
             <div className="mt-5 space-y-3">
-              {navigation.map((group) => group.items?.length ? (
+              {navigation.map((group) => group.label !== "Product" && group.items?.length ? (
                 <div className="rounded-2xl border border-slate-200" key={group.label}>
                   <button aria-expanded={Boolean(openMobileGroups[group.label])} className="flex min-h-12 w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" onClick={() => setOpenMobileGroups((current) => ({ ...current, [group.label]: !current[group.label] }))} type="button">
                     <span>{group.label}</span><ChevronDown className={`h-4 w-4 transition ${openMobileGroups[group.label] ? "rotate-180" : ""}`} />
                   </button>
                   {openMobileGroups[group.label] ? <div className="space-y-1 border-t border-slate-200 p-2">{group.items.map((item) => <Link className="block rounded-xl px-3 py-3 text-sm text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href={item.href} key={item.label} onClick={() => setMenuOpen(false)}>{item.label}</Link>)}</div> : null}
                 </div>
-              ) : <Link className="block rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href={group.href ?? "#"} key={group.label} onClick={() => setMenuOpen(false)}>{group.label}</Link>)}
+              ) : <Link className="block rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href={group.label === "Product" ? "#features" : group.href ?? "#"} key={group.label} onClick={() => setMenuOpen(false)}>{group.label}</Link>)}
             </div>
 
             <div className="mt-6 grid gap-3">
