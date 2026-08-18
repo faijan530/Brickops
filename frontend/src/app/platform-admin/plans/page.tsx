@@ -8,7 +8,8 @@ import {
   deleteSaasPlan,
   getSaasPlans,
   setSaasPlanStatus,
-  type SaasPlan
+  type SaasPlan,
+  type SaasPriceVersion
 } from "@/modules/platform-admin/api";
 import { usePlatformAdminStore } from "@/store/platform-admin.store";
 import { getErrorMessage } from "@/utils/error";
@@ -154,7 +155,7 @@ export default function PlatformPlansPage() {
         <h1 className="text-2xl font-bold sm:text-3xl">SaaS plans</h1>
         <p className="mt-1 text-sm text-slate-500">Server-authoritative pricing, quotas, feature entitlements and public visibility.</p>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600">
-          Disable a plan to stop offering it to new customers. Plans with subscription history stay available for historical billing and existing tenants; their price, currency and billing cycle are locked. Create a new plan for new commercial pricing.
+          Disable a plan to stop offering it to new customers without disturbing existing billing history. Prices are versioned: use <strong>Edit → Add price version</strong> for future monthly or yearly pricing instead of overwriting an old price. Hard delete is reserved for disabled plans with no billing or subscription history.
         </p>
       </div>
 
@@ -163,12 +164,12 @@ export default function PlatformPlansPage() {
       {canMutate ? (
         <form onSubmit={create} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold">Create plan</h2>
-          <p className="mt-1 text-xs text-slate-500">Use a new immutable code for every commercial plan/version.</p>
+          <p className="mt-1 text-xs text-slate-500">Use a stable plan code for the product tier. The first price becomes price version 1; later price changes are added as new versions.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Input label="Code" value={form.code} onChange={(value) => setForm({ ...form, code: value.toUpperCase() })} required />
             <Input label="Name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} required />
-            <label className="text-sm font-medium">Billing cycle<select value={form.billingCycle} onChange={(e) => setForm({ ...form, billingCycle: e.target.value as SaasPlan["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
-            <Input label="Price (₹)" type="number" value={form.price} onChange={(value) => setForm({ ...form, price: value })} required />
+            <label className="text-sm font-medium">Initial billing cycle<select value={form.billingCycle} onChange={(e) => setForm({ ...form, billingCycle: e.target.value as SaasPlan["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
+            <Input label="Initial price (₹)" type="number" value={form.price} onChange={(value) => setForm({ ...form, price: value })} required />
             <Input label="Trial days" type="number" value={form.trialDays} onChange={(value) => setForm({ ...form, trialDays: value })} />
             <Input label="Max plants (blank = unlimited)" type="number" value={form.maxPlants} onChange={(value) => setForm({ ...form, maxPlants: value })} />
             <Input label="Max users (blank = unlimited)" type="number" value={form.maxUsers} onChange={(value) => setForm({ ...form, maxUsers: value })} />
@@ -189,11 +190,15 @@ export default function PlatformPlansPage() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {plans.map((plan) => {
-          const used = (plan.subscriptionCount ?? 0) > 0;
           const protectedPlan = plan.code === "LEGACY";
-          const canDelete = canMutate && !protectedPlan && plan.status === "INACTIVE" && !used;
+          const hasBillingHistory = plan.subscriptionCount > 0
+            || plan.checkoutCount > 0
+            || plan.changeRequestCount > 0
+            || plan.providerMappedPriceCount > 0;
+          const canDelete = canMutate && plan.deletable;
+          const activePrices = plan.prices.filter((price) => !price.validTo);
           return (
-            <article key={plan.id} className="flex min-h-[340px] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <article key={plan.id} className="flex min-h-[360px] flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">{plan.code}</p>
@@ -202,14 +207,17 @@ export default function PlatformPlansPage() {
                 <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${plan.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{plan.status === "ACTIVE" ? "Active" : "Disabled"}</span>
               </div>
 
-              <p className="mt-4 text-3xl font-bold">₹{new Intl.NumberFormat("en-IN").format(plan.price)}<span className="text-sm font-normal text-slate-400"> / {plan.billingCycle.toLowerCase()}</span></p>
+              <div className="mt-4 space-y-1.5">
+                {activePrices.length ? activePrices.map((price) => <ActivePrice key={price.id} price={price} />) : <p className="text-sm font-medium text-slate-500">No active price version</p>}
+              </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2 text-sm text-slate-600">
                 <span>Plants: {plan.maxPlants ?? "Unlimited"}</span>
                 <span>Users: {plan.maxUsers ?? "Unlimited"}</span>
                 <span>Trial: {plan.trialDays} days</span>
                 <span>{plan.isPublic ? "Public" : "Internal"}</span>
-                <span className="col-span-2">Subscriptions: {plan.subscriptionCount ?? 0}</span>
+                <span>Subscriptions: {plan.subscriptionCount}</span>
+                <span>Price versions: {plan.priceVersionCount}</span>
               </div>
 
               <div className="mt-4 flex flex-wrap gap-1.5">
@@ -218,8 +226,10 @@ export default function PlatformPlansPage() {
 
               {protectedPlan ? (
                 <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Legacy migration plan is protected for grandfathered tenants.</div>
-              ) : used ? (
-                <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Subscription history exists. Commercial pricing is locked and this plan cannot be deleted.</div>
+              ) : hasBillingHistory ? (
+                <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Billing or subscription history exists. Keep historical prices immutable; this plan can be disabled but cannot be hard-deleted.</div>
+              ) : plan.status === "ACTIVE" ? (
+                <div className="mt-4 flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-5 text-blue-800"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Unused plan. Disable it first if you need to permanently remove it.</div>
               ) : null}
 
               <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-slate-100 pt-5">
@@ -245,7 +255,7 @@ export default function PlatformPlansPage() {
             <button type="button" aria-label="Close" onClick={closeDelete} className="absolute right-4 top-4 rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-700"><Trash2 className="h-5 w-5" /></div>
             <h2 className="mt-4 text-xl font-bold text-slate-900">Delete unused plan?</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">This permanently deletes <strong>{deletePlan.name}</strong>. BrickOps only permits this when the plan is disabled and has never been used by a subscription. Used plans must remain disabled to preserve billing history.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">This permanently deletes <strong>{deletePlan.name}</strong>. BrickOps permits this only for a disabled plan with no subscription, checkout, provider, invoice or plan-change history. Any local unpublished price versions belonging only to this unused plan are removed with it.</p>
             <label className="mt-5 block text-sm font-medium">Audit reason<input required minLength={3} maxLength={500} value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} placeholder="Why is this unused plan being removed?" className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>
             <label className="mt-4 block text-sm font-medium">Type <strong>{deletePlan.code}</strong> to confirm<input required value={deleteCode} onChange={(e) => setDeleteCode(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>
             <div className="mt-6 flex justify-end gap-3">
@@ -257,6 +267,12 @@ export default function PlatformPlansPage() {
       ) : null}
     </div>
   );
+}
+
+function ActivePrice({ price }: { price: SaasPriceVersion }) {
+  const amount = new Intl.NumberFormat("en-IN", { style: "currency", currency: price.currency, maximumFractionDigits: 0 }).format(price.amount);
+  const cycle = price.billingCycle === "MONTHLY" ? "month" : price.billingCycle === "YEARLY" ? "year" : "custom";
+  return <div className="flex items-baseline justify-between gap-3"><p className="text-2xl font-bold text-slate-900">{amount}<span className="ml-1 text-sm font-normal text-slate-400">/ {cycle}</span></p><span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">v{price.version}</span></div>;
 }
 
 function Input({ label, value, onChange, type = "text", required }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean }) {
