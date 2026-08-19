@@ -31,6 +31,14 @@ test("P2A-03 registration: a new tenant receives active FREE with no trial or pr
     assert.equal(typeof registrationUser.tenantId, "string");
     assert.equal(registrationUser.role?.name, "Owner");
 
+    const tenantReview = await request
+      .get("/api/v1/tenants/me")
+      .set("Authorization", `Bearer ${registration.body?.data?.accessToken ?? ""}`);
+    assert.equal(tenantReview.status, 200, JSON.stringify(tenantReview.body));
+    assert.equal(tenantReview.body?.data?.owner?.fullName, "Owner");
+    assert.equal(tenantReview.body?.data?.owner?.mobile, ownerMobile);
+    assert.equal(tenantReview.body?.data?.owner?.email, ownerEmail);
+
     const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
     tenantId = user.tenantId;
     assert.equal(registrationUser.tenantId, tenantId);
