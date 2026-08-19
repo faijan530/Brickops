@@ -83,7 +83,7 @@ export class PlatformAdminAuthService {
       throw new AppError("Invalid credentials", 401, "PLATFORM_AUTH_INVALID");
     }
 
-    const mfaRequired = admin.mfaEnabled || config.PLATFORM_ADMIN_REQUIRE_MFA || config.NODE_ENV === "production";
+    const mfaRequired = admin.mfaEnabled || config.PLATFORM_ADMIN_REQUIRE_MFA;
     if (mfaRequired) {
       if (!admin.mfaEnabled || !admin.mfaSecretEncrypted) {
         throw new AppError("MFA setup is required for this platform admin", 403, "PLATFORM_ADMIN_MFA_SETUP_REQUIRED");
