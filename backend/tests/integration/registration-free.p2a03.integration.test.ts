@@ -11,18 +11,30 @@ const mobile = () => "9" + Math.floor(100000000 + Math.random() * 900000000).toS
 
 test("P2A-03 registration: a new tenant receives active FREE with no trial or provider requirement", async () => {
   const ownerMobile = mobile();
+  const ownerEmail = `p2a03-${Date.now()}-${ownerMobile}@example.com`;
   let tenantId: string | null = null;
   try {
     const registration = await request.post("/api/v1/auth/register").send({
       businessName: "P2A03 FREE Tenant",
       ownerName: "Owner",
       mobile: ownerMobile,
+      email: ownerEmail,
       password
     });
     assert.equal(registration.status, 201, JSON.stringify(registration.body));
 
+    const registrationUser = registration.body?.data?.user;
+    assert.ok(registrationUser, "Registration response must include the authenticated user");
+    assert.equal(registrationUser.fullName, "Owner");
+    assert.equal(registrationUser.mobile, ownerMobile);
+    assert.equal(registrationUser.email, ownerEmail);
+    assert.equal(typeof registrationUser.tenantId, "string");
+    assert.equal(registrationUser.role?.name, "Owner");
+
     const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
     tenantId = user.tenantId;
+    assert.equal(registrationUser.tenantId, tenantId);
+
     const subscription = await prisma.tenantSubscription.findUniqueOrThrow({
       where: { tenantId },
       include: { plan: true }
