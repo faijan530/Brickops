@@ -73,8 +73,11 @@ export class AuthService {
       sessionId: session.id,
       user: {
         id: created.owner.id,
-        name: created.owner.fullName,
-        role: created.owner.role.name
+        tenantId: created.tenant.id,
+        fullName: created.owner.fullName,
+        email: created.owner.email,
+        mobile: created.owner.mobile,
+        role: created.owner.role
       },
       tenant: {
         id: created.tenant.id,
