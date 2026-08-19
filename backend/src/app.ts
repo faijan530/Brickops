@@ -78,9 +78,13 @@ const app = express();
 const isAutomatedTestRun = config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
 
 app.use(helmet());
+const corsOrigin = config.CORS_ORIGIN.includes(",")
+  ? config.CORS_ORIGIN.split(",").map((item) => item.trim()).filter(Boolean)
+  : config.CORS_ORIGIN;
+
 app.use(
   cors({
-    origin: config.CORS_ORIGIN,
+    origin: corsOrigin,
     credentials: true
   })
 );
