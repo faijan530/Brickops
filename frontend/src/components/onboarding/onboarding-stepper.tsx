@@ -15,8 +15,8 @@ const steps: Step[] = [
 
 const backTargets: Record<Step["key"], { href: string; label: string }> = {
   account: { href: "/", label: "Back to Home" },
-  plant: { href: "/register", label: "Back" },
-  setup: { href: "/onboarding/plant", label: "Back" }
+  plant: { href: "/onboarding/account", label: "Back" },
+  setup: { href: "/onboarding/plant/review", label: "Back" }
 };
 
 type StepperProps = {
