@@ -7,12 +7,25 @@ import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
 import { useTenantMe } from "@/modules/auth/hooks";
 import { useAuthStore } from "@/store/auth.store";
 
+type TenantReview = {
+  businessName?: string;
+  gstin?: string | null;
+  businessType?: string | null;
+  owner?: {
+    fullName?: string | null;
+    mobile?: string | null;
+    email?: string | null;
+  } | null;
+};
+
 export default function OnboardingAccountReviewPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const onboarding = useAuthStore((s) => s.onboarding);
   const tenantQuery = useTenantMe();
-  const tenant = tenantQuery.data as { businessName?: string; gstin?: string | null; businessType?: string | null } | undefined;
+  const tenant = tenantQuery.data as TenantReview | undefined;
+  const owner = tenant?.owner;
+  const ownerMobile = owner?.mobile ?? user?.mobile ?? null;
 
   const continueFlow = () => {
     if (onboarding?.completed) {
@@ -46,9 +59,9 @@ export default function OnboardingAccountReviewPage() {
         ) : (
           <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
             <ReviewField label="Business Name" value={tenant?.businessName} />
-            <ReviewField label="Owner Full Name" value={user?.fullName} />
-            <ReviewField label="Mobile Number" value={user?.mobile ? `+91 ${user.mobile}` : null} />
-            <ReviewField label="Email Address" value={user?.email} />
+            <ReviewField label="Owner Full Name" value={owner?.fullName ?? user?.fullName} />
+            <ReviewField label="Mobile Number" value={ownerMobile ? `+91 ${ownerMobile}` : null} />
+            <ReviewField label="Email Address" value={owner?.email ?? user?.email} />
             <ReviewField label="GSTIN" value={tenant?.gstin} />
             <ReviewField label="Business Type" value={tenant?.businessType} />
           </div>
