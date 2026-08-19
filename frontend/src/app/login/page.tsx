@@ -93,6 +93,13 @@ function LoginContent() {
       }
       right={
         <AuthCard>
+          <Link
+            className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-[#C2410C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] focus-visible:ring-offset-2"
+            href="/"
+          >
+            <span aria-hidden className="text-lg leading-none">←</span>
+            <span>Back to Home</span>
+          </Link>
           <AuthHeader subtitle="Enter your credentials to access your account." title="Login to your workspace" />
 
           {purchaseNext ? (
