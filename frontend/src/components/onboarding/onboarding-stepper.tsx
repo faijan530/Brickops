@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 type Step = {
   key: "account" | "plant" | "setup";
   label: string;
@@ -11,6 +13,12 @@ const steps: Step[] = [
   { key: "setup", label: "Setup" }
 ];
 
+const backTargets: Record<Step["key"], { href: string; label: string }> = {
+  account: { href: "/", label: "Back to Home" },
+  plant: { href: "/register", label: "Back" },
+  setup: { href: "/onboarding/plant", label: "Back" }
+};
+
 type StepperProps = {
   current: Step["key"];
 };
@@ -18,10 +26,21 @@ type StepperProps = {
 export function OnboardingStepper({ current }: StepperProps) {
   const currentIndex = steps.findIndex((s) => s.key === current);
   const currentStepNumber = currentIndex + 1;
+  const backTarget = backTargets[current];
 
   return (
     <div className="mb-8">
-      <p className="text-base font-semibold text-[#C2410C]">Step {currentStepNumber} of 3</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          aria-label={backTarget.label}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-[#C2410C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C2410C] focus-visible:ring-offset-2"
+          href={backTarget.href}
+        >
+          <span aria-hidden className="text-lg leading-none">←</span>
+          <span>{backTarget.label}</span>
+        </Link>
+        <p className="text-base font-semibold text-[#C2410C]">Step {currentStepNumber} of 3</p>
+      </div>
       <ol aria-label="Onboarding progress" className="mt-4 grid grid-cols-3 items-start gap-2">
         {steps.map((step, index) => {
           const isActive = index === currentIndex;
@@ -52,4 +71,3 @@ export function OnboardingStepper({ current }: StepperProps) {
     </div>
   );
 }
-
