@@ -15,9 +15,10 @@ import {
 
 const router = Router();
 const controller = new PlatformAdminAuthController();
+const isAutomatedTestRun = config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: config.NODE_ENV === "test" ? 100000 : 10,
+  max: isAutomatedTestRun ? 100000 : 10,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, _res, next) => next(new AppError("Too many platform authentication attempts", 429, "PLATFORM_AUTH_RATE_LIMITED"))
