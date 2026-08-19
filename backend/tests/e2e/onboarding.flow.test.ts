@@ -20,8 +20,22 @@ test("e2e: register -> plant onboarding -> defaults -> login", async () => {
 
   assert.equal(registerResponse.status, 201);
   assert.equal(registerResponse.body.data.onboarding.nextStep, "PLANT_SETUP");
+  assert.equal(registerResponse.body.data.user.fullName, "E2E Owner");
+  assert.equal(registerResponse.body.data.user.mobile, mobile);
+  assert.equal(registerResponse.body.data.user.email, email);
+  assert.equal(registerResponse.body.data.user.tenantId, registerResponse.body.data.tenant.id);
+  assert.equal(registerResponse.body.data.user.role.name, "Owner");
 
   const token = registerResponse.body.data.accessToken as string;
+
+  const tenantResponse = await request
+    .get("/api/v1/tenants/me")
+    .set("Authorization", `Bearer ${token}`);
+
+  assert.equal(tenantResponse.status, 200);
+  assert.equal(tenantResponse.body.data.owner.fullName, "E2E Owner");
+  assert.equal(tenantResponse.body.data.owner.mobile, mobile);
+  assert.equal(tenantResponse.body.data.owner.email, email);
 
   const plantResponse = await request
     .post("/api/v1/onboarding/plant")
