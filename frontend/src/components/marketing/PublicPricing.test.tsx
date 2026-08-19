@@ -63,7 +63,7 @@ describe("P2A-03 PublicPricing", () => {
   it("shows an honest fallback without inventing paid pricing", async () => {
     mocks.fetchPublicPlans.mockResolvedValue([]);
     render(<PublicPricing />);
-    expect(await screen.findByText(/Pricing temporarily unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Paid-plan pricing is refreshing/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Start Free/i })).toBeInTheDocument();
     expect(screen.queryByText(/₹999/i)).not.toBeInTheDocument();
   });

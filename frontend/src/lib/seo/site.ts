@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { marketingFaqs, publicFeatures } from "@/modules/marketing/public-content";
 
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-const siteUrl = configuredSiteUrl && /^https?:\/\//.test(configuredSiteUrl) ? configuredSiteUrl.replace(/\/$/, "") : "http://localhost:3000";
+const defaultSiteUrl = process.env.NODE_ENV === "production" ? "https://brickops.co.in" : "http://localhost:3000";
+const siteUrl = configuredSiteUrl && /^https?:\/\//.test(configuredSiteUrl) ? configuredSiteUrl.replace(/\/$/, "") : defaultSiteUrl;
 const whatsappHref = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "/contact";
 
 export const siteConfig = {
