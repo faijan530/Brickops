@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.ico",
   },
+  verification: {
+    google: "bkl8zG8ukDm41NDZnXhyLJb-ZcEZO9x5HXzNH4Ls23Y",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

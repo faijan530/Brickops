@@ -48,6 +48,9 @@ export function buildMarketingMetadata(input: { title: string; description: stri
       title: input.title,
       description: input.description,
       images: ["/marketing/og-homepage.svg"]
+    },
+    verification: {
+      google: "bkl8zG8ukDm41NDZnXhyLJb-ZcEZO9x5HXzNH4Ls23Y"
     }
   };
 }
