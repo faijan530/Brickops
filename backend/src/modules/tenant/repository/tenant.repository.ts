@@ -12,6 +12,23 @@ export class TenantRepository {
     return prisma.tenant.findUnique({ where: { id: tenantId } });
   }
 
+  async getOwnerSummary(tenantId: string) {
+    return prisma.user.findFirst({
+      where: {
+        tenantId,
+        status: "ACTIVE",
+        deletedAt: null,
+        role: { name: "Owner" }
+      },
+      select: {
+        id: true,
+        fullName: true,
+        mobile: true,
+        email: true
+      }
+    });
+  }
+
   async createBusinessAccount(input: {
     businessName: string;
     ownerName: string;
