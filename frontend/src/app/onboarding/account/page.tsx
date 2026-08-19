@@ -25,7 +25,9 @@ export default function OnboardingAccountReviewPage() {
   const tenantQuery = useTenantMe();
   const tenant = tenantQuery.data as TenantReview | undefined;
   const owner = tenant?.owner;
-  const ownerMobile = owner?.mobile ?? user?.mobile ?? null;
+  const ownerName = owner ? owner.fullName : user?.fullName;
+  const ownerMobile = owner ? owner.mobile : user?.mobile;
+  const ownerEmail = owner ? owner.email : user?.email;
 
   const continueFlow = () => {
     if (onboarding?.completed) {
@@ -59,9 +61,9 @@ export default function OnboardingAccountReviewPage() {
         ) : (
           <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
             <ReviewField label="Business Name" value={tenant?.businessName} />
-            <ReviewField label="Owner Full Name" value={owner?.fullName ?? user?.fullName} />
+            <ReviewField label="Owner Full Name" value={ownerName} />
             <ReviewField label="Mobile Number" value={ownerMobile ? `+91 ${ownerMobile}` : null} />
-            <ReviewField label="Email Address" value={owner?.email ?? user?.email} />
+            <ReviewField label="Email Address" value={ownerEmail} />
             <ReviewField label="GSTIN" value={tenant?.gstin} />
             <ReviewField label="Business Type" value={tenant?.businessType} />
           </div>
