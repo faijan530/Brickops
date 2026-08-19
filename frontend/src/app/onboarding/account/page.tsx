@@ -54,8 +54,7 @@ export default function OnboardingAccountReviewPage() {
           </div>
         )}
 
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <button className="onboard-btn-secondary" onClick={() => router.push("/")} type="button">Back to Home</button>
+        <div className="mt-6 flex justify-end">
           <button className="onboard-btn-primary w-full sm:w-auto sm:min-w-[220px]" onClick={continueFlow} type="button">Continue</button>
         </div>
       </OnboardingShell>
