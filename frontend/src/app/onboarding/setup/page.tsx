@@ -74,7 +74,7 @@ export default function OnboardingSetupPage() {
         </div>
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <button className="onboard-btn-secondary" onClick={() => router.push("/onboarding/plant")} type="button">Back</button>
+          <button className="onboard-btn-secondary" onClick={() => router.push("/onboarding/plant/review")} type="button">Back</button>
           <ButtonLoader className="onboard-btn-primary w-full sm:w-auto sm:min-w-[240px]" isLoading={completeDefaults.isPending} loadingText="Launching dashboard..." tone="light" onClick={onComplete}>
             Launch Dashboard
           </ButtonLoader>
