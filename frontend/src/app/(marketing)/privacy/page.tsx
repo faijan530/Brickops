@@ -1,4 +1,4 @@
-import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
+import { PremiumLegalPage } from "@/components/marketing/PremiumLegalPage";
 import { buildMarketingMetadata } from "@/lib/seo/site";
 
 // Baseline product copy only; production legal review remains a release responsibility.
@@ -20,5 +20,5 @@ const sections = [
 ] as const;
 
 export default function PrivacyPage() {
-  return <PublicSiteShell><main><section className="border-b border-slate-200 bg-[#F7F9FC] py-14"><div className="mx-auto w-full max-w-[900px] px-4 sm:px-6"><p className="text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Legal & privacy</p><h1 className="mt-3 text-4xl font-bold text-[#0F1B33] sm:text-5xl">Privacy Policy</h1><p className="mt-4 text-sm text-slate-500">Public website privacy notice · Last updated 17 August 2026</p></div></section><article className="mx-auto w-full max-w-[900px] space-y-8 px-4 py-14 sm:px-6">{sections.map(([title, body]) => <section key={title}><h2 className="text-2xl font-bold text-slate-950">{title}</h2><p className="mt-3 text-base leading-8 text-slate-600">{body}</p></section>)}</article></main></PublicSiteShell>;
+  return <PremiumLegalPage eyebrow="Legal & privacy" title="Privacy Policy" updated="17 August 2026" intro="This notice explains how the BrickOps public website and enquiry forms handle the information you choose to submit before becoming a customer." sections={sections} />;
 }

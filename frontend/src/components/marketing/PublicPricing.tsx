@@ -56,21 +56,40 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
   if (state === "loading") {
     return (
       <div aria-label="Loading pricing" className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {[1, 2, 3].map((item) => <div key={item} className="h-[440px] animate-pulse rounded-[28px] border border-slate-200 bg-slate-100" />)}
+        {[1, 2, 3].map((item) => <div key={item} className={`${preview ? "h-[300px]" : "h-[440px]"} animate-pulse rounded-[28px] border border-slate-200 bg-slate-100`} />)}
       </div>
     );
   }
 
   if (state === "fallback") {
+    if (preview) {
+      return (
+        <div className="grid gap-6 rounded-[30px] border border-orange-200 bg-[linear-gradient(135deg,#fff7ed_0%,#ffffff_64%,#f8fafc_100%)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.06)] sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="flex gap-4">
+            <div className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-orange-100 text-orange-700"><Sparkles className="h-5 w-5" /></div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Paid-plan pricing is refreshing</p>
+              <h3 className="mt-2 text-xl font-bold tracking-tight text-slate-950">You can still start BrickOps FREE today.</h3>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">The ₹0 FREE plan remains available with no card required. We only show paid prices when the current published price is available.</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
+            <Link href="/register?plan=FREE" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(233,80,14,0.20)]">Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
+            <Link href="/book-demo" className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800">Ask about paid plans</Link>
+          </div>
+        </div>
+      );
+    }
+
     return (
-      <div className="rounded-[28px] border border-orange-200 bg-[linear-gradient(135deg,#fff7ed_0%,#ffffff_75%)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.06)] sm:p-8">
+      <div className="rounded-[30px] border border-orange-200 bg-[linear-gradient(135deg,#fff7ed_0%,#ffffff_72%)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.06)] sm:p-8">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-700"><Sparkles className="h-5 w-5" /></div>
-        <p className="mt-5 text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Pricing temporarily unavailable</p>
-        <h3 className="mt-2 max-w-2xl text-2xl font-bold tracking-tight text-slate-950">You can still start BrickOps free while paid-plan pricing refreshes.</h3>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">We do not invent or cache stale paid prices. The billing system remains the source of truth, and your FREE account does not require a card.</p>
+        <p className="mt-5 text-sm font-bold uppercase tracking-[0.16em] text-orange-700">Paid-plan pricing is refreshing</p>
+        <h3 className="mt-2 max-w-2xl text-2xl font-bold tracking-tight text-slate-950">Start FREE now, or talk to us about the right paid plan.</h3>
+        <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">BrickOps does not display an old or guessed paid price. The ₹0 FREE plan remains available without a card while current paid-plan pricing is unavailable.</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link href="/register?plan=FREE" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)]">Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
-          <Link href="/book-demo" className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800">Book a Free Demo</Link>
+          <Link href="/book-demo" className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800">Ask about paid plans</Link>
         </div>
       </div>
     );

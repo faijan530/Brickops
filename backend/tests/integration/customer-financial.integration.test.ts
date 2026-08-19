@@ -808,6 +808,10 @@ test("integration: customer payment reversal updates payment status, invoice bal
   assert.ok(Array.isArray(dashboard.body.data.latestPayments));
   assert.ok(!dashboard.body.data.latestPayments.some((row: { id: string }) => row.id === paymentId));
 
+  const reportPlan = await prisma.saasPlan.findUnique({ where: { code: "PRO" }, select: { id: true } });
+  if (!reportPlan) throw new Error("PRO plan seed is required for report integration tests");
+  await prisma.tenantSubscription.update({ where: { tenantId }, data: { planId: reportPlan.id } });
+
   const report = await request.get("/api/v1/reports/financial").set("Authorization", `Bearer ${token}`);
   assert.equal(report.status, 200);
   assert.equal(Number(report.body.data.paymentCollected), 100);

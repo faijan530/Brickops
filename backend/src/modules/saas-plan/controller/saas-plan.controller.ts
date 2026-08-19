@@ -7,6 +7,7 @@ const routeParam = (value: string | string[]): string => (Array.isArray(value) ?
 
 export class SaasPlanController {
   private readonly service = new SaasPlanService();
+
   private meta(req: Request) {
     return {
       actorId: req.platformAuth!.platformAdminId,
@@ -19,6 +20,8 @@ export class SaasPlanController {
   list = async (req: Request, res: Response) => successResponse(res, "SaaS plans fetched", await this.service.list(req.query as any));
   create = async (req: Request, res: Response) => successResponse(res, "SaaS plan created", await this.service.create({ ...req.body, ...this.meta(req) }), 201);
   update = async (req: Request, res: Response) => successResponse(res, "SaaS plan updated", await this.service.update(routeParam(req.params.planId), { ...req.body, ...this.meta(req) }));
+  createPriceVersion = async (req: Request, res: Response) => successResponse(res, "SaaS price version created", await this.service.createPriceVersion(routeParam(req.params.planId), { ...req.body, ...this.meta(req) }), 201);
   activate = async (req: Request, res: Response) => successResponse(res, "SaaS plan activated", await this.service.setStatus(routeParam(req.params.planId), "ACTIVE", { ...req.body, ...this.meta(req) }));
   deactivate = async (req: Request, res: Response) => successResponse(res, "SaaS plan deactivated", await this.service.setStatus(routeParam(req.params.planId), "INACTIVE", { ...req.body, ...this.meta(req) }));
+  delete = async (req: Request, res: Response) => successResponse(res, "SaaS plan deleted", await this.service.delete(routeParam(req.params.planId), { ...req.body, ...this.meta(req) }));
 }

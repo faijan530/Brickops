@@ -4,7 +4,19 @@ import { SubscriptionAccessService } from "../../../core/subscription/subscripti
 import { BillingService } from "../../billing/service/billing.service";
 
 type PendingChangeRow = { id: string; changeType: string; status: string; effectiveAt: Date | null; requestedEffectiveAt: Date | null; toPriceVersionId: string | null; toPlanId: string; toPlanCode: string; toPlanName: string };
-type ProviderSummaryRow = { provider: string; status: string; paymentMethodFamily: string | null; currentStart: Date | null; currentEnd: Date | null; cancelAtPeriodEnd: boolean; updatedAt: Date };
+type ProviderSummaryRow = {
+  provider: string;
+  status: string;
+  paymentMethodFamily: string | null;
+  currentStart: Date | null;
+  currentEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  updatedAt: Date;
+  priceVersionId: string;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  amount: Prisma.Decimal;
+  currency: string;
+};
 
 export class TenantSubscriptionService {
   private readonly access = new SubscriptionAccessService();
@@ -20,10 +32,13 @@ export class TenantSubscriptionService {
         ORDER BY cr."createdAt" DESC LIMIT 1
       `),
       prisma.$queryRaw<ProviderSummaryRow[]>(Prisma.sql`
-        SELECT "provider", "status", "paymentMethodFamily", "currentStart", "currentEnd", "cancelAtPeriodEnd", "updatedAt"
-        FROM billing."ProviderSubscription"
-        WHERE "tenantId" = ${tenantId}::uuid AND "subscriptionId" = ${subscription.id}::uuid
-        ORDER BY "updatedAt" DESC LIMIT 1
+        SELECT ps."provider", ps."status", ps."paymentMethodFamily", ps."currentStart", ps."currentEnd",
+               ps."cancelAtPeriodEnd", ps."updatedAt", ps."priceVersionId",
+               pv."billingCycle", pv."amount", pv."currency"
+        FROM billing."ProviderSubscription" ps
+        JOIN billing."SaasPriceVersion" pv ON pv."id" = ps."priceVersionId"
+        WHERE ps."tenantId" = ${tenantId}::uuid AND ps."subscriptionId" = ${subscription.id}::uuid
+        ORDER BY ps."updatedAt" DESC LIMIT 1
       `)
     ]);
     const pending = pendingRows[0] ?? null;
@@ -43,9 +58,10 @@ export class TenantSubscriptionService {
         id: subscription.plan.id,
         code: subscription.plan.code,
         name: subscription.plan.name,
-        billingCycle: subscription.plan.billingCycle,
-        price: Number(subscription.plan.price),
-        currency: subscription.plan.currency,
+        billingCycle: provider?.billingCycle ?? subscription.plan.billingCycle,
+        price: provider ? Number(provider.amount) : Number(subscription.plan.price),
+        currency: provider?.currency ?? subscription.plan.currency,
+        priceVersionId: provider?.priceVersionId ?? null,
         maxPlants: subscription.plan.maxPlants,
         maxUsers: subscription.plan.maxUsers,
         features: subscription.features

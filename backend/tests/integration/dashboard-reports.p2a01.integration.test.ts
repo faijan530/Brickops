@@ -38,6 +38,10 @@ async function roleToken(input: { tenantId: string; ownerUserId: string; roleNam
 
 async function seed() {
   const ctx = await registerTenant();
+  const reportPlan = await prisma.saasPlan.findUnique({ where: { code: "PRO" }, select: { id: true } });
+  if (!reportPlan) throw new Error("PRO plan seed is required for report integration tests");
+  await prisma.tenantSubscription.update({ where: { tenantId: ctx.tenantId }, data: { planId: reportPlan.id } });
+
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
   const [plantA, plantB] = await Promise.all([
     prisma.plant.create({ data: { tenantId: ctx.tenantId, name: `P2A A ${suffix}`, address: "A", state: "MP", district: "Singrauli", status: "ACTIVE" } }),
