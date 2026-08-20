@@ -20,37 +20,37 @@ import { getHomepageStructuredData } from "@/lib/seo/site";
 const supportedPlants = [
   {
     title: "Fly Ash Bricks",
-    subtitle: "Best fit for BrickOps",
+    subtitle: "Primary BrickOps use case",
     materials: "Fly Ash • Stone Dust • Cement/Lime • Gypsum",
     sizes: "9×4×3 inch, 190×90×90 mm & custom sizes",
-    support: "full",
+    support: "best",
     icon: BrickWall,
     visual: "brick"
   },
   {
     title: "Solid Concrete Blocks",
-    subtitle: "Cement / concrete block plants",
+    subtitle: "Compatible with the core production flow",
     materials: "Cement • Sand • Stone Dust • Aggregate",
     sizes: "4 inch • 6 inch • 8 inch & custom sizes",
-    support: "full",
+    support: "core",
     icon: Box,
     visual: "solid"
   },
   {
     title: "Hollow Blocks",
-    subtitle: "Multiple block thicknesses",
+    subtitle: "Compatible with the core production flow",
     materials: "Cement • Sand • Stone Dust • Aggregate",
     sizes: "4 inch • 6 inch • 8 inch & custom sizes",
-    support: "full",
+    support: "core",
     icon: Blocks,
     visual: "hollow"
   },
   {
     title: "Paver & Interlocking Blocks",
-    subtitle: "Shapes, colours and grades",
+    subtitle: "Core single-recipe workflows supported",
     materials: "Cement • Stone Dust • Aggregate • Pigment",
     sizes: "60 mm • 80 mm • 100 mm & custom variants",
-    support: "full",
+    support: "core",
     icon: Shapes,
     visual: "paver"
   },
@@ -65,7 +65,7 @@ const supportedPlants = [
   },
   {
     title: "Red Clay Bricks",
-    subtitle: "Traditional brick businesses",
+    subtitle: "Business operations supported",
     materials: "Clay • Water • Sand • Kiln Fuel",
     sizes: "Standard, modular & local custom sizes",
     support: "business",
@@ -74,7 +74,8 @@ const supportedPlants = [
   }
 ] as const;
 
-const fullySupportedPlants = supportedPlants.filter((plant) => plant.support === "full");
+const bestFitPlant = supportedPlants.find((plant) => plant.support === "best")!;
+const coreSupportedPlants = supportedPlants.filter((plant) => plant.support === "core");
 const businessSupportedPlants = supportedPlants.filter((plant) => plant.support === "business");
 
 type SupportedPlant = (typeof supportedPlants)[number];
@@ -144,39 +145,36 @@ function ProductVisual({ type }: { type: SupportedPlant["visual"] }) {
   );
 }
 
-function PlantCard({ plant, secondary = false }: { plant: SupportedPlant; secondary?: boolean }) {
+function PlantCard({ plant, wide = false }: { plant: SupportedPlant; wide?: boolean }) {
   const { title, subtitle, materials, sizes, support, icon: Icon, visual } = plant;
-  const fullSupport = support === "full";
-  const isFlyAsh = title === "Fly Ash Bricks";
+  const isBestFit = support === "best";
+  const isCore = support === "core";
+
+  const statusClass = isBestFit
+    ? "border-orange-200 bg-orange-50/95 text-orange-800"
+    : isCore
+      ? "border-emerald-200 bg-emerald-50/95 text-emerald-800"
+      : "border-blue-200 bg-blue-50/95 text-blue-800";
+
+  const statusLabel = isBestFit ? "Best fit" : isCore ? "Core workflow" : "Business operations";
 
   return (
     <article
       className={`group overflow-hidden rounded-[26px] border bg-white transition hover:-translate-y-1 hover:shadow-[0_24px_64px_rgba(15,27,51,0.11)] sm:rounded-[28px] ${
-        isFlyAsh
+        isBestFit
           ? "border-orange-300 shadow-[0_20px_60px_rgba(233,80,14,0.12)] ring-1 ring-orange-100"
           : "border-slate-200 shadow-[0_16px_48px_rgba(15,27,51,0.065)] hover:border-orange-200"
-      } ${secondary ? "lg:grid lg:grid-cols-[0.9fr_1.1fr]" : ""}`}
+      } ${wide ? "lg:grid lg:grid-cols-[0.9fr_1.1fr]" : ""}`}
     >
-      <div className={`relative overflow-hidden bg-[linear-gradient(145deg,#f8fafc_0%,#eef2f7_52%,#fff7ed_100%)] ${secondary ? "h-40 lg:h-full lg:min-h-[250px]" : "h-40 sm:h-44"}`}>
+      <div className={`relative overflow-hidden bg-[linear-gradient(145deg,#f8fafc_0%,#eef2f7_52%,#fff7ed_100%)] ${wide ? "h-44 lg:h-full lg:min-h-[250px]" : "h-40 sm:h-44"}`}>
         <div aria-hidden className="absolute inset-0 opacity-45 [background-image:radial-gradient(circle,rgba(15,27,51,0.08)_1px,transparent_1.2px)] [background-size:20px_20px]" />
         <ProductVisual type={visual} />
         <span className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl border border-white/70 bg-white/90 text-[#E9500E] shadow-sm backdrop-blur">
           <Icon className="h-5 w-5" />
         </span>
-        {isFlyAsh ? (
-          <span className="absolute bottom-3 left-4 rounded-full bg-[#0F1B33]/90 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm backdrop-blur">
-            Primary BrickOps use case
-          </span>
-        ) : null}
-        <span
-          className={`absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm backdrop-blur sm:text-xs ${
-            fullSupport
-              ? "border-emerald-200 bg-emerald-50/95 text-emerald-800"
-              : "border-blue-200 bg-blue-50/95 text-blue-800"
-          }`}
-        >
-          {fullSupport ? <Check className="h-3.5 w-3.5" /> : null}
-          {fullSupport ? "Full support" : "Business operations"}
+        <span className={`absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm backdrop-blur sm:text-xs ${statusClass}`}>
+          {isBestFit || isCore ? <Check className="h-3.5 w-3.5" /> : null}
+          {statusLabel}
         </span>
       </div>
 
@@ -212,40 +210,52 @@ function SupportedPlantTypes() {
             Aap kya manufacture karte hain?
           </div>
           <h2 className="mt-4 text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[52px] lg:leading-[1.06]">
-            Built for <span className="text-[#E9500E]">brick, block & paver plants.</span>
+            Built for fly-ash bricks. <span className="text-[#E9500E]">Flexible for blocks & pavers.</span>
           </h2>
           <p className="mx-auto mt-5 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            Fly-ash bricks, concrete blocks ya pavers — configure the products, raw materials, sizes and recipes your plant actually uses.
+            Your product size, raw-material mix and recipe can be configured — while BrickOps keeps production, stock, sales, dues, labour and expenses connected.
           </p>
         </header>
 
         <div className="mt-10 flex items-end justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Complete fit</p>
-            <h3 className="mt-1 text-xl font-bold text-[#0F1B33] sm:text-2xl">Full manufacturing + business operations</h3>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#D9470A]">Best fit</p>
+            <h3 className="mt-1 text-xl font-bold text-[#0F1B33] sm:text-2xl">Fly-ash brick plants</h3>
           </div>
-          <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 sm:inline-flex">
-            4 plant categories
+          <span className="hidden rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-800 sm:inline-flex">
+            Full BrickOps workflow
           </span>
         </div>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 xl:gap-5">
-          {fullySupportedPlants.map((plant) => (
+        <div className="mx-auto mt-5 max-w-5xl">
+          <PlantCard plant={bestFitPlant} wide />
+        </div>
+
+        <div className="mt-10 flex items-end justify-between gap-4 border-b border-slate-200 pb-4 sm:mt-12">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Also works well for</p>
+            <h3 className="mt-1 text-xl font-bold text-[#0F1B33] sm:text-2xl">Concrete blocks, hollow blocks & pavers</h3>
+            <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-500">The core size/variant, material-recipe, production, stock, sales and account flows can be used for these products. Specialised multi-stage manufacturing is not implied.</p>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+          {coreSupportedPlants.map((plant) => (
             <PlantCard key={plant.title} plant={plant} />
           ))}
         </div>
 
         <div className="mt-10 flex items-end justify-between gap-4 border-b border-slate-200 pb-4 sm:mt-12">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Also supported</p>
-            <h3 className="mt-1 text-xl font-bold text-[#0F1B33] sm:text-2xl">Business operations today</h3>
-            <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-500">Stock, sales, accounts, labour, expenses and reporting — without claiming specialised factory-stage automation.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Business operations support</p>
+            <h3 className="mt-1 text-xl font-bold text-[#0F1B33] sm:text-2xl">AAC & traditional red-clay brick businesses</h3>
+            <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-500">Useful for materials, stock, sales, accounts, labour, expenses and reporting. AAC autoclave and red-clay kiln stages are not full manufacturing workflows in BrickOps today.</p>
           </div>
         </div>
 
         <div className="mx-auto mt-5 grid max-w-5xl gap-4 lg:grid-cols-2 lg:gap-5">
           {businessSupportedPlants.map((plant) => (
-            <PlantCard key={plant.title} plant={plant} secondary />
+            <PlantCard key={plant.title} plant={plant} wide />
           ))}
         </div>
 
@@ -253,11 +263,11 @@ function SupportedPlantTypes() {
           <div className="max-w-4xl">
             <p className="text-lg font-bold text-[#0F1B33] sm:text-xl">Aapka material mix ya size alag hai? <span className="text-[#E9500E]">No problem.</span></p>
             <p className="mt-2 text-sm leading-6 text-slate-600 sm:text-base sm:leading-7">
-              BrickOps mein apne finished products, raw materials, sizes aur production recipes configure karein — fixed brick catalogue ki limitation ke bina.
+              BrickOps mein apni size/variant, raw materials aur production recipe configure karein — fixed material mix ki limitation ke bina.
             </p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2 lg:mt-0 lg:max-w-sm lg:justify-end">
-            {["Custom products", "Custom sizes", "Custom materials", "Custom recipes"].map((item) => (
+            {["Custom size / variant", "Custom materials", "Custom recipe", "Plant-wise stock"].map((item) => (
               <span key={item} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm">
                 <Check className="h-3.5 w-3.5 text-emerald-700" />
                 {item}
@@ -265,10 +275,6 @@ function SupportedPlantTypes() {
             ))}
           </div>
         </div>
-
-        <p className="mx-auto mt-5 max-w-4xl text-center text-xs leading-5 text-slate-500 sm:text-sm">
-          For AAC and traditional red-clay plants, specialised autoclave or kiln production stages are not part of the full BrickOps manufacturing workflow yet.
-        </p>
       </div>
     </section>
   );
