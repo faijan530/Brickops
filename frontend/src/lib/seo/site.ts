@@ -5,11 +5,21 @@ const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
 const defaultSiteUrl = process.env.NODE_ENV === "production" ? "https://brickops.co.in" : "http://localhost:3000";
 const siteUrl = configuredSiteUrl && /^https?:\/\//.test(configuredSiteUrl) ? configuredSiteUrl.replace(/\/$/, "") : defaultSiteUrl;
 const whatsappHref = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "/contact";
+const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "support@jasiqlabs.com";
+const supportPhone = process.env.NEXT_PUBLIC_SUPPORT_PHONE?.trim() || "+91 79991 09861";
+const registeredAddress = process.env.NEXT_PUBLIC_REGISTERED_ADDRESS?.trim()
+  || "Sr. No. 222/1, Building No. 8, Lower, Upper & Podium Floors, 1st to 5th Floor, Raheja Woods, Kalyani Nagar, Yerwada, Pune, Maharashtra 411006, India";
 
 export const siteConfig = {
   name: "BrickOps",
   brandName: "BrickOps by JASIQ Labs",
   companyName: "JASIQ Labs Private Limited",
+  companyCin: "U62011PN2025PTC244154",
+  registeredAddress,
+  supportEmail,
+  supportEmailHref: `mailto:${supportEmail}`,
+  supportPhone,
+  supportPhoneHref: `tel:${supportPhone.replace(/[^\d+]/g, "")}`,
   siteUrl,
   isProductionSite: process.env.NEXT_PUBLIC_MARKETING_INDEXABLE === "true" && siteUrl.startsWith("https://"),
   demoHref: "/book-demo",
@@ -72,7 +82,13 @@ export function getHomepageStructuredData() {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       description: homeDescription,
-      provider: { "@type": "Organization", name: siteConfig.companyName },
+      provider: {
+        "@type": "Organization",
+        name: siteConfig.companyName,
+        email: siteConfig.supportEmail,
+        telephone: siteConfig.supportPhone,
+        address: siteConfig.registeredAddress
+      },
       featureList: publicFeatures.map((feature) => feature.eyebrow)
     },
     {

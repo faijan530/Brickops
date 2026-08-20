@@ -6,7 +6,7 @@ import { buildMarketingMetadata, siteConfig } from "@/lib/seo/site";
 
 export const metadata = buildMarketingMetadata({
   title: "Contact BrickOps by JASIQ Labs",
-  description: "Contact BrickOps by JASIQ Labs about demos, pricing, onboarding or brick factory operations software requirements.",
+  description: "Contact BrickOps by JASIQ Labs about demos, pricing, onboarding, billing support or brick factory operations software requirements.",
   path: "/contact"
 });
 
@@ -20,12 +20,21 @@ export default function ContactPage() {
             <div className="lg:pt-4">
               <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Contact BrickOps</p>
               <h1 className="mt-3 text-4xl font-bold tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[56px] lg:leading-[1.05]">Talk to us about your factory workflow, not a generic software checklist.</h1>
-              <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">Ask about product fit, a live demo, plan configuration or onboarding for your brick factory. The enquiry form intentionally asks for only basic context.</p>
+              <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">Ask about product fit, a live demo, plans, billing, onboarding or support for your brick factory. The enquiry form intentionally asks for only basic context.</p>
 
               <div className="mt-7 grid gap-3">
                 <article className="flex gap-4 rounded-[22px] border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,27,51,0.04)]">
                   <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-orange-50 text-[#E9500E]"><Building2 className="h-5 w-5" /></span>
-                  <div><h2 className="font-bold text-[#0F1B33]">BrickOps by JASIQ Labs</h2><p className="mt-1 text-sm leading-6 text-slate-600">BrickOps is developed by JASIQ Labs Private Limited for brick manufacturing operations.</p></div>
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-[#0F1B33]">BrickOps by JASIQ Labs</h2>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">BrickOps is a SaaS product developed and operated by {siteConfig.companyName} for brick manufacturing businesses.</p>
+                    <dl className="mt-4 space-y-2 text-sm text-slate-600">
+                      <div><dt className="inline font-semibold text-slate-800">Email: </dt><dd className="inline"><a className="font-semibold text-[#D9470A] hover:underline" href={siteConfig.supportEmailHref}>{siteConfig.supportEmail}</a></dd></div>
+                      <div><dt className="inline font-semibold text-slate-800">Phone: </dt><dd className="inline"><a className="font-semibold text-[#D9470A] hover:underline" href={siteConfig.supportPhoneHref}>{siteConfig.supportPhone}</a></dd></div>
+                      <div><dt className="font-semibold text-slate-800">Registered office</dt><dd className="mt-1"><address className="not-italic leading-6">{siteConfig.registeredAddress}</address></dd></div>
+                      <div><dt className="inline font-semibold text-slate-800">CIN: </dt><dd className="inline">{siteConfig.companyCin}</dd></div>
+                    </dl>
+                  </div>
                 </article>
                 <article className="flex gap-4 rounded-[22px] border border-slate-200 bg-white p-4 shadow-[0_12px_32px_rgba(15,27,51,0.04)]">
                   <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-blue-50 text-[#3157A3]"><Presentation className="h-5 w-5" /></span>
@@ -33,7 +42,7 @@ export default function ContactPage() {
                 </article>
                 {siteConfig.isWhatsappConfigured ? <article className="flex gap-4 rounded-[22px] border border-emerald-200 bg-emerald-50/70 p-4"><span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-emerald-700"><MessageCircle className="h-5 w-5" /></span><div><h2 className="font-bold text-[#0F1B33]">WhatsApp</h2><p className="mt-1 text-sm leading-6 text-slate-600">Use the configured BrickOps WhatsApp channel for a direct conversation.</p><a href={siteConfig.whatsappHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-sm font-bold text-emerald-700">Open WhatsApp →</a></div></article> : null}
               </div>
-              <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-slate-500"><ShieldCheck className="h-4 w-4 text-emerald-600" />No GSTIN, customer list or financial records are required to contact us.</div>
+              <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-slate-500"><ShieldCheck className="h-4 w-4 text-emerald-600" />No GSTIN, customer list, payment credential or financial record is required to contact us.</div>
             </div>
 
             <div className="rounded-[34px] border border-slate-200 bg-white/60 p-3 shadow-[0_28px_80px_rgba(15,27,51,0.08)] backdrop-blur sm:p-4">
