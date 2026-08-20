@@ -24,7 +24,7 @@ export default function AboutPage() {
           <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div className="max-w-4xl">
               <p className="text-xs font-bold uppercase tracking-[0.20em] text-orange-300 sm:text-sm">About BrickOps</p>
-              <h1 className="mt-4 text-4xl font-bold tracking-[-0.045em] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Built around the operating reality of fly-ash brick plants.</h1>
+              <h1 className="mt-4 text-4xl font-bold tracking-[-0.045em] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Built around the operating reality of Bricks plants.</h1>
               <p className="mt-5 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">BrickOps by JASIQ Labs brings production, materials, finished stock, sales, customer/vendor accounts, labour, expenses and reporting into connected factory workflows.</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/features" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white">Explore Features <ArrowRight className="ml-2 h-4 w-4" /></Link>

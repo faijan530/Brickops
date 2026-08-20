@@ -26,11 +26,11 @@ const supportedPlants = [
   {
     id: "fly-ash",
     title: "Fly Ash Bricks",
-    subtitle: "Primary BrickOps ERP use case",
+    subtitle: "High-volume automated production",
     materials: ["Fly Ash", "Stone Dust", "Cement / Lime", "Gypsum"],
     sizes: "9×4×3 in, 190×90×90 mm & custom",
     support: "best",
-    badge: "Best fit • Full workflow",
+    badge: "Full workflow",
     icon: BrickWall,
     image: "/marketing/products/fly-ash-bricks.jpg",
     imageAlt: "Stack of light-grey fly-ash bricks at a manufacturing yard"
@@ -101,7 +101,7 @@ type PlantItem = (typeof supportedPlants)[number];
 
 const filterTabs = [
   { id: "all", label: "All Products", count: 6 },
-  { id: "best", label: "Best Fit (Fly Ash)", count: 1 },
+  { id: "best", label: "Fly Ash Bricks", count: 1 },
   { id: "core", label: "Blocks & Pavers", count: 3 },
   { id: "business", label: "AAC & Clay", count: 2 }
 ] as const;
@@ -224,7 +224,7 @@ function SupportedPlantTypes() {
             Aap kya manufacture karte hain?
           </div>
           <h2 className="mt-3 text-2xl font-bold tracking-[-0.03em] text-[#0F1B33] sm:text-3xl lg:text-4xl">
-            Built for fly-ash bricks. <span className="text-[#E9500E]">Flexible for blocks & pavers.</span>
+            Built for all brick types. <span className="text-[#E9500E]">Flexible for blocks & pavers.</span>
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
             Configure custom sizes, raw-material recipes and production batches — while BrickOps connects plant stock, sales, labour and dues automatically.

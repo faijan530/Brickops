@@ -172,7 +172,7 @@ export function EverydayOperations() {
         <header className="mx-auto max-w-5xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Everyday operations, connected</p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[52px] lg:leading-[1.06]">
-            Everything your fly-ash brick plant needs.
+            Everything your Bricks plant needs.
             <span className="block">Connected from <span className="text-[#E9500E]">production to payments.</span></span>
           </h2>
           <p className="mx-auto mt-5 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">

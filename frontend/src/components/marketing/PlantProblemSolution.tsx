@@ -102,7 +102,7 @@ export function PlantProblemSolution() {
       <div className="relative mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         <header className="mx-auto max-w-4xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#D9470A] sm:text-sm">
-            Why fly-ash brick plants need BrickOps
+            Why Bricks plants need BrickOps
           </p>
           <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[50px] lg:leading-[1.06]">
             Your plant is working. <span className="block">But the information is <span className="text-[#E9500E]">everywhere.</span></span>

@@ -3,8 +3,8 @@ import { ArrowRight, Factory, Landmark, Play, ShieldCheck, Smartphone } from "lu
 
 const trustItems = [
   {
-    title: "Built for Fly-Ash Plants",
-    description: "Brick-manufacturing workflows, not generic ERP screens.",
+    title: "Built for Bricks Plants",
+    description: "Bricks-manufacturing workflows, not generic ERP screens.",
     icon: Factory,
     tone: "bg-orange-50 text-orange-700 ring-orange-100"
   },
@@ -48,15 +48,15 @@ export function PremiumHero() {
         <div className="lg:flex lg:min-h-[610px] lg:items-center">
           <div className="relative z-20 max-w-[650px] lg:-mt-10 lg:w-[51%]">
             <p className="max-w-[560px] text-[11px] font-bold uppercase leading-5 tracking-[0.20em] text-[#D9470A] sm:text-xs lg:text-[13px]">
-              Built specifically for fly-ash brick manufacturers
+              Built specifically for Bricks manufacturing plants
             </p>
 
             <h1 className="mt-4 max-w-[650px] text-[40px] font-bold leading-[1.035] tracking-[-0.047em] text-[#0F1B33] sm:text-[49px] lg:text-[58px] xl:text-[62px]">
-              Run your fly-ash brick plant from <span className="text-[#E9500E]">one simple platform.</span>
+              Run your Bricks plant from <span className="text-[#E9500E]">one simple platform.</span>
             </h1>
 
             <p className="mt-5 max-w-[590px] text-[16px] leading-7 text-slate-600 sm:text-[18px] sm:leading-8">
-              Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for fly-ash brick plants.
+              Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for Bricks manufacturing plants.
             </p>
 
             <div className="mt-7 flex flex-row items-center gap-2 sm:gap-3.5">
@@ -93,7 +93,7 @@ export function PremiumHero() {
         <div className="relative z-10 -mx-5 mt-7 overflow-hidden sm:-mx-6 sm:mt-8 lg:hidden">
           <img
             src="/marketing/flyash-hero.webp"
-            alt="Fly-ash brick manufacturing plant with brick-making machinery and finished bricks"
+            alt="Brick manufacturing plant with brick-making machinery and finished bricks"
             fetchPriority="high"
             decoding="async"
             className="h-[235px] w-full object-cover object-[57%_center] sm:h-[320px] sm:object-[55%_center]"

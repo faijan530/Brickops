@@ -35,7 +35,7 @@ export default function FeaturesPage() {
           <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-4xl text-center">
               <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">BrickOps product</p>
-              <h1 className="mt-4 text-4xl font-bold tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Connected workflows for the work your fly-ash brick plant already does.</h1>
+              <h1 className="mt-4 text-4xl font-bold tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Connected workflows for the work your Bricks plant already does.</h1>
               <p className="mx-auto mt-5 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">Production, materials, stock, sales, accounts, labour, expenses and reports — presented only from capabilities that are already supported in BrickOps.</p>
             </div>
 

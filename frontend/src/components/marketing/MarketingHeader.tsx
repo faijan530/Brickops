@@ -92,7 +92,7 @@ export function MarketingHeader({
               <img
                 src="/logo_transparent.png"
                 alt="BrickOps"
-                className="h-10 sm:h-12 w-auto object-contain transition duration-200 hover:opacity-90"
+                className="h-12 sm:h-14 lg:h-[58px] w-auto object-contain transition duration-200 hover:opacity-90"
               />
             </Link>
           </div>
@@ -188,7 +188,7 @@ export function MarketingHeader({
                 <img
                   src="/logo_transparent.png"
                   alt="BrickOps"
-                  className="h-9 w-auto object-contain"
+                  className="h-11 w-auto object-contain"
                 />
               </Link>
               <button ref={closeButtonRef} className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" onClick={() => setMenuOpen(false)} type="button"><X className="h-5 w-5" /><span className="sr-only">Close menu</span></button>
