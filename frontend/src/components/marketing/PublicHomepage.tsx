@@ -25,7 +25,9 @@ const supportedPlants = [
     sizes: "9×4×3 inch, 190×90×90 mm & custom sizes",
     support: "best",
     icon: BrickWall,
-    visual: "brick"
+    visual: "brick",
+    image: "/marketing/products/fly-ash-bricks.jpg",
+    imageAlt: "Stack of light-grey fly-ash bricks at a brick manufacturing yard"
   },
   {
     title: "Solid Concrete Blocks",
@@ -34,7 +36,9 @@ const supportedPlants = [
     sizes: "4 inch • 6 inch • 8 inch & custom sizes",
     support: "core",
     icon: Box,
-    visual: "solid"
+    visual: "solid",
+    image: "/marketing/products/solid-concrete-blocks.jpg",
+    imageAlt: "Stack of solid grey concrete blocks at a manufacturing yard"
   },
   {
     title: "Hollow Blocks",
@@ -43,7 +47,9 @@ const supportedPlants = [
     sizes: "4 inch • 6 inch • 8 inch & custom sizes",
     support: "core",
     icon: Blocks,
-    visual: "hollow"
+    visual: "hollow",
+    image: "/marketing/products/hollow-blocks.jpg",
+    imageAlt: "Stack of grey hollow concrete blocks with visible cavities"
   },
   {
     title: "Paver & Interlocking Blocks",
@@ -52,7 +58,9 @@ const supportedPlants = [
     sizes: "60 mm • 80 mm • 100 mm & custom variants",
     support: "core",
     icon: Shapes,
-    visual: "paver"
+    visual: "paver",
+    image: "/marketing/products/paver-interlocking-blocks.jpg",
+    imageAlt: "Real concrete paver and interlocking blocks in multiple shapes and colours"
   },
   {
     title: "AAC Blocks",
@@ -61,7 +69,9 @@ const supportedPlants = [
     sizes: "75–250 mm thickness & custom sizes",
     support: "business",
     icon: Layers3,
-    visual: "aac"
+    visual: "aac",
+    image: "/marketing/products/aac-blocks.jpg",
+    imageAlt: "Stack of pale AAC blocks in an industrial storage yard"
   },
   {
     title: "Red Clay Bricks",
@@ -70,7 +80,9 @@ const supportedPlants = [
     sizes: "Standard, modular & local custom sizes",
     support: "business",
     icon: Factory,
-    visual: "clay"
+    visual: "clay",
+    image: "/marketing/products/red-clay-bricks.jpg",
+    imageAlt: "Stack of traditional red clay bricks at a brick yard"
   }
 ] as const;
 
@@ -146,7 +158,7 @@ function ProductVisual({ type }: { type: SupportedPlant["visual"] }) {
 }
 
 function PlantCard({ plant, wide = false }: { plant: SupportedPlant; wide?: boolean }) {
-  const { title, subtitle, materials, sizes, support, icon: Icon, visual } = plant;
+  const { title, subtitle, materials, sizes, support, icon: Icon, visual, image, imageAlt } = plant;
   const isBestFit = support === "best";
   const isCore = support === "core";
 
@@ -169,6 +181,14 @@ function PlantCard({ plant, wide = false }: { plant: SupportedPlant; wide?: bool
       <div className={`relative overflow-hidden bg-[linear-gradient(145deg,#f8fafc_0%,#eef2f7_52%,#fff7ed_100%)] ${wide ? "h-44 lg:h-full lg:min-h-[250px]" : "h-40 sm:h-44"}`}>
         <div aria-hidden className="absolute inset-0 opacity-45 [background-image:radial-gradient(circle,rgba(15,27,51,0.08)_1px,transparent_1.2px)] [background-size:20px_20px]" />
         <ProductVisual type={visual} />
+        <img
+          src={image}
+          alt={imageAlt}
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-[1.025]"
+        />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-slate-950/10 via-transparent to-white/5" />
         <span className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl border border-white/70 bg-white/90 text-[#E9500E] shadow-sm backdrop-blur">
           <Icon className="h-5 w-5" />
         </span>
