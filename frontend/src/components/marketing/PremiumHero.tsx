@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Factory, Landmark, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowRight, Factory, Landmark, Play, ShieldCheck, Smartphone } from "lucide-react";
 
 const trustItems = [
   {
@@ -59,26 +59,32 @@ export function PremiumHero() {
               Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for fly-ash brick plants.
             </p>
 
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-7 flex flex-row items-center gap-2 sm:gap-3.5">
               <Link
                 href="/register?plan=FREE"
-                className="inline-flex min-h-[54px] items-center justify-center rounded-xl bg-[#E9500E] px-7 text-base font-semibold text-white shadow-[0_16px_34px_rgba(233,80,14,0.24)] transition hover:-translate-y-0.5 hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+                className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-3 sm:px-6 text-xs sm:text-base font-bold text-white shadow-[0_12px_28px_rgba(233,80,14,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(233,80,14,0.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
               >
-                Start Free <ArrowRight className="ml-2 h-5 w-5" />
+                <span>Start Free</span>
+                <ArrowRight className="ml-1 sm:ml-2 h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
+              <a
+                href="https://youtu.be/4enbn8kCRjM"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl bg-[#0F1B33] px-3 sm:px-5 text-xs sm:text-base font-bold text-white shadow-[0_8px_22px_rgba(15,27,51,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1A2C50] hover:shadow-[0_12px_28px_rgba(15,27,51,0.26)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300"
+              >
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-xs transition-transform group-hover:scale-110">
+                  <Play className="ml-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 fill-current" />
+                </span>
+                <span>Watch Demo</span>
+              </a>
               <Link
                 href="/book-demo"
-                className="inline-flex min-h-[54px] items-center justify-center rounded-xl border border-[#10203E] bg-white px-7 text-base font-semibold text-[#10203E] shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+                className="flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl border border-slate-300 bg-white px-3 sm:px-5 text-xs sm:text-base font-bold text-[#0F1B33] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
               >
-                Book Free Demo
+                <span className="hidden sm:inline">Book Free Demo</span>
+                <span className="sm:hidden">Book Demo</span>
               </Link>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#0F1B33]">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>₹0 FREE plan</span>
-              <span className="text-slate-300">·</span>
-              <span className="font-medium text-slate-600">No card required</span>
             </div>
           </div>
         </div>
