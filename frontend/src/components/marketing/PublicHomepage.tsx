@@ -48,7 +48,7 @@ const supportedPlants = [
     support: "core",
     icon: Blocks,
     visual: "hollow",
-    image: "/marketing/products/hollow-blocks.jpg",
+    image: "/marketing/products/hollow-blocks.png",
     imageAlt: "Stack of grey hollow concrete blocks with visible cavities"
   },
   {
@@ -59,7 +59,7 @@ const supportedPlants = [
     support: "core",
     icon: Shapes,
     visual: "paver",
-    image: "/marketing/products/paver-interlocking-blocks.jpg",
+    image: "/marketing/products/paver-interlocking-blocks.png",
     imageAlt: "Real concrete paver and interlocking blocks in multiple shapes and colours"
   },
   {
@@ -70,7 +70,7 @@ const supportedPlants = [
     support: "business",
     icon: Layers3,
     visual: "aac",
-    image: "/marketing/products/aac-blocks.jpg",
+    image: "/marketing/products/aac-blocks.png",
     imageAlt: "Stack of pale AAC blocks in an industrial storage yard"
   },
   {
