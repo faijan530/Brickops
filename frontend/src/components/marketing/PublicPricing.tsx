@@ -130,21 +130,44 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
           const monthlyPriceObj = priceFor(plan, "MONTHLY");
           const yearlyPriceObj = priceFor(plan, "YEARLY");
 
-          // Determine highlighted monthly rate
-          let highlightedMonthlyAmount = 0;
+          const requestedCycle: Cycle = isFree ? "MONTHLY" : cycle;
+          const selectedPrice = priceFor(plan, requestedCycle);
+          const alternatePrice = isFree
+            ? plan.prices[0]
+            : priceFor(plan, requestedCycle === "YEARLY" ? "MONTHLY" : "YEARLY") ?? plan.prices[0];
+          const activePrice = selectedPrice ?? alternatePrice;
+          const hasYearlyPlan = Boolean(yearlyPriceObj);
+          const hasMonthlyPlan = Boolean(monthlyPriceObj);
+
+          // In preview mode: prominently highlight the monthly price
+          let displayAmount = 0;
+          let displaySuffix = "/month";
           let currency = "INR";
+
           if (isFree) {
-            highlightedMonthlyAmount = 0;
-          } else if (monthlyPriceObj) {
-            highlightedMonthlyAmount = monthlyPriceObj.amount;
-            currency = monthlyPriceObj.currency;
-          } else if (yearlyPriceObj) {
-            highlightedMonthlyAmount = Math.round(yearlyPriceObj.amount / 12);
-            currency = yearlyPriceObj.currency;
+            displayAmount = 0;
+            displaySuffix = "/month";
+          } else if (preview) {
+            if (monthlyPriceObj) {
+              displayAmount = monthlyPriceObj.amount;
+              currency = monthlyPriceObj.currency;
+            } else if (yearlyPriceObj) {
+              displayAmount = Math.round(yearlyPriceObj.amount / 12);
+              currency = yearlyPriceObj.currency;
+            }
+            displaySuffix = "/month";
+          } else if (activePrice) {
+            displayAmount = activePrice.amount;
+            currency = activePrice.currency;
+            displaySuffix = activePrice.billingCycle === "YEARLY" ? "/year" : "/month";
           }
 
-          const hasYearlyPlan = Boolean(yearlyPriceObj);
-          const selectedCycle: Cycle = hasYearlyPlan && cycle === "YEARLY" ? "YEARLY" : "MONTHLY";
+          const selectedCycle: Cycle = preview
+            ? (hasYearlyPlan ? "YEARLY" : "MONTHLY")
+            : (activePrice?.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY");
+
+          const showingAlternateCycle = !isFree && !selectedPrice && Boolean(activePrice);
+
           const highlights = Array.isArray(plan.features) ? plan.features : [];
           
           const cta = plan.code === "ENTERPRISE" || (!isFree && !monthlyPriceObj && !yearlyPriceObj)
@@ -182,14 +205,14 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                   </h3>
                 </div>
 
-                {/* Prominently Highlighted Monthly Price */}
+                {/* Price Display */}
                 <div className="mt-5 rounded-2xl bg-slate-50/80 border border-slate-100 p-4">
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">
-                      {isFree ? "₹0" : formatMoney(highlightedMonthlyAmount, currency)}
+                      {isFree ? "₹0" : formatMoney(displayAmount, currency)}
                     </span>
                     <span className="text-sm font-bold text-slate-500 sm:text-base">
-                      /month
+                      {displaySuffix}
                     </span>
                   </div>
 
@@ -197,9 +220,9 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                   <div className="mt-1.5 min-h-[22px]">
                     {isFree ? (
                       <p className="text-xs font-medium text-emerald-700">
-                        Free forever · No credit card required
+                        Free · no card required
                       </p>
-                    ) : hasYearlyPlan ? (
+                    ) : preview && hasYearlyPlan ? (
                       <p className="text-xs font-medium text-slate-500">
                         Billed annually at <span className="font-bold text-slate-700">{formatMoney(yearlyPriceObj!.amount, yearlyPriceObj!.currency)}/year</span>
                         {plan.annualSavingPercent > 0 ? (
@@ -208,11 +231,21 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                           </span>
                         ) : null}
                       </p>
+                    ) : !preview && activePrice?.billingCycle === "YEARLY" ? (
+                      <p className="text-xs font-medium text-slate-500">
+                        {monthlyPriceObj ? `Monthly plan: ${formatMoney(monthlyPriceObj.amount, monthlyPriceObj.currency)}/month · ` : ""}
+                        annual plan billed yearly
+                      </p>
                     ) : (
                       <p className="text-xs font-medium text-slate-500">
                         Billed monthly
                       </p>
                     )}
+                    {showingAlternateCycle ? (
+                      <p className="mt-1 text-xs font-medium text-amber-700">
+                        {cycle === "YEARLY" ? "Annual" : "Monthly"} billing is not currently available for this plan; showing {selectedCycle === "YEARLY" ? "annual" : "monthly"} pricing.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 
