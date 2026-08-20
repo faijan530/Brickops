@@ -114,7 +114,7 @@ test("P2A-03 public lead: repeated legitimate enquiry is recorded separately and
   assertValidationFailure(falseConsent);
 });
 
-test("P2A-03 public catalogue exposes only active public versioned prices and no platform-admin access", async () => {
+test("P2A-03 public catalogue exposes only active public versioned prices and configured public features", async () => {
   const code = `P2A03_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
   const publicPlan = await prisma.saasPlan.create({
     data: { code, name: "P2A03 Public Test", billingCycle: "MONTHLY", price: 1234, currency: "INR", trialDays: 0, maxPlants: 2, maxUsers: 8, features: { advancedReports: true, exports: false }, status: "ACTIVE", isPublic: true, sortOrder: 999 }
@@ -123,6 +123,8 @@ test("P2A-03 public catalogue exposes only active public versioned prices and no
     data: { code: `${code}_INTERNAL`, name: "Internal Test", billingCycle: "MONTHLY", price: 9999, currency: "INR", trialDays: 0, features: {}, status: "ACTIVE", isPublic: false, sortOrder: 1000 }
   });
   const priceVersionId = randomUUID();
+  const featureOneId = randomUUID();
+  const featureTwoId = randomUUID();
 
   await prisma.$executeRaw(Prisma.sql`
     INSERT INTO billing."SaasPriceVersion" (
@@ -131,6 +133,11 @@ test("P2A-03 public catalogue exposes only active public versioned prices and no
       ${priceVersionId}::uuid, ${publicPlan.id}::uuid, 1, 'MONTHLY'::public."SaasBillingCycle", 1234, 'INR', 'EXCLUSIVE', true,
       CURRENT_TIMESTAMP - INTERVAL '1 minute', CURRENT_TIMESTAMP
     )
+  `);
+  await prisma.$executeRaw(Prisma.sql`
+    INSERT INTO billing."SaasPlanPublicFeature" ("id", "planId", "label", "sortOrder", "createdAt", "updatedAt") VALUES
+      (${featureOneId}::uuid, ${publicPlan.id}::uuid, 'Admin feature one', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      (${featureTwoId}::uuid, ${publicPlan.id}::uuid, 'Admin feature two', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
   `);
 
   try {
@@ -143,6 +150,8 @@ test("P2A-03 public catalogue exposes only active public versioned prices and no
       Object.keys(row).sort(),
       ["annualSavingPercent", "code", "ctaMode", "features", "id", "isRecommended", "maxPlants", "maxUsers", "name", "prices", "sortOrder"].sort()
     );
+    assert.deepEqual(row.features, ["Admin feature one", "Admin feature two"]);
+    assert.equal(row.features.includes("advancedReports"), false);
     assert.equal(row.annualSavingPercent, 0);
     assert.equal(row.ctaMode, "CHOOSE_PLAN");
     assert.equal(row.prices.length, 1);

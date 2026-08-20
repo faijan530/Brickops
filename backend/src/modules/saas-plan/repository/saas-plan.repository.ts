@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 
@@ -17,6 +18,13 @@ export type SaasPriceVersionRow = {
   provider: string | null;
   providerPlanId: string | null;
   createdAt: Date;
+};
+
+export type SaasPlanPublicFeatureRow = {
+  id: string;
+  planId: string;
+  label: string;
+  sortOrder: number;
 };
 
 export type PlanBillingUsage = {
@@ -45,6 +53,38 @@ export class SaasPlanRepository {
 
   findByCode(code: string, tx?: Prisma.TransactionClient) {
     return (tx ?? prisma).saasPlan.findUnique({ where: { code } });
+  }
+
+  async listPublicFeatures(db: QueryDb = prisma) {
+    return db.$queryRaw<SaasPlanPublicFeatureRow[]>(Prisma.sql`
+      SELECT "id", "planId", "label", "sortOrder"
+      FROM billing."SaasPlanPublicFeature"
+      ORDER BY "planId", "sortOrder" ASC
+    `);
+  }
+
+  async publicFeaturesForPlan(planId: string, db: QueryDb = prisma) {
+    const rows = await db.$queryRaw<SaasPlanPublicFeatureRow[]>(Prisma.sql`
+      SELECT "id", "planId", "label", "sortOrder"
+      FROM billing."SaasPlanPublicFeature"
+      WHERE "planId" = ${planId}::uuid
+      ORDER BY "sortOrder" ASC
+    `);
+    return rows.map((row) => row.label);
+  }
+
+  async replacePublicFeatures(planId: string, labels: string[], db: QueryDb) {
+    await db.$executeRaw(Prisma.sql`
+      DELETE FROM billing."SaasPlanPublicFeature"
+      WHERE "planId" = ${planId}::uuid
+    `);
+    for (const [sortOrder, label] of labels.entries()) {
+      const id = randomUUID();
+      await db.$executeRaw(Prisma.sql`
+        INSERT INTO billing."SaasPlanPublicFeature" ("id", "planId", "label", "sortOrder", "createdAt", "updatedAt")
+        VALUES (${id}::uuid, ${planId}::uuid, ${label}, ${sortOrder}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      `);
+    }
   }
 
   async listPriceVersions(db: QueryDb = prisma) {
