@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const empty = z.object({});
 const features = z.record(z.boolean());
+const publicFeatureLabels = z.array(z.string().trim().min(1).max(120)).max(12);
 const catalogFields = {
   name: z.string().trim().min(2).max(100),
   trialDays: z.coerce.number().int().min(0).max(365),
@@ -42,6 +43,21 @@ export const updateSaasPlanSchema = z.object({
     ...catalogFields,
     reason: z.string().trim().min(3).max(500).optional()
   }).partial().refine((v) => Object.keys(v).some((key) => key !== "reason"), "At least one plan field is required"),
+  params: z.object({ planId: z.string().uuid() }),
+  query: empty
+});
+
+export const getSaasPlanPublicFeaturesSchema = z.object({
+  body: empty,
+  params: z.object({ planId: z.string().uuid() }),
+  query: empty
+});
+
+export const setSaasPlanPublicFeaturesSchema = z.object({
+  body: z.object({
+    features: publicFeatureLabels,
+    reason: z.string().trim().min(3).max(500)
+  }),
   params: z.object({ planId: z.string().uuid() }),
   query: empty
 });

@@ -5,27 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, ShieldCheck, Sparkles } from "lucide-react";
 import { fetchPublicPlans, type PublicPlan } from "@/modules/marketing/public-api";
 
-const featureLabels: Record<string, string> = {
-  advancedReports: "Advanced business reports",
-  exports: "Report exports",
-  offlinePwa: "Offline/PWA when released",
-  notifications: "Automated notifications when released",
-  transport: "Transport workflows when released"
-};
-
 const bestFor: Record<string, string> = {
   FREE: "For small plants starting digital operations",
   PLANT: "For one plant running complete daily operations",
   PRO: "For owners who need deeper reporting and automation",
   MULTI_PLANT: "For businesses managing multiple plants",
   ENTERPRISE: "For larger groups with custom requirements"
-};
-
-const defaultHighlights: Record<string, string[]> = {
-  FREE: ["1 plant", "Production, stock and sales", "Customer/vendor accounts", "Labour and expenses", "Standard dashboard & reports", "No card required"],
-  PLANT: ["1 plant", "Complete daily operations", "Exports", "Full operational history", "Owner-ready reporting", "Self-serve upgrade path"],
-  PRO: ["1 plant", "Everything in Plant", "Advanced reports", "Richer automation readiness", "Priority growth tier", "Self-serve billing"],
-  MULTI_PLANT: ["Up to 3 plants", "Everything in Pro", "Multi-plant scale", "Consolidated growth path", "Higher operational allowance", "Self-serve billing"]
 };
 
 type Cycle = "MONTHLY" | "YEARLY";
@@ -127,9 +112,9 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
             : selfServePrice?.billingCycle === "YEARLY"
               ? "YEARLY"
               : requestedCycle;
+          const monthlyPrice = priceFor(plan, "MONTHLY");
           const showingAlternateCycle = !isFree && !selectedPrice && Boolean(selfServePrice);
-          const enabled = Object.entries(plan.features).filter(([, value]) => value === true).map(([key]) => featureLabels[key] ?? humanize(key));
-          const highlights = [...(defaultHighlights[plan.code] ?? []), ...enabled].slice(0, 6);
+          const highlights = Array.isArray(plan.features) ? plan.features : [];
           const cta = plan.code === "ENTERPRISE" || !selfServePrice
             ? { label: "Talk to Sales", href: "/contact?intent=enterprise" }
             : isFree
@@ -149,7 +134,11 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                     ) : selfServePrice ? (
                       <>
                         <div className="flex items-end gap-2"><p className="text-4xl font-bold tracking-[-0.04em] text-slate-950">{formatMoney(selfServePrice.amount, selfServePrice.currency)}</p><span className="pb-1 text-sm text-slate-500">/{selfServePrice.billingCycle === "YEARLY" ? "year" : "month"}</span></div>
-                        {selfServePrice.billingCycle === "YEARLY" ? <p className="mt-1 text-sm text-slate-500">≈ {formatMoney(selfServePrice.amount / 12, selfServePrice.currency)}/month · billed annually</p> : <p className="mt-1 text-sm text-slate-500">Billed monthly</p>}
+                        {selfServePrice.billingCycle === "YEARLY" ? (
+                          monthlyPrice
+                            ? <p className="mt-1 text-sm text-slate-500">Monthly plan: {formatMoney(monthlyPrice.amount, monthlyPrice.currency)}/month · annual plan billed yearly</p>
+                            : <p className="mt-1 text-sm text-slate-500">Billed annually</p>
+                        ) : <p className="mt-1 text-sm text-slate-500">Billed monthly</p>}
                         {showingAlternateCycle ? <p className="mt-1 text-xs font-medium text-amber-700">{cycle === "YEARLY" ? "Annual" : "Monthly"} billing is not currently available for this plan; showing {selectedCycle === "YEARLY" ? "annual" : "monthly"} pricing.</p> : null}
                       </>
                     ) : <p className="text-2xl font-bold text-slate-950">Custom pricing</p>}
@@ -157,7 +146,7 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                 </div>
 
                 <div className="mt-5 grid grid-cols-2 gap-2 text-sm"><PlanStat label="Plants" value={plan.maxPlants ?? "Flexible"} /><PlanStat label="Users" value={plan.maxUsers ?? "Generous"} /></div>
-                <ul className="mt-6 space-y-3 text-sm text-slate-600">{(highlights.length ? highlights : ["Core BrickOps operations", "Role-based access", "Operational history"]).map((feature) => <li key={feature} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /><span>{feature}</span></li>)}</ul>
+                {highlights.length ? <ul className="mt-6 space-y-3 text-sm text-slate-600">{highlights.map((feature) => <li key={feature} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /><span>{feature}</span></li>)}</ul> : null}
 
                 <div className="mt-auto pt-7">
                   <Link href={cta.href} className={`inline-flex min-h-12 w-full items-center justify-center rounded-2xl px-5 text-sm font-semibold transition ${plan.isRecommended || isFree ? "bg-[#E9500E] text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)] hover:bg-orange-700" : "bg-slate-950 text-white hover:bg-slate-800"}`}>
@@ -182,5 +171,4 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
 
 function priceFor(plan: PublicPlan, cycle: Cycle) { return plan.prices.find((price) => price.billingCycle === cycle); }
 function formatMoney(amount: number, currency: string) { return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount); }
-function humanize(value: string) { return value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (char) => char.toUpperCase()); }
 function PlanStat({ label, value }: { label: string; value: string | number }) { return <div className="rounded-2xl bg-slate-50 px-3 py-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 font-bold text-slate-900">{value}</p></div>; }

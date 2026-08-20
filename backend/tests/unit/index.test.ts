@@ -2,6 +2,7 @@ import "./app-error.test";
 import "./billing.p2a03.test";
 import "./billing-plan-change.p2a03.test";
 import "./billing-recovery.p2a03.test";
+import "./saas-plan-public-features.p2a03.test";
 import "./customer-payment.service.test";
 import "./customer-reconciliation.test";
 import "./customer-outstanding-report-pdf.test";

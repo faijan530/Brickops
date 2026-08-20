@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { Clock3, IndianRupee, LockKeyhole, Plus } from "lucide-react";
+import { PublicPlanFeatureEditor } from "@/components/platform-admin/PublicPlanFeatureEditor";
 import {
   createSaasPriceVersion,
   getSaasPlans,
@@ -170,6 +171,7 @@ export default function EditSaasPlanPage() {
 
         <div className="mt-5">
           <p className="text-sm font-semibold">Feature entitlements</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">These flags control application capabilities. They are intentionally separate from the customer-facing feature bullets shown on the public website.</p>
           <div className="mt-3 flex flex-wrap gap-4">
             {featureKeys.map((feature) => (
               <label key={feature} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.features[feature] === true} onChange={(e) => setForm({ ...form, features: { ...form.features, [feature]: e.target.checked } })} />{feature}</label>
@@ -180,6 +182,8 @@ export default function EditSaasPlanPage() {
         <label className="mt-5 block text-sm font-medium">Audit reason<input required minLength={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>
         <button disabled={pending} className="mt-5 rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Saving..." : "Save configuration"}</button>
       </form>
+
+      <PublicPlanFeatureEditor planId={plan.id} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">

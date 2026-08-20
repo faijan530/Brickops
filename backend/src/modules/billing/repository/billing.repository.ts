@@ -81,7 +81,14 @@ type QueryDb = Pick<typeof prisma, "$queryRaw" | "$executeRaw">;
 export class BillingRepository {
   listPublicPlans() {
     return prisma.$queryRaw<PublicPlanPriceRow[]>(Prisma.sql`
-      SELECT p."id" AS "planId", p."code", p."name", p."maxPlants", p."maxUsers", p."features", p."sortOrder",
+      SELECT p."id" AS "planId", p."code", p."name", p."maxPlants", p."maxUsers",
+             COALESCE(
+               (SELECT jsonb_agg(f."label" ORDER BY f."sortOrder" ASC)
+                FROM billing."SaasPlanPublicFeature" f
+                WHERE f."planId" = p."id"),
+               '[]'::jsonb
+             ) AS "features",
+             p."sortOrder",
              v."id" AS "priceVersionId", v."version", v."billingCycle", v."amount", v."currency", v."taxBehavior"
       FROM public."SaasPlan" p
       LEFT JOIN billing."SaasPriceVersion" v

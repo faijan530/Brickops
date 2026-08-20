@@ -46,7 +46,7 @@ export type PublicPlan = {
   name: string;
   maxPlants: number | null;
   maxUsers: number | null;
-  features: Record<string, boolean>;
+  features: string[];
   sortOrder: number;
   isRecommended: boolean;
   ctaMode: "START_FREE" | "CHOOSE_PLAN";

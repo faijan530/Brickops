@@ -14,7 +14,7 @@ const freePlan: PublicPlan = {
   name: "Free",
   maxPlants: 1,
   maxUsers: 3,
-  features: { advancedReports: false },
+  features: ["Start with one plant"],
   sortOrder: 10,
   isRecommended: false,
   ctaMode: "START_FREE",
@@ -28,7 +28,7 @@ const plantPlan: PublicPlan = {
   name: "Plant",
   maxPlants: 1,
   maxUsers: 10,
-  features: { advancedReports: true, exports: true },
+  features: ["Complete daily operations", "Exports"],
   sortOrder: 20,
   isRecommended: true,
   ctaMode: "CHOOSE_PLAN",
@@ -52,6 +52,8 @@ describe("P2A-03 PublicPricing", () => {
     expect(await screen.findByRole("link", { name: /start free/i })).toHaveAttribute("href", "/register?plan=FREE");
     expect(screen.getByText(/free · no card required/i)).toBeInTheDocument();
     expect(screen.getByText(/₹24,900/)).toBeInTheDocument();
+    expect(screen.getByText("Complete daily operations")).toBeInTheDocument();
+    expect(screen.getByText("Exports")).toBeInTheDocument();
 
     const choosePlant = screen.getByRole("link", { name: /choose plant/i });
     expect(choosePlant).toHaveAttribute("href", "/checkout?plan=PLANT&cycle=YEARLY");
