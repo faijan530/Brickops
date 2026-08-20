@@ -47,7 +47,7 @@ describe("P2A-03 payment gateway website readiness", () => {
     expect(screen.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Who operates BrickOps" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Account and subscription information" })).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(siteConfig.supportEmail, "i"))).toBeInTheDocument();
+    expect(screen.getAllByText(new RegExp(siteConfig.supportEmail, "i")).length).toBeGreaterThan(0);
   });
 
   it("renders the cancellation policy with period-end access and refund semantics", () => {
