@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -87,24 +88,51 @@ const connectedSteps = [
 
 const ownerQuestions = [
   {
-    title: "Aaj kitna production hua?",
-    description: "See today's recorded production.",
-    icon: Factory
+    number: "01",
+    question: "How much production happened today?",
+    description: "See today's recorded production in real time.",
+    answerLabel: "TODAY'S PRODUCTION",
+    answerValue: "12,450",
+    answerUnit: "Units",
+    icon: Factory,
+    tone: "orange",
+    previewType: "chart"
   },
   {
-    title: "Kitna finished stock hai?",
-    description: "Know the current recorded stock position.",
-    icon: PackageCheck
+    number: "02",
+    question: "How much finished stock do we have?",
+    description: "Know your current recorded stock position.",
+    answerLabel: "FINISHED STOCK",
+    answerValue: "18,720",
+    answerUnit: "Units",
+    capacityText: "80% of capacity",
+    icon: PackageCheck,
+    tone: "amber",
+    previewType: "stock"
   },
   {
-    title: "Customers se kitna lena hai?",
+    number: "03",
+    question: "How much do customers owe us?",
     description: "Review customer outstanding and collections.",
-    icon: UserRound
+    answerLabel: "CUSTOMER OUTSTANDING",
+    answerValue: "₹24,85,000",
+    invoiceCount: "12 Invoices",
+    detailsLink: "/features/sales-and-billing",
+    icon: UserRound,
+    tone: "emerald",
+    previewType: "receivables"
   },
   {
-    title: "Vendors ko kitna dena hai?",
+    number: "04",
+    question: "How much do we owe to vendors?",
     description: "Review vendor outstanding and payments.",
-    icon: CircleDollarSign
+    answerLabel: "VENDOR OUTSTANDING",
+    answerValue: "₹15,42,000",
+    invoiceCount: "8 Invoices",
+    detailsLink: "/features/customer-vendor-ledgers",
+    icon: CircleDollarSign,
+    tone: "orange",
+    previewType: "payables"
   }
 ] as const;
 
@@ -385,49 +413,216 @@ export function PlantProblemSolution() {
           </div>
         </div>
 
-        {/* Questions Owners Ask Every Day */}
-        <motion.div
+        {/* Questions Owners Ask Every Day Section */}
+        <motion.header
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45 }}
-          className="mt-14 text-center sm:mt-16"
+          className="mx-auto mt-16 max-w-3xl text-center sm:mt-20 lg:mt-24"
         >
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#D9470A] sm:text-sm">
             QUESTIONS OWNERS ASK EVERY DAY
           </p>
-          <h2 className="mt-2 text-2xl font-bold tracking-[-0.03em] text-[#0F1B33] sm:text-3xl">
-            Get the answers without joining five different records.
+          <h2 className="mt-3 text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-[#0F1B33] sm:text-[38px] lg:text-[46px]">
+            Get the answers <span className="block sm:inline lg:block">without checking <span className="text-[#E9500E]">different records.</span></span>
           </h2>
-        </motion.div>
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+            BrickOps brings your production, stock, sales and payments together so you can get the answers you need in one place.
+          </p>
+        </motion.header>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 lg:grid-cols-4">
-          {ownerQuestions.map(({ title, description, icon: Icon }, index) => (
-            <motion.article
-              key={title}
-              initial={{ opacity: 0, y: 8 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.3, delay: index * 0.05 }}
-              className="group rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-xs sm:p-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-50 text-orange-700 ring-1 ring-orange-100/80 transition group-hover:bg-orange-100 sm:h-10 sm:w-10">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-[#E9500E] px-1.5 text-[10px] font-bold text-white sm:h-6 sm:min-w-6">
-                  0{index + 1}
-                </span>
-              </div>
-              <h3 className="mt-3 text-xs font-bold leading-5 tracking-tight text-[#0F1B33] sm:text-base">
-                {title}
-              </h3>
-              <p className="mt-1.5 text-[11px] leading-4 text-slate-500 sm:text-xs sm:leading-5">
-                {description}
-              </p>
-            </motion.article>
-          ))}
+        {/* 4 Compact Question Cards Grid */}
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {ownerQuestions.map((card, index) => {
+            const Icon = card.icon;
+            return (
+              <motion.article
+                key={card.number}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.35, delay: index * 0.06 }}
+                className="group relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200/90 bg-white p-5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:border-orange-200/90 hover:shadow-xs min-h-[300px]"
+              >
+                {/* Card Header: Icon + Number */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${
+                        card.tone === "emerald"
+                          ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+                          : card.tone === "amber"
+                          ? "bg-amber-50 text-amber-700 ring-amber-100"
+                          : "bg-orange-50 text-[#E9500E] ring-orange-100"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold font-mono tracking-wider text-slate-500">
+                      {card.number}
+                    </span>
+                  </div>
+
+                  {/* Question Title */}
+                  <h3 className="mt-4 text-base font-bold leading-snug tracking-tight text-[#0F1B33] sm:text-[17px]">
+                    {card.question}
+                  </h3>
+
+                  {/* Description */}
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                    {card.description}
+                  </p>
+                </div>
+
+                {/* Answer Zone */}
+                <div className="mt-5 rounded-xl border border-slate-100 bg-[#FAF9F6] p-3.5">
+                  <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                    {card.answerLabel}
+                  </p>
+
+                  {/* Card 1: Production Answer */}
+                  {card.previewType === "chart" && (
+                    <div className="mt-2 flex items-end justify-between">
+                      <div>
+                        <span className="text-xl font-extrabold text-[#0F1B33]">
+                          {card.answerValue}
+                        </span>{" "}
+                        <span className="text-xs font-medium text-slate-500">
+                          {card.answerUnit}
+                        </span>
+                      </div>
+                      {/* Smooth Sparkline curve */}
+                      <svg className="h-7 w-20 overflow-visible" viewBox="0 0 80 28" fill="none">
+                        <path
+                          d="M2 24 C 20 20, 30 22, 45 12 C 60 2, 70 8, 78 4"
+                          stroke="#E9500E"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                        <circle cx="78" cy="4" r="3" fill="#E9500E" />
+                      </svg>
+                    </div>
+                  )}
+
+                  {/* Card 2: Finished Stock Answer */}
+                  {card.previewType === "stock" && (
+                    <div className="mt-2">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-xl font-extrabold text-[#0F1B33]">
+                          {card.answerValue}
+                        </span>
+                        <span className="text-xs font-medium text-slate-500">
+                          {card.answerUnit}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="h-1.5 flex-1 rounded-full bg-slate-200/80 overflow-hidden">
+                          <div className="h-full w-[80%] rounded-full bg-amber-500" />
+                        </div>
+                        <span className="text-[10px] font-bold text-amber-700 whitespace-nowrap">
+                          {card.capacityText}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 3: Customer Outstanding Answer */}
+                  {card.previewType === "receivables" && (
+                    <div className="mt-2">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xl font-extrabold text-[#0F1B33]">
+                          {card.answerValue}
+                        </span>
+                        <span className="rounded-md bg-emerald-100/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                          {card.invoiceCount}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-2">
+                        <span className="text-[11px] font-medium text-slate-500">Recorded dues</span>
+                        <Link
+                          href={card.detailsLink}
+                          className="inline-flex items-center text-[11px] font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
+                        >
+                          View details <ArrowRight className="ml-1 h-3 w-3" />
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card 4: Vendor Outstanding Answer */}
+                  {card.previewType === "payables" && (
+                    <div className="mt-2">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xl font-extrabold text-[#0F1B33]">
+                          {card.answerValue}
+                        </span>
+                        <span className="rounded-md bg-orange-100/70 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
+                          {card.invoiceCount}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-2">
+                        <span className="text-[11px] font-medium text-slate-500">Recorded payables</span>
+                        <Link
+                          href={card.detailsLink}
+                          className="inline-flex items-center text-[11px] font-bold text-[#D9470A] hover:text-[#E9500E] transition-colors"
+                        >
+                          View details <ArrowRight className="ml-1 h-3 w-3" />
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </motion.article>
+            );
+          })}
         </div>
+
+        {/* Connected Operating View Bottom Strip */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.4, delay: 0.2 }}
+          className="mt-10 rounded-2xl border border-emerald-100/90 bg-[#F4FBF7] p-4 sm:p-5 shadow-2xs flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
+        >
+          {/* Left Main Message */}
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-[#0F1B33]">
+                One connected operating view.
+              </p>
+              <p className="text-xs text-slate-600">
+                Accurate data. Clear answers. Better decisions.
+              </p>
+            </div>
+          </div>
+
+          {/* Right Supporting Benefits */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-slate-700 border-t border-emerald-200/60 pt-3 md:border-t-0 md:pt-0">
+            <div className="flex items-center gap-1.5">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <Check className="h-3 w-3 stroke-[2.5]" />
+              </span>
+              <span>Real-time insights</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <Check className="h-3 w-3 stroke-[2.5]" />
+              </span>
+              <span>Accurate &amp; reliable data</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <Check className="h-3 w-3 stroke-[2.5]" />
+              </span>
+              <span>Better decisions, every day</span>
+            </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );
