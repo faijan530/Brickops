@@ -18,14 +18,17 @@ export function HomepageClosingSections() {
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">Trial duration and pricing are shown from BrickOps&apos; current billing configuration. If a plan has no trial, payment is required before operational access.</p>
             </div>
-            <Link href="/pricing" className="inline-flex min-h-11 items-center self-start rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-[#0F1B33] shadow-sm transition hover:border-orange-200 hover:text-[#D9470A] lg:self-auto">
-              Compare all plans <ArrowRight className="ml-2 h-4 w-4" />
+            <Link href="/pricing" className="group inline-flex min-h-11 items-center self-start rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-[#0F1B33] shadow-xs transition-all hover:border-orange-200 hover:text-[#D9470A] hover:shadow-sm lg:self-auto">
+              Compare all plans <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
           <DeferredPublicPricing preview />
-          <div className="mt-5 grid gap-3 rounded-[22px] border border-slate-200/80 bg-white/80 p-4 text-sm text-slate-600 shadow-[0_16px_40px_rgba(15,27,51,0.04)] backdrop-blur sm:grid-cols-3 sm:p-5">
+          <div className="mt-6 grid gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 text-xs sm:text-sm font-medium text-slate-600 shadow-xs backdrop-blur sm:grid-cols-3 sm:p-5">
             {["Trial duration is configured per paid plan", "Published pricing is server-confirmed", "No permanent FREE fallback after trial or cancellation"].map((item) => (
-              <div key={item} className="flex items-center gap-2.5"><CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" /><span>{item}</span></div>
+              <div key={item} className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" />
+                <span>{item}</span>
+              </div>
             ))}
           </div>
         </div>

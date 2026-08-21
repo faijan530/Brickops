@@ -66,7 +66,7 @@ export function MarketingHeader({
         <div className="mx-auto flex h-[86px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center">
             <Link className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href="/">
-              <img src="/logo_transparent.png" alt="BrickOps" className="h-12 w-auto object-contain transition duration-200 hover:opacity-90 sm:h-14 lg:h-[58px]" />
+              <img src="/logo_transparent.png" alt="BrickOps" className="h-12 w-auto max-w-[200px] sm:max-w-[240px] object-contain transition duration-200 hover:opacity-90 sm:h-14 lg:h-[58px]" />
             </Link>
           </div>
 
