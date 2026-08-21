@@ -8,6 +8,20 @@ export interface RegisterPayload {
   email?: string;
   password: string;
   gstin?: string | null;
+  planCode: string;
+  billingCycle: "MONTHLY" | "YEARLY";
+}
+
+export interface RegistrationSubscription {
+  planCode: string;
+  planName: string;
+  status: "TRIAL" | "EXPIRED" | string;
+  trialDays: number;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  billingCycle: "MONTHLY" | "YEARLY";
+  priceVersionId: string;
+  requiresPaymentBeforeUse: boolean;
 }
 
 export interface AuthPayload {
@@ -19,7 +33,7 @@ export interface AuthPayload {
 }
 
 export const registerBusiness = async (payload: RegisterPayload) => {
-  const { data } = await apiClient.post<ApiResponse<AuthPayload & { tenant: { id: string; name: string } }>>("/auth/register", payload);
+  const { data } = await apiClient.post<ApiResponse<AuthPayload & { tenant: { id: string; name: string }; subscription: RegistrationSubscription }>>("/auth/register", payload);
   return data.data;
 };
 
