@@ -14,6 +14,7 @@ import { AuthLayout } from "@/components/auth/AuthLayout";
 import { ErrorState } from "@/components/feedback";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useLogin } from "@/modules/auth/hooks";
+import { getMySubscription } from "@/modules/subscription/api";
 import { getErrorMessage } from "@/utils/error";
 
 const schema = z.object({
@@ -39,17 +40,18 @@ function LoginContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const selectedPlan = (searchParams.get("plan") ?? "").trim().toUpperCase();
+  const rawPlan = (searchParams.get("plan") ?? "").trim().toUpperCase();
+  const selectedPlan = /^[A-Z0-9_-]{2,40}$/.test(rawPlan) && !["FREE", "LEGACY"].includes(rawPlan) ? rawPlan : "";
   const selectedCycle = searchParams.get("cycle") === "MONTHLY" ? "MONTHLY" : "YEARLY";
   const requestedNext = searchParams.get("next");
   const purchaseNext = requestedNext?.startsWith("/checkout")
     ? requestedNext
-    : selectedPlan && selectedPlan !== "FREE"
+    : selectedPlan
       ? `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}`
       : null;
   const registerHref = selectedPlan
     ? `/register?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}${purchaseNext ? `&next=${encodeURIComponent(purchaseNext)}` : ""}`
-    : "/register";
+    : "/pricing";
 
   const onSubmit = async (data: FormData) => {
     setSubmitError(null);
@@ -60,6 +62,16 @@ function LoginContent() {
         router.push(purchaseNext);
         return;
       }
+
+      // Subscription state is checked before any onboarding/plant route is opened.
+      // Expired trials and cancelled subscriptions must reach billing recovery without
+      // first firing normal operational API calls.
+      const subscription = await getMySubscription();
+      if (!["TRIAL", "ACTIVE", "GRACE"].includes(subscription.effectiveStatus)) {
+        router.replace("/dashboard/subscription");
+        return;
+      }
+
       if (!result.onboarding?.plantSetupCompleted) {
         router.push("/onboarding/plant");
         return;
@@ -140,7 +152,7 @@ function LoginContent() {
           </form>
           <AuthFooter>
             <p className="text-center text-base text-slate-600">
-              Don&apos;t have an account? <Link className="font-semibold text-[#C2410C]" href={registerHref}>Create Account</Link>
+              Don&apos;t have an account? <Link className="font-semibold text-[#C2410C]" href={registerHref}>Choose a Plan</Link>
             </p>
           </AuthFooter>
         </AuthCard>
