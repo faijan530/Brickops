@@ -185,10 +185,10 @@ export function PremiumHowItWorks() {
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 w-full sm:w-auto">
             <Link
-              href="/register?plan=FREE"
+              href="/pricing"
               className="inline-flex h-12 items-center justify-center rounded-xl bg-[#E9500E] px-7 text-base font-semibold text-white shadow-[0_4px_16px_rgba(233,80,14,0.28)] transition-all duration-200 hover:bg-[#d44309] hover:shadow-[0_6px_20px_rgba(233,80,14,0.38)] active:scale-[0.98]"
             >
-              Start Free <ArrowRight className="ml-2 h-4 w-4" />
+              View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
             <Link
               href="/book-demo"
