@@ -471,17 +471,36 @@ export function PlantProblemSolution() {
                 <span className="text-xs font-medium text-slate-500">Units</span>
               </div>
               {/* SVG Sparkline Area Chart */}
-              <div className="mt-3 relative h-10 w-full">
-                <svg className="w-full h-full overflow-visible" viewBox="0 0 200 40" preserveAspectRatio="none" fill="none">
+              <div className="mt-3 relative h-11 w-full overflow-hidden">
+                <svg className="w-full h-full overflow-visible" viewBox="0 0 240 45" preserveAspectRatio="none" fill="none">
                   <defs>
                     <linearGradient id="prodGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#E9500E" stopOpacity="0.2" />
+                      <stop offset="0%" stopColor="#E9500E" stopOpacity="0.25" />
                       <stop offset="100%" stopColor="#E9500E" stopOpacity="0.0" />
                     </linearGradient>
                   </defs>
-                  <path d="M 0 35 Q 40 32 80 25 T 160 15 L 195 5 L 195 40 L 0 40 Z" fill="url(#prodGrad)" />
-                  <path d="M 0 35 Q 40 32 80 25 T 160 15 L 195 5" stroke="#E9500E" strokeWidth="2" strokeLinecap="round" />
-                  <circle cx="195" cy="5" r="3.5" fill="#E9500E" />
+                  {/* Subtle Dotted Baseline */}
+                  <path
+                    d="M 5 38 L 235 38"
+                    stroke="#FED7AA"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    strokeOpacity="0.7"
+                  />
+                  {/* Gradient Area Fill */}
+                  <path
+                    d="M 5 38 C 25 34, 45 35, 65 28 C 85 22, 105 27, 125 20 C 145 14, 165 19, 185 11 C 205 5, 220 9, 235 5 L 235 45 L 5 45 Z"
+                    fill="url(#prodGrad)"
+                  />
+                  {/* Wavy Sparkline Curve */}
+                  <path
+                    d="M 5 38 C 25 34, 45 35, 65 28 C 85 22, 105 27, 125 20 C 145 14, 165 19, 185 11 C 205 5, 220 9, 235 5"
+                    stroke="#E9500E"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  {/* Peak End Dot */}
+                  <circle cx="235" cy="5" r="3.5" fill="#E9500E" stroke="#FFFFFF" strokeWidth="1" />
                 </svg>
               </div>
             </div>
