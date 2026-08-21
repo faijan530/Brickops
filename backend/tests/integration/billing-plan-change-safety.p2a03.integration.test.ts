@@ -93,7 +93,8 @@ test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI need
     assert.equal(confirm.status, 409, JSON.stringify(confirm.body));
     assert.equal(confirm.body.errorCode, "BILLING_REPLACEMENT_AUTH_REQUIRED");
 
-    await prisma.tenantSubscription.update({ where: { tenantId }, data: { status: "PAST_DUE" } });
+    // Keep the paid subscription ACTIVE and make only the provider mandate unhealthy so
+    // this scenario exercises the payment-recovery guard instead of the non-active-plan guard.
     await prisma.$executeRaw(Prisma.sql`UPDATE billing."ProviderSubscription" SET "status"='PENDING' WHERE "tenantId"=${tenantId}::uuid`);
     const unhealthyPreview = await request.post("/api/v1/subscription/change/preview").set(headers).send({ planCode: low.plan.code, billingCycle: "MONTHLY" });
     assert.equal(unhealthyPreview.status, 409, JSON.stringify(unhealthyPreview.body));
