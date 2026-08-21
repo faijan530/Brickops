@@ -21,11 +21,11 @@ function featureMap(value: Prisma.JsonValue): Record<string, boolean> {
 
 export function resolveEffectiveSubscriptionStatus(subscription: StatusSource, now = new Date()): SubscriptionStatus {
   if (["SUSPENDED", "CANCELLED", "EXPIRED"].includes(subscription.status)) return subscription.status;
-  if (subscription.status === "TRIAL" && subscription.trialEndsAt && now > subscription.trialEndsAt) return "EXPIRED";
-  if (subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd && now > subscription.currentPeriodEnd) return "CANCELLED";
-  if (["ACTIVE", "PAST_DUE", "GRACE"].includes(subscription.status) && subscription.currentPeriodEnd && now > subscription.currentPeriodEnd) {
+  if (subscription.status === "TRIAL" && subscription.trialEndsAt && now.getTime() >= subscription.trialEndsAt.getTime()) return "EXPIRED";
+  if (subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd && now.getTime() >= subscription.currentPeriodEnd.getTime()) return "CANCELLED";
+  if (["ACTIVE", "PAST_DUE", "GRACE"].includes(subscription.status) && subscription.currentPeriodEnd && now.getTime() >= subscription.currentPeriodEnd.getTime()) {
     const graceEndsAt = subscription.graceEndsAt ?? new Date(subscription.currentPeriodEnd.getTime() + config.SUBSCRIPTION_GRACE_DAYS * DAY_MS);
-    return now <= graceEndsAt ? "GRACE" : "EXPIRED";
+    return now.getTime() <= graceEndsAt.getTime() ? "GRACE" : "EXPIRED";
   }
   return subscription.status;
 }
@@ -51,21 +51,34 @@ export class SubscriptionAccessService {
     if (!config.SUBSCRIPTION_ENFORCEMENT_ENABLED) return this.getEffectiveSubscription(tenantId, tx);
     const subscription = await this.getEffectiveSubscription(tenantId, tx);
     if (["TRIAL", "ACTIVE", "GRACE"].includes(subscription.effectiveStatus)) return subscription;
-    const code = subscription.effectiveStatus === "SUSPENDED"
-      ? "SUBSCRIPTION_SUSPENDED"
-      : subscription.effectiveStatus === "CANCELLED"
-        ? "SUBSCRIPTION_CANCELLED"
-        : "SUBSCRIPTION_EXPIRED";
-    const userMessage = subscription.effectiveStatus === "SUSPENDED"
-      ? "Your subscription is suspended. Please contact support or update your billing to continue."
-      : subscription.effectiveStatus === "CANCELLED"
-        ? "Your subscription has ended. Choose a plan to continue using BrickOps."
-        : "Your subscription has expired. Please renew or choose a plan to continue.";
-    throw new AppError("Subscription does not allow operational changes", 403, code, { userMessage });
+
+    if (subscription.effectiveStatus === "SUSPENDED") {
+      throw new AppError("Subscription is suspended", 403, "SUBSCRIPTION_SUSPENDED", {
+        userMessage: "Your subscription is suspended. Please update billing or contact support to continue."
+      });
+    }
+    if (subscription.effectiveStatus === "CANCELLED") {
+      throw new AppError("Subscription has ended", 403, "SUBSCRIPTION_CANCELLED", {
+        userMessage: "Your BrickOps subscription has ended. Choose a plan to continue using BrickOps."
+      });
+    }
+    if (subscription.status === "TRIAL" && subscription.trialEndsAt) {
+      throw new AppError("Trial has expired", 403, "SUBSCRIPTION_TRIAL_EXPIRED", {
+        userMessage: "Your BrickOps trial has ended. Activate a paid plan to continue."
+      });
+    }
+    if (subscription.effectiveStatus === "EXPIRED" && !subscription.trialStartedAt && !subscription.currentPeriodStart) {
+      throw new AppError("Payment is required before use", 403, "SUBSCRIPTION_PAYMENT_REQUIRED", {
+        userMessage: "Payment is required to activate this BrickOps plan."
+      });
+    }
+    throw new AppError("Subscription has expired", 403, "SUBSCRIPTION_EXPIRED", {
+      userMessage: "Your subscription has expired. Please renew or choose a plan to continue."
+    });
   }
 
   async assertFeature(tenantId: string, feature: string, tx?: Prisma.TransactionClient) {
-    const subscription = await this.getEffectiveSubscription(tenantId, tx);
+    const subscription = await this.assertTenantOperationalAccess(tenantId, tx);
     if (subscription.plan.code === "LEGACY" || subscription.features[feature] === true) return subscription;
     throw new AppError(`Feature '${feature}' is not included in the current plan`, 403, "PLAN_FEATURE_NOT_AVAILABLE", {
       userMessage: "This feature is not included in your current plan. Please upgrade your plan to access it."
