@@ -2,7 +2,7 @@ import { Prisma, type SaasBillingCycle, type SubscriptionStatus } from "@prisma/
 import { config } from "../../../core/config";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
-import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
+import { resolveEffectiveSubscriptionStatus, SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
 import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,6 +21,35 @@ function addCycle(start: Date, cycle: SaasBillingCycle, customEnd?: string) {
   if (cycle === "MONTHLY") end.setUTCMonth(end.getUTCMonth() + 1);
   else end.setUTCFullYear(end.getUTCFullYear() + 1);
   return end;
+}
+
+function resumableStatus(subscription: {
+  trialStartedAt: Date | null;
+  trialEndsAt: Date | null;
+  currentPeriodStart: Date | null;
+  currentPeriodEnd: Date | null;
+  graceEndsAt: Date | null;
+}, now = new Date()): SubscriptionStatus {
+  if (subscription.trialStartedAt && !subscription.currentPeriodStart) {
+    if (!subscription.trialEndsAt || now.getTime() >= subscription.trialEndsAt.getTime()) {
+      throw new AppError("Expired trial cannot be reactivated", 409, "TRIAL_REACTIVATION_EXPIRED", {
+        userMessage: "This trial has already ended. Activate a paid subscription instead of reactivating the expired trial."
+      });
+    }
+    return "TRIAL";
+  }
+
+  if (subscription.currentPeriodEnd) {
+    if (now.getTime() < subscription.currentPeriodEnd.getTime()) return "ACTIVE";
+    const graceEndsAt = subscription.graceEndsAt ?? new Date(subscription.currentPeriodEnd.getTime() + config.SUBSCRIPTION_GRACE_DAYS * DAY_MS);
+    if (now.getTime() <= graceEndsAt.getTime()) return "GRACE";
+    throw new AppError("Expired paid period cannot be reactivated", 409, "SUBSCRIPTION_REACTIVATION_EXPIRED", {
+      userMessage: "This paid subscription period has ended. Renew or activate a valid paid period instead of reactivating it."
+    });
+  }
+
+  if (subscription.currentPeriodStart) return "ACTIVE";
+  throw new AppError("Subscription has no resumable access period", 409, "SUBSCRIPTION_REACTIVATION_INVALID");
 }
 
 function snapshot(row: any) {
@@ -90,6 +119,11 @@ export class SubscriptionAdminService {
   private async activePlan(tx: Prisma.TransactionClient, planId: string) {
     const plan = await tx.saasPlan.findFirst({ where: { id: planId, status: "ACTIVE" } });
     if (!plan) throw new AppError("Active SaaS plan not found", 404, "SAAS_PLAN_NOT_FOUND");
+    if (plan.code === "FREE") {
+      throw new AppError("Historical FREE plan cannot be activated", 409, "FREE_PLAN_RETIRED", {
+        userMessage: "FREE is retained only for historical records and cannot be assigned to a tenant."
+      });
+    }
 
     const activePriceCycles = await tx.$queryRaw<ActivePriceCycleRow[]>(Prisma.sql`
       SELECT DISTINCT "billingCycle"
@@ -186,7 +220,7 @@ export class SubscriptionAdminService {
       const replay = await this.replay(tx, tenantId, input.idempotencyKey, "TRIAL_EXTENDED");
       if (replay) return replay;
       const before = await this.base(tx, tenantId);
-      if (before.status !== "TRIAL" || !before.trialStartedAt || !before.trialEndsAt || new Date() > before.trialEndsAt) {
+      if (before.status !== "TRIAL" || !before.trialStartedAt || !before.trialEndsAt || new Date().getTime() >= before.trialEndsAt.getTime()) {
         throw new AppError("Only an unexpired trial can be extended", 409, "TRIAL_EXTENSION_INVALID");
       }
       const baseline = new Date(before.trialStartedAt.getTime() + before.plan.trialDays * DAY_MS);
@@ -204,9 +238,14 @@ export class SubscriptionAdminService {
       const replay = await this.replay(tx, tenantId, input.idempotencyKey, "SUBSCRIPTION_SUSPENDED");
       if (replay) return replay;
       const before = await this.base(tx, tenantId);
-      if (!["TRIAL", "ACTIVE", "PAST_DUE", "GRACE"].includes(before.status)) throw new AppError("Subscription cannot be suspended from its current status", 409, "SUBSCRIPTION_TRANSITION_INVALID");
+      const effectiveStatus = resolveEffectiveSubscriptionStatus(before);
+      if (!["TRIAL", "ACTIVE", "PAST_DUE", "GRACE"].includes(effectiveStatus)) {
+        throw new AppError("Subscription cannot be suspended from its effective status", 409, "SUBSCRIPTION_TRANSITION_INVALID", {
+          userMessage: "This subscription has already ended or is not currently suspendable."
+        });
+      }
       const after = await tx.tenantSubscription.update({ where: { tenantId }, data: { status: "SUSPENDED", suspendedAt: new Date(), suspensionReason: input.reason }, include: { plan: true } });
-      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_SUSPENDED", input);
+      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_SUSPENDED", input, { effectiveStatusBeforeSuspend: effectiveStatus });
       return after;
     });
   }
@@ -217,10 +256,9 @@ export class SubscriptionAdminService {
       if (replay) return replay;
       const before = await this.base(tx, tenantId);
       if (before.status !== "SUSPENDED") throw new AppError("Only a suspended subscription can be reactivated", 409, "SUBSCRIPTION_TRANSITION_INVALID");
-      const now = new Date();
-      const status: SubscriptionStatus = before.trialEndsAt && !before.currentPeriodEnd && before.trialEndsAt > now ? "TRIAL" : "ACTIVE";
+      const status = resumableStatus(before);
       const after = await tx.tenantSubscription.update({ where: { tenantId }, data: { status, suspendedAt: null, suspensionReason: null }, include: { plan: true } });
-      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_REACTIVATED", input);
+      await this.eventAndAudit(tx, before, after, "SUBSCRIPTION_REACTIVATED", input, { resumedStatus: status });
       return after;
     });
   }
