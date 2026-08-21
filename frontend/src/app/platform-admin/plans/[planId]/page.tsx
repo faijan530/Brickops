@@ -209,7 +209,7 @@ export default function EditSaasPlanPage() {
           <p className="mt-1 text-xs leading-5 text-slate-500">This is immediate for new billing activity. The previous active price for the selected cycle becomes historical; existing customers are not repriced automatically.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-sm font-medium">Billing cycle<select value={priceForm.billingCycle} onChange={(e) => setPriceForm({ ...priceForm, billingCycle: e.target.value as SaasPriceVersion["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
-            <Field label="Amount" type="number" min="0.01" value={priceForm.amount} onChange={(value) => setPriceForm({ ...priceForm, amount: value })} required />
+            <Field label="Amount" type="number" min="0.01" step="0.01" value={priceForm.amount} onChange={(value) => setPriceForm({ ...priceForm, amount: value })} required />
             <Field label="Currency" value={priceForm.currency} onChange={(value) => setPriceForm({ ...priceForm, currency: value.toUpperCase() })} required />
             <Field label="Audit reason" value={priceForm.reason} onChange={(value) => setPriceForm({ ...priceForm, reason: value })} required />
           </div>
@@ -244,6 +244,6 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 
-function Field({ label, value, onChange, type = "text", required, disabled, min, max }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; disabled?: boolean; min?: string; max?: string }) {
-  return <label className={`text-sm font-medium ${disabled ? "text-slate-400" : ""}`}>{label}<input required={required} disabled={disabled} min={min} max={max} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 disabled:cursor-not-allowed disabled:bg-slate-100" /></label>;
+function Field({ label, value, onChange, type = "text", required, disabled, min, max, step }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; disabled?: boolean; min?: string; max?: string; step?: string }) {
+  return <label className={`text-sm font-medium ${disabled ? "text-slate-400" : ""}`}>{label}<input required={required} disabled={disabled} min={min} max={max} step={step} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 disabled:cursor-not-allowed disabled:bg-slate-100" /></label>;
 }
