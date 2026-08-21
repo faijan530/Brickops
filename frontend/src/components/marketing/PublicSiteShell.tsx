@@ -27,7 +27,7 @@ export function PublicSiteShell({ children }: { children: ReactNode }) {
             <Link href="/" className="inline-flex min-h-11 items-center text-2xl font-bold tracking-[-0.04em] text-white">Brick<span className="text-orange-400">Ops</span></Link>
             <p className="mt-1 text-sm font-semibold text-slate-300">A product of JASIQ Labs Private Limited</p>
             <p className="mt-5 max-w-md text-sm leading-6 text-slate-400">Operations software built around the daily work of brick manufacturers — production, materials, stock, sales, payments, labour, expenses and reporting.</p>
-            <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />FREE plan · ₹0 · no card required</div>
+            <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Paid plans · configurable trial days</div>
           </div>
 
           <div>
@@ -36,12 +36,12 @@ export function PublicSiteShell({ children }: { children: ReactNode }) {
               <Link className="block transition hover:text-white" href="/features">Features</Link>
               <Link className="block transition hover:text-white" href="/#how-it-works">How It Works</Link>
               <Link className="block transition hover:text-white" href="/pricing">Pricing</Link>
-              <Link className="block transition hover:text-white" href="/register?plan=FREE">Start Free</Link>
+              <Link className="block transition hover:text-white" href="/pricing">Plans &amp; Trials</Link>
             </div>
           </div>
 
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-white">Company & Legal</h2>
+            <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-white">Company &amp; Legal</h2>
             <div className="mt-5 space-y-3 text-sm text-slate-400">
               {publicLegalNavigation.map((item) => <Link key={item.href} className="block transition hover:text-white" href={item.href}>{item.label}</Link>)}
             </div>
@@ -49,9 +49,9 @@ export function PublicSiteShell({ children }: { children: ReactNode }) {
 
           <div>
             <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-white">Get started</h2>
-            <p className="mt-5 text-sm leading-6 text-slate-400">Create a FREE workspace now, or book a walkthrough before setup.</p>
+            <p className="mt-5 text-sm leading-6 text-slate-400">Choose a paid plan and use its configured trial when available, or book a free walkthrough before setup.</p>
             <div className="mt-5 grid gap-2">
-              <Link href="/register?plan=FREE" className="inline-flex min-h-11 items-center justify-between rounded-xl bg-[#E9500E] px-4 text-sm font-semibold text-white transition hover:bg-orange-700">Start Free <ArrowRight className="h-4 w-4" /></Link>
+              <Link href="/pricing" className="inline-flex min-h-11 items-center justify-between rounded-xl bg-[#E9500E] px-4 text-sm font-semibold text-white transition hover:bg-orange-700">View Plans &amp; Trials <ArrowRight className="h-4 w-4" /></Link>
               <Link href="/book-demo" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-slate-200 transition hover:bg-white/5 hover:text-white">Book a Free Demo</Link>
               <Link href="/login" className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-slate-400 transition hover:text-white">Customer Login</Link>
             </div>
