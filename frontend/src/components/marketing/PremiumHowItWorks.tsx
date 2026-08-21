@@ -217,13 +217,13 @@ export function PremiumHowItWorks() {
           </div>
 
           <div className="relative mt-5 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm leading-6 text-slate-300">Start with a FREE workspace, configure your plant, and add paid capacity only when you need it.</p>
+            <p className="text-sm leading-6 text-slate-300">Choose a paid plan, use its configured trial when available, and start with the same plant setup your team will continue using after activation.</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Link href="/register?plan=FREE" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#E9500E] px-5 text-sm font-bold text-white shadow-[0_12px_28px_rgba(233,80,14,0.24)]">
-                Start Free <ArrowRight className="ml-2 h-4 w-4" />
+              <Link href="/pricing" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#E9500E] px-5 text-sm font-bold text-white shadow-[0_12px_28px_rgba(233,80,14,0.24)]">
+                View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
               <Link href="/book-demo" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-5 text-sm font-bold text-white hover:bg-white/[0.08]">
-                Book Demo
+                Book Free Demo
               </Link>
             </div>
           </div>
