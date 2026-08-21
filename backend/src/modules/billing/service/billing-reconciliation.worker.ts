@@ -5,11 +5,58 @@ import { getBillingProvider } from "../provider/billing-provider.factory";
 import { BillingProviderReconciliationService } from "./billing-provider-reconciliation.service";
 
 type CandidateRow = { providerSubscriptionId: string };
+type TrialCandidateRow = { id: string; tenantId: string };
 type FailureContextRow = { tenantId: string; subscriptionId: string; subscriptionStatus: SubscriptionStatus };
 
 function positiveInt(value: string | undefined, fallback: number, max: number) {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 && parsed <= max ? parsed : fallback;
+}
+
+async function expireEndedTrials() {
+  const batchSize = positiveInt(process.env.SUBSCRIPTION_TRIAL_EXPIRY_BATCH_SIZE, 100, 500);
+  const candidates = await prisma.$queryRaw<TrialCandidateRow[]>(Prisma.sql`
+    SELECT "id", "tenantId"
+    FROM public."TenantSubscription"
+    WHERE "status" = 'TRIAL'::public."SubscriptionStatus"
+      AND "trialEndsAt" IS NOT NULL
+      AND "trialEndsAt" <= CURRENT_TIMESTAMP
+    ORDER BY "trialEndsAt" ASC
+    LIMIT ${batchSize}
+  `);
+
+  let expired = 0;
+  let failed = 0;
+  for (const candidate of candidates) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        const changed = await tx.tenantSubscription.updateMany({
+          where: { id: candidate.id, tenantId: candidate.tenantId, status: "TRIAL", trialEndsAt: { lte: new Date() } },
+          data: { status: "EXPIRED" }
+        });
+        if (changed.count === 0) return;
+        await tx.subscriptionEvent.upsert({
+          where: { tenantId_idempotencyKey: { tenantId: candidate.tenantId, idempotencyKey: `trial-expired-${candidate.id}` } },
+          create: {
+            tenantId: candidate.tenantId,
+            subscriptionId: candidate.id,
+            eventType: "TRIAL_EXPIRED",
+            previousStatus: "TRIAL",
+            newStatus: "EXPIRED",
+            reason: "Configured paid-plan trial period ended without paid activation",
+            idempotencyKey: `trial-expired-${candidate.id}`
+          },
+          update: {}
+        });
+      });
+      expired += 1;
+    } catch (error) {
+      failed += 1;
+      logger.warn({ tenantId: candidate.tenantId, subscriptionId: candidate.id, error }, "Unable to persist trial expiry; request-time access remains fail-closed");
+    }
+  }
+  if (candidates.length > 0) logger.info({ candidates: candidates.length, expired, failed }, "Trial-expiry reconciliation cycle completed");
+  return { candidates: candidates.length, expired, failed };
 }
 
 async function recordReconciliationFailure(provider: string, providerSubscriptionId: string, error: unknown) {
@@ -38,6 +85,7 @@ async function recordReconciliationFailure(provider: string, providerSubscriptio
 }
 
 export async function runBillingReconciliationOnce() {
+  const trialExpiry = await expireEndedTrials();
   const provider = getBillingProvider();
   const batchSize = positiveInt(process.env.BILLING_RECONCILIATION_BATCH_SIZE, 50, 200);
   const rows = await prisma.$queryRaw<CandidateRow[]>(Prisma.sql`
@@ -64,7 +112,7 @@ export async function runBillingReconciliationOnce() {
     }
   }
   if (rows.length > 0) logger.info({ provider: provider.name, candidates: rows.length, processed, failed }, "Billing reconciliation cycle completed");
-  return { provider: provider.name, candidates: rows.length, processed, failed, failures };
+  return { provider: provider.name, trialExpiry, candidates: rows.length, processed, failed, failures };
 }
 
 export function startBillingReconciliationWorker() {
