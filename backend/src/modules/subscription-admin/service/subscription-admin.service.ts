@@ -29,6 +29,7 @@ function resumableStatus(subscription: {
   currentPeriodStart: Date | null;
   currentPeriodEnd: Date | null;
   graceEndsAt: Date | null;
+  cancelAtPeriodEnd: boolean;
 }, now = new Date()): SubscriptionStatus {
   if (subscription.trialStartedAt && !subscription.currentPeriodStart) {
     if (!subscription.trialEndsAt || now.getTime() >= subscription.trialEndsAt.getTime()) {
@@ -40,6 +41,11 @@ function resumableStatus(subscription: {
   }
 
   if (subscription.currentPeriodEnd) {
+    if (subscription.cancelAtPeriodEnd && now.getTime() >= subscription.currentPeriodEnd.getTime()) {
+      throw new AppError("Cancelled paid period cannot be reactivated", 409, "SUBSCRIPTION_REACTIVATION_CANCELLED", {
+        userMessage: "This subscription reached its scheduled cancellation boundary. Activate a new paid period instead of reactivating it."
+      });
+    }
     if (now.getTime() < subscription.currentPeriodEnd.getTime()) return "ACTIVE";
     const graceEndsAt = subscription.graceEndsAt ?? new Date(subscription.currentPeriodEnd.getTime() + config.SUBSCRIPTION_GRACE_DAYS * DAY_MS);
     if (now.getTime() <= graceEndsAt.getTime()) return "GRACE";
