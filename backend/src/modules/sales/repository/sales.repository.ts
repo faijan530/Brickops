@@ -202,7 +202,7 @@ export class SalesRepository {
 
     const payment = await prisma.customerPayment.findFirst({
       where: { tenantId, idempotencyKey: `${sale.idempotencyKey ?? sale.id}:sale-pay` },
-      include: { cashier: { include: { user: { select: { fullName: true } } } }
+      include: { cashier: { include: { user: { select: { fullName: true } } } } }
     });
 
     return {
