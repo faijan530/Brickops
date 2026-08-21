@@ -1,14 +1,22 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
+import { testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 test("e2e: invoice detail/pdf and sales-ledger are available after sale completion", async () => {
   const request = supertest(app);
   const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
-  const register = await request.post("/api/v1/auth/register").send({ businessName: `Inv Ledger ${Date.now()}`, ownerName: "Owner", mobile, password: "Password@123" });
-  assert.equal(register.status, 201);
+  const plan = await testRegistrationPlan();
+  const register = await request.post("/api/v1/auth/register").send({
+    businessName: `Inv Ledger ${Date.now()}`,
+    ownerName: "Owner",
+    mobile,
+    password: "Password@123",
+    ...plan
+  });
+  assert.equal(register.status, 201, JSON.stringify(register.body));
   const token = register.body.data.accessToken as string;
   const tenantId = register.body.data.tenant.id as string;
   const userId = register.body.data.user.id as string;
