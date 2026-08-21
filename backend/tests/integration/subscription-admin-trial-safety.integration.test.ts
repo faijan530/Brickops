@@ -74,3 +74,36 @@ test("subscription admin: an expired trial cannot be revived to ACTIVE through r
   assert.equal(stored.status, "SUSPENDED");
   assert.ok(stored.trialEndsAt && stored.trialEndsAt.getTime() < Date.now());
 });
+
+test("subscription admin: a paid subscription past its scheduled cancellation boundary cannot be reactivated into grace", async () => {
+  const tenant = await registerTenant();
+  const admin = await createPlatformAdminSession();
+  const now = Date.now();
+
+  await prisma.tenantSubscription.update({
+    where: { tenantId: tenant.tenantId },
+    data: {
+      status: "SUSPENDED",
+      trialStartedAt: null,
+      trialEndsAt: null,
+      currentPeriodStart: new Date(now - 31 * 24 * 60 * 60 * 1000),
+      currentPeriodEnd: new Date(now - 60_000),
+      graceEndsAt: new Date(now + 3 * 24 * 60 * 60 * 1000),
+      cancelAtPeriodEnd: true,
+      suspendedAt: new Date(now - 30_000),
+      suspensionReason: "Cancellation boundary safety fixture"
+    }
+  });
+
+  const response = await admin.request
+    .post(`/api/v1/platform-admin/tenants/${tenant.tenantId}/subscription/reactivate`)
+    .set(auth(admin.token))
+    .send({ reason: "Cancelled period must remain ended", idempotencyKey: key("cancelled-period-reactivate") });
+
+  assert.equal(response.status, 409, JSON.stringify(response.body));
+  assert.equal(response.body.error.code, "SUBSCRIPTION_REACTIVATION_CANCELLED");
+
+  const stored = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: tenant.tenantId } });
+  assert.equal(stored.status, "SUSPENDED");
+  assert.equal(stored.cancelAtPeriodEnd, true);
+});
