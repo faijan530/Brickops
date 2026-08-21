@@ -6,7 +6,7 @@ import { ChevronDown, LogIn, Menu, Play, X } from "lucide-react";
 import type { MarketingNavGroup } from "@/modules/marketing/types";
 
 const startFreeHref = "/register?plan=FREE";
-const watchDemoHref = "https://youtu.be/4enbn8kCRjM";
+const watchDemoHref = "https://youtu.be/bc1BbvlWmNY";
 
 export function MarketingHeader({
   navigation,

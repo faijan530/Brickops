@@ -68,7 +68,7 @@ export function PremiumHero() {
                 <ArrowRight className="ml-1 sm:ml-2 h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
               <a
-                href="https://youtu.be/4enbn8kCRjM"
+                href="https://youtu.be/bc1BbvlWmNY"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl bg-[#0F1B33] px-3 sm:px-5 text-xs sm:text-base font-bold text-white shadow-[0_8px_22px_rgba(15,27,51,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1A2C50] hover:shadow-[0_12px_28px_rgba(15,27,51,0.26)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300"

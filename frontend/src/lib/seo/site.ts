@@ -23,6 +23,7 @@ export const siteConfig = {
   siteUrl,
   isProductionSite: process.env.NEXT_PUBLIC_MARKETING_INDEXABLE === "true" && siteUrl.startsWith("https://"),
   demoHref: "/book-demo",
+  watchDemoHref: "https://youtu.be/bc1BbvlWmNY",
   loginHref: "/login",
   whatsappHref,
   isWhatsappConfigured: /^https:\/\/(?:wa\.me|api\.whatsapp\.com)\//.test(whatsappHref)
