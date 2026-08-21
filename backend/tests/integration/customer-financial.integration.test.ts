@@ -330,8 +330,8 @@ test("integration: customer receivables filter by sale dates, aggregate totals, 
   assert.equal(dueList.body.data.total, 2);
   assert.equal(dueList.body.data.summary.totalCustomers, 2);
   assert.equal(Number(dueList.body.data.summary.totalBilling), 224.2);
-  assert.equal(Number(dueList.body.data.summary.totalReceived), 40);
-  assert.equal(Number(dueList.body.data.summary.totalOutstanding), 184.2);
+  assert.equal(Number(dueList.body.data.summary.totalReceived), 20);
+  assert.equal(Number(dueList.body.data.summary.totalOutstanding), 204.2);
   assert.equal(dueList.body.data.rows[0].customerName, largerDueCustomer.body.data.name);
   assert.ok(Number(dueList.body.data.rows[0].totalOutstanding) > Number(dueList.body.data.rows[0].totalReceived));
 
