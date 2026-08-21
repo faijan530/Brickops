@@ -177,12 +177,13 @@ export default function PlatformPlansPage() {
             <Input label="Code" value={form.code} onChange={(value) => setForm({ ...form, code: value.toUpperCase() })} required />
             <Input label="Name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} required />
             <label className="text-sm font-medium">Initial billing cycle<select value={form.billingCycle} onChange={(e) => setForm({ ...form, billingCycle: e.target.value as SaasPlan["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
-            <Input label="Initial price (₹)" type="number" value={form.price} onChange={(value) => setForm({ ...form, price: value })} required />
-            <Input label="Trial days (0 = no trial)" type="number" min="0" value={form.trialDays} onChange={(value) => setForm({ ...form, trialDays: value })} />
+            <Input label="Initial price (₹)" type="number" min="0" value={form.price} onChange={(value) => setForm({ ...form, price: value })} required />
+            <Input label="Trial days (0 = no trial)" type="number" min="0" max="365" value={form.trialDays} onChange={(value) => setForm({ ...form, trialDays: value })} />
             <Input label="Max plants (blank = unlimited)" type="number" min="1" value={form.maxPlants} onChange={(value) => setForm({ ...form, maxPlants: value })} />
             <Input label="Max users (blank = unlimited)" type="number" min="1" value={form.maxUsers} onChange={(value) => setForm({ ...form, maxUsers: value })} />
             <label className="flex items-center gap-2 pt-7 text-sm"><input type="checkbox" checked={form.isPublic} onChange={(e) => setForm({ ...form, isPublic: e.target.checked })} />Public plan</label>
           </div>
+          <p className="mt-2 text-xs text-slate-500">Trial duration must be between 0 and 365 days. Server validation remains authoritative.</p>
           <div className="mt-4 flex flex-wrap gap-4">
             {Object.keys(defaultFeatures).map((feature) => (
               <label key={feature} className="flex items-center gap-2 text-sm">
@@ -288,6 +289,6 @@ function ActivePrice({ price }: { price: SaasPriceVersion }) {
   return <div className="flex items-baseline justify-between gap-3"><p className="text-2xl font-bold text-slate-900">{amount}<span className="ml-1 text-sm font-normal text-slate-400">/ {cycle}</span></p><span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">v{price.version}</span></div>;
 }
 
-function Input({ label, value, onChange, type = "text", required, min }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; min?: string }) {
-  return <label className="text-sm font-medium">{label}<input required={required} min={min} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>;
+function Input({ label, value, onChange, type = "text", required, min, max }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; min?: string; max?: string }) {
+  return <label className="text-sm font-medium">{label}<input required={required} min={min} max={max} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>;
 }
