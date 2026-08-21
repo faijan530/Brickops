@@ -226,7 +226,13 @@ function RegisterContent() {
 }
 
 function formatPlanPrice(amount: number, currency: string, cycle: Cycle) {
-  const value = new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+  const hasFraction = Math.round(amount * 100) % 100 !== 0;
+  const value = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: hasFraction ? 2 : 0
+  }).format(amount);
   return `${value}/${cycle === "YEARLY" ? "year" : "month"}`;
 }
 
