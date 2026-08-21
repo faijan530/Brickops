@@ -84,7 +84,7 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
   const customerLedger = await prisma.customerLedger.findMany({ where: { tenantId, customerId, referenceId: sale.body.data.id } });
   assert.equal(customerLedger.length >= 1, true);
 
-  const saleLedgers = await prisma.saleLedger.findMany({ where: { tenantId, saleId: sale.body.data.id } });
+  const saleLedgers = await prisma.salesLedger.findMany({ where: { tenantId, saleId: sale.body.data.id } });
   assert.equal(saleLedgers.some((row) => row.ledgerType === "STOCK_DEDUCTED"), true);
   assert.equal(saleLedgers.some((row) => row.ledgerType === "INVOICE_GENERATED"), true);
 });
