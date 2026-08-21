@@ -49,7 +49,23 @@ export class BillingCancellationService {
 
     const effectiveAt = subscription.currentPeriodEnd;
     if (subscription.cancelAtPeriodEnd || mapping.cancelAtPeriodEnd) {
-      return { status: "SCHEDULED" as const, effectiveAt, currentPlanRemainsActive: true, accessAfterPeriod: "CANCELLED" as const };
+      const scheduledRequests = await prisma.$queryRaw<CancellationRequestRow[]>(Prisma.sql`
+        SELECT "id", "status", "requestedEffectiveAt", "effectiveAt", "metadata"
+        FROM billing."SubscriptionChangeRequest"
+        WHERE "tenantId" = ${tenantId}::uuid AND "subscriptionId" = ${subscription.id}::uuid
+          AND "changeType" = 'CANCEL' AND "status" IN ('SCHEDULED','COMPLETED')
+        ORDER BY CASE WHEN "metadata"->>'idempotencyKey' = ${input.idempotencyKey} THEN 0 ELSE 1 END,
+                 "createdAt" DESC
+        LIMIT 1
+      `);
+      const scheduledRequest = scheduledRequests[0];
+      return {
+        ...(scheduledRequest ? { changeRequestId: scheduledRequest.id } : {}),
+        status: "SCHEDULED" as const,
+        effectiveAt: scheduledRequest?.effectiveAt ?? effectiveAt,
+        currentPlanRemainsActive: true,
+        accessAfterPeriod: "CANCELLED" as const
+      };
     }
 
     const provider = getBillingProvider();
