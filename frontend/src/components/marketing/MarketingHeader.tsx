@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, LogIn, Menu, Play, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import type { MarketingNavGroup } from "@/modules/marketing/types";
 
 const startFreeHref = "/register?plan=FREE";
@@ -82,7 +82,7 @@ export function MarketingHeader({
     };
   }, [menuOpen]);
 
-  const navListVariants = {
+  const navListVariants: Variants = {
     hidden: { opacity: 0 },
     show: {
       opacity: 1,
@@ -93,7 +93,7 @@ export function MarketingHeader({
     }
   };
 
-  const navItemVariants = {
+  const navItemVariants: Variants = {
     hidden: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 },
     show: {
       opacity: 1,
