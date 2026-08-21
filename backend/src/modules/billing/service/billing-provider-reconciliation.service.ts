@@ -29,11 +29,27 @@ export class BillingProviderReconciliationService {
     const observedAt = new Date();
     const fingerprint = `${snapshot.status}:${snapshot.providerPlanId ?? "no-plan"}:${snapshot.currentEnd?.toISOString() ?? "no-period"}:${snapshot.hasScheduledChanges ? "scheduled" : "stable"}`;
     if (snapshot.providerPlanId && !snapshot.hasScheduledChanges) {
-      await this.changes.reconcileProviderSubscriptionUpdated({ provider: provider.name, providerSubscriptionId, providerPlanId: snapshot.providerPlanId, hasScheduledChanges: false, currentStart: snapshot.currentStart, currentEnd: snapshot.currentEnd, eventCreatedAt: observedAt, providerEventId: `reconcile-plan-${fingerprint}` });
+      await this.changes.reconcileProviderSubscriptionUpdated({
+        provider: provider.name,
+        providerSubscriptionId,
+        providerPlanId: snapshot.providerPlanId,
+        hasScheduledChanges: false,
+        currentStart: snapshot.currentStart,
+        currentEnd: snapshot.currentEnd,
+        eventCreatedAt: observedAt,
+        providerEventId: `reconcile-plan-${fingerprint}`
+      });
     }
     if (snapshot.status === "cancelled") {
-      const toFree = await this.changes.reconcileProviderSubscriptionCancelled({ provider: provider.name, providerSubscriptionId, eventCreatedAt: snapshot.endedAt ?? observedAt, providerEventId: `reconcile-cancel-${fingerprint}` });
-      if (toFree.applied) return { found: true, source, provider: provider.name, providerSubscriptionId, snapshot, outcome: "CANCELLED_TO_FREE" };
+      const cancellation = await this.changes.reconcileProviderSubscriptionCancelled({
+        provider: provider.name,
+        providerSubscriptionId,
+        eventCreatedAt: snapshot.endedAt ?? observedAt,
+        providerEventId: `reconcile-cancel-${fingerprint}`
+      });
+      if (cancellation.applied) {
+        return { found: true, source, provider: provider.name, providerSubscriptionId, snapshot, outcome: "CANCELLED" };
+      }
     }
 
     let paymentOutcome: PaymentReconciliationOutcome | null = null;
@@ -45,7 +61,13 @@ export class BillingProviderReconciliationService {
         `);
         const outcome = pendingCheckouts[0]
           ? await this.billing.reconcileCheckoutPayment(providerSubscriptionId, latest.paymentId)
-          : await this.billing.recordRecurringCharge({ providerSubscriptionId, providerPaymentId: latest.paymentId, currentStart: snapshot.currentStart, currentEnd: snapshot.currentEnd, providerInvoiceId: latest.providerInvoiceId });
+          : await this.billing.recordRecurringCharge({
+              providerSubscriptionId,
+              providerPaymentId: latest.paymentId,
+              currentStart: snapshot.currentStart,
+              currentEnd: snapshot.currentEnd,
+              providerInvoiceId: latest.providerInvoiceId
+            });
         if (outcome && typeof outcome === "object") paymentOutcome = outcome as PaymentReconciliationOutcome;
       }
     }
@@ -54,7 +76,14 @@ export class BillingProviderReconciliationService {
     return { found: true, source, provider: provider.name, providerSubscriptionId, snapshot, paymentOutcome, paidEvidenceRecovered, stateOutcome };
   }
 
-  private async applyProviderState(mapping: ProviderMappingRow, snapshot: ProviderSubscriptionSnapshot, source: BillingReconciliationSource, fingerprint: string, observedAt: Date, paidEvidenceRecovered: boolean) {
+  private async applyProviderState(
+    mapping: ProviderMappingRow,
+    snapshot: ProviderSubscriptionSnapshot,
+    source: BillingReconciliationSource,
+    fingerprint: string,
+    observedAt: Date,
+    paidEvidenceRecovered: boolean
+  ) {
     const transition = internalTransition(snapshot.status);
     return prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<ProviderMappingRow[]>(Prisma.sql`
@@ -72,22 +101,52 @@ export class BillingProviderReconciliationService {
       if (transition.status === "ACTIVE" && ["PAST_DUE", "GRACE", "SUSPENDED"].includes(previousStatus) && !paidEvidenceRecovered) {
         return { applied: true, internalStatusChanged: false, providerStatus: snapshot.status, internalStatus: previousStatus, actionRequired: "OUTSTANDING_PAYMENT_REQUIRED" };
       }
-      await tx.tenantSubscription.update({ where: { tenantId: locked.tenantId }, data: { status: transition.status, currentPeriodStart: snapshot.currentStart ?? undefined, currentPeriodEnd: snapshot.currentEnd ?? undefined, graceEndsAt: transition.clearRecovery ? null : undefined, suspendedAt: transition.suspended ? observedAt : transition.clearRecovery ? null : undefined, suspensionReason: transition.suspended ? transition.reason : transition.clearRecovery ? null : undefined, cancelledAt: transition.status === "CANCELLED" ? snapshot.endedAt ?? observedAt : transition.clearRecovery ? null : undefined } });
+      await tx.tenantSubscription.update({
+        where: { tenantId: locked.tenantId },
+        data: {
+          status: transition.status,
+          currentPeriodStart: snapshot.currentStart ?? undefined,
+          currentPeriodEnd: snapshot.currentEnd ?? undefined,
+          graceEndsAt: transition.clearRecovery ? null : undefined,
+          suspendedAt: transition.suspended ? observedAt : transition.clearRecovery ? null : undefined,
+          suspensionReason: transition.suspended ? transition.reason : transition.clearRecovery ? null : undefined,
+          cancelAtPeriodEnd: transition.status === "CANCELLED" ? false : undefined,
+          cancelledAt: transition.status === "CANCELLED" ? snapshot.endedAt ?? observedAt : transition.clearRecovery ? null : undefined
+        }
+      });
       const idempotencyKey = `provider-reconciliation-${locked.provider}-${locked.providerSubscriptionId}-${fingerprint}`.slice(0, 120);
-      await tx.subscriptionEvent.upsert({ where: { tenantId_idempotencyKey: { tenantId: locked.tenantId, idempotencyKey } }, create: { tenantId: locked.tenantId, subscriptionId: locked.subscriptionId, eventType: "PROVIDER_STATE_RECONCILED", previousStatus, newStatus: transition.status, reason: source === "PAYMENT_RECOVERY" ? "Provider state reconciled after customer payment recovery" : "Scheduled provider-state reconciliation", idempotencyKey, metadata: { provider: locked.provider, providerSubscriptionId: locked.providerSubscriptionId, providerStatus: snapshot.status, providerPlanId: snapshot.providerPlanId, source, paidEvidenceRecovered, observedAt: observedAt.toISOString() } }, update: {} });
+      await tx.subscriptionEvent.upsert({
+        where: { tenantId_idempotencyKey: { tenantId: locked.tenantId, idempotencyKey } },
+        create: {
+          tenantId: locked.tenantId,
+          subscriptionId: locked.subscriptionId,
+          eventType: "PROVIDER_STATE_RECONCILED",
+          previousStatus,
+          newStatus: transition.status,
+          reason: source === "PAYMENT_RECOVERY" ? "Provider state reconciled after customer payment recovery" : "Scheduled provider-state reconciliation",
+          idempotencyKey,
+          metadata: { provider: locked.provider, providerSubscriptionId: locked.providerSubscriptionId, providerStatus: snapshot.status, providerPlanId: snapshot.providerPlanId, source, paidEvidenceRecovered, observedAt: observedAt.toISOString() }
+        },
+        update: {}
+      });
       return { applied: true, internalStatusChanged: previousStatus !== transition.status, previousStatus, status: transition.status };
     });
   }
 }
 
-function providerStatus(status: string) { const upper = status.toUpperCase(); return ["CREATED", "AUTHENTICATED", "ACTIVE", "PENDING", "HALTED", "CANCELLED", "COMPLETED", "EXPIRED", "PAUSED"].includes(upper) ? upper : "UNKNOWN"; }
+function providerStatus(status: string) {
+  const upper = status.toUpperCase();
+  return ["CREATED", "AUTHENTICATED", "ACTIVE", "PENDING", "HALTED", "CANCELLED", "COMPLETED", "EXPIRED", "PAUSED"].includes(upper) ? upper : "UNKNOWN";
+}
+
 function internalTransition(status: string): { status: SubscriptionStatus; clearRecovery: boolean; suspended: boolean; reason: string | null } | null {
   switch (status) {
     case "active": return { status: "ACTIVE", clearRecovery: true, suspended: false, reason: null };
     case "pending": return { status: "PAST_DUE", clearRecovery: false, suspended: false, reason: null };
     case "halted": return { status: "SUSPENDED", clearRecovery: false, suspended: true, reason: "Provider payment retries exhausted" };
     case "cancelled": return { status: "CANCELLED", clearRecovery: false, suspended: false, reason: null };
-    case "completed": case "expired": return { status: "EXPIRED", clearRecovery: false, suspended: false, reason: null };
+    case "completed":
+    case "expired": return { status: "EXPIRED", clearRecovery: false, suspended: false, reason: null };
     default: return null;
   }
 }
