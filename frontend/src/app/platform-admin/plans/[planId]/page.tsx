@@ -170,12 +170,13 @@ export default function EditSaasPlanPage() {
         <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900">Plan configuration</h2><p className="mt-1 text-xs text-slate-500">Entitlement/catalogue changes may affect existing tenants. Trial-day changes do not alter trials already started.</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${plan.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{plan.status === "ACTIVE" ? "Active" : "Disabled"}</span></div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} required />
-          <Field label="Trial days (0 = payment first)" type="number" min="0" value={form.trialDays} onChange={(value) => setForm({ ...form, trialDays: value })} />
+          <Field label="Trial days (0 = payment first)" type="number" min="0" max="365" value={form.trialDays} onChange={(value) => setForm({ ...form, trialDays: value })} />
           <Field label="Sort order" type="number" value={form.sortOrder} onChange={(value) => setForm({ ...form, sortOrder: value })} />
           <Field label="Max plants (blank = unlimited)" type="number" min="1" value={form.maxPlants} onChange={(value) => setForm({ ...form, maxPlants: value })} />
           <Field label="Max users (blank = unlimited)" type="number" min="1" value={form.maxUsers} onChange={(value) => setForm({ ...form, maxUsers: value })} />
           <label className="flex items-center gap-2 pt-7 text-sm font-medium"><input type="checkbox" checked={form.isPublic} onChange={(e) => setForm({ ...form, isPublic: e.target.checked })} />Visible on public plan catalogue</label>
         </div>
+        <p className="mt-2 text-xs text-slate-500">Trial duration must be between 0 and 365 days. Existing trial end dates are not recalculated.</p>
 
         <div className="mt-5">
           <p className="text-sm font-semibold">Feature entitlements</p>
@@ -243,6 +244,6 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 
-function Field({ label, value, onChange, type = "text", required, disabled, min }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; disabled?: boolean; min?: string }) {
-  return <label className={`text-sm font-medium ${disabled ? "text-slate-400" : ""}`}>{label}<input required={required} disabled={disabled} min={min} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 disabled:cursor-not-allowed disabled:bg-slate-100" /></label>;
+function Field({ label, value, onChange, type = "text", required, disabled, min, max }: { label: string; value: string; onChange: (value: string) => void; type?: string; required?: boolean; disabled?: boolean; min?: string; max?: string }) {
+  return <label className={`text-sm font-medium ${disabled ? "text-slate-400" : ""}`}>{label}<input required={required} disabled={disabled} min={min} max={max} type={type} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 disabled:cursor-not-allowed disabled:bg-slate-100" /></label>;
 }
