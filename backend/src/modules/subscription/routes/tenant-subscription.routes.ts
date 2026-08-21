@@ -46,9 +46,6 @@ router.post("/change/preview", jwtAuthMiddleware, requireBillingOwner, validateR
 router.post("/change/confirm", jwtAuthMiddleware, requireBillingOwner, validateRequest(planChangeConfirmSchema), asyncHandler(billingChangeController.confirm));
 router.post("/change/cancel-scheduled", jwtAuthMiddleware, requireBillingOwner, validateRequest(emptyBillingMutationSchema), asyncHandler(billingChangeController.cancelScheduledPlanChange));
 router.post("/cancel", jwtAuthMiddleware, requireBillingOwner, validateRequest(cancellationScheduleSchema), asyncHandler(billingChangeController.scheduleCancellation));
-// Compatibility alias for older deployed clients. The behavior is intentionally
-// identical to /cancel and never activates or targets a FREE plan.
-router.post("/cancel-to-free", jwtAuthMiddleware, requireBillingOwner, validateRequest(cancellationScheduleSchema), asyncHandler(billingChangeController.scheduleCancellation));
 
 router.post("/payment-method/change", jwtAuthMiddleware, requireBillingOwner, validateRequest(paymentRecoveryStartSchema), asyncHandler(billingController.startPaymentRecovery));
 router.post("/payment-method/change/confirm", jwtAuthMiddleware, requireBillingOwner, validateRequest(paymentRecoveryConfirmSchema), asyncHandler(billingController.confirmPaymentRecovery));
