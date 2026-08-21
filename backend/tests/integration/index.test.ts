@@ -9,6 +9,7 @@ import "./platform-subscription-pricing-safety.p2a03.integration.test";
 import "./platform-plan.p2a02.integration.test";
 import "./platform-leads.p2a03.integration.test";
 import "./public-marketing.p2a03.integration.test";
+import "./registration-free.p2a03.integration.test";
 import "./saas-plan-public-features.p2a03.integration.test";
 import "./expense.integration.test";
 import "./material-purchase.integration.test";
