@@ -58,7 +58,7 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
     customerId,
     salesDate: new Date().toISOString(),
     invoiceType: "NON_GST",
-    paidAmount: 200,
+    receivedAmount: 200,
     paymentMethod: "CASH",
     cashierId: cashier.id,
     idempotencyKey,
