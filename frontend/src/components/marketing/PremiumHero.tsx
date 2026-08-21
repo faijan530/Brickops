@@ -61,10 +61,10 @@ export function PremiumHero() {
 
             <div className="mt-7 flex flex-row items-center gap-2 sm:gap-3.5">
               <Link
-                href="/register?plan=FREE"
+                href="/pricing"
                 className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-3 sm:px-6 text-xs sm:text-base font-bold text-white shadow-[0_12px_28px_rgba(233,80,14,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(233,80,14,0.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
               >
-                <span>Start Free</span>
+                <span>View Plans &amp; Trials</span>
                 <ArrowRight className="ml-1 sm:ml-2 h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
               <a
