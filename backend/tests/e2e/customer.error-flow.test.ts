@@ -2,21 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
+import { testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 const randomMobile = () => "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
 
 test("e2e: duplicate customer mobile should return standardized conflict response", async () => {
   const request = supertest(app);
   const mobile = randomMobile();
+  const plan = await testRegistrationPlan();
 
   const registerResponse = await request.post("/api/v1/auth/register").send({
     businessName: `Err Flow Biz ${Date.now()}`,
     ownerName: "Error Flow Owner",
     mobile,
-    password: "Password@123"
+    password: "Password@123",
+    ...plan
   });
 
-  assert.equal(registerResponse.status, 201);
+  assert.equal(registerResponse.status, 201, JSON.stringify(registerResponse.body));
   const token = registerResponse.body.data.accessToken as string;
 
   const plantResponse = await request
