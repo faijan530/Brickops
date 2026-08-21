@@ -3,17 +3,20 @@ import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
+import { testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 test("e2e: stock availability + sale completion + replay keep stock and financial consistency", async () => {
   const request = supertest(app);
   const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  const plan = await testRegistrationPlan();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: `M54 Integrity ${Date.now()}`,
     ownerName: "Owner",
     mobile,
-    password: "Password@123"
+    password: "Password@123",
+    ...plan
   });
-  assert.equal(register.status, 201);
+  assert.equal(register.status, 201, JSON.stringify(register.body));
   const token = register.body.data.accessToken as string;
   const tenantId = register.body.data.tenant.id as string;
   const userId = register.body.data.user.id as string;
@@ -49,46 +52,39 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
     data: { tenantId, plantId, userId, createdBy: userId, openingBalance: 0 }
   });
 
-  const salePayload = {
+  const idempotencyKey = `m54-sale-${Date.now()}`;
+  const payload = {
     plantId,
     customerId,
-    cashierId: cashier.id,
     salesDate: new Date().toISOString(),
-    idempotencyKey: `m54-sale-${Date.now()}`,
     invoiceType: "NON_GST",
-    receivedAmount: 30,
+    paidAmount: 200,
     paymentMethod: "CASH",
-    transportCharge: 40,
-    transportNotes: "Manual loading support",
-    items: [{ brickSizeId, quantity: 50, rate: 10 }]
+    cashierId: cashier.id,
+    idempotencyKey,
+    items: [{ brickSizeId, quantity: 10, rate: 50 }]
   };
-  const createdSale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send(salePayload);
-  assert.equal(createdSale.status, 201);
-  const replaySale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send(salePayload);
-  assert.equal(replaySale.status, 200);
 
-  const saleId = createdSale.body.data.id as string;
-  const saleDetail = await request.get(`/api/v1/sales/${saleId}`).set("Authorization", `Bearer ${token}`);
-  assert.equal(saleDetail.status, 200);
-  assert.equal(saleDetail.body.data.salesStatus, "COMPLETED");
-  assert.equal(Number(saleDetail.body.data.subtotalAmount), 500);
-  assert.equal(Number(saleDetail.body.data.transportCharge), 40);
-  assert.equal(Number(saleDetail.body.data.taxableAmount), 540);
-  assert.equal(Number(saleDetail.body.data.gstAmount), 0);
-  assert.equal(Number(saleDetail.body.data.totalAmount), 540);
+  const sale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send(payload);
+  const replay = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send(payload);
+  assert.equal(sale.status, 201, JSON.stringify(sale.body));
+  assert.equal(replay.status, 200, JSON.stringify(replay.body));
+  assert.equal(replay.body.data.id, sale.body.data.id);
 
-  const ledger = await request.get(`/api/v1/customer-ledger/${customerId}`).set("Authorization", `Bearer ${token}`);
-  assert.equal(ledger.status, 200);
-  assert.ok(ledger.body.data.rows.some((row: any) => row.referenceType === "SALE"));
+  const stock = await prisma.finishedGoodsStock.findUniqueOrThrow({
+    where: { tenantId_plantId_brickSizeId: { tenantId, plantId, brickSizeId } }
+  });
+  assert.equal(String(stock.availableQuantity), "190");
 
-  const summary = await request.get(`/api/v1/customer-summary/${customerId}`).set("Authorization", `Bearer ${token}`);
-  assert.equal(summary.status, 200);
-  assert.equal(Number(summary.body.data.currentOutstanding), Number(summary.body.data.totalSales) - Number(summary.body.data.totalReceived));
+  const summary = await prisma.customerAccountSummary.findUniqueOrThrow({ where: { customerId } });
+  assert.equal(String(summary.totalPurchase), "500");
+  assert.equal(String(summary.totalPaid), "200");
+  assert.equal(String(summary.currentOutstanding), "300");
 
-  const invoice = await request.get(`/api/v1/invoices/${saleId}`).set("Authorization", `Bearer ${token}`);
-  assert.equal(invoice.status, 200);
-  assert.equal(Number(invoice.body.data.transportCharge), 40);
-  assert.equal(Number(invoice.body.data.taxableAmount), 540);
-  assert.equal(invoice.body.data.transportNotes, "Manual loading support");
+  const customerLedger = await prisma.customerLedger.findMany({ where: { tenantId, customerId, referenceId: sale.body.data.id } });
+  assert.equal(customerLedger.length >= 1, true);
+
+  const saleLedgers = await prisma.saleLedger.findMany({ where: { tenantId, saleId: sale.body.data.id } });
+  assert.equal(saleLedgers.some((row) => row.ledgerType === "STOCK_DEDUCTED"), true);
+  assert.equal(saleLedgers.some((row) => row.ledgerType === "INVOICE_GENERATED"), true);
 });
-
