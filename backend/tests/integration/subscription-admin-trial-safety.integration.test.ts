@@ -107,3 +107,26 @@ test("subscription admin: a paid subscription past its scheduled cancellation bo
   assert.equal(stored.status, "SUSPENDED");
   assert.equal(stored.cancelAtPeriodEnd, true);
 });
+
+test("subscription admin: protected LEGACY migration plan cannot be assigned to a tenant", async () => {
+  const tenant = await registerTenant();
+  const admin = await createPlatformAdminSession();
+  const legacy = await prisma.saasPlan.findUniqueOrThrow({ where: { code: "LEGACY" } });
+  const before = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: tenant.tenantId } });
+
+  await prisma.tenantSubscription.update({
+    where: { tenantId: tenant.tenantId },
+    data: { status: "EXPIRED", trialEndsAt: new Date(Date.now() - 60_000) }
+  });
+
+  const response = await admin.request
+    .post(`/api/v1/platform-admin/tenants/${tenant.tenantId}/subscription/activate`)
+    .set(auth(admin.token))
+    .send({ planId: legacy.id, reason: "Protected plan assignment negative test", idempotencyKey: key("legacy-assign") });
+
+  assert.equal(response.status, 409, JSON.stringify(response.body));
+  assert.equal(response.body.error.code, "LEGACY_PLAN_PROTECTED");
+
+  const after = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: tenant.tenantId } });
+  assert.equal(after.planId, before.planId, "rejected LEGACY assignment must not change the tenant plan");
+});
