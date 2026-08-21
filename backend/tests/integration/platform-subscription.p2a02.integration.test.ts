@@ -2,25 +2,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
 import { createPlatformAdminSession, createSaasPlanViaApi, configurePlatformTestSecrets } from "../helpers/platform-admin-test.utils";
-import { randomMobile, registerTenant } from "../helpers/vendor-test.utils";
+import { randomMobile, registerTenant, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 configurePlatformTestSecrets();
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const eventKey = (prefix: string) => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
 
-test("P2A-02/P2A-03: tenant registration creates an explicit FREE active subscription and lifecycle event", async () => {
+test("P2A-02/P2A-03: tenant registration creates the selected paid plan trial and lifecycle event", async () => {
   const ctx = await registerTenant();
   const subscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: ctx.tenantId }, include: { plan: true } });
-  assert.equal(subscription.plan.code, "FREE");
-  assert.equal(subscription.status, "ACTIVE");
-  assert.equal(subscription.trialStartedAt, null);
-  assert.equal(subscription.trialEndsAt, null);
-  assert.ok(subscription.currentPeriodStart);
+  assert.equal(subscription.plan.code, TEST_TRIAL_PLAN_CODE);
+  assert.equal(subscription.status, "TRIAL");
+  assert.ok(subscription.trialStartedAt);
+  assert.ok(subscription.trialEndsAt);
+  assert.equal(subscription.currentPeriodStart, null);
   assert.equal(subscription.currentPeriodEnd, null);
   const events = await prisma.subscriptionEvent.findMany({ where: { tenantId: ctx.tenantId } });
-  assert.equal(events.length, 1);
-  assert.equal(events[0].eventType, "FREE_SUBSCRIPTION_STARTED");
+  assert.ok(events.some((event) => event.eventType === "TRIAL_STARTED"));
+  assert.equal(events.some((event) => event.eventType === "FREE_SUBSCRIPTION_STARTED"), false);
 });
 
 test("P2A-02: tenant and platform authentication boundaries are non-interchangeable and Support Admin is read-only", async () => {
@@ -51,13 +51,13 @@ test("P2A-02: activation/payment/reversal/suspension/reactivation are explicit, 
   const admin = await createPlatformAdminSession();
   const plan = await createSaasPlanViaApi(admin.token);
 
-  // New customers start FREE/ACTIVE. Put this fixture into an explicit non-active legacy state
-  // so this test continues to exercise the platform-admin activation lifecycle itself.
+  // Put the paid-plan trial fixture into a non-active state so this test exercises
+  // the exceptional platform-admin activation lifecycle itself.
   await prisma.tenantSubscription.update({
     where: { tenantId: tenant.tenantId },
     data: {
       status: "EXPIRED",
-      currentPeriodEnd: new Date(Date.now() - 60_000),
+      currentPeriodEnd: null,
       graceEndsAt: null,
       cancelAtPeriodEnd: false
     }
@@ -103,6 +103,10 @@ test("P2A-02: activation/payment/reversal/suspension/reactivation are explicit, 
   assert.equal(blockedMutation.status, 403);
   assert.equal(blockedMutation.body.error.code, "SUBSCRIPTION_SUSPENDED");
 
+  const blockedRead = await tenant.request.get("/api/v1/vendors").set(auth(tenant.token));
+  assert.equal(blockedRead.status, 403);
+  assert.equal(blockedRead.body.error.code, "SUBSCRIPTION_SUSPENDED");
+
   const retainedRead = await tenant.request.get("/api/v1/subscription/me").set(auth(tenant.token));
   assert.equal(retainedRead.status, 200);
   assert.equal(retainedRead.body.data.effectiveStatus, "SUSPENDED");
@@ -115,7 +119,7 @@ test("P2A-02: activation/payment/reversal/suspension/reactivation are explicit, 
   assert.ok(auditCount >= 5);
 });
 
-test("P2A-02: legacy trial expiry still blocks mutations while retained subscription reads remain available", async () => {
+test("P2A-02: paid-plan trial expiry blocks normal reads and writes while subscription recovery remains available", async () => {
   const tenant = await registerTenant();
   await prisma.tenantSubscription.update({
     where: { tenantId: tenant.tenantId },
@@ -135,9 +139,13 @@ test("P2A-02: legacy trial expiry still blocks mutations while retained subscrip
   assert.equal(me.body.data.status, "TRIAL");
   assert.equal(me.body.data.effectiveStatus, "EXPIRED");
 
-  const blocked = await tenant.request.post("/api/v1/vendors").set(auth(tenant.token)).send({ name: `Expired Vendor ${Date.now()}`, address: "Singrauli Main Road", district: "Singrauli", state: "Madhya Pradesh" });
-  assert.equal(blocked.status, 403);
-  assert.equal(blocked.body.error.code, "SUBSCRIPTION_EXPIRED");
+  const blockedWrite = await tenant.request.post("/api/v1/vendors").set(auth(tenant.token)).send({ name: `Expired Vendor ${Date.now()}`, address: "Singrauli Main Road", district: "Singrauli", state: "Madhya Pradesh" });
+  assert.equal(blockedWrite.status, 403);
+  assert.equal(blockedWrite.body.error.code, "SUBSCRIPTION_TRIAL_EXPIRED");
+
+  const blockedRead = await tenant.request.get("/api/v1/vendors").set(auth(tenant.token));
+  assert.equal(blockedRead.status, 403);
+  assert.equal(blockedRead.body.error.code, "SUBSCRIPTION_TRIAL_EXPIRED");
 });
 
 test("P2A-02: server-side feature gates protect reports, exports and offline sync", async () => {
