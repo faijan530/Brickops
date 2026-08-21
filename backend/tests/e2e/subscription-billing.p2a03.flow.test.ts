@@ -6,6 +6,7 @@ import supertest from "supertest";
 import { app } from "../../src/app";
 import { config } from "../../src/core/config";
 import { prisma } from "../../src/core/prisma/client";
+import { TEST_TRIAL_PLAN_CODE, testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
 const password = "Password@123";
@@ -13,11 +14,13 @@ const mobile = () => "9" + Math.floor(100000000 + Math.random() * 900000000).toS
 
 async function registerLogin(label: string) {
   const ownerMobile = mobile();
+  const acquisitionPlan = await testRegistrationPlan();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: `${label} Bricks`,
     ownerName: "Owner",
     mobile: ownerMobile,
-    password
+    password,
+    ...acquisitionPlan
   });
   assert.equal(register.status, 201, JSON.stringify(register.body));
   const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
@@ -56,7 +59,7 @@ async function createPaidPlan() {
   return { plan, priceVersionId };
 }
 
-test("P2A-03 paid self-serve E2E: FREE tenant upgrades, receives immutable documents, retry is idempotent and BOLA is denied", async () => {
+test("P2A-03 paid self-serve E2E: paid trial activates, receives immutable documents, retry is idempotent and BOLA is denied", async () => {
   const oldProvider = config.BILLING_PROVIDER;
   const oldRate = config.BILLING_GST_RATE_BPS;
   const oldSellerGstin = config.BILLING_SELLER_GSTIN;
@@ -80,7 +83,8 @@ test("P2A-03 paid self-serve E2E: FREE tenant upgrades, receives immutable docum
 
     const before = await request.get("/api/v1/subscription/me").set(buyerHeaders);
     assert.equal(before.status, 200, JSON.stringify(before.body));
-    assert.equal(before.body.data.plan.code, "FREE");
+    assert.equal(before.body.data.plan.code, TEST_TRIAL_PLAN_CODE);
+    assert.equal(before.body.data.effectiveStatus, "TRIAL");
 
     const profile = await request.patch("/api/v1/subscription/billing-account").set(buyerHeaders).send({
       billingName: "Buyer Bricks Private Limited",
@@ -192,11 +196,22 @@ test("P2A-03 paid self-serve E2E: FREE tenant upgrades, receives immutable docum
     assert.equal(Number(paymentCount[0]?.count ?? 0), 1);
   } finally {
     if (buyerTenantId) {
-      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
-      if (free) {
+      const acquisitionPlan = await prisma.saasPlan.findUnique({ where: { code: TEST_TRIAL_PLAN_CODE } });
+      if (acquisitionPlan) {
+        const now = new Date();
         await prisma.tenantSubscription.updateMany({
           where: { tenantId: buyerTenantId },
-          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
+          data: {
+            planId: acquisitionPlan.id,
+            status: "TRIAL",
+            trialStartedAt: now,
+            trialEndsAt: new Date(now.getTime() + acquisitionPlan.trialDays * 24 * 60 * 60 * 1000),
+            currentPeriodStart: null,
+            currentPeriodEnd: null,
+            graceEndsAt: null,
+            cancelAtPeriodEnd: false,
+            cancelledAt: null
+          }
         });
       }
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId" = ${buyerTenantId}::uuid`);
