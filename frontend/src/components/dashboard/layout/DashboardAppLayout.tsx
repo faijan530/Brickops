@@ -31,6 +31,7 @@ const titleMap: Record<string, { title: string; subtitle: string }> = {
   "/dashboard/action-items": { title: "Action Center", subtitle: "Review the business items that need attention." },
   "/dashboard/reports": { title: "Reports", subtitle: "Operational and financial reporting across your allowed plant scope." },
   "/dashboard/subscription": { title: "Subscription", subtitle: "Review your BrickOps plan, limits, trial and access status." },
+  "/dashboard/subscription/access-ended": { title: "Subscription", subtitle: "Your account owner needs to restore BrickOps access." },
   "/dashboard/customers": { title: "Customers", subtitle: "Manage buyers, billing details and outstanding records." },
   "/dashboard/vendors": { title: "Vendors", subtitle: "Manage supplier records, contacts and GST details." },
   "/dashboard/masters": { title: "Configuration & Masters", subtitle: "Manage foundational system settings and operational defaults." },
@@ -72,7 +73,8 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
   });
   const effectiveStatus = subscriptionQuery.data?.effectiveStatus ?? null;
   const operationalAccess = effectiveStatus ? ["TRIAL", "ACTIVE", "GRACE"].includes(effectiveStatus) : false;
-  const subscriptionSurface = pathname === "/dashboard/subscription" || pathname.startsWith("/dashboard/subscription/");
+  const isOwner = user?.role?.name === "Owner";
+  const recoveryPath = isOwner ? "/dashboard/subscription" : "/dashboard/subscription/access-ended";
 
   // Normal tenant APIs are intentionally not called until the billing state is
   // known to be operational. This prevents expired trials from briefly firing
@@ -89,10 +91,8 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated || !user || subscriptionQuery.isLoading || !subscriptionQuery.data) return;
-    if (!operationalAccess && !subscriptionSurface) {
-      router.replace("/dashboard/subscription");
-    }
-  }, [hydrated, user, subscriptionQuery.isLoading, subscriptionQuery.data, operationalAccess, subscriptionSurface, router]);
+    if (!operationalAccess && pathname !== recoveryPath) router.replace(recoveryPath);
+  }, [hydrated, user, subscriptionQuery.isLoading, subscriptionQuery.data, operationalAccess, pathname, recoveryPath, router]);
 
   useEffect(() => {
     if (!hydrated || !operationalAccess || onboardingLoading || !onboarding) return;
@@ -100,9 +100,7 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
       router.replace("/onboarding/plant");
       return;
     }
-    if (!onboarding.masterSetupCompleted) {
-      router.replace("/onboarding/setup");
-    }
+    if (!onboarding.masterSetupCompleted) router.replace("/onboarding/setup");
   }, [hydrated, operationalAccess, onboardingLoading, onboarding, router]);
 
   const activePlant = useMemo(() => {
@@ -137,8 +135,8 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!operationalAccess && !subscriptionSurface) {
-    return <DashboardSkeleton title="Opening Subscription & Billing..." />;
+  if (!operationalAccess && pathname !== recoveryPath) {
+    return <DashboardSkeleton title="Opening subscription access…" />;
   }
 
   const header = titleMap[pathname] ?? { title: "Dashboard", subtitle: "Operational workspace" };
