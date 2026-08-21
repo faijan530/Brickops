@@ -72,6 +72,7 @@ function priceSnapshot(price: SaasPriceVersionRow) {
 
 function canHardDelete(plan: PlanRecord, usage: PlanBillingUsage, subscriptionCount: number) {
   return plan.code !== "LEGACY"
+    && plan.code !== "FREE"
     && plan.status === "INACTIVE"
     && subscriptionCount === 0
     && usage.providerMappedPriceCount === 0
@@ -97,13 +98,17 @@ function snapshot(plan: PlanRecord, prices: SaasPriceVersionRow[] = [], usage = 
   };
 }
 
-function assertInitialPrice(code: string, input: PlanInput) {
-  if (code === "FREE" && input.price !== 0) {
-    throw new AppError("FREE plan price must remain zero", 409, "FREE_PLAN_PRICE_MUST_BE_ZERO", {
-      userMessage: "The FREE plan must be ₹0 and must not require a payment method."
+function assertNotRetiredFree(code: string) {
+  if (code === "FREE") {
+    throw new AppError("Permanent FREE plans are retired", 409, "FREE_PLAN_RETIRED", {
+      userMessage: "BrickOps no longer offers a permanent FREE plan. Configure trial days on a paid plan instead."
     });
   }
-  if (code !== "FREE" && input.billingCycle !== "CUSTOM" && input.price <= 0) {
+}
+
+function assertInitialPrice(code: string, input: PlanInput) {
+  assertNotRetiredFree(code);
+  if (input.billingCycle !== "CUSTOM" && input.price <= 0) {
     throw new AppError("Paid self-serve price must be positive", 422, "SAAS_PRICE_INVALID", {
       userMessage: "Monthly and yearly paid plans must have a price greater than zero."
     });
@@ -128,6 +133,7 @@ export class SaasPlanService {
 
   async create(input: PlanInput & { code: string } & AuditMeta) {
     const code = input.code.trim().toUpperCase();
+    assertNotRetiredFree(code);
     if (await this.repository.findByCode(code)) {
       throw new AppError("Plan code already exists", 409, "SAAS_PLAN_CODE_EXISTS", {
         userMessage: "A plan with this code already exists. Use a different plan code."
@@ -185,6 +191,11 @@ export class SaasPlanService {
           userMessage: "The Legacy migration plan is protected and cannot be edited."
         });
       }
+      if (existing.code === "FREE") {
+        throw new AppError("Retired FREE plan is protected", 409, "FREE_PLAN_RETIRED", {
+          userMessage: "The historical FREE plan is retired and cannot be edited or republished. Configure trials on paid plans instead."
+        });
+      }
 
       const commercialTermsChanged =
         (input.price !== undefined && Number(existing.price) !== input.price) ||
@@ -238,8 +249,8 @@ export class SaasPlanService {
         });
       }
       if (plan.code === "FREE") {
-        throw new AppError("FREE plan pricing is fixed", 409, "FREE_PLAN_PRICE_LOCKED", {
-          userMessage: "The FREE plan is permanently ₹0 and does not need additional price versions."
+        throw new AppError("Retired FREE plan pricing is locked", 409, "FREE_PLAN_RETIRED", {
+          userMessage: "The historical FREE plan is retired. Configure prices and trial days on a paid plan instead."
         });
       }
       if (input.billingCycle !== "CUSTOM" && input.amount <= 0) {
@@ -283,6 +294,11 @@ export class SaasPlanService {
           userMessage: "The Legacy migration plan must remain available for grandfathered tenants."
         });
       }
+      if (existing.code === "FREE" && status === "ACTIVE") {
+        throw new AppError("Retired FREE plan cannot be activated", 409, "FREE_PLAN_RETIRED", {
+          userMessage: "BrickOps no longer offers a permanent FREE plan. Keep this historical plan disabled and configure trial days on paid plans."
+        });
+      }
 
       const plan = existing.status === status
         ? existing
@@ -316,6 +332,11 @@ export class SaasPlanService {
       if (existing.code === "LEGACY") {
         throw new AppError("Legacy migration plan cannot be deleted", 409, "LEGACY_PLAN_PROTECTED", {
           userMessage: "The Legacy migration plan is protected and cannot be deleted."
+        });
+      }
+      if (existing.code === "FREE") {
+        throw new AppError("Retired FREE plan cannot be deleted", 409, "FREE_PLAN_RETIRED", {
+          userMessage: "Keep the historical FREE plan disabled so existing subscription history remains valid."
         });
       }
       if (existing.status !== "INACTIVE") {
