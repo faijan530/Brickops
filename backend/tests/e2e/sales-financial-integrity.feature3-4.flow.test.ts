@@ -77,8 +77,8 @@ test("e2e: stock availability + sale completion + replay keep stock and financia
   assert.equal(String(stock.availableQuantity), "190");
 
   const summary = await prisma.customerAccountSummary.findUniqueOrThrow({ where: { customerId } });
-  assert.equal(String(summary.totalPurchase), "500");
-  assert.equal(String(summary.totalPaid), "200");
+  assert.equal(String(summary.totalSales), "500");
+  assert.equal(String(summary.totalReceived), "200");
   assert.equal(String(summary.currentOutstanding), "300");
 
   const customerLedger = await prisma.customerLedger.findMany({ where: { tenantId, customerId, referenceId: sale.body.data.id } });
