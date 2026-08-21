@@ -3,13 +3,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useRegisterBusiness } from "@/modules/auth/hooks";
+import { fetchPublicPlans, type PublicPlan } from "@/modules/marketing/public-api";
 import { errorMapper } from "@/utils/error";
 
 const schema = z.object({
@@ -23,6 +24,7 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 type Cycle = "MONTHLY" | "YEARLY";
+type PlanDetailsState = "loading" | "ready" | "unavailable";
 
 export default function RegisterPage() {
   return (
@@ -37,6 +39,8 @@ function RegisterContent() {
   const searchParams = useSearchParams();
   const registerMutation = useRegisterBusiness();
   const [showPassword, setShowPassword] = useState(false);
+  const [planDetails, setPlanDetails] = useState<PublicPlan | null>(null);
+  const [planDetailsState, setPlanDetailsState] = useState<PlanDetailsState>("loading");
   const { register, handleSubmit, setError, watch, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const rawPlan = searchParams.get("plan")?.trim().toUpperCase() ?? "";
@@ -46,6 +50,35 @@ function RegisterContent() {
   const loginHref = selectedPlan
     ? `/login?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}&next=${encodeURIComponent(checkoutNext)}`
     : "/login";
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedPlan) {
+      setPlanDetails(null);
+      setPlanDetailsState("unavailable");
+      return () => {
+        active = false;
+      };
+    }
+
+    setPlanDetailsState("loading");
+    void fetchPublicPlans()
+      .then((plans) => {
+        if (!active) return;
+        const matchedPlan = plans.find((plan) => plan.code.toUpperCase() === selectedPlan) ?? null;
+        setPlanDetails(matchedPlan);
+        setPlanDetailsState(matchedPlan ? "ready" : "unavailable");
+      })
+      .catch(() => {
+        if (!active) return;
+        setPlanDetails(null);
+        setPlanDetailsState("unavailable");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedPlan]);
 
   const password = watch("password") ?? "";
   const passwordStrength = useMemo(() => {
@@ -76,6 +109,23 @@ function RegisterContent() {
       </OnboardingShell>
     );
   }
+
+  const selectedPrice = planDetails?.prices.find((price) => price.billingCycle === selectedCycle) ?? null;
+  const planName = planDetails?.name ?? selectedPlan.replace(/_/g, " ");
+  const cycleLabel = selectedCycle === "YEARLY" ? "Annual" : "Monthly";
+  const trialDays = planDetails?.trialDays ?? 0;
+  const hasTrial = planDetailsState === "ready" && trialDays > 0;
+  const trialLabel = `${trialDays}-day free trial`;
+  const shellSubtitle = planDetailsState === "ready"
+    ? hasTrial
+      ? `Create one secure account and start your ${trialDays}-day ${planName} trial. No card required to begin.`
+      : `Create one secure account, then continue to secure payment to activate ${planName}.`
+    : "Create one secure account. BrickOps verifies the latest plan price and trial before activation.";
+  const submitLabel = planDetailsState === "ready"
+    ? hasTrial
+      ? `Create account & start ${trialDays}-day trial`
+      : "Create account & continue to payment"
+    : "Create account & continue";
 
   const onSubmit = async (data: FormData) => {
     try {
@@ -116,15 +166,27 @@ function RegisterContent() {
   return (
     <OnboardingShell
       title="Manage your brick factory digitally"
-      subtitle="Create one secure account, then start the selected plan's trial or continue to payment if no trial is configured."
+      subtitle={shellSubtitle}
       trustPoints={["Production Tracking", "Stock Management", "Sales & Billing", "Role-based Access", "Plant-level Records"]}
       footerNote="Your selected plan, price and trial period are verified by BrickOps before your subscription is created."
     >
       <OnboardingStepper current="account" />
 
       <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950">
-        <p className="font-bold">Selected plan: {selectedPlan.replace(/_/g, " ")} · {selectedCycle === "YEARLY" ? "Annual" : "Monthly"}</p>
-        <p className="mt-1 leading-6 text-orange-900">If this plan has trial days enabled, the trial begins when your account is created. If its trial is disabled, BrickOps will take you to secure payment before operational access.</p>
+        <p className="font-bold">
+          Selected plan: {planName} · {cycleLabel}{selectedPrice ? ` · ${formatPlanPrice(selectedPrice.amount, selectedPrice.currency, selectedCycle)}` : ""}
+        </p>
+        {planDetailsState === "loading" ? (
+          <p className="mt-1 leading-6 text-orange-900">Loading the current price and trial details from BrickOps...</p>
+        ) : planDetailsState === "ready" ? (
+          hasTrial ? (
+            <p className="mt-1 leading-6 text-orange-900"><strong>{trialLabel}</strong> · No card required. Your trial starts immediately after your account is created.</p>
+          ) : (
+            <p className="mt-1 leading-6 text-orange-900"><strong>Payment required before access.</strong> Create your account first, then continue to secure payment to activate BrickOps.</p>
+          )
+        ) : (
+          <p className="mt-1 leading-6 text-orange-900">Current plan details could not be displayed right now. BrickOps will verify the latest price and trial eligibility securely when you continue.</p>
+        )}
       </div>
 
       <div className="mb-6">
@@ -152,15 +214,20 @@ function RegisterContent() {
             <Field label="Email Address" error={errors.email?.message}><input className={inputClass(!!errors.email)} autoComplete="email" inputMode="email" placeholder="name@business.com" {...register("email")} /></Field>
             <Field label="GSTIN" error={errors.gstin?.message}><input className={inputClass(!!errors.gstin)} autoCapitalize="characters" maxLength={15} placeholder="15-character GSTIN" {...register("gstin")} /></Field>
           </div>
-          <p className="mt-4 text-xs leading-5 text-slate-500">You can add or update optional billing details later. GSTIN is not required just to start an eligible trial.</p>
+          <p className="mt-4 text-xs leading-5 text-slate-500">You can add or update optional billing details later. GSTIN is not required to create your BrickOps account.</p>
         </div>
 
-        <ButtonLoader className="onboard-btn-primary w-full" isLoading={registerMutation.isPending} loadingText="Creating account..." tone="light" type="submit">Create account & continue</ButtonLoader>
+        <ButtonLoader className="onboard-btn-primary w-full" isLoading={registerMutation.isPending} loadingText="Creating account..." tone="light" type="submit">{submitLabel}</ButtonLoader>
         <p className="text-center text-sm text-slate-500">By creating an account, you agree to our <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/terms">Terms of Service</Link> and <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/privacy">Privacy Policy</Link>.</p>
         <p className="text-center text-sm text-slate-600">Already have an account? <Link className="font-semibold text-[#C2410C]" href={loginHref}>Login</Link></p>
       </form>
     </OnboardingShell>
   );
+}
+
+function formatPlanPrice(amount: number, currency: string, cycle: Cycle) {
+  const value = new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
+  return `${value}/${cycle === "YEARLY" ? "year" : "month"}`;
 }
 
 function inputClass(hasError: boolean) {
