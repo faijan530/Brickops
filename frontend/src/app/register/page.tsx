@@ -118,7 +118,7 @@ function RegisterContent() {
   const trialLabel = `${trialDays}-day free trial`;
   const shellSubtitle = planDetailsState === "ready"
     ? hasTrial
-      ? `Create one secure account and start your ${trialDays}-day ${planName} trial. No card required to begin.`
+      ? `Create one secure account and start ${planName} with a ${trialDays}-day free trial. No card required to begin.`
       : `Create one secure account, then continue to secure payment to activate ${planName}.`
     : "Create one secure account. BrickOps verifies the latest plan price and trial before activation.";
   const submitLabel = planDetailsState === "ready"
