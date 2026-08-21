@@ -6,9 +6,9 @@ import { prisma } from "../../../core/prisma/client";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
 
 const subscriptionAccess = new SubscriptionAccessService();
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function mayBypassSubscriptionMutationGuard(req: Request) {
+function mayBypassSubscriptionGuard(req: Request) {
+  if (req.method === "OPTIONS") return true;
   return req.originalUrl.startsWith("/api/v1/auth/logout") || req.originalUrl.startsWith("/api/v1/subscription");
 }
 
@@ -75,9 +75,9 @@ export const jwtAuthMiddleware = async (req: Request, _res: Response, next: Next
     };
     updateRequestContext({ userId: payload.sub, tenantId: payload.tenantId });
 
-    // Suspended/expired tenants keep authenticated read access so the UI can explain
-    // the billing state, but operational mutations fail closed. Logout is always allowed.
-    if (!SAFE_METHODS.has(req.method) && !mayBypassSubscriptionMutationGuard(req)) {
+    // Billing/subscription recovery remains reachable after trial/subscription expiry.
+    // All normal tenant operations, including reads, fail closed once access is no longer operational.
+    if (!mayBypassSubscriptionGuard(req)) {
       await subscriptionAccess.assertTenantOperationalAccess(payload.tenantId);
     }
 
