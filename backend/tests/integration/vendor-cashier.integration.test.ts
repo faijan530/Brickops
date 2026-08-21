@@ -1,28 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import supertest from "supertest";
-import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
-import { signAccessToken } from "../../src/modules/auth/utils/jwt";
+import { registerTenant as registerPaidTrialTenant } from "../helpers/vendor-test.utils";
 
-const registerTenant = async (businessName: string) => {
-  const request = supertest(app);
-  const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
-  const response = await request.post("/api/v1/auth/register").send({
-    businessName,
-    ownerName: "Vendor Cashier Owner",
-    mobile,
-    password: "Password@123"
-  });
-
-  if (response.status !== 201) throw new Error(`register failed: ${response.status}`);
-  return {
-    request,
-    token: response.body.data.accessToken as string,
-    tenantId: response.body.data.tenant.id as string,
-    userId: response.body.data.user.id as string
-  };
-};
+const registerTenant = async (_businessName: string) => registerPaidTrialTenant();
 
 test("integration: vendor payment cashier debit and reversal flow", async () => {
   const { request, token, tenantId, userId } = await registerTenant(`Test Vendor Cashier Biz ${Date.now()}`);
@@ -245,7 +226,7 @@ test("integration: cashier selection validation and isolation rules", async () =
 });
 
 test("integration: backward compatibility - vendor payment without cashier", async () => {
-  const { request, token, tenantId, userId } = await registerTenant(`Backward Compatibility Biz ${Date.now()}`);
+  const { request, token, tenantId } = await registerTenant(`Backward Compatibility Biz ${Date.now()}`);
 
   const vendor = await prisma.vendor.create({
     data: { tenantId, name: `Vendor B ${Date.now()}`, mobile: "9876543211", status: "ACTIVE" }
