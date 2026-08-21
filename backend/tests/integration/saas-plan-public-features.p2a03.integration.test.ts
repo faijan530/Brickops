@@ -60,3 +60,36 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
     await prisma.platformAdmin.delete({ where: { id: session.admin.id } });
   }
 });
+
+test("P2A-03: retired FREE public catalogue copy is read-only", async () => {
+  const session = await createPlatformAdminSession("SUPER_ADMIN");
+  const free = await prisma.saasPlan.findUniqueOrThrow({ where: { code: "FREE" } });
+  const beforeRows = await prisma.$queryRaw<Array<{ label: string }>>`
+    SELECT "label"
+    FROM billing."SaasPlanPublicFeature"
+    WHERE "planId" = ${free.id}::uuid
+    ORDER BY "sortOrder" ASC, "createdAt" ASC
+  `;
+
+  try {
+    const update = await session.request
+      .put(`/api/v1/platform-admin/plans/${free.id}/public-features`)
+      .set(auth(session.token))
+      .send({ features: ["FREE must remain historical"], reason: "Negative retired FREE protection test" });
+
+    assert.equal(update.status, 409, JSON.stringify(update.body));
+    assert.equal(update.body.error.code, "FREE_PLAN_RETIRED");
+
+    const afterRows = await prisma.$queryRaw<Array<{ label: string }>>`
+      SELECT "label"
+      FROM billing."SaasPlanPublicFeature"
+      WHERE "planId" = ${free.id}::uuid
+      ORDER BY "sortOrder" ASC, "createdAt" ASC
+    `;
+    assert.deepEqual(afterRows, beforeRows, "rejected historical FREE edit must not mutate public catalogue copy");
+  } finally {
+    await prisma.platformAdminAuditLog.deleteMany({ where: { platformAdminId: session.admin.id } });
+    await prisma.platformAdminSession.deleteMany({ where: { platformAdminId: session.admin.id } });
+    await prisma.platformAdmin.delete({ where: { id: session.admin.id } });
+  }
+});
