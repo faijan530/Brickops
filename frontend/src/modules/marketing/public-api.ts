@@ -44,12 +44,13 @@ export type PublicPlan = {
   id: string;
   code: string;
   name: string;
+  trialDays: number;
   maxPlants: number | null;
   maxUsers: number | null;
   features: string[];
   sortOrder: number;
   isRecommended: boolean;
-  ctaMode: "START_FREE" | "CHOOSE_PLAN";
+  ctaMode: "START_TRIAL" | "CHOOSE_PLAN" | "TALK_TO_SALES";
   annualSavingPercent: number;
   prices: PublicPlanPrice[];
 };

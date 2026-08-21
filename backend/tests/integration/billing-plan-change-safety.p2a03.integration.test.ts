@@ -6,6 +6,7 @@ import supertest from "supertest";
 import { app } from "../../src/app";
 import { config } from "../../src/core/config";
 import { prisma } from "../../src/core/prisma/client";
+import { ensureTestTrialPlan, TEST_TRIAL_BILLING_CYCLE, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
 const password = "Password@123";
@@ -19,13 +20,44 @@ async function seedPlan(code: string, name: string, sortOrder: number, amount: n
 }
 
 async function registerLogin() {
+  await ensureTestTrialPlan();
   const ownerMobile = mobile();
-  const registration = await request.post("/api/v1/auth/register").send({ businessName: "P2A03 Safety Tenant", ownerName: "Owner", mobile: ownerMobile, password });
+  const registration = await request.post("/api/v1/auth/register").send({
+    businessName: "P2A03 Safety Tenant",
+    ownerName: "Owner",
+    mobile: ownerMobile,
+    password,
+    planCode: TEST_TRIAL_PLAN_CODE,
+    billingCycle: TEST_TRIAL_BILLING_CYCLE
+  });
   assert.equal(registration.status, 201, JSON.stringify(registration.body));
   const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
   assert.equal(login.status, 200, JSON.stringify(login.body));
   const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
   return { tenantId: user.tenantId, token: (login.body.data.accessToken ?? login.body.data.tokens?.accessToken) as string };
+}
+
+async function restoreTestTrial(tenantId: string) {
+  await ensureTestTrialPlan();
+  const trialPlan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + trialPlan.trialDays * 24 * 60 * 60 * 1000);
+  await prisma.tenantSubscription.updateMany({
+    where: { tenantId },
+    data: {
+      planId: trialPlan.id,
+      status: "TRIAL",
+      trialStartedAt,
+      trialEndsAt,
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false,
+      cancelledAt: null,
+      suspendedAt: null,
+      suspensionReason: null
+    }
+  });
 }
 
 test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI needs replacement auth, unhealthy mandate must recover first", async () => {
@@ -61,7 +93,8 @@ test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI need
     assert.equal(confirm.status, 409, JSON.stringify(confirm.body));
     assert.equal(confirm.body.errorCode, "BILLING_REPLACEMENT_AUTH_REQUIRED");
 
-    await prisma.tenantSubscription.update({ where: { tenantId }, data: { status: "PAST_DUE" } });
+    // Keep the paid subscription ACTIVE and make only the provider mandate unhealthy so
+    // this scenario exercises the payment-recovery guard instead of the non-active-plan guard.
     await prisma.$executeRaw(Prisma.sql`UPDATE billing."ProviderSubscription" SET "status"='PENDING' WHERE "tenantId"=${tenantId}::uuid`);
     const unhealthyPreview = await request.post("/api/v1/subscription/change/preview").set(headers).send({ planCode: low.plan.code, billingCycle: "MONTHLY" });
     assert.equal(unhealthyPreview.status, 409, JSON.stringify(unhealthyPreview.body));
@@ -76,13 +109,7 @@ test("P2A-03 billing change safety: paid checkout bypasses are blocked, UPI need
     assert.equal(Number(pendingChanges[0]?.count ?? 0), 0);
   } finally {
     if (tenantId) {
-      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
-      if (free) {
-        await prisma.tenantSubscription.updateMany({
-          where: { tenantId },
-          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
-        });
-      }
+      await restoreTestTrial(tenantId);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId"=${tenantId}::uuid`);

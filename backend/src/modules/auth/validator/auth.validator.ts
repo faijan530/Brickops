@@ -5,6 +5,7 @@ const indianMobileSchema = z
   .regex(/^[6-9]\d{9}$/, "Mobile number must be a valid 10-digit Indian number");
 
 const gstinSchema = z.string().regex(/^[0-9A-Z]{15}$/, "Invalid GSTIN format");
+const planCodeSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{2,40}$/).transform((value) => value.toUpperCase());
 
 export const registerSchema = z.object({
   body: z.object({
@@ -14,7 +15,9 @@ export const registerSchema = z.object({
     password: z.string().min(8),
     email: z.string().email().optional(),
     gstin: gstinSchema.optional().nullable(),
-    businessType: z.string().min(2).optional()
+    businessType: z.string().min(2).optional(),
+    planCode: planCodeSchema,
+    billingCycle: z.enum(["MONTHLY", "YEARLY"])
   }),
   params: z.object({}),
   query: z.object({})

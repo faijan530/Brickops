@@ -1,4 +1,4 @@
-import "./registration-free.p2a03.integration.test";
+import "./registration-paid-plan-trial.p2a03.integration.test";
 import "./public-marketing.p2a03.integration.test";
 import "./platform-leads.p2a03.integration.test";
 import "./platform-plan.p2a02.integration.test";

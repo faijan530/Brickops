@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
-import { registerTenant, createVendor, ensureVendorSummaryWithOutstanding } from "../helpers/vendor-test.utils";
+import { registerTenant, createVendor, ensureVendorSummaryWithOutstanding, testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 async function setupMaterialContext(tenantId: string, userId: string, request?: any, token?: string) {
   const plant = await prisma.plant.create({
@@ -222,7 +222,7 @@ test("integration: legacy purchase payment reversal restores outstanding when ap
 
 test("integration: payment reversal fails for wrong tenant or unauthorized plant access", async () => {
   const { request: requestA, token: tokenA, tenantId: tenantIdA, userId: userIdA } = await registerTenant();
-  const { request: requestB, token: tokenB, tenantId: tenantIdB, userId: userIdB } = await registerTenant();
+  const { request: requestB, token: tokenB } = await registerTenant();
 
   const vendorResp = await createVendor(tokenA, { name: `Tenant A Vendor ${Date.now()}` });
   assert.equal(vendorResp.status, 201);
@@ -261,15 +261,16 @@ test("integration: payment reversal fails for wrong tenant or unauthorized plant
     .send({ reason: "stealing action" });
   assert.equal(revResWrongTenant.status, 404); // Should not find payment across tenants
 
-  // Try to reverse payment with restricted plant access
-  // Let's create a restricted user in Tenant A
+  // Create a separate paid-trial tenant for the plant-access scenario.
   const restrictedUserMobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  const acquisitionPlan = await testRegistrationPlan();
   const registerRestrictedRes = await requestA.post("/api/v1/auth/register").send({
     businessName: `Restricted Biz ${Date.now()}`,
     ownerName: "Restricted Manager",
     mobile: restrictedUserMobile,
     email: `restricted_${Date.now()}@example.com`,
-    password: "Password@123"
+    password: "Password@123",
+    ...acquisitionPlan
   });
   assert.equal(registerRestrictedRes.status, 201);
   const restrictedToken = registerRestrictedRes.body.data.accessToken as string;
@@ -298,7 +299,7 @@ test("integration: payment reversal fails for wrong tenant or unauthorized plant
   });
 
   const pKey = `p-restricted-${Date.now()}`;
-  const purchaseRestricted = await prisma.materialPurchase.create({
+  await prisma.materialPurchase.create({
     data: {
       tenantId: restrictedTenantId,
       plantId: otherPlant.id,

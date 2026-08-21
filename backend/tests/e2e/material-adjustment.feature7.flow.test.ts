@@ -50,7 +50,7 @@ test("e2e: material adjustment replay is idempotent and immutable", async () => 
 });
 
 test("e2e: material adjustment enforces RBAC and blocks negative stock", async () => {
-  const { request, token, tenantId, userId, mobile } = await registerTenant();
+  const { request, tenantId, userId, mobile } = await registerTenant();
   const { plant, material, unit } = await seed(tenantId, userId);
   await prisma.materialStock.upsert({
     where: { tenantId_plantId_materialId: { tenantId, plantId: plant.id, materialId: material.id } },
@@ -58,6 +58,7 @@ test("e2e: material adjustment enforces RBAC and blocks negative stock", async (
     create: { tenantId, plantId: plant.id, materialId: material.id, unitId: unit.id, currentQuantity: 2 }
   });
 
+  const owner = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { roleId: true } });
   const restrictedRole = await prisma.role.create({
     data: {
       tenantId,
@@ -79,7 +80,14 @@ test("e2e: material adjustment enforces RBAC and blocks negative stock", async (
   });
   assert.equal(denied.status, 403);
 
-  const negative = await request.post("/api/v1/material-adjustments").set("Authorization", `Bearer ${token}`).send({
+  // Restore the original owner role and authenticate again. Reusing the pre-mutation
+  // token would correctly fail the JWT role-consistency check before reaching stock validation.
+  await prisma.user.update({ where: { id: userId }, data: { roleId: owner.roleId } });
+  const ownerRelogin = await request.post("/api/v1/auth/login").send({ identifier: mobile, password: "Password@123" });
+  assert.equal(ownerRelogin.status, 200);
+  const freshOwnerToken = ownerRelogin.body.data.accessToken as string;
+
+  const negative = await request.post("/api/v1/material-adjustments").set("Authorization", `Bearer ${freshOwnerToken}`).send({
     plantId: plant.id,
     materialId: material.id,
     adjustmentType: "DECREMENT",

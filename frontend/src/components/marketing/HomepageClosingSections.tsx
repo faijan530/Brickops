@@ -12,11 +12,11 @@ export function HomepageClosingSections() {
         <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
           <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Pricing that starts simple</p>
+              <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Simple, transparent plans</p>
               <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[48px] lg:leading-[1.08]">
-                Start free. <span className="text-[#E9500E]">Upgrade only when your plant needs more.</span>
+                Choose your paid plan. <span className="text-[#E9500E]">Start its configured trial when available.</span>
               </h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">FREE is a real ₹0 BrickOps plan with no card required. Paid prices are shown only when the current public billing configuration is available.</p>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">Trial duration and pricing are shown from BrickOps&apos; current billing configuration. If a plan has no trial, payment is required before operational access.</p>
             </div>
             <Link href="/pricing" className="inline-flex min-h-11 items-center self-start rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-[#0F1B33] shadow-sm transition hover:border-orange-200 hover:text-[#D9470A] lg:self-auto">
               Compare all plans <ArrowRight className="ml-2 h-4 w-4" />
@@ -24,7 +24,7 @@ export function HomepageClosingSections() {
           </div>
           <DeferredPublicPricing preview />
           <div className="mt-5 grid gap-3 rounded-[22px] border border-slate-200/80 bg-white/80 p-4 text-sm text-slate-600 shadow-[0_16px_40px_rgba(15,27,51,0.04)] backdrop-blur sm:grid-cols-3 sm:p-5">
-            {["₹0 FREE plan needs no card", "Published pricing is server-confirmed", "Upgrade from the billing flow when needed"].map((item) => (
+            {["Trial duration is configured per paid plan", "Published pricing is server-confirmed", "No permanent FREE fallback after trial or cancellation"].map((item) => (
               <div key={item} className="flex items-center gap-2.5"><CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" /><span>{item}</span></div>
             ))}
           </div>
@@ -61,18 +61,18 @@ export function HomepageClosingSections() {
         <div className="relative mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8">
           <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-2 text-xs font-bold text-emerald-300"><ShieldCheck className="h-4 w-4" /> FREE plan · ₹0 · no card required</div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-2 text-xs font-bold text-emerald-300"><ShieldCheck className="h-4 w-4" /> Paid plans · configurable trials</div>
               <p className="mt-5 text-xs font-bold uppercase tracking-[0.20em] text-orange-300 sm:text-sm">Start your factory workspace</p>
               <h2 className="mt-3 max-w-4xl text-3xl font-bold tracking-[-0.04em] sm:text-4xl lg:text-[50px] lg:leading-[1.06]">Start with your real factory records. Build the operating picture from there.</h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">Create your FREE account without a card and begin setup. If you prefer a walkthrough first, book a demo and focus it on the workflows your plant actually uses.</p>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">Choose a paid plan and start its configured trial when available. If you prefer a walkthrough first, book a free demo focused on the workflows your plant actually uses.</p>
             </div>
             <div className="grid min-w-[230px] gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              <Link href="/register?plan=FREE" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_16px_38px_rgba(233,80,14,0.25)] transition hover:bg-orange-700">Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
-              <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white transition hover:bg-white/[0.09]">Book Demo</Link>
+              <Link href="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_16px_38px_rgba(233,80,14,0.25)] transition hover:bg-orange-700">View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" /></Link>
+              <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white transition hover:bg-white/[0.09]">Book Free Demo</Link>
             </div>
           </div>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/10 pt-5 text-sm text-slate-400">
-            <span>Production & stock</span><span>Sales & dues</span><span>Labour & expenses</span><span>Plant-level reports</span>
+            <span>Production &amp; stock</span><span>Sales &amp; dues</span><span>Labour &amp; expenses</span><span>Plant-level reports</span>
           </div>
           {siteConfig.isWhatsappConfigured ? <a href={siteConfig.whatsappHref} target="_blank" rel="noreferrer" className="mt-4 inline-flex text-sm font-bold text-emerald-300 hover:text-emerald-200">Prefer WhatsApp? Chat with BrickOps</a> : null}
         </div>

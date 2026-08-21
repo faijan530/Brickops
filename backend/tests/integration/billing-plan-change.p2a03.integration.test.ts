@@ -7,6 +7,7 @@ import { app } from "../../src/app";
 import { config } from "../../src/core/config";
 import { prisma } from "../../src/core/prisma/client";
 import { BillingChangeReconciliationService } from "../../src/modules/billing/service/billing-change-reconciliation.service";
+import { ensureTestTrialPlan, TEST_TRIAL_BILLING_CYCLE, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
 const password = "Password@123";
@@ -42,18 +43,44 @@ async function createPublicPlan(code: string, name: string, sortOrder: number, a
 }
 
 async function registerAndLogin() {
+  await ensureTestTrialPlan();
   const ownerMobile = mobile();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: "P2A03 Billing Change Tenant",
     ownerName: "Owner",
     mobile: ownerMobile,
-    password
+    password,
+    planCode: TEST_TRIAL_PLAN_CODE,
+    billingCycle: TEST_TRIAL_BILLING_CYCLE
   });
   assert.equal(register.status, 201, JSON.stringify(register.body));
   const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
   assert.equal(login.status, 200, JSON.stringify(login.body));
   const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
   return { tenantId: user.tenantId, token: (login.body.data.accessToken ?? login.body.data.tokens?.accessToken) as string };
+}
+
+async function restoreTestTrial(tenantId: string) {
+  await ensureTestTrialPlan();
+  const trialPlan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + trialPlan.trialDays * 24 * 60 * 60 * 1000);
+  await prisma.tenantSubscription.updateMany({
+    where: { tenantId },
+    data: {
+      planId: trialPlan.id,
+      status: "TRIAL",
+      trialStartedAt,
+      trialEndsAt,
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false,
+      cancelledAt: null,
+      suspendedAt: null,
+      suspensionReason: null
+    }
+  });
 }
 
 test("P2A-03 billing change: downgrade stays scheduled until provider target plan is effective", async () => {
@@ -197,8 +224,7 @@ test("P2A-03 billing change: downgrade stays scheduled until provider target pla
     assert.equal(changeRows[0]?.status, "COMPLETED");
   } finally {
     if (tenantId) {
-      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
-      if (free) await prisma.tenantSubscription.updateMany({ where: { tenantId }, data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false } });
+      await restoreTestTrial(tenantId);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId" = ${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId" = ${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId" = ${tenantId}::uuid`);

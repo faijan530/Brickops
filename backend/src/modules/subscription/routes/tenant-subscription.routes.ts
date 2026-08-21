@@ -45,7 +45,7 @@ router.post("/checkout/:checkoutId/confirm", jwtAuthMiddleware, requireBillingOw
 router.post("/change/preview", jwtAuthMiddleware, requireBillingOwner, validateRequest(planChangePreviewSchema), asyncHandler(billingChangeController.preview));
 router.post("/change/confirm", jwtAuthMiddleware, requireBillingOwner, validateRequest(planChangeConfirmSchema), asyncHandler(billingChangeController.confirm));
 router.post("/change/cancel-scheduled", jwtAuthMiddleware, requireBillingOwner, validateRequest(emptyBillingMutationSchema), asyncHandler(billingChangeController.cancelScheduledPlanChange));
-router.post("/cancel-to-free", jwtAuthMiddleware, requireBillingOwner, validateRequest(cancellationScheduleSchema), asyncHandler(billingChangeController.scheduleCancellationToFree));
+router.post("/cancel", jwtAuthMiddleware, requireBillingOwner, validateRequest(cancellationScheduleSchema), asyncHandler(billingChangeController.scheduleCancellation));
 
 router.post("/payment-method/change", jwtAuthMiddleware, requireBillingOwner, validateRequest(paymentRecoveryStartSchema), asyncHandler(billingController.startPaymentRecovery));
 router.post("/payment-method/change/confirm", jwtAuthMiddleware, requireBillingOwner, validateRequest(paymentRecoveryConfirmSchema), asyncHandler(billingController.confirmPaymentRecovery));

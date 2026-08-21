@@ -2,16 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
+import { testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 test("e2e: customer statement generation and pdf export flow", async () => {
   const request = supertest(app);
+  const plan = await testRegistrationPlan();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: `Statement E2E ${Date.now()}`,
     ownerName: "Owner",
     mobile: "9" + Math.floor(100000000 + Math.random() * 900000000).toString(),
-    password: "Password@123"
+    password: "Password@123",
+    ...plan
   });
-  assert.equal(register.status, 201);
+  assert.equal(register.status, 201, JSON.stringify(register.body));
   const token = register.body.data.accessToken as string;
 
   const customer = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Stmt Buyer ${Date.now()}` });

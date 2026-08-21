@@ -154,13 +154,13 @@ export class BillingChangeReconciliationService {
       FROM billing."ProviderSubscription" ps
       JOIN billing."SubscriptionChangeRequest" cr
         ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
-       AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" = 'TO_FREE'
-      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId" AND (pv."provider" IS NULL OR pv."provider" = ${input.provider})
+       AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" = 'CANCEL'
+      LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
       WHERE ps."provider" = ${input.provider} AND ps."providerSubscriptionId" = ${input.providerSubscriptionId}
       ORDER BY cr."createdAt" DESC LIMIT 1
     `);
     const scheduled = rows[0];
-    if (!scheduled) return { applied: false, reason: "NO_TO_FREE_CANCELLATION" };
+    if (!scheduled) return { applied: false, reason: "NO_SCHEDULED_CANCELLATION" };
 
     return prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<ScheduledChangeRow[]>(Prisma.sql`
@@ -170,7 +170,7 @@ export class BillingChangeReconciliationService {
         FROM billing."ProviderSubscription" ps
         JOIN billing."SubscriptionChangeRequest" cr
           ON cr."subscriptionId" = ps."subscriptionId" AND cr."tenantId" = ps."tenantId"
-         AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" = 'TO_FREE'
+         AND cr."status" IN ('PROVIDER_PENDING','SCHEDULED') AND cr."changeType" = 'CANCEL'
         LEFT JOIN billing."SaasPriceVersion" pv ON pv."id" = cr."toPriceVersionId"
         WHERE ps."id" = ${scheduled.providerSubscriptionRowId}::uuid AND ps."provider" = ${input.provider}
           AND cr."id" = ${scheduled.changeRequestId}::uuid
@@ -185,15 +185,10 @@ export class BillingChangeReconciliationService {
       await tx.tenantSubscription.update({
         where: { tenantId: locked.tenantId },
         data: {
-          planId: locked.toPlanId,
-          status: "ACTIVE",
-          trialStartedAt: null,
-          trialEndsAt: null,
-          currentPeriodStart: input.eventCreatedAt,
-          currentPeriodEnd: null,
+          status: "CANCELLED",
           graceEndsAt: null,
           cancelAtPeriodEnd: false,
-          cancelledAt: null,
+          cancelledAt: input.eventCreatedAt,
           suspendedAt: null,
           suspensionReason: null
         }
@@ -214,25 +209,25 @@ export class BillingChangeReconciliationService {
         WHERE "id" = ${locked.changeRequestId}::uuid AND "status" IN ('PROVIDER_PENDING','SCHEDULED')
       `);
 
+      const idempotencyKey = `cancellation-effective-${input.provider}-${input.providerEventId}`.slice(0, 120);
       await tx.subscriptionEvent.upsert({
         where: {
           tenantId_idempotencyKey: {
             tenantId: locked.tenantId,
-            idempotencyKey: `cancel-to-free-effective-${input.provider}-${input.providerEventId}`
+            idempotencyKey
           }
         },
         create: {
           tenantId: locked.tenantId,
           subscriptionId: locked.subscriptionId,
-          eventType: "PAID_SUBSCRIPTION_ENDED_TO_FREE",
+          eventType: "SUBSCRIPTION_CANCELLED",
           previousStatus: subscription.status,
-          newStatus: "ACTIVE",
-          reason: "Paid provider subscription ended; BrickOps FREE plan activated automatically",
-          idempotencyKey: `cancel-to-free-effective-${input.provider}-${input.providerEventId}`,
+          newStatus: "CANCELLED",
+          reason: "Provider confirmed paid subscription cancellation; BrickOps access ended without a FREE fallback",
+          idempotencyKey,
           metadata: {
             changeRequestId: locked.changeRequestId,
-            fromPlanId: subscription.planId,
-            toPlanId: locked.toPlanId,
+            planId: subscription.planId,
             provider: input.provider,
             providerSubscriptionId: input.providerSubscriptionId,
             effectiveAt: input.eventCreatedAt.toISOString()
@@ -241,7 +236,7 @@ export class BillingChangeReconciliationService {
         update: {}
       });
 
-      return { applied: true, changeRequestId: locked.changeRequestId, planId: locked.toPlanId, nextPlanCode: "FREE" };
+      return { applied: true, changeRequestId: locked.changeRequestId, planId: subscription.planId, status: "CANCELLED" as const };
     });
   }
 }

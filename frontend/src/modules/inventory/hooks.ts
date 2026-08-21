@@ -102,7 +102,7 @@ export const useInventorySync = () => {
   });
 };
 
-export const useInventoryOfflineSync = () => {
+export const useInventoryOfflineSync = (enabled = true) => {
   const purchaseQueue = useInventoryStore((s) => s.purchaseQueue);
   const adjustmentQueue = useInventoryStore((s) => s.adjustmentQueue);
   const initializeScope = useInventoryStore((s) => s.initializeScope);
@@ -121,7 +121,7 @@ export const useInventoryOfflineSync = () => {
   }, [initializeScope, tenantId, userId]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!enabled || typeof window === "undefined") return;
     const run = async () => {
       if (!navigator.onLine) {
         markSync("offline");
@@ -162,6 +162,7 @@ export const useInventoryOfflineSync = () => {
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [
+    enabled,
     purchaseQueue,
     adjustmentQueue,
     dequeuePurchase,
@@ -206,4 +207,3 @@ export const useUpdateMaterialRate = () => {
     }
   });
 };
-

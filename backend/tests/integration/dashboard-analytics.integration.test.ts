@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
+import { formatDashboardLocalDate } from "../../src/modules/dashboard/utils/dashboard-period";
 import { registerTenant } from "../helpers/vendor-test.utils";
 
 async function seedDashboardData() {
@@ -19,6 +20,7 @@ async function seedDashboardData() {
   const vendor = await prisma.vendor.create({ data: { tenantId: ctx.tenantId, name: `Vendor ${suffix}`, status: "ACTIVE" } });
   const category = await prisma.expenseCategory.create({ data: { tenantId: ctx.tenantId, name: `Fuel ${suffix}`, status: "ACTIVE" } });
   const now = new Date();
+  const dashboardDate = formatDashboardLocalDate(now);
 
   await Promise.all([
     prisma.production.create({ data: { tenantId: ctx.tenantId, plantId: plantA.id, brickSizeId: brick.id, productionDate: now, quantityProduced: 100, createdBy: ctx.userId, idempotencyKey: `dash-prod-a-${suffix}` } }),
@@ -55,12 +57,13 @@ async function seedDashboardData() {
   const cashier = await prisma.cashier.create({ data: { tenantId: ctx.tenantId, plantId: plantA.id, userId: ctx.userId, openingBalance: 0, isActive: true, createdBy: ctx.userId } });
   await prisma.cashierLedger.create({ data: { tenantId: ctx.tenantId, plantId: plantA.id, cashierId: cashier.id, transactionType: "MANUAL_CREDIT", referenceType: "TEST", creditAmount: 50, debitAmount: 0, transactionDate: now, status: "ACTIVE", createdBy: ctx.userId, idempotencyKey: `dash-cash-${suffix}` } });
 
-  return { ...ctx, plantA, plantB };
+  return { ...ctx, plantA, plantB, dashboardDate };
 }
 
 test("integration: dashboard overview reconciles all-plant and plant-scoped financial semantics", async () => {
   const ctx = await seedDashboardData();
-  const all = await ctx.request.get("/api/v1/dashboard/overview?period=TODAY").set("Authorization", `Bearer ${ctx.token}`);
+  const periodQuery = `period=CUSTOM&dateFrom=${ctx.dashboardDate}&dateTo=${ctx.dashboardDate}`;
+  const all = await ctx.request.get(`/api/v1/dashboard/overview?${periodQuery}`).set("Authorization", `Bearer ${ctx.token}`);
   assert.equal(all.status, 200);
   assert.equal(all.body.data.metadata.timezone, "Asia/Kolkata");
   assert.equal(all.body.data.metadata.scope.type, "ALL_ALLOWED");
@@ -76,7 +79,7 @@ test("integration: dashboard overview reconciles all-plant and plant-scoped fina
   assert.equal(all.body.data.financial.vendorPayable.amount, 700);
   assert.equal(all.body.data.financial.cashier.accountableBalance, 50);
 
-  const plant = await ctx.request.get(`/api/v1/dashboard/overview?period=TODAY&plantId=${ctx.plantA.id}`).set("Authorization", `Bearer ${ctx.token}`);
+  const plant = await ctx.request.get(`/api/v1/dashboard/overview?${periodQuery}&plantId=${ctx.plantA.id}`).set("Authorization", `Bearer ${ctx.token}`);
   assert.equal(plant.status, 200);
   assert.equal(plant.body.data.metadata.scope.type, "PLANT");
   assert.equal(plant.body.data.operational.production.quantity, 100);
@@ -92,7 +95,8 @@ test("integration: dashboard overview reconciles all-plant and plant-scoped fina
 
 test("integration: dashboard trends and plant comparison are database-aggregated and scoped", async () => {
   const ctx = await seedDashboardData();
-  const trends = await ctx.request.get("/api/v1/dashboard/trends?period=TODAY").set("Authorization", `Bearer ${ctx.token}`);
+  const periodQuery = `period=CUSTOM&dateFrom=${ctx.dashboardDate}&dateTo=${ctx.dashboardDate}`;
+  const trends = await ctx.request.get(`/api/v1/dashboard/trends?${periodQuery}`).set("Authorization", `Bearer ${ctx.token}`);
   assert.equal(trends.status, 200);
   assert.equal(trends.body.data.rows.length, 1);
   assert.equal(trends.body.data.rows[0].productionQuantity, 300);
@@ -100,7 +104,7 @@ test("integration: dashboard trends and plant comparison are database-aggregated
   assert.equal(trends.body.data.rows[0].purchaseAmount, 1500);
   assert.equal(trends.body.data.rows[0].expenseAmount, 300);
 
-  const comparison = await ctx.request.get("/api/v1/dashboard/plant-comparison?period=TODAY").set("Authorization", `Bearer ${ctx.token}`);
+  const comparison = await ctx.request.get(`/api/v1/dashboard/plant-comparison?${periodQuery}`).set("Authorization", `Bearer ${ctx.token}`);
   assert.equal(comparison.status, 200);
   assert.equal(comparison.body.data.rows.length, 2);
   const rowA = comparison.body.data.rows.find((row: any) => row.plant.id === ctx.plantA.id);

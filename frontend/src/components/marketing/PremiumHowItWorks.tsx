@@ -70,7 +70,7 @@ const tone = {
   blue: {
     badge: "bg-[#1E3A8A] text-white",
     iconBg: "bg-blue-50 text-[#1E3A8A] border-blue-100",
-    check: "text-[#1E3A8A]",
+    check: "text-blue-600",
     glow: "hover:border-blue-300/80"
   }
 } as const;

@@ -9,7 +9,7 @@ import { PublicPricing } from "./PublicPricing";
 describe("P2A-03 PublicPricing", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("renders versioned public prices, configured features and self-serve CTA", async () => {
+  it("renders versioned public prices, configured features and paid trial CTA", async () => {
     mocks.fetchPublicPlans.mockResolvedValue([
       {
         id: "1",
@@ -20,7 +20,8 @@ describe("P2A-03 PublicPricing", () => {
         features: ["Daily production tracking", "Owner stock visibility"],
         sortOrder: 10,
         isRecommended: false,
-        ctaMode: "CHOOSE_PLAN",
+        trialDays: 14,
+        ctaMode: "START_TRIAL",
         annualSavingPercent: 17,
         prices: [
           { priceVersionId: "m1", version: 1, billingCycle: "MONTHLY", amount: 2499, currency: "INR", taxBehavior: "EXCLUSIVE" },
@@ -32,17 +33,16 @@ describe("P2A-03 PublicPricing", () => {
     render(<PublicPricing />);
     expect(await screen.findByText("Plant")).toBeInTheDocument();
     expect(screen.getByText(/₹24,990/)).toBeInTheDocument();
-    expect(screen.getByText(/Monthly plan: ₹2,499\/month/i)).toBeInTheDocument();
-    expect(screen.queryByText(/₹2,083/)).not.toBeInTheDocument();
+    expect(screen.getByText(/14-day free trial/i)).toBeInTheDocument();
     expect(screen.getByText("Daily production tracking")).toBeInTheDocument();
     expect(screen.getByText("Owner stock visibility")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Choose Plant/i })).toHaveAttribute("href", expect.stringContaining("plan=PLANT"));
+    expect(screen.getByRole("link", { name: /Start 14-Day Trial/i })).toHaveAttribute("href", expect.stringContaining("plan=PLANT"));
 
     fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
     expect(screen.getByText(/₹2,499/)).toBeInTheDocument();
   });
 
-  it("renders FREE as no-card self-serve", async () => {
+  it("defensively filters historical FREE from public rendering", async () => {
     mocks.fetchPublicPlans.mockResolvedValue([
       {
         id: "free",
@@ -50,19 +50,57 @@ describe("P2A-03 PublicPricing", () => {
         name: "Free",
         maxPlants: 1,
         maxUsers: null,
-        features: ["Admin configured free feature"],
+        features: ["Historical free feature"],
         sortOrder: 0,
         isRecommended: false,
-        ctaMode: "START_FREE",
+        trialDays: 0,
+        ctaMode: "CHOOSE_PLAN",
         annualSavingPercent: 0,
         prices: [{ priceVersionId: "f1", version: 1, billingCycle: "MONTHLY", amount: 0, currency: "INR", taxBehavior: "EXCLUSIVE" }]
+      },
+      {
+        id: "pro",
+        code: "PRO",
+        name: "Pro",
+        maxPlants: 2,
+        maxUsers: 10,
+        features: ["Paid feature"],
+        sortOrder: 20,
+        isRecommended: true,
+        trialDays: 7,
+        ctaMode: "START_TRIAL",
+        annualSavingPercent: 0,
+        prices: [{ priceVersionId: "p1", version: 1, billingCycle: "MONTHLY", amount: 3999, currency: "INR", taxBehavior: "EXCLUSIVE" }]
       }
     ]);
 
     render(<PublicPricing />);
-    expect(await screen.findByText(/Free · no card required/i)).toBeInTheDocument();
-    expect(screen.getByText("Admin configured free feature")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Start Free/i })).toHaveAttribute("href", "/register?plan=FREE");
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(screen.queryByText("Historical free feature")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Start Free/i })).not.toBeInTheDocument();
+  });
+
+  it("shows payment-required CTA when a paid plan has zero trial days", async () => {
+    mocks.fetchPublicPlans.mockResolvedValue([
+      {
+        id: "paid",
+        code: "PLANT",
+        name: "Plant",
+        maxPlants: 1,
+        maxUsers: 5,
+        features: [],
+        sortOrder: 10,
+        isRecommended: false,
+        trialDays: 0,
+        ctaMode: "CHOOSE_PLAN",
+        annualSavingPercent: 0,
+        prices: [{ priceVersionId: "m1", version: 1, billingCycle: "MONTHLY", amount: 2499, currency: "INR", taxBehavior: "EXCLUSIVE" }]
+      }
+    ]);
+
+    render(<PublicPricing />);
+    expect(await screen.findByText(/Payment required before operational access/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Choose Plant/i })).toHaveAttribute("href", expect.stringContaining("plan=PLANT"));
   });
 
   it("does not invent feature bullets when none are configured", async () => {
@@ -76,7 +114,8 @@ describe("P2A-03 PublicPricing", () => {
         features: [],
         sortOrder: 10,
         isRecommended: false,
-        ctaMode: "CHOOSE_PLAN",
+        trialDays: 14,
+        ctaMode: "START_TRIAL",
         annualSavingPercent: 0,
         prices: [{ priceVersionId: "m1", version: 1, billingCycle: "MONTHLY", amount: 2499, currency: "INR", taxBehavior: "EXCLUSIVE" }]
       }
@@ -89,11 +128,12 @@ describe("P2A-03 PublicPricing", () => {
     expect(screen.queryByText("Role-based access", { selector: "li span" })).not.toBeInTheDocument();
   });
 
-  it("shows an honest fallback without inventing paid pricing", async () => {
+  it("shows an honest fallback without inventing pricing or trial days", async () => {
     mocks.fetchPublicPlans.mockResolvedValue([]);
     render(<PublicPricing />);
-    expect(await screen.findByText(/Paid-plan pricing is refreshing/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Start Free/i })).toBeInTheDocument();
+    expect(await screen.findByText(/Live pricing is refreshing/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /View Plans/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Start Free/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/₹999/i)).not.toBeInTheDocument();
   });
 });

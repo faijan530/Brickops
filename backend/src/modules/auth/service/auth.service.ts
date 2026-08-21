@@ -21,6 +21,8 @@ export class AuthService {
     email?: string;
     gstin?: string | null;
     businessType?: string;
+    planCode: string;
+    billingCycle: "MONTHLY" | "YEARLY";
     ipAddress?: string;
     userAgent?: string;
   }) {
@@ -58,7 +60,13 @@ export class AuthService {
       entityType: "tenant",
       entityId: created.tenant.id,
       ipAddress: payload.ipAddress,
-      newValue: { businessName: created.tenant.businessName }
+      newValue: {
+        businessName: created.tenant.businessName,
+        planCode: created.plan.code,
+        billingCycle: payload.billingCycle,
+        subscriptionStatus: created.subscription.status,
+        trialEndsAt: created.subscription.trialEndsAt
+      }
     });
     applicationLogger.businessEvent({
       module: "auth",
@@ -82,6 +90,17 @@ export class AuthService {
       tenant: {
         id: created.tenant.id,
         name: created.tenant.businessName
+      },
+      subscription: {
+        planCode: created.plan.code,
+        planName: created.plan.name,
+        status: created.subscription.status,
+        trialDays: created.plan.trialDays,
+        trialStartedAt: created.subscription.trialStartedAt,
+        trialEndsAt: created.subscription.trialEndsAt,
+        billingCycle: payload.billingCycle,
+        priceVersionId: created.selectedPrice.id,
+        requiresPaymentBeforeUse: created.plan.trialDays <= 0
       },
       onboarding: created.onboardingStatus
     };

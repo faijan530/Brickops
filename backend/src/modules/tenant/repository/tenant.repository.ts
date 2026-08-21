@@ -1,11 +1,20 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { DEFAULT_ROLES } from "../../../shared/constants/roles";
 import { hashPassword } from "../../auth/utils/password";
 import { AppError } from "../../../core/exceptions/app-error";
 
-// P2A-03 product-led signup: every new tenant starts on the genuine FREE plan.
-// Existing LEGACY/STARTER subscriptions are intentionally not rewritten.
-const DEFAULT_SAAS_PLAN_CODE = "FREE";
+type CurrentPublicPriceRow = {
+  id: string;
+  amount: Prisma.Decimal;
+  currency: string;
+};
+
+function addUtcDays(start: Date, days: number) {
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + days);
+  return end;
+}
 
 export class TenantRepository {
   async getTenantById(tenantId: string) {
@@ -37,6 +46,8 @@ export class TenantRepository {
     email?: string;
     gstin?: string | null;
     businessType?: string;
+    planCode: string;
+    billingCycle: "MONTHLY" | "YEARLY";
   }) {
     return prisma.$transaction(async (tx) => {
       const existingUser = await tx.user.findFirst({
@@ -53,12 +64,35 @@ export class TenantRepository {
         }
       }
 
-      const defaultPlan = await tx.saasPlan.findUnique({ where: { code: DEFAULT_SAAS_PLAN_CODE } });
-      if (!defaultPlan || defaultPlan.status !== "ACTIVE") {
-        throw new AppError("SaaS FREE plan is not configured", 503, "SAAS_DEFAULT_PLAN_UNAVAILABLE");
+      const normalizedPlanCode = input.planCode.trim().toUpperCase();
+      if (normalizedPlanCode === "FREE" || normalizedPlanCode === "LEGACY") {
+        throw new AppError("Selected plan is not available for new registration", 422, "SAAS_PLAN_NOT_SELF_SERVE", {
+          userMessage: "Please choose one of the current BrickOps paid plans."
+        });
       }
-      if (Number(defaultPlan.price) !== 0) {
-        throw new AppError("SaaS FREE plan is misconfigured", 503, "SAAS_FREE_PLAN_INVALID");
+
+      const selectedPlan = await tx.saasPlan.findUnique({ where: { code: normalizedPlanCode } });
+      if (!selectedPlan || selectedPlan.status !== "ACTIVE" || !selectedPlan.isPublic) {
+        throw new AppError("Selected plan is unavailable", 404, "SAAS_PLAN_NOT_AVAILABLE", {
+          userMessage: "This plan is no longer available. Please refresh pricing and choose another plan."
+        });
+      }
+
+      const currentPrices = await tx.$queryRaw<CurrentPublicPriceRow[]>(Prisma.sql`
+        SELECT v."id", v."amount", v."currency"
+        FROM billing."SaasPriceVersion" v
+        WHERE v."planId" = ${selectedPlan.id}::uuid
+          AND v."billingCycle" = ${input.billingCycle}::public."SaasBillingCycle"
+          AND v."validFrom" <= CURRENT_TIMESTAMP
+          AND (v."validTo" IS NULL OR v."validTo" > CURRENT_TIMESTAMP)
+        ORDER BY v."isDefault" DESC, v."version" DESC
+        LIMIT 1
+      `);
+      const selectedPrice = currentPrices[0];
+      if (!selectedPrice || Number(selectedPrice.amount) <= 0) {
+        throw new AppError("Selected plan price is unavailable", 409, "SAAS_PLAN_PRICE_NOT_AVAILABLE", {
+          userMessage: "The selected billing option is currently unavailable. Please choose another billing option or contact BrickOps."
+        });
       }
 
       const tenant = await tx.tenant.create({
@@ -99,14 +133,16 @@ export class TenantRepository {
       });
 
       const now = new Date();
+      const hasTrial = selectedPlan.trialDays > 0;
+      const trialEndsAt = hasTrial ? addUtcDays(now, selectedPlan.trialDays) : null;
       const subscription = await tx.tenantSubscription.create({
         data: {
           tenantId: tenant.id,
-          planId: defaultPlan.id,
-          status: "ACTIVE",
-          trialStartedAt: null,
-          trialEndsAt: null,
-          currentPeriodStart: now,
+          planId: selectedPlan.id,
+          status: hasTrial ? "TRIAL" : "EXPIRED",
+          trialStartedAt: hasTrial ? now : null,
+          trialEndsAt,
+          currentPeriodStart: null,
           currentPeriodEnd: null,
           graceEndsAt: null,
           cancelAtPeriodEnd: false
@@ -117,20 +153,28 @@ export class TenantRepository {
         data: {
           tenantId: tenant.id,
           subscriptionId: subscription.id,
-          eventType: "FREE_SUBSCRIPTION_STARTED",
+          eventType: hasTrial ? "TRIAL_STARTED" : "PAID_PLAN_PAYMENT_REQUIRED",
           newStatus: subscription.status,
-          reason: "Tenant registration — FREE plan",
+          reason: hasTrial
+            ? `Tenant registration — ${selectedPlan.code} ${selectedPlan.trialDays}-day trial`
+            : `Tenant registration — ${selectedPlan.code} requires payment before operational access`,
           idempotencyKey: `tenant-registration-${tenant.id}`,
           metadata: {
-            planId: defaultPlan.id,
-            planCode: defaultPlan.code,
-            price: 0,
-            paymentMethodRequired: false
+            planId: selectedPlan.id,
+            planCode: selectedPlan.code,
+            billingCycle: input.billingCycle,
+            priceVersionId: selectedPrice.id,
+            priceAmount: Number(selectedPrice.amount),
+            currency: selectedPrice.currency,
+            trialDays: selectedPlan.trialDays,
+            trialStartedAt: hasTrial ? now.toISOString() : null,
+            trialEndsAt: trialEndsAt?.toISOString() ?? null,
+            paymentMethodRequiredToStart: !hasTrial
           }
         }
       });
 
-      return { tenant, owner, onboardingStatus, subscription };
+      return { tenant, owner, onboardingStatus, subscription, plan: selectedPlan, selectedPrice };
     });
   }
 }

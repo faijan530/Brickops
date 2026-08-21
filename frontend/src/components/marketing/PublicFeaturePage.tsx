@@ -50,7 +50,7 @@ export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
               <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-[1.08] tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[56px]">{feature.title}</h1>
               <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">{feature.description}</p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Link href="/register?plan=FREE" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)]">Start Free <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                <Link href="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)]">View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" /></Link>
                 <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 bg-white px-6 font-bold text-[#0F1B33]">Book a Free Demo</Link>
               </div>
             </div>
@@ -151,11 +151,11 @@ export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
         <section className="bg-[#0B1830] py-14 text-white sm:py-16">
           <div className="mx-auto flex w-full max-w-[1000px] flex-col items-center px-4 text-center sm:px-6">
             <p className="text-xs font-bold uppercase tracking-[0.20em] text-orange-300">See it with your plant workflow</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-[-0.035em] sm:text-4xl">Start FREE or walk through this workflow in a focused demo.</h2>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">You do not need to share customer lists, financial records or detailed production data to request a walkthrough.</p>
+            <h2 className="mt-3 text-3xl font-bold tracking-[-0.035em] sm:text-4xl">Choose a paid plan trial or walk through this workflow in a focused demo.</h2>
+            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">Trial availability and duration come from the current plan configuration. You do not need to share customer lists, financial records or detailed production data to request a walkthrough.</p>
             <div className="mt-7 flex w-full max-w-lg flex-col gap-3 sm:flex-row">
-              <Link href="/register?plan=FREE" className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white">Start Free</Link>
-              <Link href="/book-demo" className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white">Book Demo</Link>
+              <Link href="/pricing" className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white">View Plans &amp; Trials</Link>
+              <Link href="/book-demo" className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white">Book Free Demo</Link>
             </div>
           </div>
         </section>

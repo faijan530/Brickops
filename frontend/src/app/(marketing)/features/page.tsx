@@ -77,7 +77,7 @@ export default function FeaturesPage() {
                 </div>
                 <div className="mt-6 grid gap-2">
                   <Link href="/book-demo" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-bold text-white">Book a Free Demo <ArrowRight className="ml-2 h-4 w-4" /></Link>
-                  <Link href="/register?plan=FREE" className="inline-flex min-h-11 items-center justify-center text-sm font-bold text-slate-300 hover:text-white">Or start FREE now</Link>
+                  <Link href="/pricing" className="inline-flex min-h-11 items-center justify-center text-sm font-bold text-slate-300 hover:text-white">View plans &amp; trial options</Link>
                 </div>
               </div>
             </div>

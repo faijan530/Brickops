@@ -1,27 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import supertest from "supertest";
-import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
-
-const registerTenant = async () => {
-  const request = supertest(app);
-  const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
-  const response = await request.post("/api/v1/auth/register").send({
-    businessName: `Expense Test Biz ${Date.now()}`,
-    ownerName: "Expense Owner",
-    mobile,
-    password: "Password@123"
-  });
-
-  if (response.status !== 201) throw new Error(`register failed: ${response.status}`);
-  return {
-    request,
-    token: response.body.data.accessToken as string,
-    tenantId: response.body.data.tenant.id as string,
-    userId: response.body.data.user.id as string
-  };
-};
+import { registerTenant } from "../helpers/vendor-test.utils";
 
 test("integration: expense create is idempotent and writes immutable ledger + dashboard summary", async () => {
   const { request, token, tenantId, userId } = await registerTenant();

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
-import { BillingService } from "../../billing/service/billing.service";
+import { PublicPlanService } from "./public-plan.service";
 
 type PendingChangeRow = { id: string; changeType: string; status: string; effectiveAt: Date | null; requestedEffectiveAt: Date | null; toPriceVersionId: string | null; toPlanId: string; toPlanCode: string; toPlanName: string };
 type ProviderSummaryRow = {
@@ -20,7 +20,7 @@ type ProviderSummaryRow = {
 
 export class TenantSubscriptionService {
   private readonly access = new SubscriptionAccessService();
-  private readonly billing = new BillingService();
+  private readonly publicPlanService = new PublicPlanService();
 
   async current(tenantId: string) {
     const subscription = await this.access.getEffectiveSubscription(tenantId);
@@ -49,6 +49,7 @@ export class TenantSubscriptionService {
       id: subscription.id,
       status: subscription.status,
       effectiveStatus: subscription.effectiveStatus,
+      trialStartedAt: subscription.trialStartedAt,
       trialEndsAt: subscription.trialEndsAt,
       currentPeriodStart: subscription.currentPeriodStart,
       currentPeriodEnd: subscription.currentPeriodEnd,
@@ -58,6 +59,7 @@ export class TenantSubscriptionService {
         id: subscription.plan.id,
         code: subscription.plan.code,
         name: subscription.plan.name,
+        trialDays: subscription.plan.trialDays,
         billingCycle: provider?.billingCycle ?? subscription.plan.billingCycle,
         price: provider ? Number(provider.amount) : Number(subscription.plan.price),
         currency: provider?.currency ?? subscription.plan.currency,
@@ -87,5 +89,5 @@ export class TenantSubscriptionService {
     };
   }
 
-  publicPlans() { return this.billing.publicPlans(); }
+  publicPlans() { return this.publicPlanService.list(); }
 }

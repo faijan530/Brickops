@@ -3,17 +3,20 @@ import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
+import { testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 test("e2e: expense entry + replay-safe create + dashboard + reports remain consistent", async () => {
   const request = supertest(app);
   const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  const plan = await testRegistrationPlan();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: `Expense E2E ${Date.now()}`,
     ownerName: "Owner",
     mobile,
-    password: "Password@123"
+    password: "Password@123",
+    ...plan
   });
-  assert.equal(register.status, 201);
+  assert.equal(register.status, 201, JSON.stringify(register.body));
 
   const token = register.body.data.accessToken as string;
   const tenantId = register.body.data.tenant.id as string;

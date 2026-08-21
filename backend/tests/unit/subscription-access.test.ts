@@ -10,8 +10,9 @@ const base = {
   cancelAtPeriodEnd: false
 };
 
-test("unit: expired trial is derived without mutating stored TRIAL status", () => {
+test("unit: trial expires exactly at its configured end timestamp", () => {
   assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "TRIAL", trialEndsAt: new Date(now.getTime() - 1) }, now), "EXPIRED");
+  assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "TRIAL", trialEndsAt: new Date(now) }, now), "EXPIRED");
   assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "TRIAL", trialEndsAt: new Date(now.getTime() + 1) }, now), "TRIAL");
 });
 
@@ -21,8 +22,9 @@ test("unit: expired paid period enters grace before becoming expired", () => {
   assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "ACTIVE", currentPeriodEnd: periodEnd, graceEndsAt: new Date(now.getTime() - 1) }, now), "EXPIRED");
 });
 
-test("unit: period-end cancellation becomes effective only after paid period ends", () => {
+test("unit: period-end cancellation becomes effective exactly at paid period end", () => {
   assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "ACTIVE", cancelAtPeriodEnd: true, currentPeriodEnd: new Date(now.getTime() + 1) }, now), "ACTIVE");
+  assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "ACTIVE", cancelAtPeriodEnd: true, currentPeriodEnd: new Date(now) }, now), "CANCELLED");
   assert.equal(resolveEffectiveSubscriptionStatus({ ...base, status: "ACTIVE", cancelAtPeriodEnd: true, currentPeriodEnd: new Date(now.getTime() - 1) }, now), "CANCELLED");
 });
 

@@ -3,53 +3,84 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ReactNode, Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { OnboardingStepper } from "@/components/onboarding/onboarding-stepper";
 import { ButtonLoader } from "@/components/ui/loading";
 import { useRegisterBusiness } from "@/modules/auth/hooks";
+import { fetchPublicPlans, type PublicPlan } from "@/modules/marketing/public-api";
 import { errorMapper } from "@/utils/error";
 
 const schema = z.object({
-  businessName: z.string().min(2),
-  ownerName: z.string().min(2),
-  mobile: z.string().regex(/^[6-9]\d{9}$/),
-  password: z.string().min(8),
-  email: z.string().email().optional().or(z.literal("")),
-  gstin: z.string().regex(/^[0-9A-Z]{15}$/).optional().or(z.literal(""))
+  businessName: z.string().trim().min(2, "Enter your business name"),
+  ownerName: z.string().trim().min(2, "Enter owner name"),
+  mobile: z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  email: z.string().email("Enter a valid email").optional().or(z.literal("")),
+  gstin: z.string().regex(/^[0-9A-Z]{15}$/, "Enter a valid 15-character GSTIN").optional().or(z.literal(""))
 });
 
 type FormData = z.infer<typeof schema>;
+type Cycle = "MONTHLY" | "YEARLY";
+type PlanDetailsState = "loading" | "ready" | "unavailable";
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-slate-600">Loading...</div>}>
       <RegisterContent />
     </Suspense>
   );
 }
 
 function RegisterContent() {
-  const { register, handleSubmit, setError, watch, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
-  const registerMutation = useRegisterBusiness();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const registerMutation = useRegisterBusiness();
   const [showPassword, setShowPassword] = useState(false);
-  const password = watch("password") ?? "";
+  const [planDetails, setPlanDetails] = useState<PublicPlan | null>(null);
+  const [planDetailsState, setPlanDetailsState] = useState<PlanDetailsState>("loading");
+  const { register, handleSubmit, setError, watch, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
 
-  const selectedPlan = (searchParams.get("plan") ?? "FREE").trim().toUpperCase();
-  const selectedCycle = searchParams.get("cycle") === "MONTHLY" ? "MONTHLY" : "YEARLY";
-  const requestedNext = searchParams.get("next");
-  const checkoutNext = requestedNext?.startsWith("/checkout")
-    ? requestedNext
-    : `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}`;
-  const isPaidSelection = selectedPlan !== "FREE";
-  const loginHref = isPaidSelection
+  const rawPlan = searchParams.get("plan")?.trim().toUpperCase() ?? "";
+  const selectedPlan = /^[A-Z0-9_-]{2,40}$/.test(rawPlan) && !["FREE", "LEGACY"].includes(rawPlan) ? rawPlan : null;
+  const selectedCycle: Cycle = searchParams.get("cycle") === "MONTHLY" ? "MONTHLY" : "YEARLY";
+  const checkoutNext = selectedPlan ? `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}` : "/pricing";
+  const loginHref = selectedPlan
     ? `/login?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}&next=${encodeURIComponent(checkoutNext)}`
     : "/login";
 
+  useEffect(() => {
+    let active = true;
+    if (!selectedPlan) {
+      setPlanDetails(null);
+      setPlanDetailsState("unavailable");
+      return () => {
+        active = false;
+      };
+    }
+
+    setPlanDetailsState("loading");
+    void fetchPublicPlans()
+      .then((plans) => {
+        if (!active) return;
+        const matchedPlan = plans.find((plan) => plan.code.toUpperCase() === selectedPlan) ?? null;
+        setPlanDetails(matchedPlan);
+        setPlanDetailsState(matchedPlan ? "ready" : "unavailable");
+      })
+      .catch(() => {
+        if (!active) return;
+        setPlanDetails(null);
+        setPlanDetailsState("unavailable");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedPlan]);
+
+  const password = watch("password") ?? "";
   const passwordStrength = useMemo(() => {
     let score = 0;
     if (password.length >= 8) score += 1;
@@ -58,41 +89,74 @@ function RegisterContent() {
     if (/[^A-Za-z0-9]/.test(password)) score += 1;
     return score;
   }, [password]);
-
   const strengthLabel = ["Weak", "Weak", "Fair", "Good", "Strong"][passwordStrength];
+
+  if (!selectedPlan) {
+    return (
+      <OnboardingShell
+        title="Choose a BrickOps plan first"
+        subtitle="Every new BrickOps account starts with the paid plan you select. If that plan includes trial days, your trial starts automatically after registration."
+        trustPoints={["No permanent FREE plan", "Trial days set per plan", "Secure plan validation", "Your data stays isolated"]}
+        footerNote="Plan, price and trial eligibility are always validated by the BrickOps server."
+      >
+        <div className="rounded-3xl border border-orange-200 bg-orange-50 p-6 sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Plan required</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Select a plan before creating your account</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700">BrickOps no longer creates a permanent free account. Choose the plan that fits your plant; the current trial period, if available, will be applied automatically.</p>
+          <Link className="mt-6 inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#C2410C] px-6 text-sm font-bold text-white hover:bg-orange-800" href="/pricing">View BrickOps Plans</Link>
+          <p className="mt-5 text-sm text-slate-600">Already have an account? <Link className="font-semibold text-[#C2410C]" href="/login">Login</Link></p>
+        </div>
+      </OnboardingShell>
+    );
+  }
+
+  const selectedPrice = planDetails?.prices.find((price) => price.billingCycle === selectedCycle) ?? null;
+  const planName = planDetails?.name ?? selectedPlan.replace(/_/g, " ");
+  const cycleLabel = selectedCycle === "YEARLY" ? "Annual" : "Monthly";
+  const trialDays = planDetails?.trialDays ?? 0;
+  const hasTrial = planDetailsState === "ready" && trialDays > 0;
+  const trialLabel = `${trialDays}-day free trial`;
+  const shellSubtitle = planDetailsState === "ready"
+    ? hasTrial
+      ? `Create one secure account and start ${planName} with a ${trialDays}-day free trial. No card required to begin.`
+      : `Create one secure account, then continue to secure payment to activate ${planName}.`
+    : "Create one secure account. BrickOps verifies the latest plan price and trial before activation.";
+  const submitLabel = planDetailsState === "ready"
+    ? hasTrial
+      ? `Create account & start ${trialDays}-day trial`
+      : "Create account & continue to payment"
+    : "Create account & continue";
 
   const onSubmit = async (data: FormData) => {
     try {
       const result = await registerMutation.mutateAsync({
-        businessName: data.businessName,
-        ownerName: data.ownerName,
+        businessName: data.businessName.trim(),
+        ownerName: data.ownerName.trim(),
         mobile: data.mobile,
         password: data.password,
         email: data.email || undefined,
-        gstin: data.gstin || null
+        gstin: data.gstin || null,
+        planCode: selectedPlan,
+        billingCycle: selectedCycle
       });
 
-      if (isPaidSelection) {
-        router.push(checkoutNext);
+      if (result.subscription.requiresPaymentBeforeUse) {
+        router.replace(checkoutNext);
         return;
       }
-
       if (!result.onboarding.plantSetupCompleted) {
-        router.push("/onboarding/plant");
+        router.replace("/onboarding/plant");
         return;
       }
-
       if (!result.onboarding.masterSetupCompleted) {
-        router.push("/onboarding/setup");
+        router.replace("/onboarding/setup");
         return;
       }
-
-      router.push("/dashboard");
+      router.replace("/dashboard");
     } catch (error) {
       const mapped = errorMapper(error);
       if (mapped.code === "AUTH_DUPLICATE_ACCOUNT") {
-        setError("mobile", { type: "server", message: "Mobile number already registered" });
-        setError("email", { type: "server", message: "Email already registered" });
+        setError("mobile", { type: "server", message: "This mobile number or email is already registered. Please login." });
         return;
       }
       setError("businessName", { type: "server", message: mapped.userMessage || "Unable to create account. Please try again." });
@@ -102,202 +166,86 @@ function RegisterContent() {
   return (
     <OnboardingShell
       title="Manage your brick factory digitally"
-      subtitle="A complete solution for production, inventory, sales and billing."
+      subtitle={shellSubtitle}
       trustPoints={["Production Tracking", "Stock Management", "Sales & Billing", "Role-based Access", "Plant-level Records"]}
-      footerNote="Your BrickOps account keeps tenant records isolated with role-based access controls."
+      footerNote="Your selected plan, price and trial period are verified by BrickOps before your subscription is created."
     >
       <OnboardingStepper current="account" />
 
-      {isPaidSelection ? (
-        <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950">
-          <p className="font-bold">Selected plan: {selectedPlan.replace(/_/g, " ")} · {selectedCycle === "YEARLY" ? "Annual" : "Monthly"}</p>
-          <p className="mt-1 leading-6 text-orange-900">Create your account once, then BrickOps will continue directly to secure billing review. You will not need to choose the plan again.</p>
-        </div>
-      ) : (
-        <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          <p className="font-bold">FREE plan · ₹0 · No card required</p>
-          <p className="mt-1 leading-6">Your FREE subscription is created automatically with the account, then you can continue to factory setup.</p>
-        </div>
-      )}
+      <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-950">
+        <p className="font-bold">
+          Selected plan: {planName} · {cycleLabel}{selectedPrice ? ` · ${formatPlanPrice(selectedPrice.amount, selectedPrice.currency, selectedCycle)}` : ""}
+        </p>
+        {planDetailsState === "loading" ? (
+          <p className="mt-1 leading-6 text-orange-900">Loading the current price and trial details from BrickOps...</p>
+        ) : planDetailsState === "ready" ? (
+          hasTrial ? (
+            <p className="mt-1 leading-6 text-orange-900"><strong>{trialLabel}</strong> · No card required. Your trial starts immediately after your account is created.</p>
+          ) : (
+            <p className="mt-1 leading-6 text-orange-900"><strong>Payment required before access.</strong> Create your account first, then continue to secure payment to activate BrickOps.</p>
+          )
+        ) : (
+          <p className="mt-1 leading-6 text-orange-900">Current plan details could not be displayed right now. BrickOps will verify the latest price and trial eligibility securely when you continue.</p>
+        )}
+      </div>
 
       <div className="mb-6">
-        <h2 className="text-4xl font-semibold tracking-tight text-[#1E293B]">Create your BrickOps account</h2>
-        <p className="mt-2 text-lg text-slate-600">Start managing your business in a few simple steps.</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-[#1E293B] sm:text-4xl">Create your BrickOps account</h1>
+        <p className="mt-2 text-base text-slate-600 sm:text-lg">Account setup takes only the details needed to start safely.</p>
       </div>
 
       <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Business Name" required error={errors.businessName?.message}>
-            <InputWithIcon ariaInvalid={!!errors.businessName} icon={<BusinessIcon />} placeholder="Enter your business name" {...register("businessName")} />
-          </Field>
-          <Field label="Owner Full Name" required error={errors.ownerName?.message}>
-            <InputWithIcon ariaInvalid={!!errors.ownerName} icon={<UserIcon />} placeholder="Enter owner full name" {...register("ownerName")} />
-          </Field>
-          <Field label="Mobile Number" required error={errors.mobile?.message}>
-            <div className={`flex overflow-hidden rounded-2xl border ${errors.mobile ? "border-red-500" : "border-slate-300"} focus-within:border-[#C2410C] focus-within:ring-4 focus-within:ring-orange-100`}>
-              <div className="flex min-h-[52px] items-center gap-2 border-r border-slate-200 bg-slate-50 px-3 text-slate-600">
-                <MobileIcon />
-                <span className="text-sm font-semibold">+91</span>
-              </div>
-              <input
-                aria-invalid={!!errors.mobile}
-                className="w-full border-0 !ring-0 focus:!ring-0"
-                inputMode="numeric"
-                placeholder="Enter mobile number"
-                {...register("mobile")}
-              />
-            </div>
-          </Field>
+          <Field label="Business Name" required error={errors.businessName?.message}><input className={inputClass(!!errors.businessName)} autoComplete="organization" placeholder="Enter business name" {...register("businessName")} /></Field>
+          <Field label="Owner Full Name" required error={errors.ownerName?.message}><input className={inputClass(!!errors.ownerName)} autoComplete="name" placeholder="Enter owner name" {...register("ownerName")} /></Field>
+          <Field label="Mobile Number" required error={errors.mobile?.message}><input className={inputClass(!!errors.mobile)} autoComplete="tel" inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" {...register("mobile")} /></Field>
           <Field label="Password" required error={errors.password?.message}>
             <div className="relative">
-              <InputWithIcon
-                aria-invalid={!!errors.password}
-                ariaInvalid={!!errors.password}
-                icon={<LockIcon />}
-                type={showPassword ? "text" : "password"}
-                placeholder="Create a secure password"
-                {...register("password")}
-              />
-              <button
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-500 hover:text-slate-700"
-                onClick={() => setShowPassword((p) => !p)}
-                type="button"
-              >
-                {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-              </button>
+              <input className={`${inputClass(!!errors.password)} pr-20`} autoComplete="new-password" type={showPassword ? "text" : "password"} placeholder="Minimum 8 characters" {...register("password")} />
+              <button className="absolute right-3 top-1/2 min-h-9 -translate-y-1/2 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100" type="button" onClick={() => setShowPassword((value) => !value)}>{showPassword ? "Hide" : "Show"}</button>
             </div>
-            <div className="mt-2">
-              <p className="text-xs text-slate-500">
-                Password strength: <span className={`font-semibold ${passwordStrength <= 1 ? "text-red-600" : passwordStrength <= 2 ? "text-amber-600" : "text-emerald-600"}`}>{strengthLabel}</span>
-              </p>
-              <div className="mt-2 grid grid-cols-4 gap-2">
-                {[0, 1, 2, 3].map((v) => (
-                  <span
-                    className={`h-1.5 rounded-full ${passwordStrength > v ? (passwordStrength <= 1 ? "bg-red-500" : passwordStrength <= 2 ? "bg-amber-500" : "bg-emerald-500") : "bg-slate-200"}`}
-                    key={v}
-                  />
-                ))}
-              </div>
-            </div>
+            <p className="mt-2 text-xs text-slate-500">Password strength: <span className="font-semibold text-slate-700">{strengthLabel}</span></p>
           </Field>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
-          <p className="text-base font-semibold text-[#1E293B]">Business Details (Optional)</p>
+          <p className="text-base font-semibold text-[#1E293B]">Business Details <span className="text-sm font-normal text-slate-500">(optional)</span></p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <Field label="Email Address" error={errors.email?.message}>
-              <InputWithIcon ariaInvalid={!!errors.email} icon={<MailIcon />} placeholder="Enter email address" {...register("email")} />
-            </Field>
-            <Field label="GSTIN" error={errors.gstin?.message}>
-              <InputWithIcon ariaInvalid={!!errors.gstin} icon={<DocIcon />} placeholder="Enter GSTIN (optional)" {...register("gstin")} />
-            </Field>
+            <Field label="Email Address" error={errors.email?.message}><input className={inputClass(!!errors.email)} autoComplete="email" inputMode="email" placeholder="name@business.com" {...register("email")} /></Field>
+            <Field label="GSTIN" error={errors.gstin?.message}><input className={inputClass(!!errors.gstin)} autoCapitalize="characters" maxLength={15} placeholder="15-character GSTIN" {...register("gstin")} /></Field>
           </div>
-          <div className="mt-4 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
-            You can add or update these details later from settings.
-          </div>
+          <p className="mt-4 text-xs leading-5 text-slate-500">You can add or update optional billing details later. GSTIN is not required to create your BrickOps account.</p>
         </div>
 
-        <ButtonLoader className="onboard-btn-primary w-full" isLoading={registerMutation.isPending} loadingText="Creating account..." tone="light" type="submit">
-          {isPaidSelection ? "Create account & continue" : "Create FREE account"}
-        </ButtonLoader>
-        <p className="text-center text-sm text-slate-500">
-          By creating an account, you agree to our <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/terms">Terms of Service</Link> and <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/privacy">Privacy Policy</Link>.
-        </p>
-        <p className="text-center text-sm text-slate-600">
-          Already have an account? <Link className="font-semibold text-[#C2410C]" href={loginHref}>Login</Link>
-        </p>
+        <ButtonLoader className="onboard-btn-primary w-full" isLoading={registerMutation.isPending} loadingText="Creating account..." tone="light" type="submit">{submitLabel}</ButtonLoader>
+        <p className="text-center text-sm text-slate-500">By creating an account, you agree to our <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/terms">Terms of Service</Link> and <Link className="font-semibold text-[#C2410C] underline underline-offset-2" href="/privacy">Privacy Policy</Link>.</p>
+        <p className="text-center text-sm text-slate-600">Already have an account? <Link className="font-semibold text-[#C2410C]" href={loginHref}>Login</Link></p>
       </form>
     </OnboardingShell>
   );
 }
 
+function formatPlanPrice(amount: number, currency: string, cycle: Cycle) {
+  const hasFraction = Math.round(amount * 100) % 100 !== 0;
+  const value = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: hasFraction ? 2 : 0
+  }).format(amount);
+  return `${value}/${cycle === "YEARLY" ? "year" : "month"}`;
+}
+
+function inputClass(hasError: boolean) {
+  return `min-h-[52px] w-full rounded-2xl border bg-white px-4 text-sm text-slate-900 outline-none transition focus:ring-4 ${hasError ? "border-red-500 focus:border-red-500 focus:ring-red-100" : "border-slate-300 focus:border-[#C2410C] focus:ring-orange-100"}`;
+}
+
 function Field({ label, required, error, children }: { label: string; required?: boolean; error?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-sm font-semibold text-[#1E293B]">
-        {label} {required ? <span className="text-red-500">*</span> : null}
-      </span>
+      <span className="mb-2 block text-sm font-semibold text-[#1E293B]">{label} {required ? <span className="text-red-500">*</span> : null}</span>
       {children}
       {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : null}
     </label>
-  );
-}
-
-function InputWithIcon({
-  icon,
-  ariaInvalid,
-  ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { icon: ReactNode; ariaInvalid?: boolean }) {
-  return (
-    <div className={`flex items-center gap-3 rounded-2xl border px-3 ${ariaInvalid ? "border-red-500" : "border-slate-300"} focus-within:border-[#C2410C] focus-within:ring-4 focus-within:ring-orange-100`}>
-      <span className="text-slate-500">{icon}</span>
-      <input className="w-full border-0 !ring-0 focus:!ring-0" {...props} />
-    </div>
-  );
-}
-
-function BusinessIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <path d="M4 20V7l8-3 8 3v13" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-      <path d="M9 20v-3h6v3M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function UserIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M5 20c1.8-3.1 4.1-4.5 7-4.5s5.2 1.4 7 4.5" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function MobileIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <rect height="16" rx="2.5" stroke="currentColor" strokeWidth="1.8" width="10" x="7" y="4" />
-      <path d="M11 17h2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function LockIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <rect height="10" rx="2" stroke="currentColor" strokeWidth="1.8" width="14" x="5" y="10" />
-      <path d="M8 10V8a4 4 0 1 1 8 0v2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function MailIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <rect height="14" rx="2" stroke="currentColor" strokeWidth="1.8" width="18" x="3" y="5" />
-      <path d="m4 7 8 6 8-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function DocIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <rect height="16" rx="2" stroke="currentColor" strokeWidth="1.8" width="12" x="6" y="4" />
-      <path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function EyeIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
-function EyeOffIcon() {
-  return (
-    <svg aria-hidden className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-      <path d="M3 3l18 18" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-      <path d="M10.6 6.8A9.7 9.7 0 0 1 12 6.5C18 6.5 21.5 12 21.5 12a15.2 15.2 0 0 1-3.2 3.9M6.1 6.1A15 15 0 0 0 2.5 12S6 17.5 12 17.5c1 0 2-.2 2.9-.6" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
   );
 }

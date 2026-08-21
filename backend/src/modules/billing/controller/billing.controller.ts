@@ -1,19 +1,19 @@
 import type { Request, Response } from "express";
 import { successResponse } from "../../../shared/utils/api-response";
 import { buildBillingDocumentPdf } from "../service/billing-document-pdf";
-import { BillingChangeService } from "../service/billing-change.service";
+import { BillingCheckoutAccessService } from "../service/billing-checkout-access.service";
 import { BillingPaymentRecoveryService } from "../service/billing-payment-recovery.service";
 import { BillingService } from "../service/billing.service";
 
 export class BillingController {
   private readonly service = new BillingService();
-  private readonly changeService = new BillingChangeService();
+  private readonly checkoutAccess = new BillingCheckoutAccessService();
   private readonly recoveryService = new BillingPaymentRecoveryService();
 
   getBillingAccount = async (req: Request, res: Response) => { successResponse(res, "Billing account fetched", await this.service.getBillingAccount(req.auth!.tenantId)); };
   updateBillingAccount = async (req: Request, res: Response) => { successResponse(res, "Billing account updated", await this.service.updateBillingAccount(req.auth!.tenantId, req.body)); };
   createCheckout = async (req: Request, res: Response) => {
-    await this.changeService.assertDirectCheckoutAllowed(req.auth!.tenantId, req.body.planCode);
+    await this.checkoutAccess.assertDirectCheckoutAllowed(req.auth!.tenantId, req.body.planCode);
     successResponse(res, "Checkout created", await this.service.createCheckout(req.auth!.tenantId, req.body), 201);
   };
   getCheckout = async (req: Request, res: Response) => { successResponse(res, "Checkout fetched", await this.service.getCheckout(req.auth!.tenantId, String(req.params.checkoutId))); };

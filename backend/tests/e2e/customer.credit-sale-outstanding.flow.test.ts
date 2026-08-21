@@ -2,17 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import supertest from "supertest";
 import { app } from "../../src/app";
+import { testRegistrationPlan } from "../helpers/vendor-test.utils";
 
 test("e2e: customer credit sale supports fully paid, partial, due and outstanding dashboard visibility", async () => {
   const request = supertest(app);
   const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  const plan = await testRegistrationPlan();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: `Customer Credit E2E ${Date.now()}`,
     ownerName: "Owner",
     mobile,
-    password: "Password@123"
+    password: "Password@123",
+    ...plan
   });
-  assert.equal(register.status, 201);
+  assert.equal(register.status, 201, JSON.stringify(register.body));
   const token = register.body.data.accessToken as string;
 
   const customerRes = await request.post("/api/v1/customers").set("Authorization", `Bearer ${token}`).send({ name: `Credit Buyer ${Date.now()}` });

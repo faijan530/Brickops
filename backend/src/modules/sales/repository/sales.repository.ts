@@ -262,6 +262,10 @@ export class SalesRepository {
       const existing = await tx.sale.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }, include: { items: true } });
       if (existing) return { sale: existing, reused: true };
 
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sales-customer:${input.tenantId}:${input.customerId}`}, 0))`;
+      const existingAfterLock = await tx.sale.findFirst({ where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey }, include: { items: true } });
+      if (existingAfterLock) return { sale: existingAfterLock, reused: true };
+
       const subtotalBase = input.items.reduce((sum, row) => sum + row.quantity * row.rate, 0);
       const { subtotal, transportCharge, taxableAmount, gstAmount, totalAmount, paidAmount } = calculateSaleTotals({
         quantity: 1,
@@ -287,8 +291,11 @@ export class SalesRepository {
         }
       }
 
-      const dueAmount = totalAmount.sub(paidAmount).sub(advanceToApply);
-      const paymentStatus = dueAmount.lte(0) ? SalesPaymentStatus.PAID : (paidAmount.gt(0) || advanceToApply.gt(0) ? SalesPaymentStatus.PARTIAL : SalesPaymentStatus.DUE);
+      // The immediate cash receipt is applied exactly once by CustomerPaymentRepository below.
+      // Seed the sale with only advance settlement reflected; the payment allocator then updates
+      // paidAmount/dueAmount/paymentStatus atomically for the received cash amount.
+      const dueAmount = totalAmount.sub(advanceToApply);
+      const paymentStatus = dueAmount.lte(0) ? SalesPaymentStatus.PAID : (advanceToApply.gt(0) ? SalesPaymentStatus.PARTIAL : SalesPaymentStatus.DUE);
 
       const invoiceNumber = await this.nextInvoiceNumber(tx, input.tenantId, input.salesDate);
       const sale = await tx.sale.create({
@@ -464,10 +471,10 @@ export class SalesRepository {
           invoiceNumber: invoiceNumber,
           salesDate: sale.salesDate,
           subtotalAmount: sale.subtotalAmount,
-          transportCharge: sale.transportCharge,
-          taxableAmount: sale.taxableAmount,
-          gstAmount: sale.gstAmount,
-          totalAmount: sale.totalAmount,
+          transportCharge,
+          taxableAmount,
+          gstAmount,
+          totalAmount,
           paidAmount: finalSale.paidAmount,
           dueAmount: finalSale.dueAmount,
           transportNotes: sale.transportNotes,

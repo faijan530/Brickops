@@ -71,33 +71,35 @@ export const useLogout = () => {
   });
 };
 
-export const useTenantMe = () => {
+export const useTenantMe = (enabled = true) => {
   const accessToken = useAuthStore((state) => state.accessToken);
   return useQuery({
     queryKey: ["tenant", "me"],
     queryFn: getMyTenant,
-    enabled: Boolean(accessToken),
+    enabled: Boolean(accessToken) && enabled,
     ...queryOptions
   });
 };
 
-export const usePlants = () => {
+export const usePlants = (enabled = true) => {
   const accessToken = useAuthStore((state) => state.accessToken);
   return useQuery({
     queryKey: ["plants"],
     queryFn: listPlants,
-    enabled: Boolean(accessToken),
+    enabled: Boolean(accessToken) && enabled,
     ...queryOptions
   });
 };
+
 export const useCreateFirstPlant = () => useMutation({ mutationFn: createPlant });
 export const useCompleteDefaults = () => useMutation({ mutationFn: completeDefaults });
-export const useOnboardingStatus = () => {
+
+export const useOnboardingStatus = (enabled = true) => {
   const accessToken = useAuthStore((state) => state.accessToken);
   return useQuery({
     queryKey: ["onboarding-status"],
     queryFn: getOnboardingStatus,
-    enabled: Boolean(accessToken),
+    enabled: Boolean(accessToken) && enabled,
     ...queryOptions
   });
 };

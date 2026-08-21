@@ -6,8 +6,10 @@ import supertest from "supertest";
 import { app } from "../../src/app";
 import { config } from "../../src/core/config";
 import { prisma } from "../../src/core/prisma/client";
+import { BillingCancellationService } from "../../src/modules/billing/service/billing-cancellation.service";
 import { BillingChangeReconciliationService } from "../../src/modules/billing/service/billing-change-reconciliation.service";
 import { BillingChangeService } from "../../src/modules/billing/service/billing-change.service";
+import { ensureTestTrialPlan, TEST_TRIAL_BILLING_CYCLE, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
 const password = "Password@123";
@@ -43,19 +45,45 @@ async function createPublicPlan(code: string, name: string, sortOrder: number, a
 }
 
 async function registerTenant() {
+  await ensureTestTrialPlan();
   const ownerMobile = mobile();
   const register = await request.post("/api/v1/auth/register").send({
     businessName: "P2A03 Lifecycle Tenant",
     ownerName: "Lifecycle Owner",
     mobile: ownerMobile,
-    password
+    password,
+    planCode: TEST_TRIAL_PLAN_CODE,
+    billingCycle: TEST_TRIAL_BILLING_CYCLE
   });
   assert.equal(register.status, 201, JSON.stringify(register.body));
   const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
   return user.tenantId;
 }
 
-test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation reconciles to FREE", async () => {
+async function restoreTestTrial(tenantId: string) {
+  await ensureTestTrialPlan();
+  const trialPlan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + trialPlan.trialDays * 24 * 60 * 60 * 1000);
+  await prisma.tenantSubscription.updateMany({
+    where: { tenantId },
+    data: {
+      planId: trialPlan.id,
+      status: "TRIAL",
+      trialStartedAt,
+      trialEndsAt,
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false,
+      cancelledAt: null,
+      suspendedAt: null,
+      suspensionReason: null
+    }
+  });
+}
+
+test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation ends as CANCELLED without FREE fallback", async () => {
   const oldProvider = config.BILLING_PROVIDER;
   const oldRate = config.BILLING_GST_RATE_BPS;
   (config as any).BILLING_PROVIDER = "stub";
@@ -119,19 +147,30 @@ test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation reco
     assert.equal(currentSubscription.planId, current.plan.id);
 
     const cancellationKey = `cancel-${randomUUID()}`;
-    const cancellation = await changes.scheduleCancellationToFree(tenantId, { idempotencyKey: cancellationKey });
+    const cancellations = new BillingCancellationService();
+    const cancellation = await cancellations.scheduleAtPeriodEnd(tenantId, { idempotencyKey: cancellationKey });
     assert.equal(cancellation.status, "SCHEDULED");
-    assert.equal(cancellation.changeType, "TO_FREE");
     assert.equal(cancellation.currentPlanRemainsActive, true);
+    assert.equal(cancellation.accessAfterPeriod, "CANCELLED");
 
-    const cancellationReplay = await changes.scheduleCancellationToFree(tenantId, { idempotencyKey: cancellationKey });
+    const cancellationReplay = await cancellations.scheduleAtPeriodEnd(tenantId, { idempotencyKey: cancellationKey });
     assert.equal(cancellationReplay.status, "SCHEDULED");
     assert.equal(cancellationReplay.changeRequestId, cancellation.changeRequestId);
-    assert.equal(await prisma.subscriptionEvent.count({ where: { tenantId, eventType: "CANCELLATION_TO_FREE_SCHEDULED", idempotencyKey: `cancel-to-free-${cancellation.changeRequestId}` } }), 1);
+    assert.equal(await prisma.subscriptionEvent.count({ where: { tenantId, eventType: "CANCELLATION_SCHEDULED", idempotencyKey: `cancellation-scheduled-${cancellation.changeRequestId}` } }), 1);
 
     currentSubscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId } });
     assert.equal(currentSubscription.planId, current.plan.id);
     assert.equal(currentSubscription.cancelAtPeriodEnd, true);
+
+    const cancellationRequest = await prisma.$queryRaw<Array<{ changeType: string; status: string; fromPlanId: string; toPlanId: string }>>(Prisma.sql`
+      SELECT "changeType", "status", "fromPlanId", "toPlanId"
+      FROM billing."SubscriptionChangeRequest"
+      WHERE "id" = ${cancellation.changeRequestId}::uuid
+    `);
+    assert.equal(cancellationRequest[0]?.changeType, "CANCEL");
+    assert.equal(cancellationRequest[0]?.status, "SCHEDULED");
+    assert.equal(cancellationRequest[0]?.fromPlanId, current.plan.id);
+    assert.equal(cancellationRequest[0]?.toPlanId, current.plan.id);
 
     const reconciliation = new BillingChangeReconciliationService();
     const applied = await reconciliation.reconcileProviderSubscriptionCancelled({
@@ -141,29 +180,25 @@ test("P2A-03 lifecycle: cycle-end upgrade is undoable and paid cancellation reco
       providerEventId: `evt-cancel-${randomUUID()}`
     });
     assert.equal(applied.applied, true);
-    assert.equal(applied.nextPlanCode, "FREE");
+    assert.equal(applied.planId, current.plan.id);
+    assert.equal(applied.status, "CANCELLED");
 
     const finalSubscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId }, include: { plan: true } });
-    assert.equal(finalSubscription.plan.code, "FREE");
-    assert.equal(finalSubscription.status, "ACTIVE");
+    assert.equal(finalSubscription.plan.code, current.plan.code);
+    assert.equal(finalSubscription.status, "CANCELLED");
     assert.equal(finalSubscription.cancelAtPeriodEnd, false);
-    assert.equal(finalSubscription.currentPeriodEnd, null);
+    assert.ok(finalSubscription.cancelledAt);
 
     const completed = await prisma.$queryRaw<Array<{ changeType: string; status: string }>>(Prisma.sql`
       SELECT "changeType", "status" FROM billing."SubscriptionChangeRequest"
       WHERE "tenantId" = ${tenantId}::uuid ORDER BY "createdAt" ASC
     `);
     assert.equal(completed.some((row) => row.changeType === "UPGRADE" && row.status === "CANCELLED"), true);
-    assert.equal(completed.some((row) => row.changeType === "TO_FREE" && row.status === "COMPLETED"), true);
+    assert.equal(completed.some((row) => row.changeType === "CANCEL" && row.status === "COMPLETED"), true);
+    assert.equal(completed.some((row) => row.changeType === "TO_FREE"), false);
   } finally {
     if (tenantId) {
-      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
-      if (free) {
-        await prisma.tenantSubscription.updateMany({
-          where: { tenantId },
-          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
-        });
-      }
+      await restoreTestTrial(tenantId);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionChangeRequest" WHERE "tenantId" = ${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."ProviderSubscription" WHERE "tenantId" = ${tenantId}::uuid`);
     }

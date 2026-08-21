@@ -1,273 +1,127 @@
-"use client";
-
 import Link from "next/link";
-import { motion, Variants } from "framer-motion";
-import {
-  ArrowRight,
-  BarChart3,
-  CheckCircle2,
-  Clock,
-  Factory,
-  Play,
-  ShieldCheck,
-  TrendingUp,
-  Users
-} from "lucide-react";
+import { ArrowRight, Factory, Landmark, Play, ShieldCheck, Smartphone } from "lucide-react";
 
-const containerVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.04
-    }
+const trustItems = [
+  {
+    title: "Built for Bricks Plants",
+    description: "Bricks-manufacturing workflows, not generic ERP screens.",
+    icon: Factory,
+    tone: "bg-orange-50 text-orange-700 ring-orange-100"
+  },
+  {
+    title: "Works Across Devices",
+    description: "Use BrickOps from desktop, tablet or mobile.",
+    icon: Smartphone,
+    tone: "bg-blue-50 text-blue-700 ring-blue-100"
+  },
+  {
+    title: "Role-Based Access",
+    description: "Give each person access relevant to their work.",
+    icon: ShieldCheck,
+    tone: "bg-emerald-50 text-emerald-700 ring-emerald-100"
+  },
+  {
+    title: "Plant-Level Operations",
+    description: "Keep operating records connected to the right plant.",
+    icon: Landmark,
+    tone: "bg-violet-50 text-violet-700 ring-violet-100"
   }
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.45,
-      ease: "easeOut"
-    }
-  }
-};
-
-const visualVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.985 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: {
-      duration: 0.55,
-      ease: "easeOut"
-    }
-  }
-};
+] as const;
 
 export function PremiumHero() {
   return (
-    <section className="relative isolate overflow-hidden bg-[#FAF9F6] border-b border-slate-200/80">
-      <div className="relative mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 lg:pt-7 xl:pt-8 pb-10 sm:pb-14 lg:pb-16">
-        <div className="lg:grid lg:grid-cols-12 lg:gap-8 xl:gap-12 lg:items-center">
-          {/* Left Content Column */}
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            className="lg:col-span-6 xl:col-span-6 z-10"
-          >
-            {/* Eyebrow */}
-            <motion.p
-              variants={itemVariants}
-              className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#E9500E] mb-3 sm:mb-4"
-            >
+    <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#F8F8F5]">
+      {/* Desktop: keep the photo near native size instead of stretching it across the full viewport. */}
+      <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[58%] overflow-hidden lg:block xl:w-[60%]">
+        <img
+          src="/marketing/flyash-hero.webp"
+          alt=""
+          fetchPriority="high"
+          decoding="async"
+          className="h-full w-full object-cover object-[57%_center]"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,#F8F8F5_0%,rgba(248,248,245,0.96)_8%,rgba(248,248,245,0.70)_20%,rgba(248,248,245,0.26)_34%,rgba(248,248,245,0)_48%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#F8F8F5]/30 to-transparent" />
+      </div>
+
+      <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-9 sm:px-6 sm:pb-9 sm:pt-11 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
+        <div className="lg:flex lg:min-h-[610px] lg:items-center">
+          <div className="relative z-20 max-w-[650px] lg:-mt-10 lg:w-[51%]">
+            <p className="max-w-[560px] text-[11px] font-bold uppercase leading-5 tracking-[0.20em] text-[#D9470A] sm:text-xs lg:text-[13px]">
               Built specifically for Bricks manufacturing plants
-            </motion.p>
+            </p>
 
-            {/* Main Headline */}
-            <motion.h1
-              variants={itemVariants}
-              className="text-[36px] sm:text-[46px] lg:text-[50px] xl:text-[56px] font-extrabold text-[#0F1B33] leading-[1.08] tracking-[-0.035em]"
-            >
-              Run your Bricks plant from{" "}
-              <span className="text-[#E9500E]">one simple platform.</span>
-            </motion.h1>
+            <h1 className="mt-4 max-w-[650px] text-[40px] font-bold leading-[1.035] tracking-[-0.047em] text-[#0F1B33] sm:text-[49px] lg:text-[58px] xl:text-[62px]">
+              Run your Bricks plant from <span className="text-[#E9500E]">one simple platform.</span>
+            </h1>
 
-            {/* Supporting Copy */}
-            <motion.p
-              variants={itemVariants}
-              className="mt-4 sm:mt-5 text-base sm:text-lg text-slate-600 leading-relaxed max-w-[560px]"
-            >
-              Manage production, raw materials, finished stock, sales,
-              customer/vendor dues, labour, expenses and reports — all in one
-              connected system built for Bricks manufacturing plants.
-            </motion.p>
+            <p className="mt-5 max-w-[590px] text-[16px] leading-7 text-slate-600 sm:text-[18px] sm:leading-8">
+              Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for Bricks manufacturing plants.
+            </p>
 
-            {/* CTA Group */}
-            <motion.div
-              variants={itemVariants}
-              className="mt-7 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5"
-            >
-              {/* Primary CTA */}
-              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/register?plan=FREE"
-                  className="inline-flex h-[50px] sm:h-[52px] w-full sm:w-auto items-center justify-center rounded-xl bg-[#E9500E] px-6 text-sm sm:text-base font-bold text-white shadow-xs transition-colors hover:bg-[#D9470A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E9500E] focus-visible:ring-offset-2"
-                >
-                  <span>Start Free</span>
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </motion.div>
-
-              {/* Secondary CTA */}
-              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                <a
-                  href="https://youtu.be/bc1BbvlWmNY"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-[50px] sm:h-[52px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-[#0F1B33] px-5 text-sm sm:text-base font-bold text-white shadow-xs transition-colors hover:bg-[#1A2C50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F1B33] focus-visible:ring-offset-2"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white">
-                    <Play className="ml-0.5 h-2.5 w-2.5 fill-current" />
-                  </span>
-                  <span>Watch Demo</span>
-                </a>
-              </motion.div>
-
-              {/* Tertiary CTA */}
-              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/book-demo"
-                  className="inline-flex h-[50px] sm:h-[52px] w-full sm:w-auto items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm sm:text-base font-bold text-[#0F1B33] shadow-xs transition-colors hover:bg-slate-50 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2"
-                >
-                  <span>Book Free Demo</span>
-                </Link>
-              </motion.div>
-            </motion.div>
-
-            {/* Supporting Benefits */}
-            <motion.div
-              variants={itemVariants}
-              className="mt-8 pt-6 border-t border-slate-200/70 flex flex-wrap items-center gap-y-3.5 gap-x-5 sm:gap-x-7"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-orange-100/70 text-[#E9500E]">
-                  <Factory className="h-4 w-4" />
-                </div>
-                <span className="text-xs sm:text-sm font-bold text-[#0F1B33]">
-                  Plant-Focused Workflows
+            <div className="mt-7 flex flex-row items-center gap-2 sm:gap-3.5">
+              <Link
+                href="/pricing"
+                className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-3 sm:px-6 text-xs sm:text-base font-bold text-white shadow-[0_12px_28px_rgba(233,80,14,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(233,80,14,0.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+              >
+                <span>View Plans &amp; Trials</span>
+                <ArrowRight className="ml-1 sm:ml-2 h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+              <a
+                href="https://youtu.be/bc1BbvlWmNY"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl bg-[#0F1B33] px-3 sm:px-5 text-xs sm:text-base font-bold text-white shadow-[0_8px_22px_rgba(15,27,51,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1A2C50] hover:shadow-[0_12px_28px_rgba(15,27,51,0.26)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300"
+              >
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-xs transition-transform group-hover:scale-110">
+                  <Play className="ml-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 fill-current" />
                 </span>
-              </div>
-
-              <div className="hidden sm:block h-4 w-px bg-slate-300/60" aria-hidden />
-
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-emerald-100/70 text-emerald-700">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <span className="text-xs sm:text-sm font-bold text-[#0F1B33]">
-                  Role-Based Access
-                </span>
-              </div>
-
-              <div className="hidden sm:block h-4 w-px bg-slate-300/60" aria-hidden />
-
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-indigo-100/70 text-indigo-700">
-                  <BarChart3 className="h-4 w-4" />
-                </div>
-                <span className="text-xs sm:text-sm font-bold text-[#0F1B33]">
-                  Real-time Reports
-                </span>
-              </div>
-            </motion.div>
-          </motion.div>
-
-          {/* Right Visual Column */}
-          <motion.div
-            variants={visualVariants}
-            initial="hidden"
-            animate="visible"
-            className="lg:col-span-6 xl:col-span-6 mt-8 lg:mt-0 relative"
-          >
-            <div className="relative overflow-hidden rounded-2xl lg:rounded-3xl border border-slate-200/80 bg-slate-100 shadow-xl shadow-slate-900/5">
-              <img
-                src="/marketing/flyash-hero.webp"
-                alt="Brick manufacturing plant with brick-making machinery and finished bricks"
-                fetchPriority="high"
-                decoding="async"
-                className="h-[280px] sm:h-[380px] lg:h-[440px] xl:h-[480px] w-full object-cover object-[55%_center]"
-              />
-              {/* Subtle gradient overlay for smooth desktop blending */}
-              <div
-                className="absolute inset-y-0 left-0 w-20 bg-gradient-to-r from-[#FAF9F6] via-[#FAF9F6]/30 to-transparent hidden lg:block"
-                aria-hidden
-              />
-              <div
-                className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#FAF9F6]/50 to-transparent lg:hidden"
-                aria-hidden
-              />
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Slim Trust / Stats Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.25 }}
-          className="mt-10 sm:mt-12 lg:mt-14"
-        >
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:p-6 shadow-xs">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 divide-y-0">
-              {/* Stat 1 */}
-              <div className="flex items-center gap-3 sm:gap-3.5 p-1">
-                <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-orange-50 text-[#E9500E] ring-1 ring-orange-100">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-xl sm:text-2xl font-black text-[#0F1B33] tracking-tight">
-                    250+
-                  </div>
-                  <div className="text-xs sm:text-sm font-medium text-slate-500">
-                    Bricks Plants
-                  </div>
-                </div>
-              </div>
-
-              {/* Stat 2 */}
-              <div className="flex items-center gap-3 sm:gap-3.5 p-1 lg:pl-4 lg:border-l lg:border-slate-200/60">
-                <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-xl sm:text-2xl font-black text-[#0F1B33] tracking-tight">
-                    100%
-                  </div>
-                  <div className="text-xs sm:text-sm font-medium text-slate-500">
-                    End-to-End Visibility
-                  </div>
-                </div>
-              </div>
-
-              {/* Stat 3 */}
-              <div className="flex items-center gap-3 sm:gap-3.5 p-1 lg:pl-4 lg:border-l lg:border-slate-200/60">
-                <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-xl sm:text-2xl font-black text-[#0F1B33] tracking-tight">
-                    99.9%
-                  </div>
-                  <div className="text-xs sm:text-sm font-medium text-slate-500">
-                    Report Accuracy
-                  </div>
-                </div>
-              </div>
-
-              {/* Stat 4 */}
-              <div className="flex items-center gap-3 sm:gap-3.5 p-1 lg:pl-4 lg:border-l lg:border-slate-200/60">
-                <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-purple-50 text-purple-600 ring-1 ring-purple-100">
-                  <Clock className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="text-xl sm:text-2xl font-black text-[#0F1B33] tracking-tight">
-                    2–3 Hours
-                  </div>
-                  <div className="text-xs sm:text-sm font-medium text-slate-500">
-                    Saved Every Day
-                  </div>
-                </div>
-              </div>
+                <span>Watch Demo</span>
+              </a>
+              <Link
+                href="/book-demo"
+                className="flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl border border-slate-300 bg-white px-3 sm:px-5 text-xs sm:text-base font-bold text-[#0F1B33] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+              >
+                <span className="hidden sm:inline">Book Free Demo</span>
+                <span className="sm:hidden">Book Demo</span>
+              </Link>
             </div>
           </div>
-        </motion.div>
+        </div>
+
+        {/* Mobile/tablet: show the factory as an intentional photo panel, not washed-out wallpaper. */}
+        <div className="relative z-10 -mx-5 mt-7 overflow-hidden sm:-mx-6 sm:mt-8 lg:hidden">
+          <img
+            src="/marketing/flyash-hero.webp"
+            alt="Brick manufacturing plant with brick-making machinery and finished bricks"
+            fetchPriority="high"
+            decoding="async"
+            className="h-[235px] w-full object-cover object-[57%_center] sm:h-[320px] sm:object-[55%_center]"
+          />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#F8F8F5]/45 to-transparent" />
+        </div>
+
+        <div className="relative z-30 -mt-5 overflow-hidden rounded-[24px] border border-white/80 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:-mt-7 lg:-mt-[68px] lg:mb-[-30px]">
+          <div className="grid grid-cols-2 lg:grid-cols-4">
+            {trustItems.map(({ title, description, icon: Icon, tone }, index) => (
+              <div
+                key={title}
+                className={`flex gap-3 px-4 py-4 sm:gap-4 sm:px-5 lg:px-6 lg:py-5 ${index % 2 ? "border-l border-slate-200/80" : ""} ${index >= 2 ? "border-t border-slate-200/80 lg:border-t-0" : ""} ${index > 0 ? "lg:border-l lg:border-slate-200/80" : ""}`}
+              >
+                <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ring-1 sm:h-11 sm:w-11 ${tone}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[13px] font-bold leading-5 text-[#0F1B33] sm:text-sm">{title}</h2>
+                  <p className="mt-1 hidden text-[13px] leading-5 text-slate-600 sm:block lg:text-sm">{description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
+
+      <div className="h-4 lg:h-[46px]" aria-hidden />
     </section>
   );
 }

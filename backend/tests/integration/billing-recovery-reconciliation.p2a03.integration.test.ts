@@ -8,16 +8,41 @@ import { config } from "../../src/core/config";
 import { prisma } from "../../src/core/prisma/client";
 import { getBillingProvider } from "../../src/modules/billing/provider/billing-provider.factory";
 import { runBillingReconciliationOnce } from "../../src/modules/billing/service/billing-reconciliation.worker";
+import { ensureTestTrialPlan, TEST_TRIAL_BILLING_CYCLE, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
 const password = "Password@123";
 const mobile = () => "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
+
+async function restoreTestTrial(tenantId: string) {
+  await ensureTestTrialPlan();
+  const trialPlan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + trialPlan.trialDays * 24 * 60 * 60 * 1000);
+  await prisma.tenantSubscription.updateMany({
+    where: { tenantId },
+    data: {
+      planId: trialPlan.id,
+      status: "TRIAL",
+      trialStartedAt,
+      trialEndsAt,
+      currentPeriodStart: null,
+      currentPeriodEnd: null,
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false,
+      cancelledAt: null,
+      suspendedAt: null,
+      suspensionReason: null
+    }
+  });
+}
 
 test("P2A-03 billing recovery: owner recovers failed payment and worker repairs a missed paid event idempotently", async () => {
   const oldProvider = config.BILLING_PROVIDER;
   const oldRate = config.BILLING_GST_RATE_BPS;
   (config as any).BILLING_PROVIDER = "stub";
   (config as any).BILLING_GST_RATE_BPS = 0;
+  await ensureTestTrialPlan();
   const code = `P2A03_RECOVERY_${Date.now()}`;
   const plan = await prisma.saasPlan.create({ data: { code, name: "Recovery Plan", billingCycle: "MONTHLY", price: 2500, currency: "INR", trialDays: 0, maxPlants: 1, maxUsers: 10, features: {}, status: "ACTIVE", isPublic: true, sortOrder: 880 } });
   const priceVersionId = randomUUID();
@@ -25,7 +50,14 @@ test("P2A-03 billing recovery: owner recovers failed payment and worker repairs 
   let tenantId: string | null = null;
   try {
     const ownerMobile = mobile();
-    const registration = await request.post("/api/v1/auth/register").send({ businessName: "Recovery Bricks", ownerName: "Owner", mobile: ownerMobile, password });
+    const registration = await request.post("/api/v1/auth/register").send({
+      businessName: "Recovery Bricks",
+      ownerName: "Owner",
+      mobile: ownerMobile,
+      password,
+      planCode: TEST_TRIAL_PLAN_CODE,
+      billingCycle: TEST_TRIAL_BILLING_CYCLE
+    });
     assert.equal(registration.status, 201, JSON.stringify(registration.body));
     const login = await request.post("/api/v1/auth/login").send({ identifier: ownerMobile, password });
     assert.equal(login.status, 200, JSON.stringify(login.body));
@@ -74,13 +106,7 @@ test("P2A-03 billing recovery: owner recovers failed payment and worker repairs 
     assert.equal(Number(workerPayments[0]?.count ?? 0), 1);
   } finally {
     if (tenantId) {
-      const free = await prisma.saasPlan.findUnique({ where: { code: "FREE" } });
-      if (free) {
-        await prisma.tenantSubscription.updateMany({
-          where: { tenantId },
-          data: { planId: free.id, status: "ACTIVE", currentPeriodEnd: null, cancelAtPeriodEnd: false }
-        });
-      }
+      await restoreTestTrial(tenantId);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId"=${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId"=${tenantId}::uuid`);
