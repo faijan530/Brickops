@@ -29,6 +29,7 @@ import { getErrorMessage } from "@/utils/error";
 const idem = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 const activeCycles = (plan: SaasPlan) => new Set(plan.prices.filter((price) => price.validTo === null).map((price) => price.billingCycle));
 const isExceptionalPlanAmbiguous = (plan: SaasPlan) => activeCycles(plan).size > 1;
+const isAssignablePaidPlan = (plan: SaasPlan) => !["FREE", "LEGACY"].includes(plan.code);
 
 export default function PlatformTenantDetailPage() {
   const params = useParams<{ tenantId: string }>();
@@ -54,9 +55,14 @@ export default function PlatformTenantDetailPage() {
         getPlatformTenant(tenantId),
         getSaasPlans({ status: "ACTIVE" })
       ]);
+      const assignablePlans = availablePlans.filter(isAssignablePaidPlan);
       setTenant(detail);
-      setPlans(availablePlans);
-      setSelectedPlan((current) => current || detail.subscription?.planId || availablePlans.find((plan) => plan.code !== "LEGACY" && !isExceptionalPlanAmbiguous(plan))?.id || "");
+      setPlans(assignablePlans);
+      setSelectedPlan((current) => {
+        if (current && assignablePlans.some((plan) => plan.id === current)) return current;
+        if (detail.subscription?.planId && assignablePlans.some((plan) => plan.id === detail.subscription.planId)) return detail.subscription.planId;
+        return assignablePlans.find((plan) => !isExceptionalPlanAmbiguous(plan))?.id ?? "";
+      });
     } catch (err) {
       setError(getErrorMessage(err, "Unable to load tenant."));
     }
@@ -66,15 +72,16 @@ export default function PlatformTenantDetailPage() {
 
   const subscription = tenant?.subscription;
   const status = subscription?.status as string | undefined;
+  const effectiveStatus = (subscription?.effectiveStatus as string | undefined) ?? status;
   const events = subscription?.events ?? [];
-  const legacyPayments = subscription?.payments ?? [];
+  const exceptionalPayments = subscription?.payments ?? [];
   const billing = tenant?.billing ?? {};
   const providerSubscriptions = billing.providerSubscriptions ?? [];
   const planChanges = billing.planChanges ?? [];
   const invoices = billing.invoices ?? [];
   const selfServePayments = billing.payments ?? [];
   const checkouts = billing.checkouts ?? [];
-  const actionablePlans = useMemo(() => plans.filter((plan) => plan.code !== "LEGACY"), [plans]);
+  const actionablePlans = useMemo(() => plans.filter(isAssignablePaidPlan), [plans]);
   const selectedActionPlan = useMemo(() => actionablePlans.find((plan) => plan.id === selectedPlan) ?? null, [actionablePlans, selectedPlan]);
   const selectedPlanAmbiguous = selectedActionPlan ? isExceptionalPlanAmbiguous(selectedActionPlan) : false;
 
@@ -135,6 +142,11 @@ export default function PlatformTenantDetailPage() {
 
   const currentProvider = providerSubscriptions[0] ?? null;
   const openChange = planChanges.find((change: any) => ["PENDING", "PROVIDER_PENDING", "AWAITING_AUTH", "SCHEDULED"].includes(change.status)) ?? null;
+  const providerMappingExpected = Boolean(
+    subscription
+    && !["FREE", "LEGACY"].includes(subscription.plan?.code)
+    && ["ACTIVE", "PAST_DUE", "GRACE", "SUSPENDED"].includes(effectiveStatus ?? "")
+  );
 
   return (
     <div className="space-y-7 pb-10">
@@ -152,9 +164,9 @@ export default function PlatformTenantDetailPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><p className="text-sm text-slate-500">Internal subscription</p><h2 className="text-xl font-bold text-slate-950">{subscription?.plan?.name ?? "Not configured"}</h2></div>
-            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800">{status ?? "NONE"}</span>
+            <span className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800">{effectiveStatus ?? "NONE"}</span>
           </div>
-          {subscription ? <div className="mt-4 grid gap-3 sm:grid-cols-4"><Info label="Plan" value={subscription.plan?.code ?? "—"} /><Info label="Trial ends" value={date(subscription.trialEndsAt)} /><Info label="Period ends" value={date(subscription.currentPeriodEnd)} /><Info label="Cancel at period end" value={subscription.cancelAtPeriodEnd ? "Yes" : "No"} /></div> : null}
+          {subscription ? <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-6"><Info label="Plan" value={subscription.plan?.code ?? "—"} /><Info label="Stored status" value={status ?? "—"} /><Info label="Effective status" value={effectiveStatus ?? "—"} /><Info label="Trial ends" value={date(subscription.trialEndsAt)} /><Info label="Period ends" value={date(subscription.currentPeriodEnd)} /><Info label="Cancel at period end" value={subscription.cancelAtPeriodEnd ? "Yes" : "No"} /></div> : null}
 
           {openChange ? <div className="mt-5 flex gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800"><CalendarClock className="mt-0.5 h-5 w-5 flex-none" /><div><p className="font-semibold">{openChange.changeType.replaceAll("_", " ")} · {openChange.status}</p><p className="mt-1">{openChange.fromPlanName} → {openChange.toPlanName} · effective {date(openChange.effectiveAt ?? openChange.requestedEffectiveAt)}</p></div></div> : null}
 
@@ -163,21 +175,21 @@ export default function PlatformTenantDetailPage() {
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"><strong>Exceptional controls only.</strong> Normal checkout, renewal, plan change and cancellation are customer self-serve/provider-driven. Use these controls only for audited support/offline cases.</div>
               <label className="mt-4 block text-sm font-medium">Reason for exceptional admin change<input value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-3" /></label>
               <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
-                <select value={selectedPlan} onChange={(e) => setSelectedPlan(e.target.value)} className="h-11 rounded-xl border border-slate-300 px-3">
-                  {actionablePlans.map((plan) => {
+                <select value={selectedPlan} onChange={(e) => setSelectedPlan(e.target.value)} disabled={actionablePlans.length === 0} className="h-11 rounded-xl border border-slate-300 px-3 disabled:bg-slate-100 disabled:text-slate-400">
+                  {actionablePlans.length === 0 ? <option value="">No assignable paid plan</option> : actionablePlans.map((plan) => {
                     const ambiguous = isExceptionalPlanAmbiguous(plan);
                     return <option key={plan.id} value={plan.id} disabled={ambiguous}>{plan.name} ({plan.code}){ambiguous ? " — use self-serve" : ""}</option>;
                   })}
                 </select>
                 <div className="flex flex-wrap gap-2">
-                  {status !== "ACTIVE" && selectedPlan && !selectedPlanAmbiguous ? <Action label="Activate" pending={pending} onClick={() => void run("activate", { planId: selectedPlan })} /> : null}
-                  {["ACTIVE","PAST_DUE","GRACE"].includes(status ?? "") && !selectedPlanAmbiguous ? <Action label="Renew" pending={pending} onClick={() => void run("renew", { planId: selectedPlan || undefined })} /> : null}
-                  {["TRIAL","ACTIVE","PAST_DUE","GRACE"].includes(status ?? "") ? <Action label="Suspend" pending={pending} tone="danger" onClick={() => void run("suspend")} /> : null}
+                  {effectiveStatus !== "ACTIVE" && selectedPlan && !selectedPlanAmbiguous ? <Action label="Activate paid period" pending={pending} onClick={() => void run("activate", { planId: selectedPlan })} /> : null}
+                  {["ACTIVE","PAST_DUE","GRACE"].includes(effectiveStatus ?? "") && !selectedPlanAmbiguous ? <Action label="Renew" pending={pending} onClick={() => void run("renew", { planId: selectedPlan || undefined })} /> : null}
+                  {["TRIAL","ACTIVE","PAST_DUE","GRACE"].includes(effectiveStatus ?? "") ? <Action label="Suspend" pending={pending} tone="danger" onClick={() => void run("suspend")} /> : null}
                   {status === "SUSPENDED" ? <Action label="Reactivate" pending={pending} onClick={() => void run("reactivate")} /> : null}
                 </div>
               </div>
               {selectedPlanAmbiguous ? <p className="mt-2 rounded-xl bg-blue-50 p-3 text-xs leading-5 text-blue-800">This plan has multiple active billing cycles. Use the customer self-serve checkout or plan-change flow so the exact monthly/yearly price and provider mandate are recorded correctly.</p> : null}
-              {status === "TRIAL" ? <div className="mt-3 flex gap-2"><input type="number" min="1" value={trialDays} onChange={(e) => setTrialDays(e.target.value)} className="h-10 w-24 rounded-xl border border-slate-300 px-3" /><Action label="Extend legacy trial" pending={pending} onClick={() => void run("extend-trial", { days: Number(trialDays) })} /></div> : null}
+              {effectiveStatus === "TRIAL" ? <div className="mt-3 flex flex-wrap items-center gap-2"><input aria-label="Trial extension days" type="number" min="1" value={trialDays} onChange={(e) => setTrialDays(e.target.value)} className="h-10 w-24 rounded-xl border border-slate-300 px-3" /><Action label="Extend trial" pending={pending} onClick={() => void run("extend-trial", { days: Number(trialDays) })} /><span className="text-xs text-slate-500">Extension is bounded by the server-configured maximum and audit logged.</span></div> : null}
               {status !== "CANCELLED" ? <button disabled={pending} onClick={() => void run("cancel", { atPeriodEnd: false })} className="mt-4 text-sm font-semibold text-red-700 disabled:opacity-50">Exceptional immediate cancellation</button> : null}
             </div>
           ) : <p className="mt-5 rounded-xl bg-blue-50 p-3 text-sm text-blue-700">Support Admin has read-only commercial oversight and cannot mutate billing state.</p>}
@@ -203,7 +215,7 @@ export default function PlatformTenantDetailPage() {
             <Info label="Current start" value={date(currentProvider.currentStart)} />
             <Info label="Current end" value={date(currentProvider.currentEnd)} />
           </div>
-        ) : <p className="mt-4 text-sm text-slate-500">No self-serve provider mandate is mapped. FREE, legacy or exceptional/manual tenants may legitimately have none.</p>}
+        ) : <p className="mt-4 text-sm text-slate-500">No self-serve provider mandate is mapped. This is expected during a cardless trial, before first payment, or for exceptional/manual historical arrangements.</p>}
       </section>
 
       <div className="grid gap-5 xl:grid-cols-2">
@@ -227,9 +239,9 @@ export default function PlatformTenantDetailPage() {
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2"><Landmark className="h-5 w-5 text-slate-600" /><h2 className="font-bold text-slate-950">Exceptional / offline payment evidence</h2></div>
-          <p className="mt-2 text-xs leading-5 text-slate-500">This legacy/manual register is not the normal self-serve billing path. Every entry must remain reasoned and auditable.</p>
+          <p className="mt-2 text-xs leading-5 text-slate-500">This manual evidence register is not the normal self-serve billing path. Every entry must remain reasoned and auditable.</p>
           {canMutate ? <form onSubmit={recordPayment} className="mt-4 grid gap-2 sm:grid-cols-2"><input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount" className="h-10 rounded-xl border border-slate-300 px-3" /><select value={method} onChange={(e) => setMethod(e.target.value)} className="h-10 rounded-xl border border-slate-300 px-3">{["UPI","BANK_TRANSFER","CASH","CHEQUE","ONLINE","OTHER"].map((item) => <option key={item}>{item}</option>)}</select><input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="External reference / receipt" className="h-10 rounded-xl border border-slate-300 px-3 sm:col-span-2" /><button disabled={pending} className="h-10 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white sm:col-span-2">Record exceptional confirmed evidence</button></form> : null}
-          <div className="mt-4 space-y-2">{legacyPayments.length === 0 ? <p className="text-sm text-slate-500">No exceptional payment evidence recorded.</p> : legacyPayments.map((payment: any) => <div key={payment.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><span className="font-semibold">₹{new Intl.NumberFormat("en-IN").format(Number(payment.amount))}</span><span className="text-xs font-semibold">{payment.status}</span></div><p className="text-xs text-slate-500">{payment.paymentMethod} · {date(payment.paymentDate)} · {payment.providerReference ?? payment.receiptReference ?? "No reference"}</p>{canMutate && payment.status !== "REVERSED" ? <button disabled={pending} onClick={() => void reverse(payment.id)} className="mt-2 text-xs font-semibold text-red-700">Reverse evidence</button> : null}</div>)}</div>
+          <div className="mt-4 space-y-2">{exceptionalPayments.length === 0 ? <p className="text-sm text-slate-500">No exceptional payment evidence recorded.</p> : exceptionalPayments.map((payment: any) => <div key={payment.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><span className="font-semibold">₹{new Intl.NumberFormat("en-IN").format(Number(payment.amount))}</span><span className="text-xs font-semibold">{payment.status}</span></div><p className="text-xs text-slate-500">{payment.paymentMethod} · {date(payment.paymentDate)} · {payment.providerReference ?? payment.receiptReference ?? "No reference"}</p>{canMutate && payment.status !== "REVERSED" ? <button disabled={pending} onClick={() => void reverse(payment.id)} className="mt-2 text-xs font-semibold text-red-700">Reverse evidence</button> : null}</div>)}</div>
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -238,7 +250,7 @@ export default function PlatformTenantDetailPage() {
         </section>
       </div>
 
-      {!currentProvider && subscription?.plan?.code !== "FREE" ? <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-5 w-5 flex-none" /><span>This tenant is on a non-FREE internal plan without a mapped self-serve provider subscription. This can be valid for legacy/manual commercial cases, but should be reviewed before assuming automated renewal.</span></div> : null}
+      {!currentProvider && providerMappingExpected ? <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-5 w-5 flex-none" /><span>This tenant has a paid subscription state without a mapped self-serve provider subscription. That can be valid for an exceptional/manual commercial arrangement, but it should be reviewed before assuming automated renewal or payment recovery.</span></div> : null}
     </div>
   );
 }
