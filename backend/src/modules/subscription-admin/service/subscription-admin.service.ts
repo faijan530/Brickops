@@ -130,6 +130,11 @@ export class SubscriptionAdminService {
         userMessage: "FREE is retained only for historical records and cannot be assigned to a tenant."
       });
     }
+    if (plan.code === "LEGACY") {
+      throw new AppError("Legacy migration plan cannot be assigned", 409, "LEGACY_PLAN_PROTECTED", {
+        userMessage: "The Legacy migration plan is retained only for grandfathered records and cannot be assigned to a new subscription."
+      });
+    }
 
     const activePriceCycles = await tx.$queryRaw<ActivePriceCycleRow[]>(Prisma.sql`
       SELECT DISTINCT "billingCycle"
