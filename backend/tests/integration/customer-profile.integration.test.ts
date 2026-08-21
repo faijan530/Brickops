@@ -1,19 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import supertest from "supertest";
-import { app } from "../../src/app";
-
-const registerTenant = async () => {
-  const request = supertest(app);
-  const mobile = "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
-  const response = await request.post("/api/v1/auth/register").send({
-    businessName: `Customer Profile Test ${Date.now()}`,
-    ownerName: "Owner",
-    mobile,
-    password: "Password@123"
-  });
-  return { request, token: response.body.data.accessToken as string };
-};
+import { registerTenant } from "../helpers/vendor-test.utils";
 
 test("integration: customer detail endpoint returns tenant-scoped profile", async () => {
   const { request, token } = await registerTenant();
