@@ -44,6 +44,11 @@ export class SaasPlanPublicFeatureService {
           userMessage: "The Legacy migration plan is protected and cannot be edited."
         });
       }
+      if (plan.code === "FREE") {
+        throw new AppError("Retired FREE plan is protected", 409, "FREE_PLAN_RETIRED", {
+          userMessage: "The historical FREE plan is retired and its public catalogue content cannot be changed. Configure public features on paid plans instead."
+        });
+      }
 
       const before = await this.repository.publicFeaturesForPlan(planId, tx);
       const features = normalize(labels);
