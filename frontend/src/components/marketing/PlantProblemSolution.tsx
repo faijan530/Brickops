@@ -8,6 +8,7 @@ import {
   Boxes,
   Check,
   CircleDollarSign,
+  Clock,
   Factory,
   FileSpreadsheet,
   FileText,
@@ -16,6 +17,7 @@ import {
   NotebookTabs,
   PackageCheck,
   ShieldCheck,
+  TrendingUp,
   UserRound,
   X
 } from "lucide-react";
@@ -434,148 +436,234 @@ export function PlantProblemSolution() {
 
         {/* 4 Compact Question Cards Grid */}
         <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {ownerQuestions.map((card, index) => {
-            const Icon = card.icon;
-            return (
-              <motion.article
-                key={card.number}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.35, delay: index * 0.06 }}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200/90 bg-white p-5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:border-orange-200/90 hover:shadow-xs min-h-[300px]"
-              >
-                {/* Card Header: Icon + Number */}
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${
-                        card.tone === "emerald"
-                          ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
-                          : card.tone === "amber"
-                          ? "bg-amber-50 text-amber-700 ring-amber-100"
-                          : "bg-orange-50 text-[#E9500E] ring-orange-100"
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold font-mono tracking-wider text-slate-500">
-                      {card.number}
-                    </span>
-                  </div>
+          {/* Card 1 — Production */}
+          <motion.article
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.35, delay: 0 }}
+            className="flex flex-col justify-between rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FFF2EC] text-[#E9500E]">
+                  <TrendingUp className="h-5 w-5" />
+                </span>
+                <span className="flex h-7 w-8 items-center justify-center rounded-xl bg-[#FFF2EC] text-xs font-bold text-[#E9500E]">
+                  01
+                </span>
+              </div>
+              <h3 className="mt-5 text-[17px] font-bold leading-snug tracking-tight text-[#0F1B33]">
+                How much production happened today?
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                See today's recorded production in real time.
+              </p>
+            </div>
 
-                  {/* Question Title */}
-                  <h3 className="mt-4 text-base font-bold leading-snug tracking-tight text-[#0F1B33] sm:text-[17px]">
-                    {card.question}
-                  </h3>
+            {/* Production Answer Card */}
+            <div className="mt-6 rounded-2xl border border-orange-100/70 bg-[#FFF8F5] p-4 relative overflow-hidden">
+              <p className="text-[11px] font-bold tracking-wider text-[#D9470A] uppercase">
+                TODAY'S PRODUCTION
+              </p>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold text-[#0F1B33]">12,450</span>
+                <span className="text-xs font-medium text-slate-500">Units</span>
+              </div>
+              {/* SVG Sparkline Area Chart */}
+              <div className="mt-3 relative h-10 w-full">
+                <svg className="w-full h-full overflow-visible" viewBox="0 0 200 40" preserveAspectRatio="none" fill="none">
+                  <defs>
+                    <linearGradient id="prodGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#E9500E" stopOpacity="0.2" />
+                      <stop offset="100%" stopColor="#E9500E" stopOpacity="0.0" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M 0 35 Q 40 32 80 25 T 160 15 L 195 5 L 195 40 L 0 40 Z" fill="url(#prodGrad)" />
+                  <path d="M 0 35 Q 40 32 80 25 T 160 15 L 195 5" stroke="#E9500E" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="195" cy="5" r="3.5" fill="#E9500E" />
+                </svg>
+              </div>
+            </div>
+          </motion.article>
 
-                  {/* Description */}
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                    {card.description}
-                  </p>
+          {/* Card 2 — Finished Stock */}
+          <motion.article
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.35, delay: 0.06 }}
+            className="flex flex-col justify-between rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FFF2EC] text-[#E9500E]">
+                  <PackageCheck className="h-5 w-5" />
+                </span>
+                <span className="flex h-7 w-8 items-center justify-center rounded-xl bg-[#FFF2EC] text-xs font-bold text-[#E9500E]">
+                  02
+                </span>
+              </div>
+              <h3 className="mt-5 text-[17px] font-bold leading-snug tracking-tight text-[#0F1B33]">
+                How much finished stock do we have?
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                Know your current recorded stock position.
+              </p>
+            </div>
+
+            {/* Finished Stock Answer Card */}
+            <div className="mt-6 rounded-2xl border border-orange-100/70 bg-[#FFF8F5] p-4 relative min-h-[125px] flex flex-col justify-between">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-[#D9470A] uppercase">
+                  FINISHED STOCK
+                </p>
+                <div className="mt-2 flex items-baseline gap-1.5">
+                  <span className="text-2xl font-bold text-[#0F1B33]">18,720</span>
+                  <span className="text-xs font-medium text-slate-500">Units</span>
                 </div>
+              </div>
 
-                {/* Answer Zone */}
-                <div className="mt-5 rounded-xl border border-slate-100 bg-[#FAF9F6] p-3.5">
-                  <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                    {card.answerLabel}
-                  </p>
-
-                  {/* Card 1: Production Answer */}
-                  {card.previewType === "chart" && (
-                    <div className="mt-2 flex items-end justify-between">
-                      <div>
-                        <span className="text-xl font-extrabold text-[#0F1B33]">
-                          {card.answerValue}
-                        </span>{" "}
-                        <span className="text-xs font-medium text-slate-500">
-                          {card.answerUnit}
-                        </span>
-                      </div>
-                      {/* Smooth Sparkline curve */}
-                      <svg className="h-7 w-20 overflow-visible" viewBox="0 0 80 28" fill="none">
-                        <path
-                          d="M2 24 C 20 20, 30 22, 45 12 C 60 2, 70 8, 78 4"
-                          stroke="#E9500E"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                        />
-                        <circle cx="78" cy="4" r="3" fill="#E9500E" />
-                      </svg>
-                    </div>
-                  )}
-
-                  {/* Card 2: Finished Stock Answer */}
-                  {card.previewType === "stock" && (
-                    <div className="mt-2">
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-xl font-extrabold text-[#0F1B33]">
-                          {card.answerValue}
-                        </span>
-                        <span className="text-xs font-medium text-slate-500">
-                          {card.answerUnit}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <div className="h-1.5 flex-1 rounded-full bg-slate-200/80 overflow-hidden">
-                          <div className="h-full w-[80%] rounded-full bg-amber-500" />
-                        </div>
-                        <span className="text-[10px] font-bold text-amber-700 whitespace-nowrap">
-                          {card.capacityText}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 3: Customer Outstanding Answer */}
-                  {card.previewType === "receivables" && (
-                    <div className="mt-2">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-xl font-extrabold text-[#0F1B33]">
-                          {card.answerValue}
-                        </span>
-                        <span className="rounded-md bg-emerald-100/70 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                          {card.invoiceCount}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-2">
-                        <span className="text-[11px] font-medium text-slate-500">Recorded dues</span>
-                        <Link
-                          href={card.detailsLink}
-                          className="inline-flex items-center text-[11px] font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
-                        >
-                          View details <ArrowRight className="ml-1 h-3 w-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Card 4: Vendor Outstanding Answer */}
-                  {card.previewType === "payables" && (
-                    <div className="mt-2">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-xl font-extrabold text-[#0F1B33]">
-                          {card.answerValue}
-                        </span>
-                        <span className="rounded-md bg-orange-100/70 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
-                          {card.invoiceCount}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-2">
-                        <span className="text-[11px] font-medium text-slate-500">Recorded payables</span>
-                        <Link
-                          href={card.detailsLink}
-                          className="inline-flex items-center text-[11px] font-bold text-[#D9470A] hover:text-[#E9500E] transition-colors"
-                        >
-                          View details <ArrowRight className="ml-1 h-3 w-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  )}
+              {/* Stacked Brick Graphic on Right */}
+              <div className="absolute right-3.5 top-3.5 flex flex-col items-end opacity-85">
+                <div className="flex gap-0.5">
+                  <div className="w-3.5 h-2 bg-orange-300 rounded-[1px]" />
+                  <div className="w-3.5 h-2 bg-orange-400 rounded-[1px]" />
                 </div>
-              </motion.article>
-            );
-          })}
+                <div className="flex gap-0.5 mt-0.5">
+                  <div className="w-3 h-2 bg-orange-400 rounded-[1px]" />
+                  <div className="w-3 h-2 bg-orange-500 rounded-[1px]" />
+                  <div className="w-3 h-2 bg-orange-300 rounded-[1px]" />
+                </div>
+              </div>
+
+              {/* Progress Bar & Subtext */}
+              <div className="mt-3">
+                <div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                  <div className="h-full w-[80%] rounded-full bg-emerald-500" />
+                </div>
+                <p className="mt-1.5 text-[11px] font-bold text-emerald-600">
+                  80% of capacity
+                </p>
+              </div>
+            </div>
+          </motion.article>
+
+          {/* Card 3 — Customer Outstanding */}
+          <motion.article
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.35, delay: 0.12 }}
+            className="flex flex-col justify-between rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                  <UserRound className="h-5 w-5" />
+                </span>
+                <span className="flex h-7 w-8 items-center justify-center rounded-xl bg-emerald-50 text-xs font-bold text-emerald-600">
+                  03
+                </span>
+              </div>
+              <h3 className="mt-5 text-[17px] font-bold leading-snug tracking-tight text-[#0F1B33]">
+                How much do customers owe us?
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                Review customer outstanding and collections.
+              </p>
+            </div>
+
+            {/* Customer Outstanding Answer Card */}
+            <div className="mt-6 rounded-2xl border border-emerald-100/70 bg-[#F2FBF6] p-4 relative min-h-[125px] flex flex-col justify-between">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                  CUSTOMER OUTSTANDING
+                </p>
+                <p className="mt-2 text-2xl font-bold text-[#0F1B33]">
+                  ₹24,85,000
+                </p>
+                <p className="mt-1 text-xs text-slate-500 font-medium">
+                  12 Invoices
+                </p>
+              </div>
+
+              {/* Invoice Green Graphic Badge on Right */}
+              <div className="absolute right-3.5 top-4 flex h-10 w-9 flex-col items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-700 shadow-2xs">
+                <FileText className="h-5 w-5" />
+                <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[9px] text-white">
+                  <UserRound className="h-2.5 w-2.5" />
+                </span>
+              </div>
+
+              <div className="mt-3">
+                <Link
+                  href="/features/sales-and-billing"
+                  className="inline-flex items-center text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
+                >
+                  View details <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </motion.article>
+
+          {/* Card 4 — Vendor Outstanding */}
+          <motion.article
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.35, delay: 0.18 }}
+            className="flex flex-col justify-between rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FFF2EC] text-[#E9500E]">
+                  <IndianRupee className="h-5 w-5" />
+                </span>
+                <span className="flex h-7 w-8 items-center justify-center rounded-xl bg-[#FFF2EC] text-xs font-bold text-[#E9500E]">
+                  04
+                </span>
+              </div>
+              <h3 className="mt-5 text-[17px] font-bold leading-snug tracking-tight text-[#0F1B33]">
+                How much do we owe to vendors?
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                Review vendor outstanding and payments.
+              </p>
+            </div>
+
+            {/* Vendor Outstanding Answer Card */}
+            <div className="mt-6 rounded-2xl border border-orange-100/70 bg-[#FFF8F5] p-4 relative min-h-[125px] flex flex-col justify-between">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-[#D9470A] uppercase">
+                  VENDOR OUTSTANDING
+                </p>
+                <p className="mt-2 text-2xl font-bold text-[#0F1B33]">
+                  ₹15,42,000
+                </p>
+                <p className="mt-1 text-xs text-slate-500 font-medium">
+                  8 Invoices
+                </p>
+              </div>
+
+              {/* Invoice Orange Graphic Badge on Right */}
+              <div className="absolute right-3.5 top-4 flex h-10 w-9 flex-col items-center justify-center rounded-lg bg-orange-100/80 text-[#E9500E] shadow-2xs">
+                <FileText className="h-5 w-5" />
+                <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#E9500E] text-[9px] text-white">
+                  <IndianRupee className="h-2.5 w-2.5" />
+                </span>
+              </div>
+
+              <div className="mt-3">
+                <Link
+                  href="/features/customer-vendor-ledgers"
+                  className="inline-flex items-center text-xs font-bold text-[#D9470A] hover:text-[#E9500E] transition-colors"
+                >
+                  View details <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </motion.article>
         </div>
 
         {/* Connected Operating View Bottom Strip */}
@@ -583,41 +671,48 @@ export function PlantProblemSolution() {
           initial={{ opacity: 0, y: 10 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className="mt-10 rounded-2xl border border-emerald-100/90 bg-[#F4FBF7] p-4 sm:p-5 shadow-2xs flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
+          transition={{ duration: 0.4, delay: 0.25 }}
+          className="mt-10 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
         >
-          {/* Left Main Message */}
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
-              <ShieldCheck className="h-5 w-5" />
+          {/* Left: Shield Badge & Text */}
+          <div className="flex items-center gap-4">
+            <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-[#0F1B33] text-white shadow-2xs">
+              <ShieldCheck className="h-5.5 w-5.5" />
             </span>
             <div>
-              <p className="text-sm font-bold text-[#0F1B33]">
+              <p className="text-base font-bold text-[#0F1B33]">
                 One connected operating view.
               </p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-500">
                 Accurate data. Clear answers. Better decisions.
               </p>
             </div>
           </div>
 
-          {/* Right Supporting Benefits */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-slate-700 border-t border-emerald-200/60 pt-3 md:border-t-0 md:pt-0">
-            <div className="flex items-center gap-1.5">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <Check className="h-3 w-3 stroke-[2.5]" />
+          {/* Right: 3 Feature Items */}
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs font-semibold text-slate-700 border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0">
+            <div className="hidden lg:block h-8 w-px bg-slate-200 mr-2" />
+            
+            {/* Real-time insights */}
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-emerald-500 text-emerald-600 bg-emerald-50/50">
+                <Clock className="h-3.5 w-3.5" />
               </span>
               <span>Real-time insights</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <Check className="h-3 w-3 stroke-[2.5]" />
+
+            {/* Accurate & reliable data */}
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-emerald-500 text-emerald-600 bg-emerald-50/50">
+                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
               </span>
               <span>Accurate &amp; reliable data</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <Check className="h-3 w-3 stroke-[2.5]" />
+
+            {/* Better decisions, every day */}
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-2xs">
+                <BarChart3 className="h-3.5 w-3.5" />
               </span>
               <span>Better decisions, every day</span>
             </div>
