@@ -187,14 +187,18 @@ export function MarketingHeader({
               ref={menuButtonRef}
               aria-controls="mobile-marketing-menu"
               aria-expanded={menuOpen}
-              className="inline-flex h-10 w-10 sm:h-11 sm:w-11 flex-none items-center justify-center rounded-xl border border-slate-200 bg-slate-100/90 text-slate-900 shadow-2xs transition-all duration-200 hover:bg-orange-50 hover:border-orange-200 hover:text-[#E9500E] active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 shadow-2xs transition-all duration-200 hover:bg-orange-50 hover:border-orange-300 hover:text-[#E9500E] active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
               onClick={() => setMenuOpen((current) => !current)}
               type="button"
             >
               {menuOpen ? (
-                <X className="h-6 w-6 stroke-[2.5] text-slate-900" />
+                <X className="h-7 w-7 stroke-[3] text-slate-900" />
               ) : (
-                <Menu className="h-6 w-6 stroke-[2.5] text-slate-900" />
+                <svg className="h-7 w-7 text-slate-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                  <line x1="2.5" y1="5" x2="21.5" y2="5" />
+                  <line x1="2.5" y1="12" x2="21.5" y2="12" />
+                  <line x1="2.5" y1="19" x2="21.5" y2="19" />
+                </svg>
               )}
               <span className="sr-only">{menuOpen ? "Close menu" : "Open menu"}</span>
             </button>
