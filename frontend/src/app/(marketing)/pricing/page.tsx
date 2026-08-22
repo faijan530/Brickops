@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, BadgeIndianRupee, CheckCircle2, HelpCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, HelpCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { PricingHero } from "@/components/marketing/PricingHero";
 import { DeferredPublicPricing } from "@/components/marketing/DeferredMarketingWidgets";
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { buildMarketingMetadata } from "@/lib/seo/site";
@@ -14,23 +15,15 @@ export default function PricingPage() {
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7]">
-        <section className="relative overflow-hidden border-b border-slate-200 py-12 sm:py-14 lg:py-16">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_82%_8%,rgba(233,80,14,0.13),transparent_28%),radial-gradient(circle_at_15%_75%,rgba(5,150,105,0.08),transparent_30%)]" />
-          <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-4xl text-center">
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#E9500E] ring-1 ring-orange-100"><BadgeIndianRupee className="h-6 w-6" /></span>
-              <p className="mt-4 text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Simple public pricing</p>
-              <h1 className="mt-3 text-4xl font-bold tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Choose the paid plan that fits your plant. Trial availability is plan-specific.</h1>
-              <p className="mx-auto mt-4 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">BrickOps shows the current paid-plan price, billing cycle and configured trial duration directly from the live billing setup. If a plan has no trial, payment is required before operational access starts.</p>
-              <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm font-semibold text-slate-600">
-                {["Paid plans only", "Trial duration shown per plan", "Monthly or annual where configured", "Server-confirmed checkout amount"].map((item) => <span key={item} className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />{item}</span>)}
-              </div>
-            </div>
-          </div>
-        </section>
+        <PricingHero />
 
-        <section id="plans" className="scroll-mt-24 py-10 sm:py-12 lg:py-14">
+        <section id="plans" className="scroll-mt-24 py-10 sm:py-12 lg:py-16">
           <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <div className="mb-8 text-center sm:mb-10">
+              <h2 className="text-xl font-bold tracking-tight text-[#0F1B33] sm:text-2xl lg:text-3xl">
+                <span className="text-[#E9500E] font-extrabold">• •</span> Choose the plan that&apos;s right for <span className="text-[#E9500E]">your plant</span> <span className="text-[#E9500E] font-extrabold">• •</span>
+              </h2>
+            </div>
             <DeferredPublicPricing />
           </div>
         </section>

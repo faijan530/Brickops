@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 const LazyPublicPricing = dynamic(
-  () => import("./PublicPricing").then((module) => module.PublicPricing),
+  () => import("./PublicPricing").then((module) => ({ default: module.PublicPricing })),
   {
     ssr: false,
     loading: () => <PricingSkeleton />
@@ -12,7 +12,7 @@ const LazyPublicPricing = dynamic(
 );
 
 const LazyDemoLeadForm = dynamic(
-  () => import("./DemoLeadForm").then((module) => module.DemoLeadForm),
+  () => import("./DemoLeadForm").then((module) => ({ default: module.DemoLeadForm })),
   {
     ssr: false,
     loading: () => <FormSkeleton />
