@@ -1,7 +1,10 @@
 import { Tabs } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { colors } from '@/design-system/tokens';
 
 export default function TabsLayout() {
+  const { t } = useTranslation();
+
   return (
     <Tabs
       screenOptions={{
@@ -12,11 +15,11 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' }
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="operations" options={{ title: 'Operations' }} />
-      <Tabs.Screen name="accounts" options={{ title: 'Accounts' }} />
-      <Tabs.Screen name="people" options={{ title: 'People' }} />
-      <Tabs.Screen name="more" options={{ title: 'More' }} />
+      <Tabs.Screen name="index" options={{ title: t('navigation.home') }} />
+      <Tabs.Screen name="operations" options={{ title: t('navigation.operations') }} />
+      <Tabs.Screen name="accounts" options={{ title: t('navigation.accounts') }} />
+      <Tabs.Screen name="people" options={{ title: t('navigation.people') }} />
+      <Tabs.Screen name="more" options={{ title: t('navigation.more') }} />
     </Tabs>
   );
 }

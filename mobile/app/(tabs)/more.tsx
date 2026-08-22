@@ -1,22 +1,28 @@
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
+import { PrimaryButton } from '@/design-system/components/PrimaryButton';
 import { colors, radius, spacing } from '@/design-system/tokens';
 
 export default function MoreScreen() {
+  const { t } = useTranslation();
   return (
     <Screen>
-      <Text style={styles.title}>More</Text>
+      <Text style={styles.title}>{t('navigation.more')}</Text>
       <View style={styles.card}>
-        <Text style={styles.body}>
-          This destination is part of the AND-00 app shell. Business screens will be implemented in their owning BrickOps Android modules.
-        </Text>
+        <Text style={styles.sectionTitle}>{t('language.changeTitle')}</Text>
+        <Text style={styles.body}>{t('language.changeSubtitle')}</Text>
+        <PrimaryButton label={t('common.change')} onPress={() => router.push('/language')} />
       </View>
+      <View style={styles.card}><Text style={styles.body}>{t('foundation.placeholder')}</Text></View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 28, fontWeight: '800' },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
+  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, gap: spacing.md },
   body: { color: colors.textMuted, fontSize: 15, lineHeight: 22 }
 });

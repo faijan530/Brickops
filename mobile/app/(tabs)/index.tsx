@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { colors, radius, spacing } from '@/design-system/tokens';
@@ -6,6 +7,7 @@ import { useConnectivity } from '@/core/connectivity/network';
 import { useAppStore } from '@/core/state/app-store';
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
   const network = useConnectivity();
   const sync = useAppStore((state) => state.sync);
   const online = network.isConnected && network.isInternetReachable !== false;
@@ -15,26 +17,24 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.eyebrow}>BrickOps</Text>
-          <Text style={styles.title}>Mobile foundation</Text>
+          <Text style={styles.title}>{t('foundation.mobileTitle')}</Text>
         </View>
-        <StatusBadge label={online ? 'Online' : 'Offline'} tone={online ? 'success' : 'warning'} />
+        <StatusBadge label={online ? t('sync.online') : t('sync.offline')} tone={online ? 'success' : 'warning'} />
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>AND-00 ready for module development</Text>
-        <Text style={styles.body}>
-          React Native shell, secure storage, encrypted SQLite, API/error foundation, connectivity, query state and mobile design tokens are wired.
-        </Text>
+        <Text style={styles.cardTitle}>{t('foundation.readyTitle')}</Text>
+        <Text style={styles.body}>{t('foundation.readyBody')}</Text>
       </View>
 
       <View style={styles.row}>
         <View style={styles.metric}>
           <Text style={styles.metricValue}>{sync.pending}</Text>
-          <Text style={styles.metricLabel}>Waiting to sync</Text>
+          <Text style={styles.metricLabel}>{t('foundation.waitingToSync')}</Text>
         </View>
         <View style={styles.metric}>
           <Text style={styles.metricValue}>{sync.needsAttention}</Text>
-          <Text style={styles.metricLabel}>Needs attention</Text>
+          <Text style={styles.metricLabel}>{t('foundation.needsAttention')}</Text>
         </View>
       </View>
     </Screen>

@@ -1,16 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { colors, radius, spacing } from '@/design-system/tokens';
 
 export default function PeopleScreen() {
+  const { t } = useTranslation();
   return (
     <Screen>
-      <Text style={styles.title}>People</Text>
-      <View style={styles.card}>
-        <Text style={styles.body}>
-          This destination is part of the AND-00 app shell. Business screens will be implemented in their owning BrickOps Android modules.
-        </Text>
-      </View>
+      <Text style={styles.title}>{t('navigation.people')}</Text>
+      <View style={styles.card}><Text style={styles.body}>{t('foundation.placeholder')}</Text></View>
     </Screen>
   );
 }

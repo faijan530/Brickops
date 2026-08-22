@@ -16,7 +16,14 @@
     },
     "plugins": [
       "expo-router",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "android": ["en-IN", "hi-IN", "hi-Latn-IN", "mr-IN"]
+          }
+        }
+      ],
       [
         "expo-secure-store",
         {

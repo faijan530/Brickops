@@ -1,5 +1,6 @@
 import { type PropsWithChildren, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { getDatabase } from '@/core/storage/database';
 import { telemetry } from '@/core/telemetry/telemetry';
 import { colors, radius, spacing, touch } from '@/design-system/tokens';
@@ -7,6 +8,7 @@ import { colors, radius, spacing, touch } from '@/design-system/tokens';
 type BootstrapState = 'loading' | 'ready' | 'error';
 
 export function FoundationGate({ children }: PropsWithChildren) {
+  const { t } = useTranslation();
   const [state, setState] = useState<BootstrapState>('loading');
 
   const initialize = useCallback(async () => {
@@ -31,14 +33,14 @@ export function FoundationGate({ children }: PropsWithChildren) {
       {state === 'loading' ? (
         <>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={styles.title}>Starting BrickOps…</Text>
+          <Text style={styles.title}>{t('foundation.starting')}</Text>
         </>
       ) : (
         <>
-          <Text style={styles.title}>BrickOps could not start safely</Text>
-          <Text style={styles.body}>Local secure storage could not be prepared. Your data was not changed.</Text>
+          <Text style={styles.title}>{t('foundation.startFailed')}</Text>
+          <Text style={styles.body}>{t('foundation.startFailedBody')}</Text>
           <Pressable accessibilityRole="button" onPress={() => void initialize()} style={styles.button}>
-            <Text style={styles.buttonLabel}>Retry</Text>
+            <Text style={styles.buttonLabel}>{t('common.retry')}</Text>
           </Pressable>
         </>
       )}

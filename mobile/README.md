@@ -1,24 +1,31 @@
-# BrickOps Mobile — AND-00 Foundation
+# BrickOps Mobile
 
-This directory is the isolated React Native Android client for BrickOps. It is based on Expo SDK 57 / React Native 0.86 and is intentionally separate from the existing `frontend/` and `backend/` projects.
+This directory is the isolated React Native Android client for BrickOps. It is based on Expo SDK 57 / React Native 0.86 and remains separate from the existing `frontend/` and `backend/` projects.
 
-## Current scope
+## Implemented modules
 
-AND-00 only:
+### AND-00 — Mobile Platform Foundation
 
 - React Native + strict TypeScript application shell
-- five-tab mobile navigation: Home / Operations / Accounts / People / More
+- five-tab navigation: Home / Operations / Accounts / People / More
 - TanStack Query provider and lightweight Zustand app state
-- normalized API error/retry foundation
-- secure session token storage with Android Keystore-backed SecureStore
-- SQLCipher-enabled SQLite foundation with versioned schema, draft store, and sync outbox tables
-- network/connectivity hook and global sync summary model
-- canonical language identifiers ready for AND-12 (`en-IN`, `hi-IN`, `hi-Latn-IN`, `mr-IN`)
+- BrickOps API envelope/error normalization and single-flight token refresh
+- secure session storage with Android Keystore-backed SecureStore
+- SQLCipher-enabled SQLite foundation with versioned draft/outbox schema
+- connectivity and sync-state primitives
 - shared design tokens and accessible 48dp+ interaction baseline
-- telemetry interface with no sensitive payload logging by default
-- production Android target SDK 36 and cleartext traffic disabled
+- Android target SDK 36, cleartext traffic disabled, Android backup disabled
 
-Business modules are intentionally placeholders until their owning AND module is implemented.
+### AND-12 — Localization & Indian Language Experience
+
+- first-launch language selection before encrypted business DB/bootstrap
+- bundled offline launch packs: English, Hindi, Hinglish (`hi-Latn-IN`) and Marathi
+- Android supported-locale declaration for per-app language settings
+- device locale suggestion with explicit first-launch confirmation
+- runtime language change from More → Language without resetting BrickOps state
+- shared i18next/react-i18next foundation and English fallback
+- Latin-digit Indian currency/number/date formatting helpers
+- translation-key parity tests across launch packs
 
 ## Setup
 
@@ -28,14 +35,16 @@ Requires Node 22.13+ and Android development tooling.
 cd mobile
 npm install
 cp .env.example .env
-# set EXPO_PUBLIC_API_BASE_URL to a valid HTTPS BrickOps API endpoint
+# set EXPO_PUBLIC_API_BASE_URL to a valid HTTPS BrickOps /api/v1 endpoint
 npx expo prebuild --platform android
 npm run android
 ```
 
 SQLCipher requires a development/release build; do not use Expo Go to validate the encrypted database.
 
-## Verification
+## Manual verification
+
+No GitHub Actions/CI is used for the Android module. Run locally:
 
 ```bash
 npm run typecheck
@@ -43,7 +52,7 @@ npm run lint
 npm run test:core
 ```
 
-The `test:core` suite intentionally covers pure foundation policies that can run without a device. Native SecureStore/SQLCipher/Android behavior must also be verified in a development/release build during local Android verification.
+Native SecureStore/SQLCipher/Android locale integration must also be verified in a local development/release Android build before production distribution.
 
 ## Scope boundary
 
