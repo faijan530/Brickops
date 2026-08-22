@@ -1,12 +1,18 @@
-﻿import { ReactNode } from "react";
+import { ReactNode } from "react";
 import { AuthBackground } from "./AuthBackground";
 
 export function AuthLayout({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
     <AuthBackground>
-      <div className="grid min-h-[calc(100vh-1.5rem)] gap-4 rounded-[30px] bg-white p-3 shadow-[0_12px_48px_rgba(0,0,0,0.08)] lg:grid-cols-[56%_44%] lg:p-4">
-        <div className="order-2 rounded-[26px] lg:order-1">{left}</div>
-        <div className="order-1 flex items-stretch rounded-[26px] p-1 sm:p-2 lg:order-2">{right}</div>
+      <div className="w-full overflow-hidden rounded-[24px] sm:rounded-[28px] lg:rounded-[32px] bg-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] border border-slate-100">
+        <div className="grid lg:grid-cols-[41%_59%] items-stretch min-h-[640px]">
+          <div className="hidden lg:block bg-[#0A1124] p-3 sm:p-4">
+            {left}
+          </div>
+          <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-10 xl:px-16">
+            {right}
+          </div>
+        </div>
       </div>
     </AuthBackground>
   );
