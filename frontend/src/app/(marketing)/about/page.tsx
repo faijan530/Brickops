@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, Boxes, Factory, Link2, Receipt, Smartphone } from "lucide-react";
+import { BarChart3, Boxes, CheckCircle2, Factory, Link2, Receipt, Smartphone } from "lucide-react";
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { buildMarketingMetadata } from "@/lib/seo/site";
 import { AboutHero } from "@/components/marketing/AboutHero";
@@ -11,9 +11,60 @@ export const metadata = buildMarketingMetadata({
 });
 
 const principles = [
-  { eyebrow: "Domain first", title: "Built around brick manufacturing", text: "BrickOps starts with plant operations such as raw materials, brick-size production, damage, finished stock, sales and account histories instead of a generic ERP menu.", icon: Factory, tone: "border-orange-200 bg-orange-50/60 text-[#E9500E]" },
-  { eyebrow: "Connected records", title: "One operation can update more than one business view", text: "Purchases, production, sales and payments are designed to remain connected to stock and account histories so teams do not have to reconstruct the picture later.", icon: Link2, tone: "border-emerald-200 bg-emerald-50/60 text-emerald-700" },
-  { eyebrow: "Practical access", title: "Designed for plant, office and phone", text: "The public product direction is responsive and role-aware so owners, managers, accountants and operating staff can work from the devices appropriate to their responsibility.", icon: Smartphone, tone: "border-blue-200 bg-blue-50/60 text-[#3157A3]" }
+  {
+    number: "01",
+    eyebrow: "DOMAIN FIRST",
+    title: "Built around brick manufacturing",
+    text: "BrickOps starts with plant operations such as raw materials, brick-size production, damage, finished stock, sales and account histories instead of a generic ERP menu.",
+    icon: Factory,
+    tone: {
+      surface: "border-orange-200/80 bg-[#FFF5F0] text-[#E9500E]",
+      label: "text-[#E9500E]",
+      divider: "bg-[#E9500E]",
+      check: "text-[#E9500E]",
+    },
+    benefits: [
+      "Brick-size and grade aware",
+      "Batch, kiln and stock tracking",
+      "Plant-friendly workflows"
+    ]
+  },
+  {
+    number: "02",
+    eyebrow: "CONNECTED RECORDS",
+    title: "One operation can update more than one business view",
+    text: "Purchases, production, sales and payments are designed to remain connected to stock and account histories so teams do not have to reconstruct the picture later.",
+    icon: Link2,
+    tone: {
+      surface: "border-emerald-200/80 bg-emerald-50/70 text-emerald-600",
+      label: "text-emerald-600",
+      divider: "bg-emerald-600",
+      check: "text-emerald-600",
+    },
+    benefits: [
+      "Stock & account always in sync",
+      "No manual re-entry",
+      "Real-time updates across modules"
+    ]
+  },
+  {
+    number: "03",
+    eyebrow: "PRACTICAL ACCESS",
+    title: "Designed for plant, office and phone",
+    text: "The public product direction is responsive and role-aware so owners, managers, accountants and operating staff can work from the devices appropriate to their responsibility.",
+    icon: Smartphone,
+    tone: {
+      surface: "border-blue-200/80 bg-blue-50/70 text-[#3157A3]",
+      label: "text-[#3157A3]",
+      divider: "bg-[#3157A3]",
+      check: "text-[#3157A3]",
+    },
+    benefits: [
+      "Role-based dashboards",
+      "Mobile-first for plant use",
+      "Secure access for every user"
+    ]
+  }
 ] as const;
 
 const operatingSteps = [
@@ -45,19 +96,75 @@ export default function AboutPage() {
       <main className="bg-[#FBFAF7]">
         <AboutHero />
 
-        <section className="py-14 sm:py-16 lg:py-20">
-          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
+        <section className="pt-4 sm:pt-6 lg:pt-8 pb-10 sm:pb-14 lg:pb-16 bg-[#FBFAF7]">
+          <div className="mx-auto w-full max-w-[1240px] px-3.5 sm:px-6 lg:px-8">
+            {/* Header */}
             <div className="mx-auto max-w-3xl text-center">
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Why the product is different</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-[-0.035em] text-[#0F1B33] sm:text-4xl">Start from the factory workflow, not from generic software screens.</h2>
+              <div className="inline-flex items-center justify-center gap-2">
+                <span aria-hidden className="h-[1.5px] w-4 sm:w-5 rounded-full bg-[#E9500E]/40" />
+                <p className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.18em] sm:tracking-[0.20em] text-[#D9470A]">
+                  WHY THE PRODUCT IS DIFFERENT
+                </p>
+                <span aria-hidden className="h-[1.5px] w-4 sm:w-5 rounded-full bg-[#E9500E]/40" />
+              </div>
+
+              <h2 className="mt-2.5 sm:mt-3 text-2xl xs:text-[28px] sm:text-3xl lg:text-[42px] font-extrabold tracking-[-0.035em] text-[#0F1B33] leading-[1.18] sm:leading-[1.14] lg:leading-[1.10]">
+                Start from the factory workflow,<br className="hidden sm:inline" />{" "}not from generic software screens.
+              </h2>
+
+              <p className="mt-2 sm:mt-3 text-sm sm:text-base lg:text-[17px] leading-relaxed text-slate-600 max-w-2xl mx-auto font-normal">
+                BrickOps is built specifically for brick manufacturers. Every feature reflects how your factory actually operates.
+              </p>
+
+              <div aria-hidden className="mt-2.5 sm:mt-3 h-[2px] sm:h-[2.5px] w-7 sm:w-8 rounded-full bg-[#E9500E] mx-auto" />
             </div>
-            <div className="mt-8 grid gap-5 md:grid-cols-3">
-              {principles.map(({ eyebrow, title, text, icon: Icon, tone }) => (
-                <article key={title} className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-[0_18px_50px_rgba(15,27,51,0.05)]">
-                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${tone}`}><Icon className="h-6 w-6" /></span>
-                  <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-[#D9470A]">{eyebrow}</p>
-                  <h3 className="mt-2 text-xl font-bold text-[#0F1B33]">{title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
+
+            {/* Cards Grid */}
+            <div className="mt-6 sm:mt-8 lg:mt-10 grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3 lg:gap-6 items-stretch">
+              {principles.map(({ number, eyebrow, title, text, icon: Icon, tone, benefits }) => (
+                <article
+                  key={title}
+                  className="flex flex-col justify-between rounded-2xl sm:rounded-[22px] border border-slate-200/90 bg-white p-4.5 sm:p-6 lg:p-7 shadow-[0_4px_20px_rgba(15,27,51,0.03)] hover:shadow-[0_12px_36px_rgba(15,27,51,0.07)] hover:border-slate-300/90 hover:-translate-y-[2px] sm:hover:-translate-y-[3px] transition-all duration-200 motion-reduce:transform-none active:scale-[0.99]"
+                >
+                  {/* Top Content Area */}
+                  <div className="flex flex-col">
+                    {/* Icon */}
+                    <div className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl border ${tone.surface}`}>
+                      <Icon className="h-5 w-5 sm:h-5.5 sm:w-5.5" />
+                    </div>
+
+                    {/* Number / Eyebrow */}
+                    <div className="mt-3.5 sm:mt-4">
+                      <p className={`text-xs sm:text-[13px] font-extrabold uppercase tracking-[0.16em] ${tone.label}`}>
+                        {number} {eyebrow}
+                      </p>
+                      <div className={`mt-1 h-[2px] w-5 sm:w-6 rounded-full ${tone.divider}`} />
+                    </div>
+
+                    {/* Title */}
+                    <h3 className="mt-2.5 text-base sm:text-lg lg:text-[20px] font-bold text-[#0F1B33] leading-[1.25] sm:leading-[1.2]">
+                      {title}
+                    </h3>
+
+                    {/* Body Copy */}
+                    <p className="mt-2 text-xs sm:text-[14px] leading-[1.55] sm:leading-[1.6] text-slate-600">
+                      {text}
+                    </p>
+                  </div>
+
+                  {/* Bottom Integrated Benefit Checklist Area */}
+                  <div className="mt-4 sm:mt-5 border-t border-slate-100/90 pt-3.5 sm:pt-4">
+                    <div className="space-y-2 sm:space-y-2.5">
+                      {benefits.map((benefit) => (
+                        <div key={benefit} className="flex items-center gap-2 sm:gap-2.5">
+                          <CheckCircle2 className={`h-3.5 w-3.5 sm:h-4 sm:w-4 flex-none ${tone.check}`} />
+                          <span className="text-[11.5px] sm:text-[13px] font-medium text-slate-700">
+                            {benefit}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </article>
               ))}
             </div>
