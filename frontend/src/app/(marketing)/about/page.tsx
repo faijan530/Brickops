@@ -3,6 +3,7 @@ import { BarChart3, Boxes, CheckCircle2, Factory, Link2, Receipt, Smartphone } f
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { buildMarketingMetadata } from "@/lib/seo/site";
 import { AboutHero } from "@/components/marketing/AboutHero";
+import { AboutCTA } from "@/components/marketing/AboutCTA";
 
 export const metadata = buildMarketingMetadata({
   title: "About BrickOps by JASIQ Labs",
@@ -246,23 +247,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="py-14 sm:py-16 lg:py-20">
-          <div className="mx-auto grid w-full max-w-[1100px] gap-6 px-4 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-            <div className="rounded-[30px] border border-slate-200 bg-white p-6 shadow-[0_20px_60px_rgba(15,27,51,0.05)] sm:p-8">
-              <div className="flex items-center gap-3"><Boxes className="h-6 w-6 text-emerald-700" /><p className="text-sm font-bold uppercase tracking-[0.16em] text-slate-500">BrickOps by JASIQ Labs</p></div>
-              <h2 className="mt-4 text-3xl font-bold tracking-[-0.035em] text-[#0F1B33]">A clearly identified product and support relationship.</h2>
-              <p className="mt-4 text-base leading-7 text-slate-600">The public product is presented as “BrickOps by JASIQ Labs” so factory teams can identify the company that develops and supports the software.</p>
-            </div>
-            <div className="rounded-[30px] border border-[#1D3152] bg-[#0D1930] p-6 text-white sm:p-8">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-300">See the product</p>
-              <h2 className="mt-3 text-2xl font-bold">Explore the workflows or start with a focused demo.</h2>
-              <div className="mt-6 grid gap-2">
-                <Link href="/features" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-white px-5 text-sm font-bold text-[#0F1B33]">Explore Features</Link>
-                <Link href="/book-demo" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-bold text-white">Book a Free Demo</Link>
-              </div>
-            </div>
-          </div>
-        </section>
+        <AboutCTA />
       </main>
     </PublicSiteShell>
   );
