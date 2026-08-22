@@ -332,25 +332,44 @@ export function HomepageClosingSections() {
       </section>
 
       {/* 3. Final Call to Action Section */}
-      <section className="relative overflow-hidden bg-[#0B1830] py-10 sm:py-12 lg:py-14 text-white">
+      <section className="relative overflow-hidden bg-[#0B1830] py-10 sm:py-14 lg:py-16 text-white">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(233,80,14,0.34),transparent_42%),linear-gradient(90deg,rgba(255,255,255,0.018)_1px,transparent_1px),linear-gradient(rgba(255,255,255,0.018)_1px,transparent_1px)] [background-size:auto,42px_42px,42px_42px]" />
         <div className="relative mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8">
           <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-2 text-xs font-bold text-emerald-300"><ShieldCheck className="h-4 w-4" /> Paid plans · configurable trials</div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-1.5 text-[11px] xs:text-xs font-bold text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5 xs:h-4 xs:w-4" /> Paid plans · configurable trials
+              </div>
               <p className="mt-4 sm:mt-5 text-xs font-bold uppercase tracking-[0.16em] sm:tracking-[0.20em] text-orange-300 sm:text-sm">Start your factory workspace</p>
-              <h2 className="mt-3 max-w-4xl text-[24px] xs:text-3xl font-bold tracking-[-0.04em] sm:text-4xl lg:text-[50px] lg:leading-[1.06]">Start with your real factory records. Build the operating picture from there.</h2>
-              <p className="mt-4 max-w-2xl text-sm leading-6 sm:text-base sm:leading-7 text-slate-300">Choose a paid plan and start its configured trial when available. If you prefer a walkthrough first, book a free demo focused on the workflows your plant actually uses.</p>
+              <h2 className="mt-3 max-w-4xl text-[22px] xs:text-28px font-bold tracking-[-0.04em] sm:text-4xl lg:text-[48px] lg:leading-[1.08]">Start with your real factory records. Build the operating picture from there.</h2>
+              <p className="mt-4 max-w-2xl text-xs xs:text-sm leading-relaxed sm:text-base sm:leading-7 text-slate-300">Choose a paid plan and start its configured trial when available. If you prefer a walkthrough first, book a free demo focused on the workflows your plant actually uses.</p>
             </div>
-            <div className="grid min-w-[230px] gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-              <Link href="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_16px_38px_rgba(233,80,14,0.25)] transition hover:bg-orange-700">View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" /></Link>
-              <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white transition hover:bg-white/[0.09]">Book Free Demo</Link>
+            <div className="grid w-full min-w-0 sm:min-w-[240px] gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+              <Link href="/pricing" className="inline-flex min-h-[50px] sm:min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-5 sm:px-6 text-sm font-bold text-white shadow-[0_16px_38px_rgba(233,80,14,0.25)] transition hover:bg-orange-700">View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" /></Link>
+              <Link href="/book-demo" className="inline-flex min-h-[50px] sm:min-h-[52px] items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-5 sm:px-6 text-sm font-bold text-white transition hover:bg-white/[0.09]">Book Free Demo</Link>
             </div>
           </div>
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 border-t border-white/10 pt-5 text-xs sm:text-sm text-slate-400">
-            <span>Production &amp; stock</span><span>Sales &amp; dues</span><span>Labour &amp; expenses</span><span>Plant-level reports</span>
+
+          {/* Bottom Strip with Features on Left & WhatsApp Link on Right */}
+          <div className="mt-8 flex flex-col gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between text-xs sm:text-sm">
+            <div className="flex flex-wrap gap-x-4 sm:gap-x-6 gap-y-2 text-slate-400 font-medium">
+              <span>Production &amp; stock</span>
+              <span>Sales &amp; dues</span>
+              <span>Labour &amp; expenses</span>
+              <span>Plant-level reports</span>
+            </div>
+
+            {siteConfig.isWhatsappConfigured ? (
+              <a
+                href={siteConfig.whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center text-xs sm:text-sm font-bold text-emerald-300 hover:text-emerald-200 transition-colors self-start sm:self-auto sm:ml-auto"
+              >
+                Prefer WhatsApp? Chat with BrickOps <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </a>
+            ) : null}
           </div>
-          {siteConfig.isWhatsappConfigured ? <a href={siteConfig.whatsappHref} target="_blank" rel="noreferrer" className="mt-4 inline-flex text-sm font-bold text-emerald-300 hover:text-emerald-200">Prefer WhatsApp? Chat with BrickOps</a> : null}
         </div>
       </section>
     </>

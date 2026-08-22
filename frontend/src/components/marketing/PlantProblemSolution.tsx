@@ -140,7 +140,7 @@ const ownerQuestions = [
 
 export function PlantProblemSolution() {
   return (
-    <section className="relative overflow-hidden border-b border-slate-200 bg-white py-8 sm:py-10 lg:py-14">
+    <section className="relative overflow-hidden border-b border-slate-200 bg-white py-8 sm:py-12 lg:py-16">
       {/* Background Subtle Grid Pattern */}
       <div
         aria-hidden
@@ -159,7 +159,7 @@ export function PlantProblemSolution() {
           <p className="text-xs font-bold uppercase tracking-[0.14em] sm:tracking-[0.18em] text-[#D9470A] sm:text-sm">
             WHY BRICKS PLANTS NEED BRICKOPS
           </p>
-          <h2 className="mt-3 text-[26px] xs:text-[30px] font-bold leading-[1.12] tracking-[-0.03em] text-[#0F1B33] sm:text-[40px] lg:text-[48px]">
+          <h2 className="mt-3 text-[24px] xs:text-[28px] font-bold leading-[1.12] tracking-[-0.03em] text-[#0F1B33] sm:text-[38px] lg:text-[46px]">
             Your plant is working. <span className="block sm:inline lg:block">But the information is <span className="text-[#E9500E]">everywhere.</span></span>
           </h2>
           <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base sm:leading-7">
@@ -175,7 +175,7 @@ export function PlantProblemSolution() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="relative flex flex-col justify-between overflow-hidden rounded-[28px] border border-orange-100/90 bg-[#FFF9F6] p-4 xs:p-5 sm:p-6 lg:p-7 shadow-xs"
+            className="relative flex flex-col justify-between overflow-hidden rounded-[24px] xs:rounded-[28px] border border-orange-100/90 bg-[#FFF9F6] p-3.5 xs:p-5 sm:p-6 lg:p-7 shadow-xs"
           >
             <div>
               {/* Header Status Pill */}
@@ -192,7 +192,7 @@ export function PlantProblemSolution() {
               </div>
 
               {/* 4 Fragmented Source Cards */}
-              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-4">
+              <div className="mt-6 grid grid-cols-2 gap-2 xs:gap-2.5 sm:grid-cols-4 lg:grid-cols-4">
                 {scatteredSources.map(({ title, line1, line2, icon: Icon, iconTone }, idx) => (
                   <motion.div
                     key={title}
@@ -200,14 +200,14 @@ export function PlantProblemSolution() {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ duration: 0.3, delay: idx * 0.05 }}
-                    className="flex flex-col items-center justify-between rounded-2xl border border-slate-100 bg-white p-3 xs:p-3.5 text-center shadow-2xs min-h-[135px] sm:min-h-[145px]"
+                    className="flex flex-col items-center justify-between rounded-2xl border border-slate-100 bg-white p-2.5 xs:p-3 sm:p-3.5 text-center shadow-2xs min-h-[125px] xs:min-h-[135px] sm:min-h-[145px]"
                   >
-                    <span className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full ring-1 ${iconTone}`}>
-                      <Icon className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                    <span className={`flex h-9 w-9 xs:h-10 xs:w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full ring-1 ${iconTone}`}>
+                      <Icon className="h-4 w-4 xs:h-4.5 xs:w-4.5 sm:h-5 sm:w-5" />
                     </span>
                     <div className="my-auto pt-2">
-                      <h3 className="text-[11.5px] sm:text-[12px] font-bold tracking-wider text-[#0F1B33]">{title}</h3>
-                      <p className="mt-1 text-[10.5px] sm:text-[11px] leading-4 text-slate-500">
+                      <h3 className="text-[11px] xs:text-[11.5px] sm:text-[12px] font-bold tracking-wider text-[#0F1B33]">{title}</h3>
+                      <p className="mt-1 text-[10px] xs:text-[10.5px] sm:text-[11px] leading-3.5 xs:leading-4 text-slate-500">
                         {line1}
                         <br />
                         {line2}
@@ -238,7 +238,7 @@ export function PlantProblemSolution() {
               </div>
 
               {/* Plant Owner Card */}
-              <div className="mx-auto max-w-[320px] sm:max-w-[340px] rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-3.5 shadow-2xs">
+              <div className="mx-auto w-full max-w-[320px] sm:max-w-[340px] rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-3.5 shadow-2xs">
                 <div className="flex items-center gap-3">
                   <span className="flex h-9 w-9 sm:h-10 sm:w-10 flex-none items-center justify-center rounded-full bg-orange-100 text-[#E9500E]">
                     <UserRound className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
@@ -256,7 +256,7 @@ export function PlantProblemSolution() {
               </div>
 
               {/* Final Endpoint Question Box */}
-              <div className="mx-auto flex max-w-[320px] sm:max-w-[340px] items-center justify-center gap-2.5 rounded-2xl border border-orange-200/90 bg-[#FFF2EC] px-3.5 sm:px-4 py-2.5 sm:py-3 text-center shadow-2xs">
+              <div className="mx-auto flex w-full max-w-[320px] sm:max-w-[340px] items-center justify-center gap-2.5 rounded-2xl border border-orange-200/90 bg-[#FFF2EC] px-3.5 sm:px-4 py-2.5 sm:py-3 text-center shadow-2xs">
                 <span className="flex h-6.5 w-6.5 sm:h-7 sm:w-7 flex-none items-center justify-center rounded-full bg-orange-100 text-xs sm:text-sm font-bold text-[#E9500E]">?</span>
                 <span className="text-xs sm:text-sm font-bold text-[#E9500E]">“Actual position kya hai?”</span>
               </div>
@@ -269,7 +269,7 @@ export function PlantProblemSolution() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="relative flex flex-col justify-between overflow-hidden rounded-[28px] border border-emerald-100/90 bg-[#FAFDFB] p-4 xs:p-5 sm:p-6 lg:p-7 shadow-xs"
+            className="relative flex flex-col justify-between overflow-hidden rounded-[24px] xs:rounded-[28px] border border-emerald-100/90 bg-[#FAFDFB] p-3.5 xs:p-5 sm:p-6 lg:p-7 shadow-xs"
           >
             <div className="flex flex-col h-full justify-between">
               {/* Header Status Pill */}
@@ -350,8 +350,8 @@ export function PlantProblemSolution() {
                 </motion.div>
               </div>
 
-              {/* Mobile Vertical Flow (< lg breakpoint) */}
-              <div className="my-6 flex lg:hidden flex-col gap-2 max-w-[320px] sm:max-w-[440px] mx-auto w-full">
+              {/* Mobile / Tablet Vertical Flow (< lg breakpoint) */}
+              <div className="my-6 flex lg:hidden flex-col gap-2 w-full max-w-[320px] sm:max-w-[520px] mx-auto">
                 {connectedSteps.map(({ titleLine1, titleLine2, subLine1, subLine2, icon: Icon, isSquare }, idx) => (
                   <div key={titleLine1} className="flex flex-col items-center">
                     <motion.div
@@ -373,7 +373,7 @@ export function PlantProblemSolution() {
                   </div>
                 ))}
 
-                {/* Mobile Endpoint Card */}
+                {/* Mobile / Tablet Endpoint Card */}
                 <motion.div
                   initial={{ opacity: 0, scale: 0.96 }}
                   whileInView={{ opacity: 1, scale: 1 }}
@@ -426,7 +426,7 @@ export function PlantProblemSolution() {
           <p className="text-xs font-bold uppercase tracking-[0.14em] sm:tracking-[0.18em] text-[#D9470A] sm:text-sm">
             QUESTIONS OWNERS ASK EVERY DAY
           </p>
-          <h2 className="mt-3 text-[26px] xs:text-[30px] font-bold leading-[1.15] tracking-[-0.03em] text-[#0F1B33] sm:text-[38px] lg:text-[46px]">
+          <h2 className="mt-3 text-[24px] xs:text-[28px] font-bold leading-[1.15] tracking-[-0.03em] text-[#0F1B33] sm:text-[36px] lg:text-[44px]">
             Get the answers <span className="block sm:inline lg:block">without checking <span className="text-[#E9500E]">different records.</span></span>
           </h2>
           <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -534,7 +534,7 @@ export function PlantProblemSolution() {
             {/* Finished Stock Answer Card */}
             <div className="mt-5 sm:mt-6 rounded-2xl border border-orange-100/70 bg-[#FFF8F5] p-3.5 sm:p-4 relative min-h-[120px] sm:min-h-[125px] flex flex-col justify-between">
               <div>
-                <p className="text-[10.5px] sm:text-[11px] font-bold tracking-wider text-[#D9470A] uppercase">
+                <p className="text-[10.5px] sm:text-[11px] font-bold tracking-wider text-[#D9470A] uppercase pr-12">
                   FINISHED STOCK
                 </p>
                 <div className="mt-2 flex items-baseline gap-1.5">
@@ -596,7 +596,7 @@ export function PlantProblemSolution() {
             {/* Customer Outstanding Answer Card */}
             <div className="mt-5 sm:mt-6 rounded-2xl border border-emerald-100/70 bg-[#F2FBF6] p-3.5 sm:p-4 relative min-h-[120px] sm:min-h-[125px] flex flex-col justify-between">
               <div>
-                <p className="text-[10.5px] sm:text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                <p className="text-[10.5px] sm:text-[11px] font-bold tracking-wider text-emerald-700 uppercase pr-10">
                   CUSTOMER OUTSTANDING
                 </p>
                 <p className="mt-2 text-xl sm:text-2xl font-bold text-[#0F1B33]">
@@ -654,7 +654,7 @@ export function PlantProblemSolution() {
             {/* Vendor Outstanding Answer Card */}
             <div className="mt-5 sm:mt-6 rounded-2xl border border-orange-100/70 bg-[#FFF8F5] p-3.5 sm:p-4 relative min-h-[120px] sm:min-h-[125px] flex flex-col justify-between">
               <div>
-                <p className="text-[10.5px] sm:text-[11px] font-bold tracking-wider text-[#D9470A] uppercase">
+                <p className="text-[10.5px] sm:text-[11px] font-bold tracking-wider text-[#D9470A] uppercase pr-10">
                   VENDOR OUTSTANDING
                 </p>
                 <p className="mt-2 text-xl sm:text-2xl font-bold text-[#0F1B33]">
