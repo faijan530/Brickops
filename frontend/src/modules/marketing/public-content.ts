@@ -153,12 +153,12 @@ export const publicFeatures: PublicFeature[] = [
 ];
 
 export const marketingFaqs = [
-  { question: "Is BrickOps only for fly ash brick factories?", answer: "BrickOps is designed around brick-manufacturing workflows and can support different brick types through factory configuration." },
-  { question: "Can BrickOps be used on mobile?", answer: "Yes. BrickOps is designed with responsive screens for desktop, tablet and mobile use." },
-  { question: "Can staff use separate accounts?", answer: "Yes. Staff can use role-based accounts so access and activity are not dependent on shared credentials." },
-  { question: "Can I manage multiple plants?", answer: "BrickOps supports plant-based operations and authorized multi-plant access. Commercial plan limits are configured separately." },
-  { question: "Does BrickOps track customer and vendor dues?", answer: "Yes. Customer outstanding and vendor payable are maintained through connected transaction and payment histories." },
-  { question: "Will your team help with setup?", answer: "A demo can include the setup approach for plants, materials, brick sizes, users and opening data based on your requirements." }
+  { question: "Is BrickOps only for fly ash brick factories?", answer: "BrickOps is designed around brick-manufacturing workflows and can support different brick types through factory configuration.", category: "product" },
+  { question: "Can BrickOps be used on mobile?", answer: "Yes. BrickOps is designed with responsive screens for desktop, tablet and mobile use.", category: "product" },
+  { question: "Can staff use separate accounts?", answer: "Yes. Staff can use role-based accounts so access and activity are not dependent on shared credentials.", category: "operations" },
+  { question: "Can I manage multiple plants?", answer: "BrickOps supports plant-based operations and authorized multi-plant access. Commercial plan limits are configured separately.", category: "operations" },
+  { question: "Does BrickOps track customer and vendor dues?", answer: "Yes. Customer outstanding and vendor payable are maintained through connected transaction and payment histories.", category: "product" },
+  { question: "Will your team help with setup?", answer: "A demo can include the setup approach for plants, materials, brick sizes, users and opening data based on your requirements.", category: "getting-started" }
 ];
 
 export const publicFeatureBySlug = Object.fromEntries(publicFeatures.map((feature) => [feature.slug, feature])) as Partial<Record<string, PublicFeature>>;
