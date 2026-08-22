@@ -420,3 +420,6 @@ function formatMoney(amount: number, currency: string) {
   }
 }
 
+export default PublicPricing;
+
+

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Component, ReactNode, useEffect, useRef, useState } from "react";
+import { DemoLeadForm } from "./DemoLeadForm";
 
 function retryImport<T>(fn: () => Promise<T>, retriesLeft = 2, interval = 500): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -30,15 +31,8 @@ class ChunkErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
   }
 
   componentDidCatch(error: Error) {
-    if (typeof window !== "undefined" && (error.name === "ChunkLoadError" || error.message?.includes("Loading chunk"))) {
-      const chunkReloadKey = "next_chunk_reload";
-      const lastReload = sessionStorage.getItem(chunkReloadKey);
-      const now = Date.now();
-      if (!lastReload || now - Number(lastReload) > 10000) {
-        sessionStorage.getItem(chunkReloadKey);
-        sessionStorage.setItem(chunkReloadKey, String(now));
-        window.location.reload();
-      }
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("Deferred widget boundary caught error:", error);
     }
   }
 
@@ -51,20 +45,10 @@ class ChunkErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
 }
 
 const LazyPublicPricing = dynamic(
-  () =>
-    retryImport(() => import("./PublicPricing")).then((module) => ({ default: module.PublicPricing })),
+  () => retryImport(() => import("./PublicPricing")).then((module) => ({ default: module.PublicPricing || module.default })),
   {
     ssr: false,
     loading: () => <PricingSkeleton />
-  }
-);
-
-const LazyDemoLeadForm = dynamic(
-  () =>
-    retryImport(() => import("./DemoLeadForm")).then((module) => ({ default: module.DemoLeadForm })),
-  {
-    ssr: false,
-    loading: () => <FormSkeleton />
   }
 );
 
@@ -115,18 +99,7 @@ export function DeferredPublicPricing({ preview = false }: { preview?: boolean }
 }
 
 export function DeferredDemoLeadForm({ compact = false }: { compact?: boolean }) {
-  const { ref, ready } = useNearViewport("450px");
-  return (
-    <div ref={ref}>
-      {ready ? (
-        <ChunkErrorBoundary fallback={<FormSkeleton compact={compact} />}>
-          <LazyDemoLeadForm compact={compact} />
-        </ChunkErrorBoundary>
-      ) : (
-        <FormSkeleton compact={compact} />
-      )}
-    </div>
-  );
+  return <DemoLeadForm compact={compact} />;
 }
 
 function PricingSkeleton({ preview = false }: { preview?: boolean }) {
