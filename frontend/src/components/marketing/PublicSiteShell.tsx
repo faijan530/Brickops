@@ -71,16 +71,16 @@ export function PublicSiteShell({ children }: { children: ReactNode }) {
           target="_blank"
           rel="noreferrer"
           aria-label="Chat with BrickOps on WhatsApp"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 transition-transform duration-200 hover:scale-105 focus-visible:outline-none group"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-3 transition-all duration-200 hover:scale-105 focus-visible:outline-none group [body[data-mobile-menu-open=true]_&]:hidden [body[data-mobile-menu-open=true]_&]:pointer-events-none"
         >
           {/* Tooltip badge — visible on hover only */}
           <span className="opacity-0 translate-x-2 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 hidden sm:inline-flex items-center rounded-xl bg-[#0F1B33] px-3.5 py-2 text-xs font-bold text-white shadow-xl border border-slate-700/80 whitespace-nowrap">
             Chat on WhatsApp
           </span>
-          {/* Larger WhatsApp Button with Green & Orange Glow Shadow */}
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_30px_rgba(37,211,102,0.55),0_0_20px_rgba(233,80,14,0.3)] ring-4 ring-white/90 transition-all duration-200 group-hover:shadow-[0_14px_36px_rgba(37,211,102,0.75),0_0_25px_rgba(233,80,14,0.45)] group-hover:bg-[#20bd5a] flex-none">
+          {/* Compact WhatsApp Button on mobile (44px mobile, 52px sm, 64px lg) */}
+          <span className="flex h-11 w-11 sm:h-13 sm:w-13 lg:h-16 lg:w-16 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_6px_20px_rgba(37,211,102,0.45),0_0_15px_rgba(233,80,14,0.25)] ring-2 sm:ring-4 ring-white/90 transition-all duration-200 group-hover:shadow-[0_14px_36px_rgba(37,211,102,0.75),0_0_25px_rgba(233,80,14,0.45)] group-hover:bg-[#20bd5a] flex-none">
             <svg
-              className="h-9 w-9 fill-white"
+              className="h-6 w-6 sm:h-7 sm:w-7 lg:h-9 lg:w-9 fill-white"
               viewBox="0 0 24 24"
               xmlns="http://www.w3.org/2000/svg"
               aria-hidden="true"

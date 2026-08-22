@@ -58,7 +58,16 @@ export function MarketingHeader({
       else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", handleKeyDown);
-    return () => { document.removeEventListener("keydown", handleKeyDown); trigger?.focus(); };
+    if (menuOpen) {
+      document.body.setAttribute("data-mobile-menu-open", "true");
+    } else {
+      document.body.removeAttribute("data-mobile-menu-open");
+    }
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.removeAttribute("data-mobile-menu-open");
+      trigger?.focus();
+    };
   }, [menuOpen]);
 
   return (
