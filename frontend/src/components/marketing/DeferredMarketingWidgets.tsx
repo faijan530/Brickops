@@ -98,8 +98,16 @@ export function DeferredPublicPricing({ preview = false }: { preview?: boolean }
   );
 }
 
-export function DeferredDemoLeadForm({ compact = false }: { compact?: boolean }) {
-  return <DemoLeadForm compact={compact} />;
+export function DeferredDemoLeadForm({
+  compact = false,
+  title,
+  subtitle
+}: {
+  compact?: boolean;
+  title?: ReactNode;
+  subtitle?: ReactNode;
+}) {
+  return <DemoLeadForm compact={compact} title={title} subtitle={subtitle} />;
 }
 
 function PricingSkeleton({ preview = false }: { preview?: boolean }) {

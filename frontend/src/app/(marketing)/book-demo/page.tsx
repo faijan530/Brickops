@@ -35,12 +35,11 @@ export default function BookDemoPage() {
             </div>
           </div>
 
-          <div className="rounded-[34px] border border-slate-200 bg-white/70 p-3 shadow-[0_30px_90px_rgba(15,27,51,0.10)] backdrop-blur sm:p-4">
-            <div className="px-2 pb-3 pt-2 sm:px-3">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#D9470A]">Request your walkthrough</p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#0F1B33]">Give us only the context needed to make the demo useful.</h2>
-            </div>
-            <DeferredDemoLeadForm />
+          <div className="w-full">
+            <DeferredDemoLeadForm
+              subtitle="Request your walkthrough"
+              title="Give us only the context needed to make the demo useful."
+            />
           </div>
         </section>
       </main>
