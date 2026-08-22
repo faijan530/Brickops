@@ -17,13 +17,8 @@ export default function PricingPage() {
       <main className="bg-[#FBFAF7]">
         <PricingHero />
 
-        <section id="plans" className="scroll-mt-24 py-10 sm:py-12 lg:py-16">
-          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <div className="mb-8 text-center sm:mb-10">
-              <h2 className="text-xl font-bold tracking-tight text-[#0F1B33] sm:text-2xl lg:text-3xl">
-                <span className="text-[#E9500E] font-extrabold">• •</span> Choose the plan that&apos;s right for <span className="text-[#E9500E]">your plant</span> <span className="text-[#E9500E] font-extrabold">• •</span>
-              </h2>
-            </div>
+        <section id="plans" className="scroll-mt-24 py-8 sm:py-10 lg:py-12">
+          <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
             <DeferredPublicPricing />
           </div>
         </section>
