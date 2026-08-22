@@ -90,23 +90,23 @@ export function HomepageClosingSections() {
   return (
     <>
       {/* 1. Pricing Preview Section */}
-      <section id="pricing-preview" className="relative overflow-hidden border-y border-slate-200 bg-[#F6F7F4] py-11 sm:py-12 lg:py-14">
+      <section id="pricing-preview" className="relative overflow-hidden border-y border-slate-200 bg-[#F6F7F4] py-10 sm:py-12 lg:py-14">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_84%_12%,rgba(5,150,105,0.08),transparent_28%),radial-gradient(circle_at_12%_80%,rgba(233,80,14,0.08),transparent_26%)]" />
         <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
-          <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:gap-5 lg:flex-row lg:items-end">
             <div className="max-w-3xl">
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Simple, transparent plans</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[48px] lg:leading-[1.08]">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] sm:tracking-[0.20em] text-[#D9470A] sm:text-sm">Simple, transparent plans</p>
+              <h2 className="mt-3 text-[24px] xs:text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[48px] lg:leading-[1.08]">
                 Choose your paid plan. <span className="text-[#E9500E]">Start its configured trial when available.</span>
               </h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">Trial duration and pricing are shown from BrickOps&apos; current billing configuration. If a plan has no trial, payment is required before operational access.</p>
+              <p className="mt-3.5 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base sm:leading-7">Trial duration and pricing are shown from BrickOps&apos; current billing configuration. If a plan has no trial, payment is required before operational access.</p>
             </div>
-            <Link href="/pricing" className="group inline-flex min-h-11 items-center self-start rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-[#0F1B33] shadow-xs transition-all hover:border-orange-200 hover:text-[#D9470A] hover:shadow-sm lg:self-auto">
+            <Link href="/pricing" className="group inline-flex min-h-11 w-full sm:w-auto items-center justify-center self-start rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-[#0F1B33] shadow-xs transition-all hover:border-orange-200 hover:text-[#D9470A] hover:shadow-sm lg:self-auto">
               Compare all plans <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
           <DeferredPublicPricing preview />
-          <div className="mt-6 grid gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 text-xs sm:text-sm font-medium text-slate-600 shadow-xs backdrop-blur sm:grid-cols-3 sm:p-5">
+          <div className="mt-6 grid gap-2.5 sm:gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 text-xs sm:text-sm font-medium text-slate-600 shadow-xs backdrop-blur sm:grid-cols-3 sm:p-5">
             {["Trial duration is configured per paid plan", "Published pricing is server-confirmed", "No permanent FREE fallback after trial or cancellation"].map((item) => (
               <div key={item} className="flex items-center gap-2.5">
                 <CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" />
@@ -118,28 +118,28 @@ export function HomepageClosingSections() {
       </section>
 
       {/* 2. Redesigned FAQ Section */}
-      <section id="faq-section" className="relative overflow-hidden bg-slate-50/40 py-12 sm:py-16 lg:py-20">
+      <section id="faq-section" className="relative overflow-hidden bg-slate-50/40 py-10 sm:py-16 lg:py-20">
         <div aria-hidden className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle,rgba(15,27,51,0.04)_1px,transparent_1px)] [background-size:24px_24px]" />
         
         <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
           {/* Header Area */}
           <header className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-orange-200/80 bg-orange-50 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#D9470A]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-orange-200/80 bg-orange-50 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] sm:tracking-[0.16em] text-[#D9470A]">
               <HelpCircle className="h-3.5 w-3.5 text-[#E9500E]" />
               Questions before you start
             </div>
-            <h2 className="mt-4 text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[46px] lg:leading-[1.12]">
+            <h2 className="mt-3.5 text-[24px] xs:text-3xl font-bold tracking-[-0.04em] text-[#0F1B33] sm:text-4xl lg:text-[46px] lg:leading-[1.12]">
               The practical things factory teams usually <span className="text-[#E9500E]">want to confirm.</span>
             </h2>
-            <p className="mx-auto mt-3.5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+            <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base sm:leading-7 lg:text-lg">
               Clear answers about mobile use, staff accounts, plants, dues and setup before you create a workspace.
             </p>
           </header>
 
           {/* Main FAQ Container Surface */}
-          <div className="mt-9 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_12px_40px_rgba(15,27,51,0.04)] sm:p-6 lg:p-7 sm:rounded-3xl">
+          <div className="mt-8 sm:mt-9 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_12px_40px_rgba(15,27,51,0.04)] sm:p-6 lg:p-7 sm:rounded-3xl">
             
-            {/* Responsive Categories Bar for Mobile / Tablet (< 768px) */}
+            {/* Responsive Categories Bar for Mobile / Tablet (< 1024px) */}
             <div className="mb-5 flex overflow-x-auto gap-2 pb-2 scrollbar-none border-b border-slate-100 lg:hidden">
               {faqCategories.map((cat) => {
                 const isActive = activeCategory === cat.id;
@@ -149,7 +149,7 @@ export function HomepageClosingSections() {
                     key={cat.id}
                     type="button"
                     onClick={() => handleCategoryChange(cat.id)}
-                    className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all min-h-[44px] ${
+                    className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-all min-h-[44px] ${
                       isActive
                         ? "bg-orange-50 border border-orange-200 text-[#D9470A] shadow-xs"
                         : "bg-slate-50 border border-slate-200/70 text-slate-600 hover:bg-slate-100"
@@ -250,23 +250,23 @@ export function HomepageClosingSections() {
                           type="button"
                           onClick={() => toggleAccordion(item.question)}
                           aria-expanded={isOpen}
-                          className="flex min-h-[58px] w-full items-center justify-between gap-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 rounded-lg"
+                          className="flex min-h-[52px] sm:min-h-[58px] w-full items-center justify-between gap-3 sm:gap-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200 rounded-lg"
                         >
-                          <span className="text-base font-semibold text-[#0F1B33] sm:text-[17px] leading-snug">
+                          <span className="text-sm sm:text-base font-semibold text-[#0F1B33] sm:text-[17px] leading-snug">
                             {item.question}
                           </span>
                           <span
                             aria-hidden
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-all ${
+                            className={`flex h-6.5 w-6.5 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border transition-all ${
                               isOpen
                                 ? "border-orange-200 bg-orange-50 text-[#E9500E]"
                                 : "border-slate-200 bg-slate-50 text-slate-500 group-hover:border-slate-300"
                             }`}
                           >
                             {isOpen ? (
-                              <Minus className="h-4 w-4 stroke-[2.5]" />
+                              <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
                             ) : (
-                              <Plus className="h-4 w-4 stroke-[2.5]" />
+                              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
                             )}
                           </span>
                         </button>
@@ -280,7 +280,7 @@ export function HomepageClosingSections() {
                               transition={{ duration: 0.25, ease: "easeInOut" }}
                               className="overflow-hidden"
                             >
-                              <p className="pb-4 pr-6 text-sm leading-relaxed text-slate-600 sm:pr-8 sm:text-[15px]">
+                              <p className="pb-4 pr-4 sm:pr-8 text-xs sm:text-[15px] leading-relaxed text-slate-600">
                                 {item.answer}
                               </p>
                             </motion.div>
@@ -292,9 +292,9 @@ export function HomepageClosingSections() {
                 </div>
 
                 {/* Mobile / Tablet Footer CTA (< 1024px) */}
-                <div className="mt-6 flex items-center justify-between rounded-xl border border-orange-200/70 bg-orange-50/50 p-3.5 lg:hidden">
+                <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-orange-200/70 bg-orange-50/50 p-3.5 lg:hidden">
                   <div className="flex items-center gap-2.5">
-                    <MessageCircleQuestion className="h-4.5 w-4.5 text-[#E9500E]" />
+                    <MessageCircleQuestion className="h-4.5 w-4.5 text-[#E9500E] shrink-0" />
                     <span className="text-xs font-semibold text-slate-700">Still have a question?</span>
                   </div>
                   <Link
@@ -332,22 +332,22 @@ export function HomepageClosingSections() {
       </section>
 
       {/* 3. Final Call to Action Section */}
-      <section className="relative overflow-hidden bg-[#0B1830] py-11 text-white sm:py-12 lg:py-14">
+      <section className="relative overflow-hidden bg-[#0B1830] py-10 sm:py-12 lg:py-14 text-white">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(233,80,14,0.34),transparent_42%),linear-gradient(90deg,rgba(255,255,255,0.018)_1px,transparent_1px),linear-gradient(rgba(255,255,255,0.018)_1px,transparent_1px)] [background-size:auto,42px_42px,42px_42px]" />
         <div className="relative mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8">
           <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-2 text-xs font-bold text-emerald-300"><ShieldCheck className="h-4 w-4" /> Paid plans · configurable trials</div>
-              <p className="mt-5 text-xs font-bold uppercase tracking-[0.20em] text-orange-300 sm:text-sm">Start your factory workspace</p>
-              <h2 className="mt-3 max-w-4xl text-3xl font-bold tracking-[-0.04em] sm:text-4xl lg:text-[50px] lg:leading-[1.06]">Start with your real factory records. Build the operating picture from there.</h2>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">Choose a paid plan and start its configured trial when available. If you prefer a walkthrough first, book a free demo focused on the workflows your plant actually uses.</p>
+              <p className="mt-4 sm:mt-5 text-xs font-bold uppercase tracking-[0.16em] sm:tracking-[0.20em] text-orange-300 sm:text-sm">Start your factory workspace</p>
+              <h2 className="mt-3 max-w-4xl text-[24px] xs:text-3xl font-bold tracking-[-0.04em] sm:text-4xl lg:text-[50px] lg:leading-[1.06]">Start with your real factory records. Build the operating picture from there.</h2>
+              <p className="mt-4 max-w-2xl text-sm leading-6 sm:text-base sm:leading-7 text-slate-300">Choose a paid plan and start its configured trial when available. If you prefer a walkthrough first, book a free demo focused on the workflows your plant actually uses.</p>
             </div>
-            <div className="grid min-w-[230px] gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="grid min-w-[230px] gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
               <Link href="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_16px_38px_rgba(233,80,14,0.25)] transition hover:bg-orange-700">View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" /></Link>
               <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white transition hover:bg-white/[0.09]">Book Free Demo</Link>
             </div>
           </div>
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/10 pt-5 text-sm text-slate-400">
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 border-t border-white/10 pt-5 text-xs sm:text-sm text-slate-400">
             <span>Production &amp; stock</span><span>Sales &amp; dues</span><span>Labour &amp; expenses</span><span>Plant-level reports</span>
           </div>
           {siteConfig.isWhatsappConfigured ? <a href={siteConfig.whatsappHref} target="_blank" rel="noreferrer" className="mt-4 inline-flex text-sm font-bold text-emerald-300 hover:text-emerald-200">Prefer WhatsApp? Chat with BrickOps</a> : null}

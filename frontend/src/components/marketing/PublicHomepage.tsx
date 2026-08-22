@@ -132,8 +132,8 @@ const ModernPlantCard = forwardRef<
           : "border-slate-200/90 shadow-[0_4px_20px_rgba(15,27,51,0.04)] hover:border-slate-300 hover:shadow-[0_16px_36px_rgba(15,27,51,0.08)]"
       }`}
     >
-      {/* 1. Header (Padded with consistent height for image alignment) */}
-      <div className="flex h-[68px] sm:h-[72px] items-center justify-between gap-3 px-4 py-3 sm:px-5">
+      {/* 1. Header (Padded with flexible min-height for image alignment) */}
+      <div className="flex min-h-[68px] sm:min-h-[72px] items-center justify-between gap-2.5 px-3.5 py-3 sm:px-5">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-200/60 bg-orange-50/80 text-[#E9500E] shadow-xs">
             <Icon className="h-4.5 w-4.5" />
@@ -175,7 +175,7 @@ const ModernPlantCard = forwardRef<
       </div>
 
       {/* 3. Card Body Content (Padded) */}
-      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5 pt-3.5">
+      <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-5 pt-3.5">
         <div>
           {/* Subtitle */}
           <p className="text-xs font-medium leading-relaxed text-slate-600 sm:text-sm">
@@ -206,13 +206,13 @@ const ModernPlantCard = forwardRef<
           </div>
         </div>
 
-        {/* Sizes Section with Top Divider (Arrow button removed) */}
+        {/* Sizes Section with Top Divider (No truncation, soft wrapping) */}
         <div className="mt-4 border-t border-slate-100 pt-3">
           <div>
             <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#E9500E]">
               Sizes
             </span>
-            <span className="mt-0.5 block truncate text-xs font-semibold text-slate-800">
+            <span className="mt-0.5 block text-xs font-semibold text-slate-800 leading-snug break-words">
               {sizes}
             </span>
           </div>
@@ -242,7 +242,7 @@ function SupportedPlantTypes() {
   };
 
   return (
-    <section id="supported-plants" className="relative overflow-hidden border-b border-slate-200 bg-slate-50/50 py-12 sm:py-16 lg:py-20">
+    <section id="supported-plants" className="relative overflow-hidden border-b border-slate-200 bg-slate-50/50 py-10 sm:py-16 lg:py-20">
       <div aria-hidden className="absolute -left-28 top-12 h-64 w-64 rounded-full bg-orange-100/50 blur-3xl" />
       <div aria-hidden className="absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-emerald-100/40 blur-3xl" />
 
@@ -253,8 +253,8 @@ function SupportedPlantTypes() {
             <Sparkles className="h-3.5 w-3.5 text-[#E9500E]" />
             What do you manufacture?
           </div>
-          <h2 className="mt-3.5 text-2xl font-bold tracking-[-0.03em] text-[#0F1B33] sm:text-3xl lg:text-4xl">
-            Built for all brick types. <span className="text-[#E9500E]">Flexible for blocks & pavers.</span>
+          <h2 className="mt-3.5 text-[22px] xs:text-2xl font-bold tracking-[-0.03em] text-[#0F1B33] sm:text-3xl lg:text-[38px]">
+            Built for all brick types. <span className="text-[#E9500E]">Flexible for blocks &amp; pavers.</span>
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
             Configure custom sizes, raw-material recipes and production batches — while BrickOps connects plant stock, sales, labour and dues automatically.
@@ -262,8 +262,8 @@ function SupportedPlantTypes() {
         </header>
 
         {/* Segmented Category Filter Navigation */}
-        <div className="mt-7 flex justify-center">
-          <div className="inline-flex max-w-full items-center justify-start gap-1.5 overflow-x-auto rounded-full border border-slate-200/90 bg-white p-1.5 shadow-sm scrollbar-none sm:justify-center">
+        <div className="mt-6 sm:mt-7 flex justify-center">
+          <div className="inline-flex max-w-full items-center justify-start gap-1 sm:gap-1.5 overflow-x-auto rounded-full border border-slate-200/90 bg-white p-1.5 shadow-sm scrollbar-none sm:justify-center">
             {filterTabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -271,7 +271,7 @@ function SupportedPlantTypes() {
                   key={tab.id}
                   type="button"
                   onClick={() => handleTabChange(tab.id)}
-                  className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all sm:text-sm ${
+                  className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-[11.5px] font-bold transition-all sm:px-4 sm:py-2 sm:text-sm ${
                     isActive
                       ? "bg-[#0F1B33] text-white shadow-sm"
                       : "text-slate-600 hover:bg-slate-100/80 hover:text-[#0F1B33]"
@@ -279,7 +279,7 @@ function SupportedPlantTypes() {
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10.5px] sm:text-[11px] font-bold ${
                       isActive
                         ? "bg-[#E9500E] text-white"
                         : "bg-slate-100 text-slate-600"
@@ -297,7 +297,7 @@ function SupportedPlantTypes() {
         <div className="mt-8">
           <motion.div
             layout
-            className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
           >
             <AnimatePresence mode="popLayout">
               {visiblePlants.map((plant, idx) => (
@@ -344,30 +344,32 @@ function SupportedPlantTypes() {
         </div>
 
         {/* Customization Banner */}
-        <div className="mt-10 overflow-hidden rounded-2xl border border-orange-200/80 bg-gradient-to-r from-orange-50/80 via-white to-emerald-50/60 p-4 shadow-sm sm:p-5 lg:mt-12 lg:flex lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
-              <Zap className="h-5 w-5" />
+        <div className="mt-8 sm:mt-10 overflow-hidden rounded-2xl border border-orange-200/90 bg-gradient-to-r from-orange-50/90 via-white to-emerald-50/70 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-5">
+          {/* Left: Icon + Text */}
+          <div className="flex items-start gap-3 sm:gap-3.5">
+            <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-[#E9500E] text-white shadow-xs mt-0.5">
+              <Zap className="h-5 w-5 fill-white/20" />
             </div>
             <div>
-              <p className="text-sm font-bold text-[#0F1B33] sm:text-base">
+              <h4 className="text-sm sm:text-base font-bold text-[#0F1B33] leading-snug">
                 Aapka material mix ya size alag hai? <span className="text-[#E9500E]">No problem.</span>
-              </p>
-              <p className="text-xs text-slate-600 sm:text-sm">
+              </h4>
+              <p className="mt-1 text-xs sm:text-[13px] leading-relaxed text-slate-600">
                 Apni custom size, raw materials aur formula recipe configure karein — fixed material mix ki limitation ke bina.
               </p>
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2 lg:mt-0 lg:shrink-0">
+          {/* Right: Feature Badges (Balanced 2x2 Grid on Mobile, Flex on Tablet/Desktop) */}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 lg:shrink-0 pt-3 border-t border-slate-200/60 lg:border-t-0 lg:pt-0">
             {["Custom size & variants", "Flexible materials", "Custom recipe", "Multi-plant stock"].map((feature) => (
-              <span
+              <div
                 key={feature}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-xs"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-2.5 py-1.5 sm:px-3 text-[11px] sm:text-xs font-bold text-slate-700 shadow-2xs whitespace-nowrap justify-center sm:justify-start"
               >
-                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                {feature}
-              </span>
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>{feature}</span>
+              </div>
             ))}
           </div>
         </div>

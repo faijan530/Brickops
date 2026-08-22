@@ -167,7 +167,7 @@ export function MarketingHomepage() {
         {JSON.stringify(structuredData)}
       </Script>
 
-      <div className="relative overflow-x-clip">
+      <div className="relative">
         <AnnouncementStrip />
         <MarketingHeader
           demoHref={siteConfig.demoHref}

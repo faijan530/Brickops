@@ -76,7 +76,7 @@ const WORKFLOW_13_STEPS = RAW_STEPS.map((item, idx) => {
 
 export function PremiumHero() {
   return (
-    <section className="relative isolate overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-[#FAF9F6] via-[#F6F5F0] to-[#F1F0E9]">
+    <section className="relative isolate overflow-hidden overflow-x-clip border-b border-slate-200/80 bg-gradient-to-b from-[#FAF9F6] via-[#F6F5F0] to-[#F1F0E9]">
       {/* Subtle Background Radial Pattern */}
       <div
         aria-hidden="true"
@@ -91,7 +91,7 @@ export function PremiumHero() {
         className="pointer-events-none absolute -bottom-20 left-10 h-[380px] w-[380px] rounded-full bg-gradient-to-tr from-blue-100/25 via-slate-100/15 to-transparent blur-3xl"
       />
 
-      <div className="relative mx-auto w-full max-w-[1340px] px-4 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-5">
+      <div className="relative mx-auto w-full max-w-[1340px] px-4 pt-2 pb-5 sm:px-6 sm:pt-3.5 sm:pb-7 lg:px-8 lg:pt-4 lg:pb-8 xl:pt-5 xl:pb-10">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-center lg:gap-6 xl:gap-8">
           
           {/* LEFT CONTENT COLUMN */}
@@ -102,36 +102,36 @@ export function PremiumHero() {
             className="lg:col-span-6 xl:col-span-6"
           >
             {/* Eyebrow Pill */}
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-orange-200/80 bg-orange-50/90 px-3.5 py-1 shadow-2xs backdrop-blur-xs">
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-orange-200/80 bg-orange-50/90 px-3 py-1 sm:px-3.5 shadow-2xs backdrop-blur-xs">
               <Factory className="h-3.5 w-3.5 text-[#E9500E] flex-none" />
-              <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#D9470A] sm:text-xs sm:tracking-[0.14em] leading-tight">
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] sm:tracking-[0.14em] text-[#D9470A] sm:text-xs leading-tight text-wrap">
                 Built specifically for Bricks manufacturing plants
               </span>
             </div>
 
             {/* Main Headline */}
-            <div className="mt-3.5">
-              <h1 className="text-[28px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#0F1B33] sm:text-[38px] md:text-[44px] lg:text-[48px] xl:text-[52px]">
+            <div className="mt-2.5 sm:mt-3">
+              <h1 className="text-[25px] xs:text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#0F1B33] sm:text-[38px] md:text-[44px] lg:text-[46px] xl:text-[52px]">
                 Run your Bricks plant <br className="hidden sm:inline" />
                 from <span className="text-[#E9500E]">one simple</span> <br className="hidden sm:inline" />
                 <span className="text-[#E9500E]">platform.</span>
               </h1>
               {/* Headline Orange Accent Bar */}
-              <div className="mt-2.5 h-1.5 w-14 rounded-full bg-[#E9500E]" />
+              <div className="mt-2 h-1.5 w-14 rounded-full bg-[#E9500E]" />
             </div>
 
             {/* Supporting Description */}
-            <p className="mt-4 max-w-[540px] text-[15px] leading-[1.55] text-slate-600 sm:text-[16.5px]">
+            <p className="mt-2.5 sm:mt-3 max-w-[540px] text-[14.5px] leading-[1.55] text-slate-600 sm:text-[16px] lg:text-[16.5px]">
               Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for Bricks manufacturing plants.
             </p>
 
             {/* Action Buttons (CTAs) */}
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3.5">
+            <div className="mt-4 sm:mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:flex-nowrap sm:gap-3.5">
               {/* Primary CTA */}
               <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto flex-none">
                 <Link
                   href="/pricing"
-                  className="group flex h-[50px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-6 sm:px-7 text-sm font-bold text-white shadow-[0_6px_18px_rgba(233,80,14,0.24)] transition-all duration-200 hover:shadow-[0_10px_24px_rgba(233,80,14,0.34)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 whitespace-nowrap sm:w-auto"
+                  className="group flex h-[48px] sm:h-[50px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-6 sm:px-7 text-sm font-bold text-white shadow-[0_6px_18px_rgba(233,80,14,0.24)] transition-all duration-200 hover:shadow-[0_10px_24px_rgba(233,80,14,0.34)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 whitespace-nowrap sm:w-auto"
                 >
                   <span className="whitespace-nowrap">View Plans &amp; Trials</span>
                   <ArrowRight className="ml-2 h-4 w-4 flex-none transition-transform group-hover:translate-x-1" />
@@ -144,7 +144,7 @@ export function PremiumHero() {
                   href="https://youtu.be/bc1BbvlWmNY"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#0F1B33] px-6 sm:px-7 text-sm font-bold text-white shadow-[0_5px_15px_rgba(15,27,51,0.15)] transition-all duration-200 hover:bg-[#1A2C50] hover:shadow-[0_8px_20px_rgba(15,27,51,0.22)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300 whitespace-nowrap sm:w-auto"
+                  className="group flex h-[48px] sm:h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#0F1B33] px-6 sm:px-7 text-sm font-bold text-white shadow-[0_5px_15px_rgba(15,27,51,0.15)] transition-all duration-200 hover:bg-[#1A2C50] hover:shadow-[0_8px_20px_rgba(15,27,51,0.22)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300 whitespace-nowrap sm:w-auto"
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow-xs transition-transform group-hover:scale-105 flex-none">
                     <Play className="h-3.5 w-3.5 fill-current text-white translate-x-[0.5px]" />
@@ -157,7 +157,7 @@ export function PremiumHero() {
               <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto flex-none">
                 <Link
                   href="/book-demo"
-                  className="flex h-[50px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-6 sm:px-7 text-sm font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 whitespace-nowrap sm:w-auto"
+                  className="flex h-[48px] sm:h-[50px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-6 sm:px-7 text-sm font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 whitespace-nowrap sm:w-auto"
                 >
                   <span className="whitespace-nowrap">Book Free Demo</span>
                 </Link>
@@ -165,8 +165,8 @@ export function PremiumHero() {
             </div>
 
             {/* Bottom Hero Trust Points Bar */}
-            <div className="mt-8 pt-4 border-t border-slate-200/80">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-4">
+            <div className="mt-5 pt-3 border-t border-slate-200/80">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
                 {TRUST_POINTS.map((item, idx) => (
                   <div key={item.title} className="flex items-center gap-2">
                     <span className={`flex h-5 w-5 flex-none items-center justify-center rounded-full border ${item.iconBg}`}>
@@ -176,7 +176,7 @@ export function PremiumHero() {
                       {item.title}
                     </span>
                     {idx < TRUST_POINTS.length - 1 && (
-                      <span className="hidden h-3 w-[1px] bg-slate-300/80 sm:block sm:ml-2" aria-hidden="true" />
+                      <span className="hidden sm:block h-3 w-[1px] bg-slate-300/80 sm:ml-2" aria-hidden="true" />
                     )}
                   </div>
                 ))}
@@ -184,15 +184,15 @@ export function PremiumHero() {
             </div>
           </motion.div>
 
-          {/* RIGHT PRODUCT VISUAL COLUMN (Zero Overlap Perfect Orbit) */}
+          {/* RIGHT PRODUCT VISUAL COLUMN (Zero Overlap Orbit) */}
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-            className="relative lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-center min-h-[530px]"
+            className="relative lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-center min-h-0 lg:min-h-[530px]"
           >
-            {/* Desktop 13-Step Perfect Circular Orbit Container */}
-            <div className="relative w-full max-w-[530px] aspect-square flex items-center justify-center flex-none">
+            {/* Phone and Desktop Orbit Container */}
+            <div className="relative w-full max-w-[340px] sm:max-w-[420px] lg:max-w-[500px] xl:max-w-[530px] lg:aspect-square flex items-center justify-center flex-none lg:scale-[0.92] xl:scale-100 transition-transform">
               
               {/* Mathematically Exact SVG Circle */}
               <svg
@@ -209,7 +209,7 @@ export function PremiumHero() {
               </svg>
 
               {/* CENTRAL PHONE MOCKUP (Dead Center) */}
-              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[205px] sm:w-[215px] xl:w-[220px] flex-none">
+              <div className="relative lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 z-20 w-[205px] sm:w-[215px] xl:w-[220px] flex-none">
                 {/* Phone Outer Shell */}
                 <div className="relative rounded-[36px] border-[7px] border-[#0F1B33] bg-[#0F1B33] p-1 shadow-[0_20px_44px_-10px_rgba(15,27,51,0.4)] ring-1 ring-slate-900/10">
                   {/* Dynamic Island / Notch */}
@@ -326,7 +326,7 @@ export function PremiumHero() {
                       transition={{ duration: 0.3, delay: 0.03 * idx }}
                       className="flex flex-col items-center text-center"
                     >
-                      {/* Circular Icon Badge — Center is EXACTLY at (xPercent, yPercent) */}
+                      {/* Circular Icon Badge */}
                       <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/90 bg-white shadow-md transition-transform hover:scale-110">
                         {/* Floating Orange Step Number Badge */}
                         <span className="absolute -top-1.5 -right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[#E9500E] text-[10px] font-black text-white shadow-2xs border border-white">
@@ -354,18 +354,29 @@ export function PremiumHero() {
                   13 Connected Operating Modules
                 </p>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {WORKFLOW_13_STEPS.map((item) => (
-                  <div
-                    key={item.step}
-                    className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 p-2.5 shadow-2xs backdrop-blur-2xs transition-all hover:border-orange-300"
-                  >
-                    <span className="flex h-5.5 w-5.5 flex-none items-center justify-center rounded-full bg-[#E9500E] text-[10px] font-black text-white shadow-2xs">
-                      {item.step}
-                    </span>
-                    <span className="text-[11.5px] font-bold text-[#0F1B33] truncate">{item.title}</span>
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5">
+                {WORKFLOW_13_STEPS.map((item, idx) => {
+                  const Icon = item.icon;
+                  const isLastModule = idx === 12;
+                  return (
+                    <div
+                      key={item.step}
+                      className={`flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white/95 p-2.5 sm:p-3 shadow-2xs backdrop-blur-2xs transition-all hover:border-orange-300 ${
+                        isLastModule ? "col-span-2 sm:col-span-1 justify-center sm:justify-start" : ""
+                      }`}
+                    >
+                      <div className="relative flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-orange-50/90 text-[#E9500E] border border-orange-200/70">
+                        <Icon className="h-3.5 w-3.5" />
+                        <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#E9500E] text-[8.5px] font-black text-white shadow-xs border border-white">
+                          {item.step}
+                        </span>
+                      </div>
+                      <span className="text-[11.5px] font-bold text-[#0F1B33] leading-tight flex-1 break-words">
+                        {item.title}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -376,3 +387,4 @@ export function PremiumHero() {
     </section>
   );
 }
+

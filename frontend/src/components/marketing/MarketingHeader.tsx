@@ -72,13 +72,13 @@ export function MarketingHeader({
 
   return (
     <>
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-all duration-200 ${scrolled ? "border-slate-200/90 bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.06)]" : "border-slate-200/60 bg-white/95"}`}>
-        <div className="mx-auto flex h-[82px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <header className={`sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-200 ${scrolled ? "border-slate-200/90 bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.06)]" : "border-slate-200/60 bg-white/95"}`}>
+        <div className="mx-auto flex h-[54px] xs:h-[58px] sm:h-[68px] lg:h-[82px] w-full max-w-[1440px] items-center justify-between gap-3 sm:gap-4 px-3.5 sm:px-6 lg:px-8">
           
           {/* Logo */}
-          <div className="flex items-center">
+          <div className="flex items-center flex-none">
             <Link className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100" href="/">
-              <img src="/logo_transparent.png" alt="BrickOps" className="h-11 w-auto max-w-[200px] sm:max-w-[230px] object-contain transition duration-200 hover:opacity-90 sm:h-13 lg:h-[54px]" />
+              <img src="/logo_transparent.png" alt="BrickOps" className="h-[28px] xs:h-[32px] sm:h-[40px] lg:h-[48px] w-auto max-w-[140px] xs:max-w-[170px] sm:max-w-[220px] object-contain transition duration-200 hover:opacity-90" />
             </Link>
           </div>
 
@@ -183,10 +183,10 @@ export function MarketingHeader({
             </Link>
           </div>
 
-          {/* Mobile Right Controls */}
-          <div className="flex items-center gap-2 lg:hidden">
+          {/* Mobile Right Controls (Sleek Compact Proportions) */}
+          <div className="flex items-center gap-2 sm:gap-2.5 lg:hidden flex-none">
             <Link
-              className="inline-flex min-h-[40px] items-center rounded-xl bg-gradient-to-r from-[#E9500E] to-[#D9470A] px-3.5 text-xs font-bold text-white shadow-[0_6px_18px_rgba(233,80,14,0.22)] sm:text-sm"
+              className="inline-flex h-9 sm:h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white shadow-xs transition-all duration-200 hover:shadow-md active:scale-95 flex-none"
               data-track="header-view-plans-mobile"
               href={plansHref}
             >
@@ -196,20 +196,16 @@ export function MarketingHeader({
               ref={menuButtonRef}
               aria-controls="mobile-marketing-menu"
               aria-expanded={menuOpen}
-              className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-900 shadow-2xs transition-all duration-200 hover:bg-orange-50 hover:border-orange-300 hover:text-[#E9500E] active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              className="inline-flex h-9 w-9 sm:h-10 sm:w-10 flex-none shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white text-[#0B1739] shadow-2xs transition-all duration-200 hover:bg-slate-50 hover:border-slate-400 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
               onClick={() => setMenuOpen((current) => !current)}
               type="button"
             >
               {menuOpen ? (
-                <X className="h-7 w-7 stroke-[3] text-slate-900" />
+                <X size={22} strokeWidth={2.3} className="text-[#0B1739] shrink-0" />
               ) : (
-                <svg className="h-7 w-7 text-slate-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                  <line x1="2.5" y1="5" x2="21.5" y2="5" />
-                  <line x1="2.5" y1="12" x2="21.5" y2="12" />
-                  <line x1="2.5" y1="19" x2="21.5" y2="19" />
-                </svg>
+                <Menu size={22} strokeWidth={2.3} className="text-[#0B1739] shrink-0" />
               )}
-              <span className="sr-only">{menuOpen ? "Close menu" : "Open menu"}</span>
             </button>
           </div>
 
@@ -242,11 +238,11 @@ export function MarketingHeader({
               </Link>
               <button
                 ref={closeButtonRef}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+                className="inline-flex h-9 w-9 sm:h-10 sm:w-10 flex-none shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white text-[#0B1739] hover:bg-slate-50 hover:border-slate-400 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200"
                 onClick={() => setMenuOpen(false)}
                 type="button"
               >
-                <X className="h-5 w-5" />
+                <X size={22} strokeWidth={2.3} className="text-[#0B1739] shrink-0" />
                 <span className="sr-only">Close menu</span>
               </button>
             </div>
