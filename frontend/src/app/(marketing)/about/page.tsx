@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Boxes, Factory, Link2, Smartphone, Workflow } from "lucide-react";
+import { ArrowRight, BarChart3, Boxes, Factory, Link2, Receipt, Smartphone } from "lucide-react";
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { buildMarketingMetadata } from "@/lib/seo/site";
 
@@ -13,6 +13,29 @@ const principles = [
   { eyebrow: "Domain first", title: "Built around brick manufacturing", text: "BrickOps starts with plant operations such as raw materials, brick-size production, damage, finished stock, sales and account histories instead of a generic ERP menu.", icon: Factory, tone: "border-orange-200 bg-orange-50/60 text-[#E9500E]" },
   { eyebrow: "Connected records", title: "One operation can update more than one business view", text: "Purchases, production, sales and payments are designed to remain connected to stock and account histories so teams do not have to reconstruct the picture later.", icon: Link2, tone: "border-emerald-200 bg-emerald-50/60 text-emerald-700" },
   { eyebrow: "Practical access", title: "Designed for plant, office and phone", text: "The public product direction is responsive and role-aware so owners, managers, accountants and operating staff can work from the devices appropriate to their responsibility.", icon: Smartphone, tone: "border-blue-200 bg-blue-50/60 text-[#3157A3]" }
+] as const;
+
+const operatingSteps = [
+  {
+    number: "01",
+    title: "Configure plants, materials and brick sizes",
+    icon: Factory,
+  },
+  {
+    number: "02",
+    title: "Record purchases, production, sales and payments",
+    icon: Receipt,
+  },
+  {
+    number: "03",
+    title: "Keep stock and account histories connected",
+    icon: Boxes,
+  },
+  {
+    number: "04",
+    title: "Review reports and follow-up from recorded operations",
+    icon: BarChart3,
+  },
 ] as const;
 
 export default function AboutPage() {
@@ -53,15 +76,77 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section className="border-y border-slate-200 bg-white py-14 sm:py-16 lg:py-20">
-          <div className="mx-auto grid w-full max-w-[1100px] gap-8 px-4 sm:px-6 lg:grid-cols-[0.7fr_1.3fr] lg:items-center">
-            <div>
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#E9500E] ring-1 ring-orange-100"><Workflow className="h-6 w-6" /></span>
-              <p className="mt-5 text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A]">The operating model</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-[-0.035em] text-[#0F1B33] sm:text-4xl">Record the work once. Let connected views follow it.</h2>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {["Configure plants, materials and brick sizes", "Record purchases, production, sales and payments", "Keep stock and account histories connected", "Review reports and follow-up from recorded operations"].map((item, index) => <div key={item} className="flex gap-3 rounded-[22px] border border-slate-200 bg-[#F8FAFC] p-5"><span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#0F1B33] text-xs font-bold text-white">{index + 1}</span><p className="pt-1 text-sm font-semibold leading-6 text-slate-700">{item}</p></div>)}
+        <section className="border-y border-slate-200/80 bg-white py-12 sm:py-18 lg:py-24">
+          <div className="mx-auto w-full max-w-[1340px] px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-14 lg:items-center">
+              {/* Left Column */}
+              <div className="lg:col-span-5 max-w-xl">
+                <div className="inline-block">
+                  <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.20em] text-[#E9500E]">
+                    THE OPERATING MODEL
+                  </p>
+                  <div className="mt-1.5 sm:mt-2 h-[2.5px] w-7 sm:w-8 rounded-full bg-[#E9500E]" />
+                </div>
+
+                <h2 className="mt-3 sm:mt-4 text-2xl sm:text-4xl lg:text-[48px] font-extrabold tracking-[-0.035em] text-[#0F1B33] leading-[1.18] sm:leading-[1.12]">
+                  Record the work once.
+                  <br className="hidden sm:inline" />
+                  {" "}Let connected views
+                  <br className="hidden sm:inline" />
+                  {" "}follow it.
+                </h2>
+
+                <p className="mt-3 sm:mt-4 max-w-[480px] text-sm sm:text-[17px] leading-relaxed text-slate-600">
+                  BrickOps connects every step of your plant operations so you always see what’s happening and what’s next.
+                </p>
+              </div>
+
+              {/* Right Column Timeline */}
+              <div className="lg:col-span-7">
+                <div className="space-y-5 sm:space-y-7">
+                  {operatingSteps.map(({ number, title, icon: Icon }, index) => {
+                    const isFirst = index === 0;
+                    const isLast = index === operatingSteps.length - 1;
+
+                    return (
+                      <div
+                        key={number}
+                        className="group relative flex items-center gap-2.5 sm:gap-4 lg:gap-5 rounded-2xl transition-all duration-200"
+                      >
+                        {/* Step Circle Container with Continuous Centered Connector Line */}
+                        <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 flex-none items-center justify-center">
+                          {/* Continuous line passing behind the mathematical center of circles */}
+                          <div
+                            aria-hidden
+                            className={`absolute left-1/2 w-[1.5px] -translate-x-1/2 bg-orange-200/90 ${
+                              isFirst
+                                ? "top-1/2 -bottom-5 sm:-bottom-7"
+                                : isLast
+                                ? "-top-5 sm:-top-7 bottom-1/2"
+                                : "-top-5 sm:-top-7 -bottom-5 sm:-bottom-7"
+                            }`}
+                          />
+
+                          {/* Number Circle */}
+                          <span className="relative z-10 flex h-10 w-10 sm:h-12 sm:w-12 flex-none items-center justify-center rounded-full bg-[#E9500E] text-xs sm:text-base font-bold text-white shadow-xs">
+                            {number}
+                          </span>
+                        </div>
+
+                        {/* Operational Icon Surface */}
+                        <div className="flex h-10 w-10 sm:h-12 sm:w-12 flex-none items-center justify-center rounded-lg sm:rounded-[14px] border border-orange-100/90 bg-[#FFF5F0] text-[#E9500E] shadow-2xs transition-colors group-hover:border-orange-200 group-hover:bg-orange-100/60">
+                          <Icon className="h-4.5 w-4.5 sm:h-6 sm:w-6" />
+                        </div>
+
+                        {/* Title Text */}
+                        <p className="text-sm font-bold text-[#0F1B33] sm:text-[19px] sm:leading-snug">
+                          {title}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
         </section>
