@@ -1,127 +1,378 @@
-import Link from "next/link";
-import { ArrowRight, Factory, Landmark, Play, ShieldCheck, Smartphone } from "lucide-react";
+"use client";
 
-const trustItems = [
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUp,
+  BarChart3,
+  CheckCircle2,
+  Boxes,
+  Factory,
+  HardHat,
+  Handshake,
+  IndianRupee,
+  Package,
+  PieChart,
+  Play,
+  Receipt,
+  ShieldCheck,
+  ShoppingCart,
+  Truck,
+  Users,
+  Wallet
+} from "lucide-react";
+import { motion } from "framer-motion";
+
+const TRUST_POINTS = [
   {
-    title: "Built for Bricks Plants",
-    description: "Bricks-manufacturing workflows, not generic ERP screens.",
-    icon: Factory,
-    tone: "bg-orange-50 text-orange-700 ring-orange-100"
-  },
-  {
-    title: "Works Across Devices",
-    description: "Use BrickOps from desktop, tablet or mobile.",
-    icon: Smartphone,
-    tone: "bg-blue-50 text-blue-700 ring-blue-100"
-  },
-  {
-    title: "Role-Based Access",
-    description: "Give each person access relevant to their work.",
+    title: "Plant data stays secure and isolated",
     icon: ShieldCheck,
-    tone: "bg-emerald-50 text-emerald-700 ring-emerald-100"
+    iconBg: "bg-orange-50 text-[#E9500E] border-orange-200/80",
   },
   {
-    title: "Plant-Level Operations",
-    description: "Keep operating records connected to the right plant.",
-    icon: Landmark,
-    tone: "bg-violet-50 text-violet-700 ring-violet-100"
-  }
+    title: "No card required to start",
+    icon: CheckCircle2,
+    iconBg: "bg-emerald-50 text-emerald-600 border-emerald-200/80",
+  },
+  {
+    title: "Upgrade or cancel anytime",
+    icon: ArrowUp,
+    iconBg: "bg-blue-50 text-blue-600 border-blue-200/80",
+  },
 ] as const;
+
+// 13 Workflow Steps - MATHEMATICALLY PERFECT CIRCULAR ORBIT
+const RAW_STEPS = [
+  { step: 1, title: "Plant Setup", icon: Factory },
+  { step: 2, title: "Purchase", icon: ShoppingCart },
+  { step: 3, title: "Raw Material", icon: Truck },
+  { step: 4, title: "Production", icon: Factory },
+  { step: 5, title: "Inventory / Stock", icon: Boxes },
+  { step: 6, title: "Sales", icon: Handshake },
+  { step: 7, title: "Invoice / Billing", icon: Receipt },
+  { step: 8, title: "Customer Due / Payment", icon: Users },
+  { step: 9, title: "Labour Management", icon: HardHat },
+  { step: 10, title: "Expenses / Cashier", icon: Wallet },
+  { step: 11, title: "Income", icon: IndianRupee },
+  { step: 12, title: "Profit / Loss", icon: PieChart },
+  { step: 13, title: "Reports / Dashboard", icon: BarChart3 },
+] as const;
+
+// Percentage Radius for Responsive Scaling
+const RADIUS_X = 41.5; // % of container width
+const RADIUS_Y = 41.5; // % of container height
+
+const WORKFLOW_13_STEPS = RAW_STEPS.map((item, idx) => {
+  const angleDeg = -90 + idx * (360 / 13);
+  const angleRad = (angleDeg * Math.PI) / 180;
+  const x = 50 + RADIUS_X * Math.cos(angleRad);
+  const y = 50 + RADIUS_Y * Math.sin(angleRad);
+  return {
+    ...item,
+    xPercent: x,
+    yPercent: y,
+  };
+});
 
 export function PremiumHero() {
   return (
-    <section className="relative isolate overflow-hidden border-b border-slate-200 bg-[#F8F8F5]">
-      {/* Desktop: keep the photo near native size instead of stretching it across the full viewport. */}
-      <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[58%] overflow-hidden lg:block xl:w-[60%]">
-        <img
-          src="/marketing/flyash-hero.webp"
-          alt=""
-          fetchPriority="high"
-          decoding="async"
-          className="h-full w-full object-cover object-[57%_center]"
-        />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,#F8F8F5_0%,rgba(248,248,245,0.96)_8%,rgba(248,248,245,0.70)_20%,rgba(248,248,245,0.26)_34%,rgba(248,248,245,0)_48%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#F8F8F5]/30 to-transparent" />
-      </div>
+    <section className="relative isolate overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-[#FAF9F6] via-[#F6F5F0] to-[#F1F0E9]">
+      {/* Subtle Background Radial Pattern */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(#0F1B33_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.03]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-40 right-10 h-[460px] w-[460px] rounded-full bg-gradient-to-br from-orange-200/25 via-amber-100/15 to-transparent blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-20 left-10 h-[380px] w-[380px] rounded-full bg-gradient-to-tr from-blue-100/25 via-slate-100/15 to-transparent blur-3xl"
+      />
 
-      <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-7 pt-9 sm:px-6 sm:pb-9 sm:pt-11 lg:px-10 lg:pb-0 lg:pt-12 xl:px-12">
-        <div className="lg:flex lg:min-h-[610px] lg:items-center">
-          <div className="relative z-20 max-w-[650px] lg:-mt-10 lg:w-[51%]">
-            <p className="max-w-[560px] text-[11px] font-bold uppercase leading-5 tracking-[0.20em] text-[#D9470A] sm:text-xs lg:text-[13px]">
-              Built specifically for Bricks manufacturing plants
-            </p>
+      <div className="relative mx-auto w-full max-w-[1340px] px-4 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-5">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-center lg:gap-6 xl:gap-8">
+          
+          {/* LEFT CONTENT COLUMN */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-6 xl:col-span-6"
+          >
+            {/* Eyebrow Pill */}
+            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-orange-200/80 bg-orange-50/90 px-3.5 py-1 shadow-2xs backdrop-blur-xs">
+              <Factory className="h-3.5 w-3.5 text-[#E9500E] flex-none" />
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#D9470A] sm:text-xs sm:tracking-[0.14em] leading-tight">
+                Built specifically for Bricks manufacturing plants
+              </span>
+            </div>
 
-            <h1 className="mt-4 max-w-[650px] text-[40px] font-bold leading-[1.035] tracking-[-0.047em] text-[#0F1B33] sm:text-[49px] lg:text-[58px] xl:text-[62px]">
-              Run your Bricks plant from <span className="text-[#E9500E]">one simple platform.</span>
-            </h1>
+            {/* Main Headline */}
+            <div className="mt-3.5">
+              <h1 className="text-[28px] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#0F1B33] sm:text-[38px] md:text-[44px] lg:text-[48px] xl:text-[52px]">
+                Run your Bricks plant <br className="hidden sm:inline" />
+                from <span className="text-[#E9500E]">one simple</span> <br className="hidden sm:inline" />
+                <span className="text-[#E9500E]">platform.</span>
+              </h1>
+              {/* Headline Orange Accent Bar */}
+              <div className="mt-2.5 h-1.5 w-14 rounded-full bg-[#E9500E]" />
+            </div>
 
-            <p className="mt-5 max-w-[590px] text-[16px] leading-7 text-slate-600 sm:text-[18px] sm:leading-8">
+            {/* Supporting Description */}
+            <p className="mt-4 max-w-[540px] text-[15px] leading-[1.55] text-slate-600 sm:text-[16.5px]">
               Manage production, raw materials, finished stock, sales, customer/vendor dues, labour, expenses and reports — all in one connected system built for Bricks manufacturing plants.
             </p>
 
-            <div className="mt-7 flex flex-row items-center gap-2 sm:gap-3.5">
-              <Link
-                href="/pricing"
-                className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-3 sm:px-6 text-xs sm:text-base font-bold text-white shadow-[0_12px_28px_rgba(233,80,14,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(233,80,14,0.36)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
-              >
-                <span>View Plans &amp; Trials</span>
-                <ArrowRight className="ml-1 sm:ml-2 h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-              <a
-                href="https://youtu.be/bc1BbvlWmNY"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center gap-1.5 sm:gap-2.5 rounded-xl sm:rounded-2xl bg-[#0F1B33] px-3 sm:px-5 text-xs sm:text-base font-bold text-white shadow-[0_8px_22px_rgba(15,27,51,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1A2C50] hover:shadow-[0_12px_28px_rgba(15,27,51,0.26)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300"
-              >
-                <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-xs transition-transform group-hover:scale-110">
-                  <Play className="ml-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 fill-current" />
-                </span>
-                <span>Watch Demo</span>
-              </a>
-              <Link
-                href="/book-demo"
-                className="flex flex-1 sm:flex-initial min-h-[46px] sm:min-h-[52px] items-center justify-center rounded-xl sm:rounded-2xl border border-slate-300 bg-white px-3 sm:px-5 text-xs sm:text-base font-bold text-[#0F1B33] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
-              >
-                <span className="hidden sm:inline">Book Free Demo</span>
-                <span className="sm:hidden">Book Demo</span>
-              </Link>
+            {/* Action Buttons (CTAs) */}
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3.5">
+              {/* Primary CTA */}
+              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto flex-none">
+                <Link
+                  href="/pricing"
+                  className="group flex h-[50px] w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-6 sm:px-7 text-sm font-bold text-white shadow-[0_6px_18px_rgba(233,80,14,0.24)] transition-all duration-200 hover:shadow-[0_10px_24px_rgba(233,80,14,0.34)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 whitespace-nowrap sm:w-auto"
+                >
+                  <span className="whitespace-nowrap">View Plans &amp; Trials</span>
+                  <ArrowRight className="ml-2 h-4 w-4 flex-none transition-transform group-hover:translate-x-1" />
+                </Link>
+              </motion.div>
+
+              {/* Secondary CTA */}
+              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto flex-none">
+                <a
+                  href="https://youtu.be/bc1BbvlWmNY"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#0F1B33] px-6 sm:px-7 text-sm font-bold text-white shadow-[0_5px_15px_rgba(15,27,51,0.15)] transition-all duration-200 hover:bg-[#1A2C50] hover:shadow-[0_8px_20px_rgba(15,27,51,0.22)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-300 whitespace-nowrap sm:w-auto"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow-xs transition-transform group-hover:scale-105 flex-none">
+                    <Play className="h-3.5 w-3.5 fill-current text-white translate-x-[0.5px]" />
+                  </span>
+                  <span className="whitespace-nowrap">Watch Demo</span>
+                </a>
+              </motion.div>
+
+              {/* Tertiary CTA */}
+              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto flex-none">
+                <Link
+                  href="/book-demo"
+                  className="flex h-[50px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-6 sm:px-7 text-sm font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 whitespace-nowrap sm:w-auto"
+                >
+                  <span className="whitespace-nowrap">Book Free Demo</span>
+                </Link>
+              </motion.div>
             </div>
-          </div>
-        </div>
 
-        {/* Mobile/tablet: show the factory as an intentional photo panel, not washed-out wallpaper. */}
-        <div className="relative z-10 -mx-5 mt-7 overflow-hidden sm:-mx-6 sm:mt-8 lg:hidden">
-          <img
-            src="/marketing/flyash-hero.webp"
-            alt="Brick manufacturing plant with brick-making machinery and finished bricks"
-            fetchPriority="high"
-            decoding="async"
-            className="h-[235px] w-full object-cover object-[57%_center] sm:h-[320px] sm:object-[55%_center]"
-          />
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#F8F8F5]/45 to-transparent" />
-        </div>
+            {/* Bottom Hero Trust Points Bar */}
+            <div className="mt-8 pt-4 border-t border-slate-200/80">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-4">
+                {TRUST_POINTS.map((item, idx) => (
+                  <div key={item.title} className="flex items-center gap-2">
+                    <span className={`flex h-5 w-5 flex-none items-center justify-center rounded-full border ${item.iconBg}`}>
+                      <item.icon className="h-3 w-3" />
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-medium text-slate-700 whitespace-nowrap">
+                      {item.title}
+                    </span>
+                    {idx < TRUST_POINTS.length - 1 && (
+                      <span className="hidden h-3 w-[1px] bg-slate-300/80 sm:block sm:ml-2" aria-hidden="true" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
 
-        <div className="relative z-30 -mt-5 overflow-hidden rounded-[24px] border border-white/80 bg-white/95 shadow-[0_18px_50px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:-mt-7 lg:-mt-[68px] lg:mb-[-30px]">
-          <div className="grid grid-cols-2 lg:grid-cols-4">
-            {trustItems.map(({ title, description, icon: Icon, tone }, index) => (
-              <div
-                key={title}
-                className={`flex gap-3 px-4 py-4 sm:gap-4 sm:px-5 lg:px-6 lg:py-5 ${index % 2 ? "border-l border-slate-200/80" : ""} ${index >= 2 ? "border-t border-slate-200/80 lg:border-t-0" : ""} ${index > 0 ? "lg:border-l lg:border-slate-200/80" : ""}`}
+          {/* RIGHT PRODUCT VISUAL COLUMN (Zero Overlap Perfect Orbit) */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="relative lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-center min-h-[530px]"
+          >
+            {/* Desktop 13-Step Perfect Circular Orbit Container */}
+            <div className="relative w-full max-w-[530px] aspect-square flex items-center justify-center flex-none">
+              
+              {/* Mathematically Exact SVG Circle */}
+              <svg
+                className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                fill="none"
+                aria-hidden="true"
               >
-                <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ring-1 sm:h-11 sm:w-11 ${tone}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-[13px] font-bold leading-5 text-[#0F1B33] sm:text-sm">{title}</h2>
-                  <p className="mt-1 hidden text-[13px] leading-5 text-slate-600 sm:block lg:text-sm">{description}</p>
+                {/* Dashed Base Circle */}
+                <circle cx="50" cy="50" r="41.5" stroke="#CBD5E1" strokeWidth="0.35" strokeDasharray="1.2 1.2" opacity="0.75" />
+                {/* Subtle Orange Directional Arc */}
+                <circle cx="50" cy="50" r="41.5" stroke="#E9500E" strokeWidth="0.35" strokeDasharray="2 4" strokeDashoffset="3" opacity="0.45" />
+              </svg>
+
+              {/* CENTRAL PHONE MOCKUP (Dead Center) */}
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[205px] sm:w-[215px] xl:w-[220px] flex-none">
+                {/* Phone Outer Shell */}
+                <div className="relative rounded-[36px] border-[7px] border-[#0F1B33] bg-[#0F1B33] p-1 shadow-[0_20px_44px_-10px_rgba(15,27,51,0.4)] ring-1 ring-slate-900/10">
+                  {/* Dynamic Island / Notch */}
+                  <div className="absolute left-1/2 top-2 z-30 h-3 w-20 -translate-x-1/2 rounded-full bg-[#0F1B33]">
+                    <div className="absolute right-2 top-0.5 h-1.5 w-1.5 rounded-full bg-slate-800" />
+                  </div>
+
+                  {/* Phone Screen Container */}
+                  <div className="relative overflow-hidden rounded-[28px] bg-slate-50 text-slate-900 pb-2 pt-4 font-sans">
+                    
+                    {/* Status Bar */}
+                    <div className="flex items-center justify-between px-3.5 py-0.5 text-[8.5px] font-bold text-slate-700">
+                      <span>9:41</span>
+                      <div className="flex items-center gap-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="text-[7.5px] font-bold text-slate-500">5G</span>
+                      </div>
+                    </div>
+
+                    {/* App Bar Header */}
+                    <div className="mt-1 flex items-center justify-between border-b border-slate-200/80 bg-white px-3 py-1.5 shadow-2xs">
+                      <div className="flex items-center gap-1.5">
+                        <div className="flex h-5.5 w-5.5 items-center justify-center rounded-lg bg-[#E9500E] text-white font-extrabold text-[10px]">
+                          B
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-black tracking-tight text-[#0F1B33]">BRICKOPS</p>
+                          <p className="text-[7.5px] font-semibold text-emerald-600">● Live Plant Connected</p>
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-orange-50 px-1.5 py-0.5 text-[7.5px] font-bold text-[#E9500E] border border-orange-200">
+                        Fly Ash Plant
+                      </span>
+                    </div>
+
+                    {/* App Dashboard Visual Cards Grid */}
+                    <div className="p-2">
+                      <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-2xs">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-1">
+                          <div>
+                            <p className="text-[8.5px] font-bold uppercase text-slate-400">Today&apos;s Production</p>
+                            <p className="text-[11px] font-black text-[#0F1B33]">48,500 Bricks</p>
+                          </div>
+                          <span className="rounded-md bg-emerald-50 px-1 py-0.5 text-[8px] font-bold text-emerald-700">
+                            +12.4%
+                          </span>
+                        </div>
+                        <div className="mt-1 grid grid-cols-2 gap-1 text-[8.5px]">
+                          <div className="rounded-lg bg-slate-50 p-1">
+                            <span className="text-slate-500">Raw Material</span>
+                            <p className="font-bold text-slate-800">124 Tons Stock</p>
+                          </div>
+                          <div className="rounded-lg bg-orange-50/70 p-1">
+                            <span className="text-orange-700">Collections</span>
+                            <p className="font-bold text-[#D9470A]">₹1,85,400</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Phone App Grid Modules */}
+                      <p className="mt-2 px-0.5 text-[8px] font-bold uppercase tracking-wider text-slate-400">
+                        Operating Modules
+                      </p>
+                      <div className="mt-1 grid grid-cols-3 gap-1">
+                        {[
+                          { name: "Plant Setup", icon: Factory, color: "bg-amber-50 text-amber-700 border-amber-200" },
+                          { name: "Raw Material", icon: Package, color: "bg-blue-50 text-blue-700 border-blue-200" },
+                          { name: "Production", icon: Factory, color: "bg-orange-50 text-[#E9500E] border-orange-200" },
+                          { name: "Live Stock", icon: Boxes, color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+                          { name: "Sales & Dispatch", icon: Handshake, color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+                          { name: "Billing & Dues", icon: Receipt, color: "bg-purple-50 text-purple-700 border-purple-200" },
+                          { name: "Labour Mgmt", icon: HardHat, color: "bg-teal-50 text-teal-700 border-teal-200" },
+                          { name: "Expenses", icon: Wallet, color: "bg-rose-50 text-rose-700 border-rose-200" },
+                          { name: "Reports & P&L", icon: BarChart3, color: "bg-[#0F1B33] text-white border-slate-700" },
+                        ].map((mod) => (
+                          <div
+                            key={mod.name}
+                            className={`flex flex-col items-center justify-center rounded-md border p-1 text-center shadow-2xs transition-transform ${mod.color}`}
+                          >
+                            <mod.icon className="h-3 w-3 mb-0.5" />
+                            <span className="text-[7.5px] font-bold leading-tight">{mod.name}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Bottom Quick Action Banner inside phone */}
+                      <div className="mt-2 flex items-center justify-between rounded-md bg-gradient-to-r from-[#0F1B33] to-[#1E293B] p-1.5 text-white">
+                        <div className="flex items-center gap-1">
+                          <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#E9500E] text-[8px] font-bold">✓</span>
+                          <span className="text-[8.5px] font-bold">1 Connected System</span>
+                        </div>
+                        <span className="text-[8px] font-semibold text-slate-300">v2.4 Active</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            ))}
-          </div>
+
+              {/* 13 WORKFLOW NODES — MATHEMATICALLY PERFECT ORBIT (ICON BADGE CENTER ON ORBIT LINE) */}
+              <div className="hidden lg:block">
+                {WORKFLOW_13_STEPS.map((item, idx) => (
+                  <div
+                    key={item.step}
+                    style={{
+                      left: `${item.xPercent}%`,
+                      top: `${item.yPercent}%`,
+                      transform: "translate(-50%, -50%)",
+                    }}
+                    className="absolute z-30 flex flex-col items-center pointer-events-auto"
+                  >
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.85 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.3, delay: 0.03 * idx }}
+                      className="flex flex-col items-center text-center"
+                    >
+                      {/* Circular Icon Badge — Center is EXACTLY at (xPercent, yPercent) */}
+                      <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/90 bg-white shadow-md transition-transform hover:scale-110">
+                        {/* Floating Orange Step Number Badge */}
+                        <span className="absolute -top-1.5 -right-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-[#E9500E] text-[10px] font-black text-white shadow-2xs border border-white">
+                          {item.step}
+                        </span>
+                        {/* Icon */}
+                        <item.icon className="h-5 w-5 text-slate-700" />
+                      </div>
+                      {/* Step Text Label */}
+                      <span className="mt-1 max-w-[95px] text-[9.5px] font-bold leading-tight text-[#0F1B33] text-center bg-white/95 px-1.5 py-0.5 rounded-md shadow-2xs border border-slate-200/90 whitespace-pre-line">
+                        {item.title}
+                      </span>
+                    </motion.div>
+                  </div>
+                ))}
+              </div>
+
+            </div>
+
+            {/* MOBILE & TABLET SAAS PRODUCT MODULE SHOWCASE (PREMIUM GRID) */}
+            <div className="mt-6 w-full lg:hidden">
+              <div className="flex items-center justify-center gap-2 mb-3">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E9500E]" />
+                <p className="text-center text-[11px] font-extrabold uppercase tracking-wider text-[#D9470A]">
+                  13 Connected Operating Modules
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {WORKFLOW_13_STEPS.map((item) => (
+                  <div
+                    key={item.step}
+                    className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 p-2.5 shadow-2xs backdrop-blur-2xs transition-all hover:border-orange-300"
+                  >
+                    <span className="flex h-5.5 w-5.5 flex-none items-center justify-center rounded-full bg-[#E9500E] text-[10px] font-black text-white shadow-2xs">
+                      {item.step}
+                    </span>
+                    <span className="text-[11.5px] font-bold text-[#0F1B33] truncate">{item.title}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+          </motion.div>
+
         </div>
       </div>
-
-      <div className="h-4 lg:h-[46px]" aria-hidden />
     </section>
   );
 }

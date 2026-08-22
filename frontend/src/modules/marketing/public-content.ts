@@ -17,7 +17,7 @@ export type PublicFeature = {
 
 export const publicNavigation: MarketingNavGroup[] = [
   {
-    label: "Product",
+    label: "Features",
     items: [
       { label: "All Features", href: "/features" },
       { label: "Production Management", href: "/features/production-management" },
