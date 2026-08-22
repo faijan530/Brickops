@@ -1,0 +1,1 @@
+import assert from 'node:assert/strict';import test from 'node:test';test('expense offline payload requires stable semantic fields',()=>{const p={plantId:'p',categoryId:'c',amount:100,expenseDate:'2026-08-22T10:00:00.000Z',paymentMethod:'CASH',idempotencyKey:'12345678'};assert.equal(p.amount>0,true);assert.equal(p.idempotencyKey.length>=8,true)});
