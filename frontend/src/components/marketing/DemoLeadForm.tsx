@@ -99,11 +99,11 @@ export function DemoLeadForm({
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-6 lg:p-6.5 shadow-[0_16px_50px_rgba(15,27,51,0.04)]">
+    <form onSubmit={submit} className="rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-6 lg:p-6.5 shadow-[0_16px_50px_rgba(15,27,51,0.04)]">
       {title || subtitle ? (
-        <div className="mb-3.5 sm:mb-4.5 border-b border-slate-100 pb-3">
-          {subtitle ? <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#E9500E]">{subtitle}</p> : null}
-          {title ? <h2 className="mt-1 text-lg sm:text-xl font-bold tracking-tight text-[#0F1B33]">{title}</h2> : null}
+        <div className="mb-3 sm:mb-4.5 border-b border-slate-100 pb-2.5 sm:pb-3">
+          {subtitle ? <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-[#E9500E]">{subtitle}</p> : null}
+          {title ? <h2 className="mt-1 text-base sm:text-xl font-bold tracking-tight text-[#0F1B33]">{title}</h2> : null}
         </div>
       ) : null}
       <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 sm:grid-cols-2">
