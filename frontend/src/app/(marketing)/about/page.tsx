@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, BarChart3, Boxes, Factory, Link2, Receipt, Smartphone } from "lucide-react";
+import { BarChart3, Boxes, Factory, Link2, Receipt, Smartphone } from "lucide-react";
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { buildMarketingMetadata } from "@/lib/seo/site";
+import { AboutHero } from "@/components/marketing/AboutHero";
 
 export const metadata = buildMarketingMetadata({
   title: "About BrickOps by JASIQ Labs",
@@ -42,20 +43,7 @@ export default function AboutPage() {
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7]">
-        <section className="relative overflow-hidden bg-[#0D1930] py-16 text-white sm:py-20 lg:py-24">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_82%_10%,rgba(233,80,14,0.30),transparent_28%),linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] [background-size:auto,44px_44px,44px_44px]" />
-          <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <div className="max-w-4xl">
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-orange-300 sm:text-sm">About BrickOps</p>
-              <h1 className="mt-4 text-4xl font-bold tracking-[-0.045em] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Built around the operating reality of Bricks plants.</h1>
-              <p className="mt-5 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">BrickOps by JASIQ Labs brings production, materials, finished stock, sales, customer/vendor accounts, labour, expenses and reporting into connected factory workflows.</p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link href="/features" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white">Explore Features <ArrowRight className="ml-2 h-4 w-4" /></Link>
-                <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/15 bg-white/[0.05] px-6 font-bold text-white">Book a Free Demo</Link>
-              </div>
-            </div>
-          </div>
-        </section>
+        <AboutHero />
 
         <section className="py-14 sm:py-16 lg:py-20">
           <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">

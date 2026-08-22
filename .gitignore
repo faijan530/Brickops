@@ -49,3 +49,5 @@ Thumbs.db
 # Temp
 .tmp/
 tmp/
+qa-screenshots*/
+frontend/qa-screenshots*/
