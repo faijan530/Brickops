@@ -155,7 +155,7 @@ export function BeforeYouChoose() {
                   href="#plans" 
                   className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#E9500E] px-6 py-3 text-sm font-bold text-white shadow-md shadow-orange-950/40 hover:bg-[#D9470A] transition-all duration-150"
                 >
-                  <span>Start Free</span>
+                  <span>View Plans & Trials</span>
                   <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1" />
                 </Link>
               </motion.div>
