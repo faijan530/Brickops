@@ -1,5 +1,2 @@
-import { Redirect } from 'expo-router';
-
-export default function Index() {
-  return <Redirect href="/(tabs)" />;
-}
+import { AuthBootstrapScreen } from '@/modules/auth/AuthBootstrapScreen';
+export default function Index() { return <AuthBootstrapScreen />; }

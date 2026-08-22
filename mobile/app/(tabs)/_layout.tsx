@@ -1,20 +1,13 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { colors } from '@/design-system/tokens';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 
 export default function TabsLayout() {
   const { t } = useTranslation();
-
+  const mode = useAuthAccessStore((state) => state.mode);
+  if (mode !== 'OPERATIONAL' && mode !== 'OFFLINE_LAST_VERIFIED') return <Redirect href="/" />;
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { minHeight: 64, paddingTop: 6, paddingBottom: 8 },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' }
-      }}
-    >
+    <Tabs screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}>
       <Tabs.Screen name="index" options={{ title: t('navigation.home') }} />
       <Tabs.Screen name="operations" options={{ title: t('navigation.operations') }} />
       <Tabs.Screen name="accounts" options={{ title: t('navigation.accounts') }} />
