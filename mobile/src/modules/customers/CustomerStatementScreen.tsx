@@ -1,0 +1,16 @@
+import { useState } from 'react';
+import { StyleSheet,Text,View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useAppStore } from '@/core/state/app-store';
+import { downloadAuthenticatedFile } from '@/core/api/authenticated-file';
+import { formatCurrencyINR,formatDate } from '@/core/i18n';
+import { Screen } from '@/design-system/components/Screen';
+import { PrimaryButton } from '@/design-system/components/PrimaryButton';
+import { colors,radius,spacing } from '@/design-system/tokens';
+import { customersApi } from './api';
+
+export function CustomerStatementScreen(){const {t}=useTranslation();const {id}=useLocalSearchParams<{id:string}>();const locale=useAppStore(s=>s.locale)??'en-IN';const q=useQuery({queryKey:['customers','statement',id],queryFn:()=>customersApi.statement(id!),enabled:Boolean(id)});const [msg,setMsg]=useState<string|null>(null);const d=q.data;const share=async()=>{if(!id)return;try{await downloadAuthenticatedFile({path:`/customer-statements/${id}/pdf`,fileName:`customer-statement-${id}.pdf`,mimeType:'application/pdf',shareTitle:t('customers.statement')});setMsg(t('customers.statementShared'))}catch{setMsg(t('customers.statementShareFailed'))}};return <Screen><Text style={s.title}>{t('customers.statement')}</Text>{d?<><Text style={s.name}>{d.customer.name}</Text><View style={s.summary}><Stat label={t('customers.openingBalance')} value={d.statement.openingBalance} locale={locale}/><Stat label={t('customers.closingBalance')} value={d.statement.closingBalance} locale={locale}/></View><PrimaryButton label={t('customers.shareStatement')} onPress={()=>void share()}/><Text style={s.section}>{t('customers.ledger')}</Text>{d.ledger.rows.map(r=><View key={r.id} style={s.card}><View style={s.row}><Text style={s.strong}>{r.entryType}</Text><Text style={s.strong}>{formatCurrencyINR(Number(r.balanceAfter),locale)}</Text></View><Text style={s.meta}>{formatDate(r.createdAt,locale)} · +{formatCurrencyINR(Number(r.debit),locale)} / -{formatCurrencyINR(Number(r.credit),locale)}</Text>{r.notes?<Text style={s.meta}>{r.notes}</Text>:null}</View>)}</>:q.isError?<Text style={s.error}>{t('customers.loadFailed')}</Text>:null}{msg?<Text style={s.msg}>{msg}</Text>:null}</Screen>}
+function Stat({label,value,locale}:{label:string;value:number;locale:any}){return <View style={s.stat}><Text style={s.meta}>{label}</Text><Text style={s.statValue}>{formatCurrencyINR(value,locale)}</Text></View>}
+const s=StyleSheet.create({title:{fontSize:28,fontWeight:'900',color:colors.text},name:{fontSize:18,fontWeight:'800',color:colors.text},summary:{flexDirection:'row',gap:spacing.sm},stat:{flex:1,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.md,padding:spacing.md},statValue:{fontSize:18,fontWeight:'900',color:colors.text,marginTop:4},section:{fontSize:18,fontWeight:'900',color:colors.text},card:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.md,padding:spacing.md},row:{flexDirection:'row',justifyContent:'space-between'},strong:{fontWeight:'800',color:colors.text},meta:{color:colors.textMuted,marginTop:3},error:{color:colors.danger},msg:{color:colors.info}})
