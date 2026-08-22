@@ -25,45 +25,39 @@ export default function ContactPage() {
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7]">
-        <section className="relative overflow-hidden py-8 sm:py-12 lg:py-14">
+        <section className="relative overflow-hidden py-5 sm:py-12 lg:py-14">
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_90%_10%,rgba(233,80,14,0.06),transparent_30%),radial-gradient(circle_at_10%_90%,rgba(37,99,235,0.04),transparent_30%)]" />
           
-          <div className="relative mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[38%_62%] lg:items-start lg:gap-8 xl:gap-10">
+          <div className="relative mx-auto max-w-[1280px] px-3.5 sm:px-6 lg:px-8 xl:px-12">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-[38%_62%] lg:items-start lg:gap-8 xl:gap-10">
               {/* LEFT COLUMN */}
               <div className="flex flex-col">
                 <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-[#E9500E]">CONTACT BRICKOPS</p>
-                <h1 className="mt-2.5 text-3xl font-extrabold tracking-[-0.035em] text-[#0F1B33] sm:text-4xl lg:text-[40px] lg:leading-[1.12]">
+                <h1 className="mt-1.5 text-2xl font-extrabold tracking-[-0.035em] text-[#0F1B33] sm:text-3xl lg:text-[34px] lg:leading-[1.15]">
                   Talk to us about<br className="hidden sm:inline" />{" "}
                   your factory<br className="hidden sm:inline" />{" "}
-                  <span className="text-[#E9500E]">workflow,</span> not a<br className="hidden sm:inline" />{" "}
-                  generic software<br className="hidden sm:inline" />{" "}
-                  checklist.
+                  <span className="text-[#E9500E]">workflow,</span> not a checklist.
                 </h1>
 
-                <div className="mt-3.5 h-[3px] w-10 rounded-full bg-[#E9500E]" />
+                <div className="mt-2.5 h-[3px] w-10 rounded-full bg-[#E9500E]" />
 
-                <p className="mt-3 text-xs leading-5 text-slate-600 sm:text-sm sm:leading-6">
-                  Ask about product fit, a live demo, plans, billing,<br className="hidden sm:inline" />{" "}
-                  onboarding or support for your brick factory.<br className="hidden sm:inline" />{" "}
-                  The enquiry form intentionally asks for only basic context.
+                <p className="mt-2 text-xs leading-5 text-slate-600 sm:text-sm">
+                  Ask about product fit, a live demo, plans, billing, onboarding or support for your brick factory.
                 </p>
 
                 {/* COMPANY CARD */}
-                <article className="mt-5 rounded-[20px] border border-slate-200/80 bg-white p-4.5 sm:p-5 shadow-[0_4px_20px_rgba(15,27,51,0.03)]">
-                  <div className="flex gap-3">
-                    <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-[#FFF4EE] text-[#E9500E]">
-                      <Building2 className="h-5 w-5" />
+                <article className="mt-3.5 rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_16px_rgba(15,27,51,0.03)]">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#FFF4EE] text-[#E9500E]">
+                      <Building2 className="h-4.5 w-4.5" />
                     </span>
                     <div className="min-w-0">
-                      <h2 className="text-sm sm:text-base font-bold text-[#0F1B33]">BrickOps by JASIQ Labs</h2>
-                      <p className="mt-0.5 text-xs leading-4.5 text-slate-600">
-                        BrickOps is a SaaS product developed and operated by {siteConfig.companyName} for brick manufacturing businesses.
-                      </p>
+                      <h2 className="text-xs sm:text-sm font-bold text-[#0F1B33]">BrickOps by JASIQ Labs</h2>
+                      <p className="text-[11px] text-slate-500 truncate">SaaS product operated by {siteConfig.companyName}</p>
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 border-t border-slate-100 pt-3 text-xs">
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-xs">
                     <div>
                       <span className="block font-bold text-[#0F1B33]">Email</span>
                       <a href={siteConfig.supportEmailHref} className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-[#E9500E] hover:underline">
@@ -80,44 +74,45 @@ export default function ContactPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 text-xs">
-                    <span className="block font-bold text-[#0F1B33]">Registered office</span>
-                    <address className="mt-0.5 not-italic leading-4.5 text-slate-600">
-                      {siteConfig.registeredAddress}
-                    </address>
-                  </div>
-
-                  <div className="mt-2.5 text-xs">
-                    <span className="font-bold text-[#0F1B33]">CIN: </span>
-                    <span className="font-medium text-slate-600">{siteConfig.companyCin}</span>
+                  <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs border-t border-slate-100/70 pt-2">
+                    <div>
+                      <span className="block font-bold text-[#0F1B33]">Registered office</span>
+                      <address className="mt-0.5 not-italic leading-4 text-slate-600 text-[11px]">
+                        {siteConfig.registeredAddress}
+                      </address>
+                    </div>
+                    <div>
+                      <span className="block font-bold text-[#0F1B33]">CIN</span>
+                      <span className="mt-0.5 block font-mono text-[11px] text-slate-600">{siteConfig.companyCin}</span>
+                    </div>
                   </div>
                 </article>
 
                 {/* DEMO & WHATSAPP CARDS */}
-                <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <article className="rounded-[18px] border border-[#DBE7FF] bg-[#F0F5FF] p-3.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#2563EB] shadow-xs">
-                      <Presentation className="h-4 w-4" />
-                    </span>
-                    <h3 className="mt-2.5 text-xs font-bold text-[#0F1B33]">Want a focused walkthrough?</h3>
-                    <p className="mt-0.5 text-[11px] leading-4 text-slate-600">
-                      Tell us which workflow you want to review, or use the dedicated demo page.
-                    </p>
-                    <Link href="/book-demo" className="mt-2.5 inline-flex items-center text-xs font-bold text-[#2563EB] hover:underline">
+                <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <article className="rounded-xl border border-[#DBE7FF] bg-[#F0F5FF] p-3 flex flex-col justify-between">
+                    <div>
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#2563EB] shadow-xs">
+                        <Presentation className="h-3.5 w-3.5" />
+                      </span>
+                      <h3 className="mt-2 text-xs font-bold text-[#0F1B33]">Focused Walkthrough</h3>
+                      <p className="mt-0.5 text-[11px] leading-4 text-slate-600">Review workflows on our demo page.</p>
+                    </div>
+                    <Link href="/book-demo" className="mt-2 inline-flex items-center text-xs font-bold text-[#2563EB] hover:underline">
                       Open demo page <ArrowRight className="ml-1 h-3.5 w-3.5" />
                     </Link>
                   </article>
 
                   {siteConfig.isWhatsappConfigured ? (
-                    <article className="rounded-[18px] border border-[#D1FAE5] bg-[#ECFDF5] p-3.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#059669] shadow-xs">
-                        <MessageCircle className="h-4 w-4" />
-                      </span>
-                      <h3 className="mt-2.5 text-xs font-bold text-[#0F1B33]">WhatsApp</h3>
-                      <p className="mt-0.5 text-[11px] leading-4 text-slate-600">
-                        Use the configured BrickOps WhatsApp channel for a direct conversation.
-                      </p>
-                      <a href={siteConfig.whatsappHref} target="_blank" rel="noreferrer" className="mt-2.5 inline-flex items-center text-xs font-bold text-[#059669] hover:underline">
+                    <article className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3 flex flex-col justify-between">
+                      <div>
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#059669] shadow-xs">
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </span>
+                        <h3 className="mt-2 text-xs font-bold text-[#0F1B33]">WhatsApp Chat</h3>
+                        <p className="mt-0.5 text-[11px] leading-4 text-slate-600">Chat directly with support team.</p>
+                      </div>
+                      <a href={siteConfig.whatsappHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center text-xs font-bold text-[#059669] hover:underline">
                         Open WhatsApp →
                       </a>
                     </article>

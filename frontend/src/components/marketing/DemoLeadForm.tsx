@@ -91,8 +91,8 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-[20px] sm:rounded-[24px] border border-slate-200/90 bg-white p-4.5 sm:p-6 lg:p-7 shadow-[0_20px_60px_rgba(15,27,51,0.05)]">
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-6 lg:p-6.5 shadow-[0_16px_50px_rgba(15,27,51,0.04)]">
+      <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 sm:grid-cols-2">
         <Field label="Your name" required>
           <input required minLength={2} maxLength={120} autoComplete="name" placeholder="Enter your full name" value={form.name} onChange={(e) => update("name", e.target.value)} className={inputClass} />
         </Field>
@@ -112,11 +112,11 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
         </Field>
 
         <Field label="State" required>
-          <div className="relative mt-1">
+          <div className="relative mt-0.5">
             <select
               value={form.state}
               onChange={(e) => update("state", e.target.value)}
-              className={`${inputClass} mt-0 appearance-none [appearance:none] [-webkit-appearance:none] [-moz-appearance:none] bg-none pr-9 cursor-pointer ${!form.state ? "text-slate-400 font-normal" : "text-slate-900"}`}
+              className={`${inputClass} mt-0 appearance-none bg-none pr-9 cursor-pointer ${!form.state ? "text-slate-400 font-normal" : "text-slate-900"}`}
             >
               <option value="" disabled hidden>Select state</option>
               {indianStates.map((st) => (
@@ -139,23 +139,23 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
 
         <div className="sm:col-span-2">
           <Field label="What would you like to see in the demo?">
-            <textarea maxLength={1000} rows={3} placeholder="Tell us your key requirements or workflows you want to explore" value={form.message} onChange={(e) => update("message", e.target.value)} className={`${inputClass} h-[92px] resize-none py-2.5`} />
+            <textarea maxLength={1000} rows={3} placeholder="Tell us your key requirements or workflows you want to explore" value={form.message} onChange={(e) => update("message", e.target.value)} className={`${inputClass} !h-[92px] sm:!h-[96px] !min-h-[92px] resize-none !py-2.5 !px-3.5`} />
           </Field>
         </div>
       </div>
 
-      <label className="mt-3.5 sm:mt-5 flex cursor-pointer items-start gap-2.5 text-xs leading-5 text-slate-600">
+      <label className="mt-3.5 sm:mt-4 flex cursor-pointer items-start gap-2 text-xs leading-5 text-slate-600">
         <input required type="checkbox" checked={form.consent} onChange={(e) => update("consent", e.target.checked)} className="mt-0.5 h-4 w-4 flex-none rounded border-slate-300 accent-[#E9500E]" />
         <span>I agree that JASIQ Labs may contact me about this BrickOps enquiry. See the <Link href="/privacy" className="font-bold text-[#E9500E] underline underline-offset-2 hover:text-orange-700">Privacy Policy</Link>.</span>
       </label>
 
-      {error ? <p role="alert" className="mt-3.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</p> : null}
+      {error ? <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">{error}</p> : null}
 
-      <button disabled={pending} type="submit" className="mt-4 sm:mt-6 inline-flex min-h-[46px] sm:min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#E9500E] px-5 text-sm font-bold text-white shadow-[0_10px_25px_rgba(233,80,14,0.22)] transition-all hover:bg-[#D9470A] hover:shadow-[0_12px_28px_rgba(233,80,14,0.32)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
+      <button disabled={pending} type="submit" className="mt-4 sm:mt-5 inline-flex !min-h-[44px] sm:!min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#E9500E] px-4 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_rgba(233,80,14,0.20)] transition-all hover:bg-[#D9470A] hover:shadow-[0_10px_24px_rgba(233,80,14,0.30)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
         {pending ? "Submitting..." : <><span>Request Free Demo</span><Send className="h-4 w-4" /></>}
       </button>
 
-      <div className="mt-3 sm:mt-4 flex items-center justify-center gap-1.5 text-xs text-slate-500 font-normal">
+      <div className="mt-3 sm:mt-3.5 flex items-center justify-center gap-1.5 text-xs text-slate-500 font-normal">
         <ShieldCheck className="h-4 w-4 text-emerald-600 flex-none" />
         <span className="text-[11px] sm:text-xs">No GSTIN or detailed operational data is required to request a demo.</span>
       </div>
@@ -163,14 +163,14 @@ export function DemoLeadForm({ compact = false }: { compact?: boolean }) {
   );
 }
 
-const inputClass = "mt-1 min-h-[44px] sm:min-h-[46px] w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 sm:px-3.5 text-xs sm:text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 placeholder:font-normal hover:border-slate-300 focus:border-[#E9500E] focus:bg-white focus:ring-4 focus:ring-[#E9500E]/10";
+const inputClass = "mt-0.5 !min-h-[40px] sm:!min-h-[44px] !h-10 sm:!h-[44px] w-full !rounded-lg border border-slate-200 bg-[#F8FAFC] !px-3 sm:!px-3.5 !py-2 text-xs sm:text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 placeholder:font-normal hover:border-slate-300 focus:border-[#E9500E] focus:bg-white focus:ring-4 focus:ring-[#E9500E]/10";
 
 function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
   return (
-    <label className="block text-xs font-bold text-[#0F1B33]">
+    <label className="block text-xs font-semibold text-[#0F1B33]">
       <span>{label}{required ? <span aria-hidden="true" className="text-red-500"> *</span> : null}</span>
       {children}
-      {hint ? <span className="mt-1 block text-[11px] font-normal text-slate-400">{hint}</span> : null}
+      {hint ? <span className="mt-0.5 block text-[10px] sm:text-[11px] font-normal text-slate-400">{hint}</span> : null}
     </label>
   );
 }
