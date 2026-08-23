@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createLastVerifiedAccess, isOfflineAccessValid, OFFLINE_ACCESS_WINDOW_MS } from '../src/core/auth/access-snapshot.ts';
+import { onboardingDestination } from '../src/modules/onboarding/api.ts';
+import { operationalSubscriptionStatus } from '../src/modules/subscription/api.ts';
+import { validateLogin, validateRegistration } from '../src/modules/auth/validation.ts';
+
+const user = { id: 'u1', tenantId: 't1', fullName: 'Owner', role: { name: 'Owner' } };
+
+test('offline access is bounded and expires deterministically', () => {
+  const now = Date.UTC(2026, 7, 22, 10, 0, 0);
+  const snapshot = createLastVerifiedAccess({ user, tenantId: 't1', allowedPlantIds: ['p1'], subscriptionStatus: 'ACTIVE' }, now);
+  assert.equal(isOfflineAccessValid(snapshot, now + OFFLINE_ACCESS_WINDOW_MS - 1), true);
+  assert.equal(isOfflineAccessValid(snapshot, now + OFFLINE_ACCESS_WINDOW_MS + 1), false);
+});
+
+test('subscription access only treats TRIAL ACTIVE GRACE as operational', () => {
+  const base = { id: 's', status: 'ACTIVE', effectiveStatus: 'ACTIVE', plan: { id: 'p', code: 'STARTER', name: 'Starter', trialDays: 0, billingCycle: 'MONTHLY', price: 499, currency: 'INR' } };
+  assert.equal(operationalSubscriptionStatus(base), 'ACTIVE');
+  assert.equal(operationalSubscriptionStatus({ ...base, effectiveStatus: 'GRACE' }), 'GRACE');
+  assert.equal(operationalSubscriptionStatus({ ...base, effectiveStatus: 'EXPIRED' }), null);
+});
+
+test('onboarding route follows authoritative server flags', () => {
+  assert.equal(onboardingDestination({ plantSetupCompleted: false, masterSetupCompleted: false }), '/onboarding/plant');
+  assert.equal(onboardingDestination({ plantSetupCompleted: true, masterSetupCompleted: false }), '/onboarding/masters');
+  assert.equal(onboardingDestination({ plantSetupCompleted: true, masterSetupCompleted: true }), '/(tabs)');
+});
+
+test('auth validation matches current backend minimums', () => {
+  assert.equal(validateLogin('9876543210', 'password'), null);
+  assert.equal(validateLogin('x', 'password'), 'IDENTIFIER_REQUIRED');
+  assert.equal(validateRegistration({ businessName: 'MJ Bricks', ownerName: 'Mujahid', mobile: '9876543210', password: 'password' }), null);
+  assert.equal(validateRegistration({ businessName: 'MJ Bricks', ownerName: 'Mujahid', mobile: '123', password: 'password' }), 'MOBILE_INVALID');
+});

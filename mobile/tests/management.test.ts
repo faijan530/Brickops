@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import test from 'node:test';import {resolveActivePlantId} from '../src/core/plant/plant-preference.ts';
+test('plant context never selects a plant outside allowed set',()=>{assert.equal(resolveActivePlantId('old',['p1','p2'],null),'p1');assert.equal(resolveActivePlantId('p2',['p1','p2'],null),'p2');assert.equal(resolveActivePlantId('p2',['p1','p2'],'p1'),'p1')});
