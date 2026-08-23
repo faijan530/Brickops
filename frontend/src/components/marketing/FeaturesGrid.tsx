@@ -192,15 +192,18 @@ export function FeaturesGrid() {
 
                       {/* Feature Highlights */}
                       <ul className="space-y-2 xs:space-y-2.5">
-                        {feature.capabilities.slice(0, 3).map((highlight) => (
-                          <li
-                            key={highlight}
-                            className="flex items-center gap-2 xs:gap-2.5 text-[12.5px] xs:text-[13px] sm:text-[13.5px] font-medium text-slate-600"
-                          >
-                            <span className={`h-1.5 w-1.5 flex-none rounded-full ${theme.bulletBg}`} />
-                            <span className="leading-snug">{highlight}</span>
-                          </li>
-                        ))}
+                        {feature.capabilities.slice(0, 3).map((highlight) => {
+                          const label = typeof highlight === "string" ? highlight : highlight.title;
+                          return (
+                            <li
+                              key={label}
+                              className="flex items-center gap-2 xs:gap-2.5 text-[12.5px] xs:text-[13px] sm:text-[13.5px] font-medium text-slate-600"
+                            >
+                              <span className={`h-1.5 w-1.5 flex-none rounded-full ${theme.bulletBg}`} />
+                              <span className="leading-snug">{label}</span>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
 

@@ -20,6 +20,8 @@ import {
   CheckCircle2,
   CheckSquare,
   ClipboardCheck,
+  ClipboardList,
+  Blocks,
   CreditCard,
   Factory,
   FileBarChart2,
@@ -31,6 +33,7 @@ import {
   FolderTree,
   GitCompare,
   HandCoins,
+  HardHat,
   History,
   IndianRupee,
   Info,
@@ -148,15 +151,16 @@ const FEATURE_CONFIG: Record<string, { icon: LucideIcon; accent: FeatureAccentCo
   "reports-dashboard": { icon: BarChart3, accent: "indigo" }
 };
 
-const CAPABILITY_ICON_MAP: Record<string, LucideIcon> = {
+export const CAPABILITY_ICON_MAP: Record<string, LucideIcon> = {
   // Production
   "daily production entry": ClipboardCheck,
-  "brick-size-wise quantity": Boxes,
-  "recipe-based material consumption": FileText,
+  "brick-size-wise quantity": Blocks,
+  "recipe-based material consumption": ClipboardList,
   "material override with reason": SquarePen,
-  "labour capture": User,
+  "labour capture": HardHat,
   "damage tracking": TriangleAlert,
   "production history and cost snapshots": History,
+  "production history and cost snapshot": History,
 
   // Inventory
   "material purchases": PackagePlus,
@@ -213,7 +217,7 @@ const CAPABILITY_ICON_MAP: Record<string, LucideIcon> = {
   "action center": Flame
 };
 
-function getCapabilityIcon(label: string): LucideIcon {
+export function getCapabilityIcon(label: string): LucideIcon {
   const normalized = label.trim().toLowerCase();
   if (CAPABILITY_ICON_MAP[normalized]) {
     return CAPABILITY_ICON_MAP[normalized];
@@ -393,14 +397,14 @@ interface FeatureCapabilityPanelProps {
 }
 
 export function FeatureCapabilityPanel({ feature, accent, FeatureIcon }: FeatureCapabilityPanelProps) {
-  const capabilities = feature.capabilities;
+  const capabilities = feature.capabilities.slice(0, 6);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 18, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.45, delay: 0.1, ease: "easeOut" }}
-      className={`relative w-full overflow-hidden rounded-2xl sm:rounded-[24px] border p-5 sm:p-6 lg:p-6.5 xl:p-7 shadow-[0_16px_40px_-15px_rgba(15,27,51,0.04)] ${accent.panelBg} ${accent.panelBorder}`}
+      className={`relative w-full overflow-hidden rounded-2xl sm:rounded-[24px] border p-5 sm:p-5.5 lg:p-6 shadow-[0_16px_40px_-15px_rgba(15,27,51,0.04)] ${accent.panelBg} ${accent.panelBorder}`}
     >
       {/* Panel Header */}
       <div className="flex items-center gap-3.5 sm:gap-4">
@@ -409,9 +413,9 @@ export function FeatureCapabilityPanel({ feature, accent, FeatureIcon }: Feature
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.35, delay: 0.15 }}
-          className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-none items-center justify-center rounded-xl sm:rounded-2xl border ${accent.iconBg} ${accent.iconBorder} ${accent.iconText}`}
+          className={`flex h-11 w-11 sm:h-13 sm:w-13 flex-none items-center justify-center rounded-xl sm:rounded-2xl border ${accent.iconBg} ${accent.iconBorder} ${accent.iconText}`}
         >
-          <FeatureIcon className="h-6 w-6 sm:h-7 sm:w-7 stroke-[1.8]" />
+          <FeatureIcon className="h-5.5 w-5.5 sm:h-6.5 sm:w-6.5 stroke-[1.8]" />
         </motion.div>
 
         {/* Header Text */}
@@ -426,8 +430,9 @@ export function FeatureCapabilityPanel({ feature, accent, FeatureIcon }: Feature
       </div>
 
       {/* Dynamic Capability Grid */}
-      <div className="mt-4 sm:mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-        {capabilities.map((label, index) => {
+      <div className="mt-3.5 sm:mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
+        {capabilities.map((item, index) => {
+          const label = typeof item === "string" ? item : item.title;
           const CapIcon = getCapabilityIcon(label);
           return (
             <motion.div
@@ -436,12 +441,12 @@ export function FeatureCapabilityPanel({ feature, accent, FeatureIcon }: Feature
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.16 + index * 0.04, ease: "easeOut" }}
               whileHover={{ y: -2, transition: { duration: 0.15 } }}
-              className="flex min-h-[58px] sm:min-h-[64px] items-center gap-3 rounded-xl sm:rounded-2xl border border-[#EDEAE3] bg-white p-3 sm:p-3.5 shadow-[0_1px_4px_rgba(15,27,51,0.02)] transition-shadow duration-150 hover:shadow-md cursor-default"
+              className="flex min-h-[52px] sm:min-h-[56px] items-center gap-2.5 rounded-xl sm:rounded-2xl border border-[#EDEAE3] bg-white p-2.5 sm:p-3 shadow-[0_1px_4px_rgba(15,27,51,0.02)] transition-shadow duration-150 hover:shadow-md cursor-default"
             >
               <div className={`flex-none ${accent.cardIconText}`}>
-                <CapIcon className="h-5 w-5 stroke-[1.8]" />
+                <CapIcon className="h-4.5 w-4.5 stroke-[1.8]" />
               </div>
-              <span className="text-xs sm:text-[13.5px] font-bold leading-snug text-[#0F1B33]">
+              <span className="text-xs sm:text-[13px] font-bold leading-snug text-[#0F1B33]">
                 {label}
               </span>
             </motion.div>
@@ -450,7 +455,7 @@ export function FeatureCapabilityPanel({ feature, accent, FeatureIcon }: Feature
       </div>
 
       {/* Panel Footer Note */}
-      <div className="mt-4 border-t border-[#F0E4DC] pt-3.5 flex items-start gap-2 text-[11px] sm:text-xs text-slate-500 leading-relaxed">
+      <div className="mt-3.5 border-t border-[#F0E4DC] pt-3 flex items-start gap-2 text-[11px] sm:text-xs text-slate-500 leading-relaxed">
         <Info className="mt-0.5 h-3.5 w-3.5 sm:h-4 sm:w-4 flex-none text-slate-400" />
         <p>
           The complete capability list appears below.

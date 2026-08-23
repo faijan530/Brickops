@@ -28,9 +28,10 @@ describe("FeatureDetailHero Reusable Component", () => {
     expect(screen.getByText("Inside this workflow")).toBeInTheDocument();
     expect(screen.getByText(/Key capabilities included in Production Management/i)).toBeInTheDocument();
 
-    // Dynamic capabilities
-    for (const cap of prodFeature.capabilities) {
-      expect(screen.getByText(cap)).toBeInTheDocument();
+    // Dynamic capabilities (Hero renders the first 6 items in a balanced 3x2 grid)
+    for (const cap of prodFeature.capabilities.slice(0, 6)) {
+      const title = typeof cap === "string" ? cap : cap.title;
+      expect(screen.getByText(title)).toBeInTheDocument();
     }
   });
 
@@ -43,8 +44,9 @@ describe("FeatureDetailHero Reusable Component", () => {
     expect(screen.queryByText("Production Management")).not.toBeInTheDocument();
     expect(screen.getByText(/Key capabilities included in Inventory Management/i)).toBeInTheDocument();
 
-    for (const cap of invFeature.capabilities) {
-      expect(screen.getByText(cap)).toBeInTheDocument();
+    for (const cap of invFeature.capabilities.slice(0, 6)) {
+      const title = typeof cap === "string" ? cap : cap.title;
+      expect(screen.getByText(title)).toBeInTheDocument();
     }
   });
 
@@ -56,8 +58,9 @@ describe("FeatureDetailHero Reusable Component", () => {
     expect(screen.getByRole("heading", { name: "Manage brick sales, invoices and collections together", level: 1 })).toBeInTheDocument();
     expect(screen.getByText(/Key capabilities included in Sales & Billing/i)).toBeInTheDocument();
 
-    for (const cap of salesFeature.capabilities) {
-      expect(screen.getByText(cap)).toBeInTheDocument();
+    for (const cap of salesFeature.capabilities.slice(0, 6)) {
+      const title = typeof cap === "string" ? cap : cap.title;
+      expect(screen.getByText(title)).toBeInTheDocument();
     }
   });
 });
