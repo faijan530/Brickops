@@ -41,7 +41,7 @@ const TRUST_POINTS = [
   },
 ] as const;
 
-// 13 WORKFLOW STEPS - MATHEMATICALLY PRECISE CIRCULAR ORBIT
+// 13 WORKFLOW STEPS - MATHEMATICALLY PRECISE ELLIPTICAL / CIRCULAR ORBIT
 const RAW_STEPS = [
   { step: 1, title: "Plant Setup", icon: Factory, labelLines: ["Plant Setup"] },
   { step: 2, title: "Purchase", icon: ShoppingCart, labelLines: ["Purchase"] },
@@ -58,15 +58,16 @@ const RAW_STEPS = [
   { step: 13, title: "Reports / Dashboard", icon: BarChart3, labelLines: ["Reports /", "Dashboard"] },
 ] as const;
 
-// Mathematically Exact Circular Radius Percentage of container
-const RADIUS_PERCENT = 43.8; // Radius % from center (50, 50)
+// Mathematically Exact Orbit Radii Percentages of container
+const RX_PERCENT = 43.6; // Horizontal Radius %
+const RY_PERCENT = 46.8; // Vertical Radius % for perfect vertical clearance
 
 const WORKFLOW_13_STEPS = RAW_STEPS.map((item, idx) => {
   // -90deg places Step 1 at top-center (12 o'clock)
   const angleDeg = -90 + idx * (360 / 13);
   const angleRad = (angleDeg * Math.PI) / 180;
-  const x = 50 + RADIUS_PERCENT * Math.cos(angleRad);
-  const y = 50 + RADIUS_PERCENT * Math.sin(angleRad);
+  const x = 50 + RX_PERCENT * Math.cos(angleRad);
+  const y = 50 + RY_PERCENT * Math.sin(angleRad);
   return {
     ...item,
     angleDeg,
@@ -196,108 +197,110 @@ export function PremiumHero() {
             </div>
           </motion.div>
 
-          {/* RIGHT PRODUCT VISUAL COLUMN (~55% width on desktop) */}
+          {/* RIGHT PRODUCT VISUAL COLUMN (~55% width on desktop, full width on mobile with interactive ring) */}
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="relative lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-center min-h-0"
           >
-            {/* Desktop & Tablet Orbit Container */}
-            <div className="relative w-full max-w-[340px] sm:max-w-[420px] md:max-w-[480px] lg:max-w-[510px] xl:max-w-[570px] aspect-square flex items-center justify-center flex-none">
+            {/* Universal Orbit Container (Mobile, Tablet & Desktop) */}
+            <div className="relative w-full max-w-[340px] xs:max-w-[380px] sm:max-w-[440px] md:max-w-[480px] lg:max-w-[510px] xl:max-w-[570px] aspect-[1/1.08] sm:aspect-square flex items-center justify-center flex-none mx-auto my-2 sm:my-0">
               
               {/* Localized Ambient Glow behind phone & orbit */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:block h-[440px] w-[440px] xl:h-[490px] xl:w-[490px] rounded-full bg-white/80 backdrop-blur-xs shadow-[0_0_90px_rgba(255,255,255,0.95)]"
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[280px] w-[280px] xs:h-[320px] xs:w-[320px] sm:h-[380px] sm:w-[380px] md:h-[440px] md:w-[440px] xl:h-[490px] xl:w-[490px] rounded-full bg-white/80 backdrop-blur-xs shadow-[0_0_80px_rgba(255,255,255,0.95)]"
               />
 
-              {/* Mathematically Exact SVG Orbit Circle */}
+              {/* Mathematically Exact SVG Orbit Ellipse */}
               <svg
-                className="pointer-events-none absolute inset-0 hidden md:block h-full w-full"
+                className="pointer-events-none absolute inset-0 block h-full w-full"
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
                 fill="none"
                 aria-hidden="true"
               >
-                {/* Dashed Base Orbit Circle */}
-                <circle
+                {/* Dashed Base Orbit Ellipse */}
+                <ellipse
                   cx="50"
                   cy="50"
-                  r={RADIUS_PERCENT}
+                  rx={RX_PERCENT}
+                  ry={RY_PERCENT}
                   stroke="#CBD5E1"
-                  strokeWidth="0.4"
+                  strokeWidth="0.45"
                   strokeDasharray="1.2 1.2"
-                  opacity="0.8"
+                  opacity="0.85"
                 />
                 {/* Low-Opacity BrickOps Orange Directional Accent Orbit */}
-                <circle
+                <ellipse
                   cx="50"
                   cy="50"
-                  r={RADIUS_PERCENT}
+                  rx={RX_PERCENT}
+                  ry={RY_PERCENT}
                   stroke="#E9500E"
-                  strokeWidth="0.45"
+                  strokeWidth="0.5"
                   strokeDasharray="2.5 4.5"
                   strokeDashoffset="3"
-                  opacity="0.5"
+                  opacity="0.55"
                 />
               </svg>
 
-              {/* CENTRAL PHONE MOCKUP (Primary Right-Side Focal Point) */}
-              <div className="relative md:absolute md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 z-20 w-[190px] sm:w-[200px] md:w-[195px] lg:w-[195px] xl:w-[212px] flex-none">
+              {/* CENTRAL PHONE MOCKUP (Well-Proportioned, Crisp & Clear) */}
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[148px] xs:w-[162px] sm:w-[178px] md:w-[195px] lg:w-[195px] xl:w-[212px] flex-none origin-center scale-[0.76] xs:scale-[0.84] sm:scale-[0.92] md:scale-100 transition-transform duration-200">
                 {/* Phone Outer Chassis */}
-                <div className="relative rounded-[34px] xl:rounded-[36px] border-[6px] xl:border-[6.5px] border-[#0F1B33] bg-[#0F1B33] p-1 shadow-[0_24px_50px_-12px_rgba(15,27,51,0.38)] ring-1 ring-slate-900/10">
+                <div className="relative rounded-[26px] xs:rounded-[30px] sm:rounded-[32px] md:rounded-[34px] xl:rounded-[36px] border-[4.5px] sm:border-[5px] md:border-[6px] xl:border-[6.5px] border-[#0F1B33] bg-[#0F1B33] p-0.5 sm:p-1 shadow-[0_18px_44px_-10px_rgba(15,27,51,0.35)] md:shadow-[0_24px_50px_-12px_rgba(15,27,51,0.38)] ring-1 ring-slate-900/10">
                   {/* Dynamic Island / Notch */}
-                  <div className="absolute left-1/2 top-2 z-30 h-2.5 xl:h-3 w-16 xl:w-20 -translate-x-1/2 rounded-full bg-[#0F1B33]">
-                    <div className="absolute right-2 top-0.5 h-1.5 w-1.5 rounded-full bg-slate-800" />
+                  <div className="absolute left-1/2 top-1.5 sm:top-2 z-30 h-2 sm:h-2.5 xl:h-3 w-12 sm:w-16 xl:w-20 -translate-x-1/2 rounded-full bg-[#0F1B33]">
+                    <div className="absolute right-1.5 sm:right-2 top-0.5 h-1 sm:h-1.5 w-1 sm:w-1.5 rounded-full bg-slate-800" />
                   </div>
 
                   {/* Phone Screen Container */}
-                  <div className="relative overflow-hidden rounded-[26px] xl:rounded-[28px] bg-slate-50 text-slate-900 pb-2.5 pt-3.5 font-sans">
+                  <div className="relative overflow-hidden rounded-[20px] xs:rounded-[24px] sm:rounded-[26px] xl:rounded-[28px] bg-slate-50 text-slate-900 pb-1.5 sm:pb-2.5 pt-2 sm:pt-3.5 font-sans">
                     
                     {/* Status Bar */}
-                    <div className="flex items-center justify-between px-3.5 py-0.5 text-[8px] font-bold text-slate-700">
+                    <div className="flex items-center justify-between px-2.5 sm:px-3.5 py-0.5 text-[7px] sm:text-[8px] font-bold text-slate-700">
                       <span>9:41</span>
                       <div className="flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        <span className="text-[7px] font-bold text-slate-500">5G</span>
+                        <span className="h-1 sm:h-1.5 w-1 sm:w-1.5 rounded-full bg-emerald-500" />
+                        <span className="text-[6px] sm:text-[7px] font-bold text-slate-500">5G</span>
                       </div>
                     </div>
 
                     {/* App Header Bar */}
-                    <div className="mt-1 flex items-center justify-between border-b border-slate-200/80 bg-white px-2.5 xl:px-3 py-1.5 shadow-2xs">
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex h-5 w-5 items-center justify-center rounded-lg bg-[#E9500E] text-white font-extrabold text-[9.5px]">
+                    <div className="mt-0.5 sm:mt-1 flex items-center justify-between border-b border-slate-200/80 bg-white px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 shadow-2xs">
+                      <div className="flex items-center gap-1 sm:gap-1.5">
+                        <div className="flex h-4.5 w-4.5 sm:h-5 sm:w-5 items-center justify-center rounded-md sm:rounded-lg bg-[#E9500E] text-white font-extrabold text-[8.5px] sm:text-[9.5px]">
                           B
                         </div>
                         <div>
-                          <p className="text-[9px] font-black tracking-tight text-[#0F1B33]">BRICKOPS</p>
-                          <p className="text-[7px] font-semibold text-emerald-600">● Live Plant Connected</p>
+                          <p className="text-[8px] sm:text-[9px] font-black tracking-tight text-[#0F1B33]">BRICKOPS</p>
+                          <p className="text-[6px] sm:text-[7px] font-semibold text-emerald-600">● Live Plant Connected</p>
                         </div>
                       </div>
-                      <span className="rounded-full bg-orange-50 px-1.5 py-0.5 text-[7px] font-bold text-[#E9500E] border border-orange-200">
+                      <span className="rounded-full bg-orange-50 px-1 sm:px-1.5 py-0.5 text-[6.5px] sm:text-[7px] font-bold text-[#E9500E] border border-orange-200">
                         Pro Plan
                       </span>
                     </div>
 
                     {/* App Live Production Visual Card */}
-                    <div className="p-1.5 xl:p-2">
-                      <div className="rounded-xl border border-slate-200 bg-white p-1.5 xl:p-2 shadow-2xs">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-1">
+                    <div className="p-1 sm:p-1.5 xl:p-2">
+                      <div className="rounded-lg sm:rounded-xl border border-slate-200 bg-white p-1 sm:p-1.5 xl:p-2 shadow-2xs">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-0.5 sm:pb-1">
                           <div>
-                            <p className="text-[7.5px] font-bold uppercase text-slate-400">Today&apos;s Production</p>
-                            <p className="text-[11px] xl:text-[11.5px] font-black text-[#0F1B33]">48,500 Bricks</p>
+                            <p className="text-[6.5px] sm:text-[7.5px] font-bold uppercase text-slate-400">Today&apos;s Production</p>
+                            <p className="text-[9.5px] xs:text-[10.5px] sm:text-[11px] xl:text-[11.5px] font-black text-[#0F1B33]">48,500 Bricks</p>
                           </div>
-                          <span className="rounded-md bg-emerald-50 px-1 py-0.5 text-[7px] xl:text-[7.5px] font-bold text-emerald-700">
+                          <span className="rounded bg-emerald-50 px-1 py-0.5 text-[6.5px] sm:text-[7px] xl:text-[7.5px] font-bold text-emerald-700">
                             +12.4%
                           </span>
                         </div>
-                        <div className="mt-1 grid grid-cols-2 gap-1 text-[7.5px] xl:text-[8px]">
-                          <div className="rounded-lg bg-slate-50 p-1">
+                        <div className="mt-0.5 sm:mt-1 grid grid-cols-2 gap-0.5 sm:gap-1 text-[6.5px] xs:text-[7px] sm:text-[7.5px] xl:text-[8px]">
+                          <div className="rounded bg-slate-50 p-0.5 sm:p-1">
                             <span className="text-slate-500">Raw Material</span>
-                            <p className="font-bold text-slate-800">124 Ton Stock</p>
+                            <p className="font-bold text-slate-800">124 Ton</p>
                           </div>
-                          <div className="rounded-lg bg-orange-50/70 p-1">
+                          <div className="rounded bg-orange-50/70 p-0.5 sm:p-1">
                             <span className="text-orange-700">Collections</span>
                             <p className="font-bold text-[#D9470A]">₹1,85,400</p>
                           </div>
@@ -305,10 +308,10 @@ export function PremiumHero() {
                       </div>
 
                       {/* Phone App Operating Modules Grid */}
-                      <p className="mt-1.5 px-0.5 text-[7px] font-bold uppercase tracking-wider text-slate-400">
+                      <p className="mt-1 px-0.5 text-[6.5px] sm:text-[7px] font-bold uppercase tracking-wider text-slate-400">
                         Operating Modules
                       </p>
-                      <div className="mt-1 grid grid-cols-3 gap-1">
+                      <div className="mt-0.5 sm:mt-1 grid grid-cols-3 gap-0.5 sm:gap-1">
                         {[
                           { name: "Plant Setup", icon: Factory, color: "bg-amber-50 text-amber-700 border-amber-200" },
                           { name: "Raw Material", icon: Package, color: "bg-blue-50 text-blue-700 border-blue-200" },
@@ -322,29 +325,29 @@ export function PremiumHero() {
                         ].map((mod) => (
                           <div
                             key={mod.name}
-                            className={`flex flex-col items-center justify-center rounded-md border p-0.5 xl:p-1 text-center shadow-2xs transition-transform ${mod.color}`}
+                            className={`flex flex-col items-center justify-center rounded border p-0.5 xl:p-1 text-center shadow-2xs transition-transform ${mod.color}`}
                           >
-                            <mod.icon className="h-2.5 w-2.5 mb-0.5" />
-                            <span className="text-[6.5px] xl:text-[7px] font-bold leading-tight">{mod.name}</span>
+                            <mod.icon className="h-2 w-2 sm:h-2.5 sm:w-2.5 mb-0.5" />
+                            <span className="text-[5.5px] xs:text-[6px] sm:text-[6.5px] xl:text-[7px] font-bold leading-tight">{mod.name}</span>
                           </div>
                         ))}
                       </div>
 
                       {/* Bottom Connected System Banner */}
-                      <div className="mt-1.5 flex items-center justify-between rounded-md bg-gradient-to-r from-[#0F1B33] to-[#1E293B] p-1.5 text-white">
+                      <div className="mt-1 flex items-center justify-between rounded bg-gradient-to-r from-[#0F1B33] to-[#1E293B] p-1 sm:p-1.5 text-white">
                         <div className="flex items-center gap-1">
-                          <span className="flex h-3 w-3 items-center justify-center rounded-full bg-[#E9500E] text-[7px] font-bold">✓</span>
-                          <span className="text-[7.5px] font-bold">1 Connected System</span>
+                          <span className="flex h-2.5 w-2.5 sm:h-3 sm:w-3 items-center justify-center rounded-full bg-[#E9500E] text-[6px] sm:text-[7px] font-bold">✓</span>
+                          <span className="text-[6.5px] sm:text-[7.5px] font-bold">1 Connected System</span>
                         </div>
-                        <span className="text-[7px] font-semibold text-slate-300">v2.4 Active</span>
+                        <span className="text-[6px] sm:text-[7px] font-semibold text-slate-300">v2.4 Active</span>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* 13 WORKFLOW NODES — MATHEMATICALLY PRECISE CIRCULAR PLACEMENT (TABLET & DESKTOP) */}
-              <div className="hidden md:block">
+              {/* 13 WORKFLOW NODES — MATHEMATICALLY PRECISE ELLIPTICAL PLACEMENT (ALL SCREENS) */}
+              <div className="block">
                 {WORKFLOW_13_STEPS.map((item, idx) => (
                   <div
                     key={item.step}
@@ -363,21 +366,21 @@ export function PremiumHero() {
                       className="flex flex-col items-center text-center group cursor-default"
                     >
                       {/* Circular White Icon Surface */}
-                      <div className="relative flex h-9 w-9 lg:h-9.5 lg:w-9.5 xl:h-10.5 xl:w-10.5 items-center justify-center rounded-full border border-slate-200/90 bg-white shadow-[0_3px_10px_rgba(15,27,51,0.08)] transition-all duration-200 group-hover:border-orange-300 group-hover:shadow-[0_4px_14px_rgba(233,80,14,0.18)]">
+                      <div className="relative flex h-6.5 w-6.5 xs:h-7.5 xs:w-7.5 sm:h-8.5 sm:w-8.5 md:h-9 md:w-9 lg:h-9.5 lg:w-9.5 xl:h-10.5 xl:w-10.5 items-center justify-center rounded-full border border-slate-200/90 bg-white shadow-[0_2px_8px_rgba(15,27,51,0.08)] md:shadow-[0_3px_10px_rgba(15,27,51,0.08)] transition-all duration-200 group-hover:border-orange-300 group-hover:shadow-[0_4px_14px_rgba(233,80,14,0.18)]">
                         {/* BrickOps Orange Step Badge */}
-                        <span className="absolute -top-1.5 -right-1.5 z-10 flex h-4.5 w-4.5 xl:h-5 xl:w-5 items-center justify-center rounded-full bg-[#E9500E] text-[8.5px] lg:text-[9px] xl:text-[9.5px] font-black text-white shadow-2xs border-2 border-white">
+                        <span className="absolute -top-1 -right-1 xs:-top-1.5 xs:-right-1.5 z-10 flex h-3.5 w-3.5 xs:h-4 xs:w-4 sm:h-4.5 sm:w-4.5 xl:h-5 xl:w-5 items-center justify-center rounded-full bg-[#E9500E] text-[6.5px] xs:text-[7.5px] sm:text-[8.5px] lg:text-[9px] xl:text-[9.5px] font-black text-white shadow-2xs border border-white sm:border-2">
                           {item.step}
                         </span>
                         {/* Node Icon */}
-                        <item.icon className="h-4 w-4 lg:h-4.5 lg:w-4.5 xl:h-5 xl:w-5 text-slate-700 group-hover:text-[#E9500E] transition-colors" />
+                        <item.icon className="h-3 w-3 xs:h-3.5 xs:w-3.5 sm:h-4 sm:w-4 lg:h-4.5 lg:w-4.5 xl:h-5 xl:w-5 text-slate-700 group-hover:text-[#E9500E] transition-colors" />
                       </div>
                       
                       {/* Crisp Clean Label Badge (Max 2 lines, controlled wrap) */}
-                      <div className="mt-1 flex flex-col items-center justify-center rounded-md border border-slate-200/80 bg-white/95 backdrop-blur-2xs px-1.5 py-0.5 shadow-2xs max-w-[74px] lg:max-w-[80px] xl:max-w-[88px]">
+                      <div className="mt-0.5 sm:mt-1 flex flex-col items-center justify-center rounded border border-slate-200/80 bg-white/95 backdrop-blur-2xs px-1 py-0.5 shadow-2xs max-w-[52px] xs:max-w-[62px] sm:max-w-[70px] md:max-w-[80px] xl:max-w-[88px]">
                         {item.labelLines.map((line) => (
                           <span
                             key={line}
-                            className="block text-[8px] lg:text-[8.5px] xl:text-[9.5px] font-bold leading-[1.15] text-[#0F1B33] whitespace-nowrap text-center"
+                            className="block text-[6.5px] xs:text-[7.5px] sm:text-[8px] md:text-[8.5px] xl:text-[9.5px] font-bold leading-[1.15] text-[#0F1B33] whitespace-nowrap text-center"
                           >
                             {line}
                           </span>
@@ -390,40 +393,6 @@ export function PremiumHero() {
 
             </div>
 
-            {/* MOBILE ONLY (UNDER 768px): 13-STEP CONNECTED MODULE SHOWCASE */}
-            <div className="mt-6 w-full md:hidden">
-              <div className="flex items-center justify-center gap-2 mb-3">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#E9500E]" />
-                <p className="text-center text-[11px] font-extrabold uppercase tracking-wider text-[#D9470A]">
-                  13 Connected Operating Modules
-                </p>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
-                {WORKFLOW_13_STEPS.map((item, idx) => {
-                  const Icon = item.icon;
-                  const isLastModule = idx === 12;
-                  return (
-                    <div
-                      key={item.step}
-                      className={`flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 p-2 sm:p-2.5 shadow-2xs backdrop-blur-2xs transition-all hover:border-orange-300 ${
-                        isLastModule ? "col-span-2 sm:col-span-1 justify-center sm:justify-start" : ""
-                      }`}
-                    >
-                      <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50/90 text-[#E9500E] border border-orange-200/70">
-                        <Icon className="h-3.5 w-3.5" />
-                        <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#E9500E] text-[8px] font-black text-white shadow-xs border border-white">
-                          {item.step}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-bold text-[#0F1B33] leading-tight flex-1 break-words">
-                        {item.title}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
           </motion.div>
 
         </div>
@@ -431,4 +400,3 @@ export function PremiumHero() {
     </section>
   );
 }
-

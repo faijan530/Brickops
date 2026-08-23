@@ -223,7 +223,7 @@ export function FeaturesGrid() {
 
         {/* Show More / Show Less Controls with Framer Motion Micro-interactions */}
         {(canShowMore || canShowLess) && (
-          <div className="mt-8 sm:mt-10 flex flex-col xs:flex-row items-center justify-center gap-3 sm:gap-4">
+          <div className="mt-8 sm:mt-10 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             {canShowMore && (
               <motion.button
                 whileHover={{ scale: 1.02 }}
@@ -232,7 +232,7 @@ export function FeaturesGrid() {
                 onClick={handleShowMore}
                 aria-expanded={visibleCount > INITIAL_VISIBLE_COUNT}
                 aria-label="Show more features"
-                className="inline-flex h-11 sm:h-12 w-full xs:w-auto min-w-[190px] sm:min-w-[200px] items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F1B33] shadow-2xs transition duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer"
+                className="inline-flex h-11 sm:h-12 w-auto min-w-[180px] sm:min-w-[200px] items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F1B33] shadow-2xs transition duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer"
               >
                 <span>Show More</span>
                 <ChevronDown className="h-4 w-4 text-[#0F1B33] stroke-[2.2]" />
@@ -246,7 +246,7 @@ export function FeaturesGrid() {
                 onClick={handleShowLess}
                 aria-expanded={visibleCount > INITIAL_VISIBLE_COUNT}
                 aria-label="Show less features"
-                className="inline-flex h-11 sm:h-12 w-full xs:w-auto min-w-[190px] sm:min-w-[200px] items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F1B33] shadow-2xs transition duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer"
+                className="inline-flex h-11 sm:h-12 w-auto min-w-[180px] sm:min-w-[200px] items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F1B33] shadow-2xs transition duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 cursor-pointer"
               >
                 <span>Show Less</span>
                 <ChevronUp className="h-4 w-4 text-[#0F1B33] stroke-[2.2]" />

@@ -96,16 +96,6 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end sm:justify-start">
-          {/* Handwritten Annotation Callout */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#16A34A]">
-            <span className="font-medium italic tracking-tight" style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif, 'Comic Sans MS'" }}>
-              Get 2 months free
-            </span>
-            <svg width="24" height="12" viewBox="0 0 24 12" fill="none" className="text-[#16A34A]">
-              <path d="M1 3C7 1 15 2 20 8M20 8L15 7M20 8L21 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-
           {/* Segmented Control */}
           <div
             className="relative inline-flex h-11 w-full sm:w-auto items-center justify-center rounded-full border border-slate-200/80 bg-[#F1F3F5] p-1 shadow-inner"
