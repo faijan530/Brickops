@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { ArrowRight, Calendar, Factory, History, Layers, ShieldCheck, User } from "lucide-react";
 
 const CAPABILITY_ITEMS = [
@@ -81,33 +82,53 @@ export function FeaturesHero() {
         <div className="mx-auto flex max-w-[1140px] flex-col items-center text-center">
           
           {/* Eyebrow Badge */}
-          <div className="inline-flex items-center gap-1.5 xs:gap-2 rounded-full border border-orange-200/90 bg-white px-3.5 py-1 sm:px-4 sm:py-1.5 shadow-[0_2px_8px_rgba(233,80,14,0.06)]">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="inline-flex items-center gap-1.5 xs:gap-2 rounded-full border border-orange-200/90 bg-white px-3.5 py-1 sm:px-4 sm:py-1.5 shadow-[0_2px_8px_rgba(233,80,14,0.06)]"
+          >
             <span className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-[#E9500E] flex-none" />
             <span className="text-[10.5px] xs:text-[11.5px] sm:text-[12.5px] font-extrabold uppercase tracking-[0.14em] text-[#D9470A]">
               BRICKOPS FEATURES
             </span>
-          </div>
+          </motion.div>
 
           {/* Main Headline */}
-          <h1 className="mt-4 sm:mt-7 max-w-[1100px] text-[28px] xs:text-[34px] sm:text-[46px] md:text-[54px] lg:text-[64px] xl:text-[66px] font-extrabold tracking-[-0.035em] text-[#0F1B33] leading-[1.12] sm:leading-[1.08]">
+          <motion.h1
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: "easeOut" }}
+            className="mt-4 sm:mt-7 max-w-[1100px] text-[28px] xs:text-[34px] sm:text-[46px] md:text-[54px] lg:text-[64px] xl:text-[66px] font-extrabold tracking-[-0.035em] text-[#0F1B33] leading-[1.12] sm:leading-[1.08]"
+          >
             Everything your brick plant needs,<br className="hidden md:inline" />{" "}
             <span className="text-[#E9500E]">connected</span> in one place.
-          </h1>
+          </motion.h1>
 
           {/* Supporting Copy */}
-          <p className="mt-3 sm:mt-5 max-w-[760px] text-[14px] xs:text-[15px] sm:text-[17px] lg:text-[19px] leading-[1.52] sm:leading-[1.58] text-slate-600 font-normal px-1 sm:px-0">
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.16, ease: "easeOut" }}
+            className="mt-3 sm:mt-5 max-w-[760px] text-[14px] xs:text-[15px] sm:text-[17px] lg:text-[19px] leading-[1.52] sm:leading-[1.58] text-slate-600 font-normal px-1 sm:px-0"
+          >
             Power your entire brick manufacturing operations with integrated workflows built specifically for real-world plant challenges.
-          </p>
+          </motion.p>
 
           {/* 4 Capability Items Strip */}
-          <div className="mt-6 sm:mt-8 lg:mt-10 w-full max-w-[1140px] rounded-2xl border border-slate-200/90 bg-white p-0 shadow-[0_4px_24px_rgba(15,27,51,0.04)] overflow-hidden">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.24, ease: "easeOut" }}
+            className="mt-6 sm:mt-8 lg:mt-10 w-full max-w-[1140px] rounded-2xl border border-slate-200/90 bg-white p-0 shadow-[0_4px_24px_rgba(15,27,51,0.04)] overflow-hidden"
+          >
             <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-2 sm:divide-y-0 sm:divide-x-0 lg:grid-cols-4 lg:divide-x lg:divide-slate-100">
               {CAPABILITY_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.title}
-                    className="flex items-center gap-3 xs:gap-3.5 px-3.5 py-3 xs:px-4 xs:py-3.5 sm:px-5 sm:py-4 lg:px-6 lg:py-5 text-left"
+                    className="flex items-center gap-3 xs:gap-3.5 px-3.5 py-3 xs:px-4 xs:py-3.5 sm:px-5 sm:py-4 lg:px-6 lg:py-5 text-left transition-colors duration-150 hover:bg-slate-50/70"
                   >
                     <div
                       className={`flex h-10 w-10 xs:h-11 xs:w-11 lg:h-12 lg:w-12 flex-none items-center justify-center rounded-full ${item.iconBg} ${item.iconColor}`}
@@ -126,10 +147,15 @@ export function FeaturesHero() {
                 );
               })}
             </div>
-          </div>
+          </motion.div>
 
           {/* CTA Buttons Pair */}
-          <div className="mt-6 sm:mt-8 lg:mt-9 flex w-full flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5 lg:gap-6">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.32, ease: "easeOut" }}
+            className="mt-6 sm:mt-8 lg:mt-9 flex w-full flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5 lg:gap-6"
+          >
             {/* Primary CTA */}
             <Link
               href="#features-grid"
@@ -148,13 +174,18 @@ export function FeaturesHero() {
               <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-[#0F1B33] flex-none" />
               <span>Book a Demo</span>
             </Link>
-          </div>
+          </motion.div>
 
           {/* Trust Line */}
-          <div className="mt-5 sm:mt-7 lg:mt-8 flex items-center justify-center gap-2 text-[13.5px] sm:text-[14.5px] lg:text-[15.5px] font-medium text-slate-600">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.4, delay: 0.4 }}
+            className="mt-5 sm:mt-7 lg:mt-8 flex items-center justify-center gap-2 text-[13.5px] sm:text-[14.5px] lg:text-[15.5px] font-medium text-slate-600"
+          >
             <ShieldCheck className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-emerald-600 flex-none stroke-[2.2]" />
             <span>Trusted by brick plants across India</span>
-          </div>
+          </motion.div>
 
         </div>
       </div>
