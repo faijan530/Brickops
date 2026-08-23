@@ -5,6 +5,12 @@ export type FeatureCapabilityItem = {
   description: string;
 };
 
+export type FeatureWorkflowStep = {
+  title: string;
+  description: string;
+  icon?: string;
+};
+
 export type PublicFeature = {
   slug: string;
   title: string;
@@ -13,7 +19,9 @@ export type PublicFeature = {
   problem: string;
   solution: string;
   capabilities: FeatureCapabilityItem[];
-  workflow: string[];
+  workflow: (FeatureWorkflowStep | string)[];
+  workflowDescription?: string;
+  workflowNote?: string;
   benefits: string[];
   image: string;
   imageAlt: string;
@@ -73,7 +81,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Damage tracking", description: "Track damaged bricks and adjust stock accurately." },
       { title: "Production history and cost snapshot", description: "View production history and cost insights anytime." }
     ],
-    workflow: ["Choose plant and production date", "Select brick size and recipe", "Record produced quantity", "Review calculated material use", "Save production and update stock history"],
+    workflowDescription: "A connected process from production entry to stock update — built for accuracy, visibility and control.",
+    workflowNote: "Each step is linked, so every change stays accurate across your entire brick plant.",
+    workflow: [
+      {
+        title: "Choose plant and production date",
+        description: "Select the plant where production is done and set the production date.",
+        icon: "plant"
+      },
+      {
+        title: "Select brick size and recipe",
+        description: "Pick the brick size and recipe to define the production requirements.",
+        icon: "recipe"
+      },
+      {
+        title: "Record produced quantity",
+        description: "Enter the quantity produced for the selected recipe.",
+        icon: "quantity"
+      },
+      {
+        title: "Review calculated material use",
+        description: "System calculates material consumption based on the recipe.",
+        icon: "calculator"
+      },
+      {
+        title: "Save production and update stock history",
+        description: "Save the entry and update stock balance and production history.",
+        icon: "stock"
+      }
+    ],
     benefits: ["Clearer daily output visibility", "Connected material consumption", "Finished-stock updates from production", "Traceable overrides and production history"],
     image: "/marketing/dashboard_img.png",
     imageAlt: "Sanitized BrickOps production interface preview",
@@ -95,7 +131,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Opening stock support", description: "Set up opening inventory positions during plant onboarding." },
       { title: "Vendor-linked purchases", description: "Connect material receipts directly to vendor accounts and bills." }
     ],
-    workflow: ["Configure materials and units", "Record purchase or opening stock", "Production consumes configured materials", "Use controlled adjustments when required", "Review current balance and movement history"],
+    workflowDescription: "From material arrival to production consumption — track raw stock movements without guesswork.",
+    workflowNote: "Real-time material traceability prevents stock discrepancies across all your brick plants.",
+    workflow: [
+      {
+        title: "Configure materials and units",
+        description: "Set up raw material masters, measurement units and opening stock balances.",
+        icon: "settings"
+      },
+      {
+        title: "Record purchase or opening stock",
+        description: "Log incoming supplier materials with invoices and purchase quantities.",
+        icon: "purchase"
+      },
+      {
+        title: "Production consumes configured materials",
+        description: "Material balances deduct automatically based on daily brick production recipes.",
+        icon: "consume"
+      },
+      {
+        title: "Use controlled adjustments when required",
+        description: "Apply verified physical stock corrections with mandatory audit reasons.",
+        icon: "adjust"
+      },
+      {
+        title: "Review current balance and movement history",
+        description: "Inspect real-time stock levels and detailed material ledgers anytime.",
+        icon: "ledger"
+      }
+    ],
     benefits: ["Less stock ambiguity", "Purchase-to-consumption traceability", "Plant-wise inventory visibility", "Earlier low-stock attention"],
     image: "/marketing/dashboard_img.png",
     imageAlt: "Sanitized BrickOps inventory interface preview",
@@ -117,7 +181,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Sales history", description: "Review comprehensive order and dispatch history anytime." },
       { title: "Cancellation and reversal-aware records", description: "Handle order cancellations and credit notes without ledger breaks." }
     ],
-    workflow: ["Choose customer and plant", "Add brick quantities and rates", "Record payment status", "Create sale and invoice", "Track remaining outstanding in the customer account"],
+    workflowDescription: "A unified sales-to-ledger workflow connecting orders, dispatches, invoices and customer dues.",
+    workflowNote: "Every sale automatically updates stock deductions and party ledgers in real time.",
+    workflow: [
+      {
+        title: "Choose customer and plant",
+        description: "Select the buyer account, dispatch plant location and delivery terms.",
+        icon: "customer"
+      },
+      {
+        title: "Add brick quantities and rates",
+        description: "Enter brick sizes, vehicle load counts, unit rates and applicable taxes.",
+        icon: "rate"
+      },
+      {
+        title: "Record payment status",
+        description: "Capture advance, cash, online payment or log full amount on credit.",
+        icon: "payment"
+      },
+      {
+        title: "Create sale and invoice",
+        description: "Generate GST or standard invoices and automatically deduct finished brick stock.",
+        icon: "invoice"
+      },
+      {
+        title: "Track remaining outstanding in the customer account",
+        description: "Customer ledger and receivables reflect remaining balance instantly.",
+        icon: "outstanding"
+      }
+    ],
     benefits: ["Connected stock and sales records", "Faster customer due follow-up", "Clear invoice history", "Consistent payment trail"],
     image: "/marketing/dashboard_img1.png",
     imageAlt: "Sanitized BrickOps sales and billing interface preview",
@@ -139,7 +231,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Advance settlement", description: "Offset advance deposits against future invoices and purchases." },
       { title: "Account statements", description: "Download and share formatted PDF statements with parties." }
     ],
-    workflow: ["Create customer or vendor account", "Record opening position when required", "Sales or purchases update the account", "Record payments or advances", "Review current balance and full history"],
+    workflowDescription: "Double-entry party ledgers linked to every purchase, sale, payment and advance settlement.",
+    workflowNote: "Complete audit trail ensures flawless party reconciliation and payment follow-ups.",
+    workflow: [
+      {
+        title: "Create customer or vendor account",
+        description: "Set up party profiles with GST details, credit limits and opening balances.",
+        icon: "account"
+      },
+      {
+        title: "Record opening position when required",
+        description: "Establish verified historical balances before starting daily entries.",
+        icon: "opening"
+      },
+      {
+        title: "Sales or purchases update the account",
+        description: "Operational transactions post directly to debits and credits without duplicate entry.",
+        icon: "transaction"
+      },
+      {
+        title: "Record payments or advances",
+        description: "Log receipts and payouts with payment mode references and unallocated advances.",
+        icon: "advance"
+      },
+      {
+        title: "Review current balance and full history",
+        description: "Generate printable statements, aging summaries and reconciled party balances.",
+        icon: "statement"
+      }
+    ],
     benefits: ["Clearer receivables and payables", "Traceable opening balances", "Advance handling without hidden adjustments", "Better payment follow-up"],
     image: "/marketing/dashboard_img1.png",
     imageAlt: "Sanitized BrickOps customer and vendor account preview",
@@ -161,7 +281,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Daily and custom rates", description: "Configure role-based rates and piece-rate pricing rules." },
       { title: "Work ledger", description: "Maintain clean worker payment histories and balance dues." }
     ],
-    workflow: ["Add labour account and category", "Record day-wise or custom work", "Outstanding updates from work", "Record payment through the labour flow", "Review ledger and remaining balance"],
+    workflowDescription: "Track daily attendance, contractor piece-rates and payouts without messy expense confusion.",
+    workflowNote: "Separate labour accounting prevents operational payroll from distorting general plant expenses.",
+    workflow: [
+      {
+        title: "Add labour account and category",
+        description: "Group workforce into moulding, loading, kiln burning or general plant labour.",
+        icon: "labour-group"
+      },
+      {
+        title: "Record day-wise or custom work",
+        description: "Log daily attendance, shift hours or piece-rate brick counts per gang.",
+        icon: "attendance"
+      },
+      {
+        title: "Outstanding updates from work",
+        description: "Earned wages compute automatically and update each worker's wage ledger.",
+        icon: "wages"
+      },
+      {
+        title: "Record payment through the labour flow",
+        description: "Disburse weekly or daily wage advances and settle balances with clear receipts.",
+        icon: "payout"
+      },
+      {
+        title: "Review ledger and remaining balance",
+        description: "Inspect worker-wise payout histories and outstanding dues with full audit trail.",
+        icon: "ledger"
+      }
+    ],
     benefits: ["Dedicated labour accountability", "Clear work-to-payment history", "Accurate outstanding visibility", "Reversal-safe corrections"],
     image: "/marketing/dashboard_img1.png",
     imageAlt: "Sanitized BrickOps labour interface preview",
@@ -183,7 +331,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Cash/UPI/bank/cheque methods", description: "Support multi-mode payment recordings with proof references." },
       { title: "Cashier-linked payments", description: "Assign expense logging to cashier shifts with shift-end summaries." }
     ],
-    workflow: ["Choose plant and category", "Enter amount and date", "Record payment method/cashier", "Save expense", "Review totals and history"],
+    workflowDescription: "Structured expense recording and petty cash drawer tracking for transparent factory accounting.",
+    workflowNote: "Every rupee spent is verified with plant-level categorization and cashier shift accountability.",
+    workflow: [
+      {
+        title: "Choose plant and category",
+        description: "Assign expenses to fuel, machinery maintenance, consumables or administrative heads.",
+        icon: "category"
+      },
+      {
+        title: "Enter amount and date",
+        description: "Log expense values with vendor bill attachments, remarks and transaction dates.",
+        icon: "amount"
+      },
+      {
+        title: "Record payment method/cashier",
+        description: "Select payment mode (Cash, UPI, Bank) and link to active cashier shift.",
+        icon: "cashier"
+      },
+      {
+        title: "Save expense",
+        description: "Store transaction and instantly update plant cost ledgers and cash drawer balances.",
+        icon: "save"
+      },
+      {
+        title: "Review totals and history",
+        description: "Analyze category breakdowns, cash-in/out reports and periodic spending trends.",
+        icon: "reports"
+      }
+    ],
     benefits: ["Cleaner daily expense records", "Category-wise visibility", "Cashier accountability where used", "Better management reporting"],
     image: "/marketing/dashboard_img1.png",
     imageAlt: "Sanitized BrickOps expense interface preview",
@@ -205,7 +381,35 @@ export const publicFeatures: PublicFeature[] = [
       { title: "Trend and plant comparison", description: "Compare production capacity and financial health across locations." },
       { title: "Action Center", description: "Highlight urgent tasks, low-stock warnings, and payment delays." }
     ],
-    workflow: ["Select reporting period", "Select an authorized plant or tenant-wide view", "Review summary cards and trends", "Open the relevant report", "Drill into items that need action"],
+    workflowDescription: "Real-time operational summaries and actionable insights without waiting for end-of-day reports.",
+    workflowNote: "Live operational dashboards empower owners and plant managers to make confident decisions.",
+    workflow: [
+      {
+        title: "Select reporting period",
+        description: "Choose Today, MTD, YTD or custom date ranges for precise performance analysis.",
+        icon: "period"
+      },
+      {
+        title: "Select an authorized plant or tenant-wide view",
+        description: "Filter analytics for a specific manufacturing plant or compare all branches.",
+        icon: "plant-filter"
+      },
+      {
+        title: "Review summary cards and trends",
+        description: "Monitor production volume, raw material stock, revenue and overdue collections.",
+        icon: "trends"
+      },
+      {
+        title: "Open the relevant report",
+        description: "Drill into detailed ledgers, stock registers, labour sheets or sales invoices.",
+        icon: "report"
+      },
+      {
+        title: "Drill into items that need action",
+        description: "Address low-stock warnings, overdue payment follow-ups and production bottlenecks.",
+        icon: "action"
+      }
+    ],
     benefits: ["Faster owner visibility", "Role-aware financial and operational views", "Consistent period comparison", "Less manual report consolidation"],
     image: "/marketing/dashboard_img.png",
     imageAlt: "Sanitized BrickOps dashboard preview",

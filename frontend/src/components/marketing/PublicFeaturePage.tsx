@@ -19,6 +19,7 @@ import {
 import { PublicSiteShell } from "./PublicSiteShell";
 import { FeatureDetailHero } from "./FeatureDetailHero";
 import { KeyCapabilitiesSection } from "./KeyCapabilitiesSection";
+import { FeatureWorkflowSection } from "./FeatureWorkflowSection";
 import type { PublicFeature } from "@/modules/marketing/public-content";
 import { publicFeatureBySlug } from "@/modules/marketing/public-content";
 
@@ -99,40 +100,7 @@ export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
 
         <KeyCapabilitiesSection feature={feature} />
 
-        {/* Workflow Steps Section */}
-        <section className="relative overflow-hidden bg-[#0D1930] py-14 text-white sm:py-16 lg:py-20">
-          <div aria-hidden className="absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:42px_42px]" />
-          <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-            >
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-orange-300 sm:text-sm">Simple workflow</p>
-              <h2 className="mt-3 max-w-3xl text-2xl xs:text-3xl font-bold tracking-[-0.035em] sm:text-4xl">How the workflow fits together.</h2>
-            </motion.div>
-            <ol className="mt-8 grid gap-3.5 sm:gap-4 md:grid-cols-5">
-              {feature.workflow.map((item, index) => (
-                <motion.li
-                  key={item}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: 0.08 + index * 0.05 }}
-                  whileHover={{ y: -2, transition: { duration: 0.15 } }}
-                  className="relative rounded-[22px] border border-white/10 bg-white/[0.05] p-5 backdrop-blur-sm transition-colors hover:border-white/20 hover:bg-white/[0.08]"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E9500E] text-xs font-bold text-white shadow-sm">
-                    {index + 1}
-                  </span>
-                  <p className="mt-4 text-sm font-semibold leading-6 text-slate-200">{item}</p>
-                  {index < feature.workflow.length - 1 ? (
-                    <ArrowRight aria-hidden className="absolute -right-2 top-8 z-10 hidden h-4 w-4 text-slate-500 md:block" />
-                  ) : null}
-                </motion.li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <FeatureWorkflowSection feature={feature} />
 
         {/* Benefits Section */}
         <section className="py-14 sm:py-16 lg:py-20">
