@@ -44,7 +44,7 @@ export function FeaturesHero() {
   };
 
   return (
-    <section className="relative isolate overflow-hidden border-b border-slate-200/80 bg-[#FAFAF8] pt-12 pb-14 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
+    <section className="relative isolate overflow-hidden border-b border-slate-200/80 bg-[#FAFAF8] pt-8 pb-10 sm:pt-12 sm:pb-14 lg:pt-16 lg:pb-20">
       {/* Subtle Warm Bottom-Center Glow */}
       <div
         aria-hidden="true"
@@ -77,48 +77,48 @@ export function FeaturesHero() {
         </svg>
       </div>
 
-      <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
+      <div className="relative mx-auto w-full max-w-[1280px] px-3.5 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1140px] flex-col items-center text-center">
           
           {/* Eyebrow Badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-orange-200/90 bg-white px-4 py-1.5 shadow-[0_2px_8px_rgba(233,80,14,0.06)]">
-            <span className="h-2 w-2 rounded-full bg-[#E9500E] flex-none" />
-            <span className="text-[11.5px] sm:text-[12.5px] font-extrabold uppercase tracking-[0.14em] text-[#D9470A]">
+          <div className="inline-flex items-center gap-1.5 xs:gap-2 rounded-full border border-orange-200/90 bg-white px-3.5 py-1 sm:px-4 sm:py-1.5 shadow-[0_2px_8px_rgba(233,80,14,0.06)]">
+            <span className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-[#E9500E] flex-none" />
+            <span className="text-[10.5px] xs:text-[11.5px] sm:text-[12.5px] font-extrabold uppercase tracking-[0.14em] text-[#D9470A]">
               BRICKOPS FEATURES
             </span>
           </div>
 
           {/* Main Headline */}
-          <h1 className="mt-7 max-w-[1100px] text-[36px] font-extrabold tracking-[-0.035em] text-[#0F1B33] sm:text-[48px] md:text-[56px] lg:text-[64px] xl:text-[66px] leading-[1.08]">
+          <h1 className="mt-4 sm:mt-7 max-w-[1100px] text-[28px] xs:text-[34px] sm:text-[46px] md:text-[54px] lg:text-[64px] xl:text-[66px] font-extrabold tracking-[-0.035em] text-[#0F1B33] leading-[1.12] sm:leading-[1.08]">
             Everything your brick plant needs,<br className="hidden md:inline" />{" "}
             <span className="text-[#E9500E]">connected</span> in one place.
           </h1>
 
           {/* Supporting Copy */}
-          <p className="mt-5 max-w-[760px] text-base sm:text-lg lg:text-[19px] leading-[1.58] text-slate-600 font-normal">
+          <p className="mt-3 sm:mt-5 max-w-[760px] text-[14px] xs:text-[15px] sm:text-[17px] lg:text-[19px] leading-[1.52] sm:leading-[1.58] text-slate-600 font-normal px-1 sm:px-0">
             Power your entire brick manufacturing operations with integrated workflows built specifically for real-world plant challenges.
           </p>
 
           {/* 4 Capability Items Strip */}
-          <div className="mt-10 w-full max-w-[1140px] rounded-2xl border border-slate-200/90 bg-white p-2.5 sm:p-3.5 lg:p-0 shadow-[0_4px_24px_rgba(15,27,51,0.04)]">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-slate-100">
+          <div className="mt-6 sm:mt-8 lg:mt-10 w-full max-w-[1140px] rounded-2xl border border-slate-200/90 bg-white p-0 shadow-[0_4px_24px_rgba(15,27,51,0.04)] overflow-hidden">
+            <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-2 sm:divide-y-0 sm:divide-x-0 lg:grid-cols-4 lg:divide-x lg:divide-slate-100">
               {CAPABILITY_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div
                     key={item.title}
-                    className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5 sm:py-4 lg:px-6 lg:py-5 text-left"
+                    className="flex items-center gap-3 xs:gap-3.5 px-3.5 py-3 xs:px-4 xs:py-3.5 sm:px-5 sm:py-4 lg:px-6 lg:py-5 text-left"
                   >
                     <div
-                      className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${item.iconBg} ${item.iconColor}`}
+                      className={`flex h-10 w-10 xs:h-11 xs:w-11 lg:h-12 lg:w-12 flex-none items-center justify-center rounded-full ${item.iconBg} ${item.iconColor}`}
                     >
-                      <Icon className="h-5 w-5 stroke-[2.2]" />
+                      <Icon className="h-4.5 w-4.5 xs:h-5 xs:w-5 stroke-[2.2]" />
                     </div>
                     <div>
-                      <h3 className="text-[14.5px] sm:text-[15px] font-bold text-[#0F1B33] leading-snug">
+                      <h3 className="text-[13.5px] xs:text-[14px] sm:text-[14.5px] lg:text-[15px] font-bold text-[#0F1B33] leading-snug">
                         {item.title}
                       </h3>
-                      <p className="mt-0.5 text-[12px] sm:text-[12.5px] font-medium text-slate-500 leading-snug">
+                      <p className="mt-0.5 text-[11.5px] xs:text-[12px] sm:text-[12.5px] font-medium text-slate-500 leading-snug">
                         {item.subtitle}
                       </p>
                     </div>
@@ -129,30 +129,30 @@ export function FeaturesHero() {
           </div>
 
           {/* CTA Buttons Pair */}
-          <div className="mt-9 flex w-full flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-6">
+          <div className="mt-6 sm:mt-8 lg:mt-9 flex w-full flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5 lg:gap-6">
             {/* Primary CTA */}
             <Link
               href="#features-grid"
               onClick={handleExploreClick}
-              className="group inline-flex h-[56px] sm:h-[62px] w-full sm:w-[310px] items-center justify-center gap-2.5 rounded-xl bg-[#E9500E] px-8 text-base sm:text-[17px] font-bold text-white shadow-[0_6px_20px_rgba(233,80,14,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#D9470A] hover:shadow-[0_10px_28px_rgba(233,80,14,0.38)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+              className="group inline-flex h-[48px] xs:h-[52px] sm:h-[56px] lg:h-[62px] w-full sm:w-[290px] lg:w-[310px] items-center justify-center gap-2.5 rounded-xl bg-[#E9500E] px-6 sm:px-8 text-[14.5px] xs:text-[15.5px] sm:text-[16px] lg:text-[17px] font-bold text-white shadow-[0_6px_20px_rgba(233,80,14,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#D9470A] hover:shadow-[0_10px_28px_rgba(233,80,14,0.38)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
             >
               <span>Explore All Features</span>
-              <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
+              <ArrowRight className="h-4.5 w-4.5 sm:h-5 sm:w-5 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
 
             {/* Secondary CTA */}
             <Link
               href="/book-demo"
-              className="group inline-flex h-[56px] sm:h-[62px] w-full sm:w-[250px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-7 text-base sm:text-[17px] font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+              className="group inline-flex h-[48px] xs:h-[52px] sm:h-[56px] lg:h-[62px] w-full sm:w-[230px] lg:w-[250px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-6 sm:px-7 text-[14.5px] xs:text-[15.5px] sm:text-[16px] lg:text-[17px] font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
             >
-              <Calendar className="h-5 w-5 text-[#0F1B33] flex-none" />
+              <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-[#0F1B33] flex-none" />
               <span>Book a Demo</span>
             </Link>
           </div>
 
           {/* Trust Line */}
-          <div className="mt-8 flex items-center justify-center gap-2 text-[14.5px] sm:text-[15.5px] font-medium text-slate-600">
-            <ShieldCheck className="h-5 w-5 text-emerald-600 flex-none stroke-[2.2]" />
+          <div className="mt-5 sm:mt-7 lg:mt-8 flex items-center justify-center gap-2 text-[13.5px] sm:text-[14.5px] lg:text-[15.5px] font-medium text-slate-600">
+            <ShieldCheck className="h-4.5 w-4.5 sm:h-5 sm:w-5 text-emerald-600 flex-none stroke-[2.2]" />
             <span>Trusted by brick plants across India</span>
           </div>
 
