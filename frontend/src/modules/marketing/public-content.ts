@@ -11,6 +11,12 @@ export type FeatureWorkflowStep = {
   icon?: string;
 };
 
+export type FeatureOutcomeItem = {
+  title: string;
+  description: string;
+  icon?: string;
+};
+
 export type PublicFeature = {
   slug: string;
   title: string;
@@ -22,6 +28,9 @@ export type PublicFeature = {
   workflow: (FeatureWorkflowStep | string)[];
   workflowDescription?: string;
   workflowNote?: string;
+  outcomesHeading?: string;
+  outcomesDescription?: string;
+  outcomes?: FeatureOutcomeItem[];
   benefits: string[];
   image: string;
   imageAlt: string;
@@ -110,6 +119,30 @@ export const publicFeatures: PublicFeature[] = [
         icon: "stock"
       }
     ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps turns daily production data into clear insights that help your team take better decisions, faster.",
+    outcomes: [
+      {
+        title: "Clearer daily output visibility",
+        description: "See exact production by size, recipe and date in real time.",
+        icon: "output"
+      },
+      {
+        title: "Connected material consumption",
+        description: "Materials are consumed as per recipe and always stay connected.",
+        icon: "materials"
+      },
+      {
+        title: "Finished-stock updates from production",
+        description: "Finished stock updates automatically as production is recorded.",
+        icon: "stock"
+      },
+      {
+        title: "Traceable overrides and production history",
+        description: "Every override is tracked with reason and full production history.",
+        icon: "history"
+      }
+    ],
     benefits: ["Clearer daily output visibility", "Connected material consumption", "Finished-stock updates from production", "Traceable overrides and production history"],
     image: "/marketing/dashboard_img.png",
     imageAlt: "Sanitized BrickOps production interface preview",
@@ -158,6 +191,30 @@ export const publicFeatures: PublicFeature[] = [
         title: "Review current balance and movement history",
         description: "Inspect real-time stock levels and detailed material ledgers anytime.",
         icon: "ledger"
+      }
+    ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps connects stock movement with purchases and production so your inventory stays accurate in real time.",
+    outcomes: [
+      {
+        title: "Less stock ambiguity",
+        description: "Know exact material on hand across all factory locations without physical recount delays.",
+        icon: "materials"
+      },
+      {
+        title: "Purchase-to-consumption traceability",
+        description: "Track raw materials from supplier purchase to daily recipe consumption.",
+        icon: "traceability"
+      },
+      {
+        title: "Plant-wise inventory visibility",
+        description: "Monitor separate material balances for every plant location with zero confusion.",
+        icon: "plant"
+      },
+      {
+        title: "Earlier low-stock attention",
+        description: "Receive automatic alerts when essential materials reach minimum reorder thresholds.",
+        icon: "alerts"
       }
     ],
     benefits: ["Less stock ambiguity", "Purchase-to-consumption traceability", "Plant-wise inventory visibility", "Earlier low-stock attention"],
@@ -210,6 +267,30 @@ export const publicFeatures: PublicFeature[] = [
         icon: "outstanding"
       }
     ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps unifies sales orders, invoicing, stock deduction and payment tracking in one connected workflow.",
+    outcomes: [
+      {
+        title: "Connected stock and sales records",
+        description: "Finished brick stock deducts automatically upon invoice and dispatch confirmation.",
+        icon: "stock"
+      },
+      {
+        title: "Faster customer due follow-up",
+        description: "View real-time receivables and overdue balances directly on customer invoices.",
+        icon: "dues"
+      },
+      {
+        title: "Clear invoice history",
+        description: "Generate GST-compliant tax invoices and track bill amendments with full audit trails.",
+        icon: "invoice"
+      },
+      {
+        title: "Consistent payment trail",
+        description: "Capture cash, bank, and UPI receipts linked to specific orders and party accounts.",
+        icon: "payment"
+      }
+    ],
     benefits: ["Connected stock and sales records", "Faster customer due follow-up", "Clear invoice history", "Consistent payment trail"],
     image: "/marketing/dashboard_img1.png",
     imageAlt: "Sanitized BrickOps sales and billing interface preview",
@@ -258,6 +339,30 @@ export const publicFeatures: PublicFeature[] = [
         title: "Review current balance and full history",
         description: "Generate printable statements, aging summaries and reconciled party balances.",
         icon: "statement"
+      }
+    ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps keeps customer and supplier balances fully transparent with traceable ledgers and statements.",
+    outcomes: [
+      {
+        title: "Clearer receivables and payables",
+        description: "Access unified party statements with real-time balance calculations.",
+        icon: "statement"
+      },
+      {
+        title: "Traceable opening balances",
+        description: "Establish verified starting positions with complete audit notes and migration records.",
+        icon: "opening"
+      },
+      {
+        title: "Advance handling without hidden adjustments",
+        description: "Manage buyer deposits and supplier prepayments with clear settlement workflows.",
+        icon: "advance"
+      },
+      {
+        title: "Better payment follow-up",
+        description: "Automate aging reports and statement generation for faster debt recovery.",
+        icon: "dues"
       }
     ],
     benefits: ["Clearer receivables and payables", "Traceable opening balances", "Advance handling without hidden adjustments", "Better payment follow-up"],
@@ -310,6 +415,30 @@ export const publicFeatures: PublicFeature[] = [
         icon: "ledger"
       }
     ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps organizes workforce attendance, piece-rates and wage payouts without confusing them with plant expenses.",
+    outcomes: [
+      {
+        title: "Dedicated labour accountability",
+        description: "Separate plant workforce costs from general operations and petty expenses.",
+        icon: "labour"
+      },
+      {
+        title: "Clear work-to-payment history",
+        description: "Link daily attendance and piece-rate brick counts directly to wage disbursement.",
+        icon: "wages"
+      },
+      {
+        title: "Accurate outstanding visibility",
+        description: "Track unpaid worker wages, advances, and piece-rate gang balances accurately.",
+        icon: "ledger"
+      },
+      {
+        title: "Reversal-safe corrections",
+        description: "Modify attendance or rate entries with transparent adjustment history.",
+        icon: "history"
+      }
+    ],
     benefits: ["Dedicated labour accountability", "Clear work-to-payment history", "Accurate outstanding visibility", "Reversal-safe corrections"],
     image: "/marketing/dashboard_img1.png",
     imageAlt: "Sanitized BrickOps labour interface preview",
@@ -357,6 +486,30 @@ export const publicFeatures: PublicFeature[] = [
       {
         title: "Review totals and history",
         description: "Analyze category breakdowns, cash-in/out reports and periodic spending trends.",
+        icon: "reports"
+      }
+    ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps tracks factory expenditure and cashier cash flow with structured categorisation and shift accountability.",
+    outcomes: [
+      {
+        title: "Cleaner daily expense records",
+        description: "Categorize fuel, repairs, consumables, and admin costs with proof attachments.",
+        icon: "expense"
+      },
+      {
+        title: "Category-wise visibility",
+        description: "Identify high-cost operating areas with instant category breakdown charts.",
+        icon: "category"
+      },
+      {
+        title: "Cashier accountability where used",
+        description: "Reconcile daily cash drawer opening and closing positions per shift.",
+        icon: "cashier"
+      },
+      {
+        title: "Better management reporting",
+        description: "Generate comprehensive expense summaries for owners and chartered accountants.",
         icon: "reports"
       }
     ],
@@ -408,6 +561,30 @@ export const publicFeatures: PublicFeature[] = [
         title: "Drill into items that need action",
         description: "Address low-stock warnings, overdue payment follow-ups and production bottlenecks.",
         icon: "action"
+      }
+    ],
+    outcomesHeading: "What this helps the factory team understand more clearly.",
+    outcomesDescription: "BrickOps transforms operational entries into real-time management insights across all your plants.",
+    outcomes: [
+      {
+        title: "Faster owner visibility",
+        description: "Monitor plant output, sales, collections, and expenses without waiting for evening reports.",
+        icon: "output"
+      },
+      {
+        title: "Role-aware financial and operational views",
+        description: "Deliver tailored dashboards for plant managers, dispatch clerks, and business owners.",
+        icon: "role"
+      },
+      {
+        title: "Consistent period comparison",
+        description: "Compare daily, MTD, and YTD performance across all operational units.",
+        icon: "comparison"
+      },
+      {
+        title: "Less manual report consolidation",
+        description: "Eliminate spreadsheet compilation errors with automatically synced plant data.",
+        icon: "reports"
       }
     ],
     benefits: ["Faster owner visibility", "Role-aware financial and operational views", "Consistent period comparison", "Less manual report consolidation"],

@@ -4,38 +4,17 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
-  ArrowRight,
-  BarChart3,
-  Boxes,
-  CheckCircle2,
-  Factory,
-  HandCoins,
-  ReceiptIndianRupee,
-  Sparkles,
-  UsersRound,
-  WalletCards,
-  type LucideIcon
+  CheckCircle2
 } from "lucide-react";
 import { PublicSiteShell } from "./PublicSiteShell";
 import { FeatureDetailHero } from "./FeatureDetailHero";
 import { KeyCapabilitiesSection } from "./KeyCapabilitiesSection";
 import { FeatureWorkflowSection } from "./FeatureWorkflowSection";
+import { FeaturePracticalOutcomes } from "./FeaturePracticalOutcomes";
+import { RelatedWorkflowsSection } from "./RelatedWorkflowsSection";
 import type { PublicFeature } from "@/modules/marketing/public-content";
-import { publicFeatureBySlug } from "@/modules/marketing/public-content";
-
-const icons: Record<string, LucideIcon> = {
-  "production-management": Factory,
-  "inventory-management": Boxes,
-  "sales-and-billing": WalletCards,
-  "customer-vendor-ledgers": HandCoins,
-  "labour-management": UsersRound,
-  "expense-management": ReceiptIndianRupee,
-  "reports-dashboard": BarChart3
-};
 
 export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
-  const related = feature.related.map((slug) => publicFeatureBySlug[slug]).filter((item): item is PublicFeature => Boolean(item));
-
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7] overflow-hidden">
@@ -102,76 +81,9 @@ export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
 
         <FeatureWorkflowSection feature={feature} />
 
-        {/* Benefits Section */}
-        <section className="py-14 sm:py-16 lg:py-20">
-          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:items-start">
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-              >
-                <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Practical outcome</p>
-                <h2 className="mt-3 text-2xl xs:text-3xl font-bold tracking-[-0.035em] text-[#0F1B33] sm:text-4xl">What this helps the factory team understand more clearly.</h2>
-              </motion.div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {feature.benefits.map((item, index) => (
-                  <motion.div
-                    key={item}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: 0.06 + index * 0.04 }}
-                    whileHover={{ y: -2, transition: { duration: 0.15 } }}
-                    className="flex items-center rounded-[22px] border border-slate-200/90 bg-white p-5 text-sm font-semibold leading-6 text-slate-700 shadow-[0_4px_16px_rgba(15,27,51,0.03)] transition-all hover:border-slate-300 hover:shadow-md"
-                  >
-                    <Sparkles className="mr-3 h-4 w-4 flex-none text-emerald-600" />
-                    <span>{item}</span>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+        <FeaturePracticalOutcomes feature={feature} />
 
-        {/* Related Workflows */}
-        {related.length ? (
-          <section className="border-t border-slate-200/80 bg-[#F6F7F4] py-14 sm:py-16">
-            <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">Related workflows</p>
-              <h2 className="mt-3 text-2xl xs:text-3xl font-bold tracking-[-0.035em] text-[#0F1B33]">Continue exploring BrickOps.</h2>
-              <div className="mt-7 grid gap-4 md:grid-cols-3">
-                {related.map((item, index) => {
-                  const RelatedIcon = icons[item.slug] ?? Boxes;
-                  return (
-                    <motion.div
-                      key={item.slug}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.35, delay: 0.05 * index }}
-                      whileHover={{ y: -4, transition: { duration: 0.18 } }}
-                    >
-                      <Link
-                        href={`/features/${item.slug}`}
-                        className="group flex h-full flex-col justify-between rounded-[24px] border border-slate-200/90 bg-white p-5 shadow-[0_4px_16px_rgba(15,27,51,0.03)] transition-all hover:border-orange-300 hover:shadow-md"
-                      >
-                        <div>
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#E9500E] border border-orange-100 transition-transform group-hover:scale-105">
-                            <RelatedIcon className="h-5 w-5" />
-                          </div>
-                          <h3 className="mt-4 font-bold text-[#0F1B33]">{item.eyebrow}</h3>
-                          <p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p>
-                        </div>
-                        <span className="mt-4 inline-flex items-center text-sm font-bold text-[#D9470A]">
-                          Explore <ArrowRight className="ml-1 h-4 w-4 transition group-hover:translate-x-1" />
-                        </span>
-                      </Link>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        ) : null}
+        <RelatedWorkflowsSection feature={feature} />
 
         {/* CTA Section */}
         <section className="bg-[#0B1830] py-14 text-white sm:py-16">
