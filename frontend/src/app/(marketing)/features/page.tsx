@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BarChart3, Boxes, Factory, HandCoins, ReceiptIndianRupee, UsersRound, WalletCards, type LucideIcon } from "lucide-react";
+import { FeaturesHero } from "@/components/marketing/FeaturesHero";
 import { PublicSiteShell } from "@/components/marketing/PublicSiteShell";
 import { publicFeatures } from "@/modules/marketing/public-content";
 import { buildMarketingMetadata } from "@/lib/seo/site";
@@ -30,22 +31,9 @@ export default function FeaturesPage() {
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7]">
-        <section className="relative overflow-hidden border-b border-slate-200 py-16 sm:py-20 lg:py-24">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(233,80,14,0.10),transparent_26%),radial-gradient(circle_at_85%_30%,rgba(5,150,105,0.08),transparent_26%)]" />
-          <div className="relative mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-4xl text-center">
-              <p className="text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">BrickOps product</p>
-              <h1 className="mt-4 text-4xl font-bold tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[60px] lg:leading-[1.04]">Connected workflows for the work your Bricks plant already does.</h1>
-              <p className="mx-auto mt-5 max-w-3xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">Production, materials, stock, sales, accounts, labour, expenses and reports — presented only from capabilities that are already supported in BrickOps.</p>
-            </div>
+        <FeaturesHero />
 
-            <div className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-3 rounded-[26px] border border-slate-200 bg-white/85 p-4 shadow-[0_18px_50px_rgba(15,27,51,0.06)] backdrop-blur sm:grid-cols-4">
-              {["Factory-specific", "Plant-level", "Role-aware", "Connected history"].map((item) => <div key={item} className="text-center text-xs font-bold text-slate-600 sm:text-sm">{item}</div>)}
-            </div>
-          </div>
-        </section>
-
-        <section className="py-14 sm:py-16 lg:py-20">
+        <section id="features-grid" className="py-14 sm:py-16 lg:py-20">
           <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {publicFeatures.map((feature, index) => {

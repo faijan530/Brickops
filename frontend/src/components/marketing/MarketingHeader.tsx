@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ChevronDown, LogIn, Menu, Play, X, Layers, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { MarketingNavGroup } from "@/modules/marketing/types";
@@ -18,6 +19,7 @@ export function MarketingHeader({
   demoHref: string;
   loginHref: string;
 }) {
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [openDesktopGroup, setOpenDesktopGroup] = useState<string | null>(null);
@@ -25,6 +27,14 @@ export function MarketingHeader({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  const isGroupActive = (group: MarketingNavGroup) => {
+    if (!pathname) return false;
+    if (group.href && (pathname === group.href || (group.href !== "/" && pathname.startsWith(group.href)))) return true;
+    if (group.items?.some((item) => pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href)))) return true;
+    if (group.label === "Features" && pathname.startsWith("/features")) return true;
+    return false;
+  };
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 12);
@@ -84,58 +94,71 @@ export function MarketingHeader({
 
           {/* Desktop Navigation Links & Dropdowns */}
           <nav aria-label="Primary navigation" className="hidden items-center gap-1.5 lg:flex">
-            {navigation.map((group) => group.items?.length ? (
-              <div className="relative" key={group.label}>
-                <button
-                  aria-expanded={openDesktopGroup === group.label}
-                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 ${
-                    openDesktopGroup === group.label ? "bg-orange-50/80 text-[#E9500E]" : "text-slate-700 hover:bg-slate-100/80 hover:text-[#0F172A]"
+            {navigation.map((group) => {
+              const active = isGroupActive(group);
+              return group.items?.length ? (
+                <div className="relative" key={group.label}>
+                  <button
+                    aria-expanded={openDesktopGroup === group.label}
+                    className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 ${
+                      openDesktopGroup === group.label || active
+                        ? "text-[#E9500E]"
+                        : "text-slate-700 hover:bg-slate-100/80 hover:text-[#0F172A]"
+                    }`}
+                    data-track={`nav-${group.label.toLowerCase()}`}
+                    onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget as Node | null)) setOpenDesktopGroup(null); }}
+                    onClick={() => setOpenDesktopGroup((current) => current === group.label ? null : group.label)}
+                    type="button"
+                  >
+                    <span>{group.label}</span>
+                    <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${openDesktopGroup === group.label ? "rotate-180 text-[#E9500E]" : active ? "text-[#E9500E]" : "text-slate-400"}`} />
+                    {active ? (
+                      <span className="absolute bottom-1 left-4 right-7 h-[2.5px] rounded-full bg-[#E9500E]" />
+                    ) : null}
+                  </button>
+
+                  {openDesktopGroup === group.label ? (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute left-0 top-[calc(100%+0.5rem)] z-50 min-w-[310px] rounded-2xl border border-slate-200 bg-white p-2.5 shadow-[0_25px_70px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5"
+                    >
+                      <div className="mb-1.5 flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <Sparkles className="h-3.5 w-3.5 text-[#E9500E]" />
+                        <span>{group.label}</span>
+                      </div>
+                      {group.items.map((item) => (
+                        <Link
+                          className="group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-orange-50/80 hover:text-[#E9500E] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+                          href={item.href}
+                          key={item.label}
+                          onClick={() => setOpenDesktopGroup(null)}
+                        >
+                          <span>{item.label}</span>
+                          <ChevronDown className="-rotate-90 h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                        </Link>
+                      ))}
+                    </motion.div>
+                  ) : null}
+                </div>
+              ) : (
+                <Link
+                  className={`relative inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 ${
+                    active ? "text-[#E9500E]" : "text-slate-700 hover:bg-slate-100/80 hover:text-[#0F172A]"
                   }`}
-                  data-track={`nav-${group.label.toLowerCase()}`}
-                  onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget as Node | null)) setOpenDesktopGroup(null); }}
-                  onClick={() => setOpenDesktopGroup((current) => current === group.label ? null : group.label)}
-                  type="button"
+                  data-track={`nav-${group.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  href={group.href ?? "#"}
+                  key={group.label}
                 >
                   <span>{group.label}</span>
-                  <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${openDesktopGroup === group.label ? "rotate-180 text-[#E9500E]" : "text-slate-400"}`} />
-                </button>
-
-                {openDesktopGroup === group.label ? (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute left-0 top-[calc(100%+0.5rem)] z-50 min-w-[310px] rounded-2xl border border-slate-200 bg-white p-2.5 shadow-[0_25px_70px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5"
-                  >
-                    <div className="mb-1.5 flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      <Sparkles className="h-3.5 w-3.5 text-[#E9500E]" />
-                      <span>{group.label}</span>
-                    </div>
-                    {group.items.map((item) => (
-                      <Link
-                        className="group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-orange-50/80 hover:text-[#E9500E] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
-                        href={item.href}
-                        key={item.label}
-                        onClick={() => setOpenDesktopGroup(null)}
-                      >
-                        <span>{item.label}</span>
-                        <ChevronDown className="-rotate-90 h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-                      </Link>
-                    ))}
-                  </motion.div>
-                ) : null}
-              </div>
-            ) : (
-              <Link
-                className="inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100/80 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
-                data-track={`nav-${group.label.toLowerCase().replace(/\s+/g, "-")}`}
-                href={group.href ?? "#"}
-                key={group.label}
-              >
-                {group.label}
-              </Link>
-            ))}
+                  {active ? (
+                    <span className="absolute bottom-1 left-4 right-4 h-[2.5px] rounded-full bg-[#E9500E]" />
+                  ) : null}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Desktop Actions — Reordered with Login at the Far Right End */}
@@ -148,8 +171,8 @@ export function MarketingHeader({
               className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0F1B33] px-4 text-sm font-bold text-white shadow-[0_4px_14px_rgba(15,27,51,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#1A2C50] hover:shadow-[0_8px_20px_rgba(15,27,51,0.25)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
               data-track="header-watch-demo"
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white shadow-xs transition-transform group-hover:scale-105 flex-none">
-                <Play className="h-3 w-3 fill-current text-white translate-x-[0.5px]" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#E9500E] text-white shadow-xs transition-transform group-hover:scale-105 flex-none">
+                <Play className="h-2.5 w-2.5 fill-current text-white translate-x-[0.5px]" />
               </span>
               <span>Watch Demo</span>
             </a>

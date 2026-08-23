@@ -1,0 +1,163 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, Calendar, Factory, History, Layers, ShieldCheck, User } from "lucide-react";
+
+const CAPABILITY_ITEMS = [
+  {
+    title: "Factory-specific",
+    subtitle: "Designed for real brick plants",
+    icon: Factory,
+    iconBg: "bg-[#FFF3EA]",
+    iconColor: "text-[#E9500E]"
+  },
+  {
+    title: "Plant-level",
+    subtitle: "Every workflow, every role",
+    icon: Layers,
+    iconBg: "bg-[#EDFAF3]",
+    iconColor: "text-[#059669]"
+  },
+  {
+    title: "Role-aware",
+    subtitle: "Right access for every user",
+    icon: User,
+    iconBg: "bg-[#EDF5FF]",
+    iconColor: "text-[#2563EB]"
+  },
+  {
+    title: "Connected history",
+    subtitle: "Complete trace, always available",
+    icon: History,
+    iconBg: "bg-[#F5EEFD]",
+    iconColor: "text-[#9333EA]"
+  }
+] as const;
+
+export function FeaturesHero() {
+  const handleExploreClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    const target = document.getElementById("features-grid");
+    if (target) {
+      e.preventDefault();
+      target.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  return (
+    <section className="relative isolate overflow-hidden border-b border-slate-200/80 bg-[#FAFAF8] pt-12 pb-14 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
+      {/* Subtle Warm Bottom-Center Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_50%_92%,rgba(233,80,14,0.055),transparent_70%)]"
+      />
+
+      {/* Decorative Dot Grid - Mid Left */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-3 top-[42%] -translate-y-1/2 hidden xl:block opacity-30"
+      >
+        <svg width="64" height="144" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-[#E9500E]">
+          <pattern id="feat-dots-left" x="0" y="0" width="16" height="18" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="1.5" fill="currentColor" />
+          </pattern>
+          <rect width="64" height="144" fill="url(#feat-dots-left)" />
+        </svg>
+      </div>
+
+      {/* Decorative Dot Grid - Lower Right */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 bottom-10 hidden xl:block opacity-30"
+      >
+        <svg width="64" height="144" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-[#E9500E]">
+          <pattern id="feat-dots-right" x="0" y="0" width="16" height="18" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="1.5" fill="currentColor" />
+          </pattern>
+          <rect width="64" height="144" fill="url(#feat-dots-right)" />
+        </svg>
+      </div>
+
+      <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1140px] flex-col items-center text-center">
+          
+          {/* Eyebrow Badge */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-orange-200/90 bg-white px-4 py-1.5 shadow-[0_2px_8px_rgba(233,80,14,0.06)]">
+            <span className="h-2 w-2 rounded-full bg-[#E9500E] flex-none" />
+            <span className="text-[11.5px] sm:text-[12.5px] font-extrabold uppercase tracking-[0.14em] text-[#D9470A]">
+              BRICKOPS FEATURES
+            </span>
+          </div>
+
+          {/* Main Headline */}
+          <h1 className="mt-7 max-w-[1100px] text-[36px] font-extrabold tracking-[-0.035em] text-[#0F1B33] sm:text-[48px] md:text-[56px] lg:text-[64px] xl:text-[66px] leading-[1.08]">
+            Everything your brick plant needs,<br className="hidden md:inline" />{" "}
+            <span className="text-[#E9500E]">connected</span> in one place.
+          </h1>
+
+          {/* Supporting Copy */}
+          <p className="mt-5 max-w-[760px] text-base sm:text-lg lg:text-[19px] leading-[1.58] text-slate-600 font-normal">
+            Power your entire brick manufacturing operations with integrated workflows built specifically for real-world plant challenges.
+          </p>
+
+          {/* 4 Capability Items Strip */}
+          <div className="mt-10 w-full max-w-[1140px] rounded-2xl border border-slate-200/90 bg-white p-2.5 sm:p-3.5 lg:p-0 shadow-[0_4px_24px_rgba(15,27,51,0.04)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-slate-100">
+              {CAPABILITY_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5 sm:py-4 lg:px-6 lg:py-5 text-left"
+                  >
+                    <div
+                      className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${item.iconBg} ${item.iconColor}`}
+                    >
+                      <Icon className="h-5 w-5 stroke-[2.2]" />
+                    </div>
+                    <div>
+                      <h3 className="text-[14.5px] sm:text-[15px] font-bold text-[#0F1B33] leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="mt-0.5 text-[12px] sm:text-[12.5px] font-medium text-slate-500 leading-snug">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* CTA Buttons Pair */}
+          <div className="mt-9 flex w-full flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-6">
+            {/* Primary CTA */}
+            <Link
+              href="#features-grid"
+              onClick={handleExploreClick}
+              className="group inline-flex h-[56px] sm:h-[62px] w-full sm:w-[310px] items-center justify-center gap-2.5 rounded-xl bg-[#E9500E] px-8 text-base sm:text-[17px] font-bold text-white shadow-[0_6px_20px_rgba(233,80,14,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#D9470A] hover:shadow-[0_10px_28px_rgba(233,80,14,0.38)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+            >
+              <span>Explore All Features</span>
+              <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
+            </Link>
+
+            {/* Secondary CTA */}
+            <Link
+              href="/book-demo"
+              className="group inline-flex h-[56px] sm:h-[62px] w-full sm:w-[250px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-7 text-base sm:text-[17px] font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+            >
+              <Calendar className="h-5 w-5 text-[#0F1B33] flex-none" />
+              <span>Book a Demo</span>
+            </Link>
+          </div>
+
+          {/* Trust Line */}
+          <div className="mt-8 flex items-center justify-center gap-2 text-[14.5px] sm:text-[15.5px] font-medium text-slate-600">
+            <ShieldCheck className="h-5 w-5 text-emerald-600 flex-none stroke-[2.2]" />
+            <span>Trusted by brick plants across India</span>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  );
+}
