@@ -14,6 +14,14 @@ import { resolvePostAuth } from './post-auth';
 import type { PublicPlan } from './types';
 import { validateRegistration } from './validation';
 
+function cleanIdentifierInput(value: string): string {
+  const shiftMap: Record<string, string> = {
+    ')': '0', '!': '1', '@': '2', '#': '3', '$': '4',
+    '%': '5', '^': '6', '&': '7', '*': '8', '(': '9'
+  };
+  return value.replace(/[)!#$%\^&*(]/g, (char) => shiftMap[char] ?? char);
+}
+
 export function RegisterScreen() {
   const { t } = useTranslation();
   const [businessName, setBusinessName] = useState('');
@@ -40,15 +48,27 @@ export function RegisterScreen() {
   const selectedPlan = useMemo(() => plans.find((plan) => plan.code === planCode) ?? null, [plans, planCode]);
 
   const submit = async () => {
-    const validation = validateRegistration({ businessName, ownerName, mobile, password, email: email || undefined, gstin: gstin || undefined });
+    const validation = validateRegistration({
+      businessName,
+      ownerName,
+      mobile,
+      password,
+      ...(email.trim() ? { email: email.trim() } : {}),
+      ...(gstin.trim() ? { gstin: gstin.trim() } : {})
+    });
     if (validation) { setError(t(`auth.errors.${validation}`)); return; }
     if (!planCode) { setError(t('auth.planRequired')); return; }
     setBusy(true); setError(null);
     try {
       const result = await authApi.register({
-        businessName: businessName.trim(), ownerName: ownerName.trim(), mobile, password,
-        email: email.trim() || undefined, gstin: gstin.trim() ? gstin.trim().toUpperCase() : null,
-        planCode, billingCycle: cycle
+        businessName: businessName.trim(),
+        ownerName: ownerName.trim(),
+        mobile,
+        password,
+        ...(email.trim() ? { email: email.trim() } : {}),
+        gstin: gstin.trim() ? gstin.trim().toUpperCase() : null,
+        planCode,
+        billingCycle: cycle
       });
       await writeSessionCredentials({ accessToken: result.accessToken, refreshToken: result.refreshToken, sessionId: result.sessionId });
       if (result.subscription?.requiresPaymentBeforeUse) { router.replace('/subscription'); return; }
@@ -63,7 +83,7 @@ export function RegisterScreen() {
       <View style={styles.form}>
         <TextField label={t('auth.businessName')} value={businessName} onChangeText={setBusinessName} />
         <TextField label={t('auth.ownerName')} value={ownerName} onChangeText={setOwnerName} />
-        <TextField label={t('auth.mobile')} value={mobile} onChangeText={setMobile} keyboardType="phone-pad" maxLength={10} />
+        <TextField label={t('auth.mobile')} value={mobile} onChangeText={(v) => setMobile(cleanIdentifierInput(v))} keyboardType="phone-pad" maxLength={10} />
         <TextField label={t('auth.password')} value={password} onChangeText={setPassword} secureTextEntry />
         <TextField label={t('auth.emailOptional')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
         <TextField label={t('auth.gstinOptional')} value={gstin} onChangeText={setGstin} autoCapitalize="characters" maxLength={15} />

@@ -12,6 +12,15 @@ import { AuthShell } from './AuthShell';
 import { resolvePostAuth } from './post-auth';
 import { validateLogin } from './validation';
 
+function cleanIdentifierInput(value: string): string {
+  if (value.includes('@')) return value;
+  const shiftMap: Record<string, string> = {
+    ')': '0', '!': '1', '@': '2', '#': '3', '$': '4',
+    '%': '5', '^': '6', '&': '7', '*': '8', '(': '9'
+  };
+  return value.replace(/[)!#$%\^&*(]/g, (char) => shiftMap[char] ?? char);
+}
+
 export function LoginScreen() {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ offline?: string }>();
@@ -40,7 +49,7 @@ export function LoginScreen() {
     <AuthShell title={t('auth.loginTitle')} subtitle={t('auth.loginSubtitle')}>
       {params.offline === '1' ? <Text style={styles.notice}>{t('auth.firstLoginOnline')}</Text> : null}
       <View style={styles.form}>
-        <TextField label={t('auth.identifier')} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" />
+        <TextField label={t('auth.identifier')} value={identifier} onChangeText={(v) => setIdentifier(cleanIdentifierInput(v))} autoCapitalize="none" keyboardType="email-address" />
         <TextField label={t('auth.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <PrimaryButton label={busy ? t('auth.signingIn') : t('auth.login')} onPress={() => void submit()} disabled={busy} />

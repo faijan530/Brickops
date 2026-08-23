@@ -9,6 +9,7 @@ export function TextField({ label, error, style, ...props }: Props) {
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        autoCorrect={false}
         {...props}
         accessibilityLabel={label}
         placeholderTextColor={colors.textMuted}

@@ -33,7 +33,7 @@ const rolePriority: Record<string, string[]> = {
 };
 
 export function orderDashboardCards(cards: DashboardCardModel[], roleName?: string | null): DashboardCardModel[] {
-  const priority = rolePriority[(roleName ?? 'owner').toLowerCase()] ?? rolePriority.owner;
+  const priority = rolePriority[(roleName ?? 'owner').toLowerCase()] ?? rolePriority['owner'] ?? [];
   const rank = new Map(priority.map((key, index) => [key, index]));
   return [...cards].sort((left, right) => (rank.get(left.key) ?? 99) - (rank.get(right.key) ?? 99));
 }

@@ -22,19 +22,19 @@ export function useDurableOptions<T>(input: {
   const query = useQuery({ queryKey: input.queryKey, queryFn: input.queryFn, enabled });
 
   useEffect(() => {
-    if (!user || input.enabled === false) { setCached(null); return; }
+    if (!user || input.enabled === false) return;
     let cancelled = false;
     void readReadCache<T>(cacheKey, user.tenantId, user.id).then((row) => {
       if (!cancelled) setCached(row?.data ?? null);
     });
     return () => { cancelled = true; };
-  }, [cacheKey, user?.id, user?.tenantId, input.enabled]);
+  }, [cacheKey, user, input.enabled]);
 
   useEffect(() => {
     if (!user || query.data === undefined || input.enabled === false) return;
     const data = query.data;
     void writeReadCache({ key: cacheKey, tenantId: user.tenantId, userId: user.id, plantId: input.plantScoped ? plantId : null, data }).then(() => setCached(data));
-  }, [query.data, cacheKey, user?.id, user?.tenantId, plantId, input.plantScoped, input.enabled]);
+  }, [query.data, cacheKey, user, plantId, input.plantScoped, input.enabled]);
 
   return {
     data: query.data ?? cached ?? input.empty,

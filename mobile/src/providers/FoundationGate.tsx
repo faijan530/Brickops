@@ -12,7 +12,6 @@ export function FoundationGate({ children }: PropsWithChildren) {
   const [state, setState] = useState<BootstrapState>('loading');
 
   const initialize = useCallback(async () => {
-    setState('loading');
     try {
       await getDatabase();
       setState('ready');
@@ -22,9 +21,26 @@ export function FoundationGate({ children }: PropsWithChildren) {
     }
   }, []);
 
-  useEffect(() => {
+  const retry = () => {
+    setState('loading');
     void initialize();
-  }, [initialize]);
+  };
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        await getDatabase();
+        if (active) setState('ready');
+      } catch (error) {
+        telemetry.captureError(error, 'foundation.database.bootstrap');
+        if (active) setState('error');
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (state === 'ready') return children;
 
@@ -39,7 +55,7 @@ export function FoundationGate({ children }: PropsWithChildren) {
         <>
           <Text style={styles.title}>{t('foundation.startFailed')}</Text>
           <Text style={styles.body}>{t('foundation.startFailedBody')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void initialize()} style={styles.button}>
+          <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
             <Text style={styles.buttonLabel}>{t('common.retry')}</Text>
           </Pressable>
         </>

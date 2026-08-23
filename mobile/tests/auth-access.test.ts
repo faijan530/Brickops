@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLastVerifiedAccess, isOfflineAccessValid, OFFLINE_ACCESS_WINDOW_MS } from '../src/core/auth/access-snapshot.ts';
-import { onboardingDestination } from '../src/modules/onboarding/api.ts';
-import { operationalSubscriptionStatus } from '../src/modules/subscription/api.ts';
+import { createLastVerifiedAccess, isOfflineAccessValid, OFFLINE_ACCESS_WINDOW_MS } from '../src/core/auth/access-model.ts';
+import { onboardingDestination } from '../src/modules/onboarding/model.ts';
+import { operationalSubscriptionStatus } from '../src/modules/subscription/model.ts';
 import { validateLogin, validateRegistration } from '../src/modules/auth/validation.ts';
 
 const user = { id: 'u1', tenantId: 't1', fullName: 'Owner', role: { name: 'Owner' } };
