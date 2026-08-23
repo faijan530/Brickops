@@ -1,6 +1,7 @@
+"use client";
+
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   BarChart3,
   Boxes,
@@ -13,6 +14,7 @@ import {
   type LucideIcon
 } from "lucide-react";
 import { PublicSiteShell } from "./PublicSiteShell";
+import { FeatureDetailHero } from "./FeatureDetailHero";
 import type { PublicFeature } from "@/modules/marketing/public-content";
 import { publicFeatureBySlug } from "@/modules/marketing/public-content";
 
@@ -26,48 +28,14 @@ const icons: Record<string, LucideIcon> = {
   "reports-dashboard": BarChart3
 };
 
-const tones = {
-  orange: { orb: "border-orange-200 bg-orange-50 text-[#E9500E]", soft: "border-orange-200 bg-orange-50/70", dot: "bg-[#E9500E]" },
-  emerald: { orb: "border-emerald-200 bg-emerald-50 text-emerald-700", soft: "border-emerald-200 bg-emerald-50/70", dot: "bg-emerald-600" },
-  blue: { orb: "border-blue-200 bg-blue-50 text-[#3157A3]", soft: "border-blue-200 bg-blue-50/70", dot: "bg-[#3157A3]" }
-} as const;
-
 export function PublicFeaturePage({ feature }: { feature: PublicFeature }) {
   const related = feature.related.map((slug) => publicFeatureBySlug[slug]).filter((item): item is PublicFeature => Boolean(item));
-  const Icon = icons[feature.slug] ?? Boxes;
-  const toneKey = feature.slug === "inventory-management" || feature.slug === "labour-management" ? "emerald" : feature.slug === "sales-and-billing" || feature.slug === "reports-dashboard" ? "blue" : "orange";
-  const tone = tones[toneKey];
 
   return (
     <PublicSiteShell>
       <main className="bg-[#FBFAF7]">
-        <section className="relative overflow-hidden border-b border-slate-200 py-14 sm:py-18 lg:py-20">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_12%_15%,rgba(233,80,14,0.08),transparent_25%),radial-gradient(circle_at_88%_22%,rgba(5,150,105,0.07),transparent_25%)]" />
-          <div className="relative mx-auto grid w-full max-w-[1240px] gap-10 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:px-8">
-            <div>
-              <Link href="/features" className="inline-flex min-h-11 items-center text-sm font-bold text-slate-600 hover:text-[#D9470A]"><ArrowLeft className="mr-2 h-4 w-4" />All features</Link>
-              <p className="mt-5 text-xs font-bold uppercase tracking-[0.20em] text-[#D9470A] sm:text-sm">{feature.eyebrow}</p>
-              <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-[1.08] tracking-[-0.045em] text-[#0F1B33] sm:text-5xl lg:text-[56px]">{feature.title}</h1>
-              <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">{feature.description}</p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Link href="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#E9500E] px-6 font-bold text-white shadow-[0_14px_34px_rgba(233,80,14,0.22)]">View Plans &amp; Trials <ArrowRight className="ml-2 h-4 w-4" /></Link>
-                <Link href="/book-demo" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-slate-300 bg-white px-6 font-bold text-[#0F1B33]">Book a Free Demo</Link>
-              </div>
-            </div>
+        <FeatureDetailHero feature={feature} />
 
-            <div className={`relative overflow-hidden rounded-[34px] border p-6 shadow-[0_28px_80px_rgba(15,27,51,0.09)] sm:p-8 ${tone.soft}`}>
-              <div aria-hidden className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/60 blur-2xl" />
-              <div className="relative">
-                <span className={`flex h-16 w-16 items-center justify-center rounded-[22px] border shadow-sm ${tone.orb}`}><Icon className="h-8 w-8 stroke-[1.7]" /></span>
-                <p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Inside this workflow</p>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {feature.capabilities.slice(0, 6).map((item) => <div key={item} className="flex min-h-[58px] items-center gap-3 rounded-2xl border border-white/80 bg-white/80 px-4 text-sm font-semibold text-slate-700 shadow-sm"><span className={`h-2 w-2 flex-none rounded-full ${tone.dot}`} />{item}</div>)}
-                </div>
-                <p className="mt-5 text-xs leading-5 text-slate-500">The complete capability list appears below. Availability may also depend on plan configuration.</p>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <section className="py-14 sm:py-16 lg:py-20">
           <div className="mx-auto grid w-full max-w-[1240px] gap-5 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
