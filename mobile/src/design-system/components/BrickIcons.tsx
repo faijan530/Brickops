@@ -1,5 +1,5 @@
 import React from 'react';
-import { type ColorValue, Image, View } from 'react-native';
+import { type ColorValue, Image, Text, View } from 'react-native';
 
 interface IconProps {
   size?: number;
@@ -2542,4 +2542,578 @@ export function IconLabourGroup({ size = 24, color = '#0D9488' }: IconProps) {
     </View>
   );
 }
+
+/**
+ * Header Illustration for Operations:
+ * Soft mint background glow, production process card with workflow checkmarks,
+ * and 3D emerald manufacturing plant / conveyor unit with stacked brick tokens.
+ */
+export function OperationsHeaderIllustration({ width = 114, height = 104 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.04,
+          top: height * 0.06,
+          width: width * 0.76,
+          height: width * 0.76,
+          borderRadius: (width * 0.76) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.75,
+        }}
+      />
+
+      {/* Decorative Mint Accent on left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.04,
+          bottom: height * 0.16,
+          width: width * 0.16,
+          height: height * 0.28,
+          backgroundColor: '#A7F3D0',
+          borderTopLeftRadius: 18,
+          borderBottomRightRadius: 18,
+          transform: [{ rotate: '-25deg' }],
+          opacity: 0.8,
+        }}
+      />
+
+      {/* Floating Sparkle Cross Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.1, left: width * 0.08 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Sparkle Cross Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.06, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Small floating ring / dot */}
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.32,
+          left: width * 0.02,
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          borderWidth: 1.5,
+          borderColor: '#10B981',
+          opacity: 0.7,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.22,
+          right: width * 0.02,
+          width: 5,
+          height: 5,
+          borderRadius: 2.5,
+          backgroundColor: '#34D399',
+          opacity: 0.6,
+        }}
+      />
+
+      {/* Process Workflow Sheet Backing */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.2,
+          top: height * 0.08,
+          width: width * 0.54,
+          height: height * 0.84,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: '#E2E8F0',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.08,
+          shadowRadius: 6,
+          elevation: 2,
+          paddingHorizontal: 8,
+          paddingVertical: 9,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Top Header Tab & Status Line */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+          <View style={{ width: '45%', height: 4, backgroundColor: '#0D8A58', borderRadius: 2 }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#E8F8F0', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#10B981' }} />
+          </View>
+        </View>
+
+        {/* Workflow Step 1: Production Run */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View
+            style={{
+              width: 7,
+              height: 4,
+              borderLeftWidth: 1.8,
+              borderBottomWidth: 1.8,
+              borderColor: '#10B981',
+              transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+            }}
+          />
+          <View style={{ flex: 1, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+        </View>
+
+        {/* Workflow Step 2: Quality & Stock */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View
+            style={{
+              width: 7,
+              height: 4,
+              borderLeftWidth: 1.8,
+              borderBottomWidth: 1.8,
+              borderColor: '#10B981',
+              transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+            }}
+          />
+          <View style={{ width: '70%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+        </View>
+
+        {/* Workflow Step 3: Dispatch & Billing */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View
+            style={{
+              width: 7,
+              height: 4,
+              borderLeftWidth: 1.8,
+              borderBottomWidth: 1.8,
+              borderColor: '#10B981',
+              transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+            }}
+          />
+          <View style={{ width: '55%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+        </View>
+
+        {/* Workflow Step 4: Mini Bar Progress */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
+          <View style={{ flex: 1, height: 3, backgroundColor: '#E2E8F0', borderRadius: 1.5, overflow: 'hidden' }}>
+            <View style={{ width: '75%', height: '100%', backgroundColor: '#34D399', borderRadius: 1.5 }} />
+          </View>
+        </View>
+      </View>
+
+      {/* Stack of Finished Brick Discs (Lower-Left Foreground) */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.12,
+          bottom: height * 0.06,
+          zIndex: 6,
+          alignItems: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: width * 0.18,
+            height: height * 0.07,
+            borderRadius: (height * 0.07) / 2,
+            backgroundColor: '#34D399',
+            borderWidth: 1,
+            borderColor: '#059669',
+            marginBottom: -height * 0.035,
+          }}
+        />
+        <View
+          style={{
+            width: width * 0.18,
+            height: height * 0.07,
+            borderRadius: (height * 0.07) / 2,
+            backgroundColor: '#10B981',
+            borderWidth: 1,
+            borderColor: '#047857',
+            marginBottom: -height * 0.035,
+          }}
+        />
+        <View
+          style={{
+            width: width * 0.18,
+            height: height * 0.07,
+            borderRadius: (height * 0.07) / 2,
+            backgroundColor: '#0D8A58',
+            borderWidth: 1,
+            borderColor: '#064E3B',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.15,
+            shadowRadius: 3,
+            elevation: 2,
+          }}
+        />
+      </View>
+
+      {/* 3D Emerald Plant & Conveyor Unit in Foreground (Lower-Right) */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.06,
+          bottom: height * 0.04,
+          width: width * 0.38,
+          height: height * 0.54,
+          backgroundColor: '#0D8A58',
+          borderRadius: 11,
+          borderWidth: 1.5,
+          borderColor: '#065F46',
+          padding: 5,
+          zIndex: 5,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.16,
+          shadowRadius: 6,
+          elevation: 4,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Factory Roof Sawteeth & Chimney */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: '36%' }}>
+          {/* Smokestack */}
+          <View
+            style={{
+              width: 7,
+              height: '90%',
+              backgroundColor: '#064E3B',
+              borderTopLeftRadius: 2,
+              borderTopRightRadius: 2,
+            }}
+          />
+          {/* Sawtooth 1 */}
+          <View
+            style={{
+              width: 0,
+              height: 0,
+              borderLeftWidth: 8,
+              borderLeftColor: 'transparent',
+              borderBottomWidth: 11,
+              borderBottomColor: '#34D399',
+            }}
+          />
+          {/* Sawtooth 2 */}
+          <View
+            style={{
+              width: 0,
+              height: 0,
+              borderLeftWidth: 8,
+              borderLeftColor: 'transparent',
+              borderBottomWidth: 11,
+              borderBottomColor: '#10B981',
+            }}
+          />
+          {/* Sawtooth 3 */}
+          <View
+            style={{
+              width: 0,
+              height: 0,
+              borderLeftWidth: 8,
+              borderLeftColor: 'transparent',
+              borderBottomWidth: 11,
+              borderBottomColor: '#059669',
+            }}
+          />
+        </View>
+
+        {/* Central Operations Window / Dial Screen */}
+        <View
+          style={{
+            width: '100%',
+            height: '24%',
+            backgroundColor: '#064E3B',
+            borderRadius: 3.5,
+            borderWidth: 1,
+            borderColor: '#047857',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-around',
+            paddingHorizontal: 3,
+          }}
+        >
+          <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#34D399' }} />
+          <View style={{ flex: 1, height: 2, backgroundColor: '#10B981', borderRadius: 1, marginHorizontal: 3 }} />
+          <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#34D399' }} />
+        </View>
+
+        {/* Conveyor Belt Track with Roller Dots */}
+        <View
+          style={{
+            width: '100%',
+            height: '22%',
+            backgroundColor: '#065F46',
+            borderRadius: 3,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-evenly',
+          }}
+        >
+          <View style={{ width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: '#34D399' }} />
+          <View style={{ width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: '#34D399' }} />
+          <View style={{ width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: '#34D399' }} />
+          <View style={{ width: 3.5, height: 3.5, borderRadius: 1.75, backgroundColor: '#34D399' }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Production Factory Card Icon
+ * Clean emerald green factory with 3 sawtooth roofs, chimney, and conveyor rollers.
+ */
+export function IconProductionFactory({ size = 26, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Factory Roof & Chimney */}
+      <View
+        style={{
+          width: size * 0.88,
+          height: size * 0.44,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Chimney on left */}
+        <View
+          style={{
+            width: size * 0.16,
+            height: size * 0.4,
+            backgroundColor: color,
+            borderTopLeftRadius: 2,
+            borderTopRightRadius: 2,
+          }}
+        />
+        {/* Sawtooth 1 */}
+        <View
+          style={{
+            width: 0,
+            height: 0,
+            borderLeftWidth: size * 0.22,
+            borderLeftColor: 'transparent',
+            borderBottomWidth: size * 0.32,
+            borderBottomColor: color,
+          }}
+        />
+        {/* Sawtooth 2 */}
+        <View
+          style={{
+            width: 0,
+            height: 0,
+            borderLeftWidth: size * 0.22,
+            borderLeftColor: 'transparent',
+            borderBottomWidth: size * 0.32,
+            borderBottomColor: color,
+          }}
+        />
+        {/* Sawtooth 3 */}
+        <View
+          style={{
+            width: 0,
+            height: 0,
+            borderLeftWidth: size * 0.22,
+            borderLeftColor: 'transparent',
+            borderBottomWidth: size * 0.32,
+            borderBottomColor: color,
+          }}
+        />
+      </View>
+
+      {/* Conveyor Base Frame with 5 dots */}
+      <View
+        style={{
+          width: size * 0.88,
+          height: size * 0.24,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.08,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-evenly',
+          marginTop: size * 0.04,
+        }}
+      >
+        <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} />
+        <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} />
+        <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} />
+        <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} />
+        <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 3D Isometric Cube Icon for Raw Material & Inventory
+ * Isometric cube box with clean outline and top/side perspective in Blue (#2563EB)
+ */
+export function IconIsometricCube({ size = 26, color = '#2563EB' }: IconProps) {
+  const stroke = 2;
+  const w = size * 0.82;
+  const h = size * 0.84;
+
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center' }}>
+        {/* Top diamond facet */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 2,
+            width: w * 0.62,
+            height: w * 0.62,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2.5,
+            transform: [{ rotate: '45deg' }, { scaleY: 0.54 }],
+          }}
+        />
+
+        {/* Left facet border */}
+        <View
+          style={{
+            position: 'absolute',
+            left: 1.5,
+            bottom: 2,
+            width: w * 0.46,
+            height: h * 0.5,
+            borderLeftWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderBottomLeftRadius: 3,
+            transform: [{ skewY: '28deg' }],
+          }}
+        />
+
+        {/* Right facet border */}
+        <View
+          style={{
+            position: 'absolute',
+            right: 1.5,
+            bottom: 2,
+            width: w * 0.46,
+            height: h * 0.5,
+            borderRightWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderBottomRightRadius: 3,
+            transform: [{ skewY: '-28deg' }],
+          }}
+        />
+
+        {/* Center vertical seam */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 2,
+            width: stroke,
+            height: h * 0.48,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Sales & Billing Invoice Card Icon
+ * Clean document sheet with top dog-ear fold and orange circular ₹ badge
+ */
+export function IconSalesInvoiceBadge({ size = 26, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  const docW = size * 0.74;
+  const docH = size * 0.86;
+
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Invoice Document Body */}
+      <View
+        style={{
+          width: docW,
+          height: docH,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.1,
+          paddingHorizontal: size * 0.1,
+          paddingTop: size * 0.16,
+          paddingBottom: size * 0.1,
+          justifyContent: 'flex-start',
+          gap: size * 0.09,
+          backgroundColor: '#FFFFFF',
+        }}
+      >
+        {/* Line 1 */}
+        <View style={{ width: '55%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+        {/* Line 2 */}
+        <View style={{ width: '75%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+        {/* Line 3 */}
+        <View style={{ width: '40%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+
+        {/* Top-Right Dog Ear folded corner */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -1,
+            right: -1,
+            width: size * 0.22,
+            height: size * 0.22,
+            borderBottomWidth: stroke,
+            borderLeftWidth: stroke,
+            borderColor: color,
+            backgroundColor: '#FFFFFF',
+            borderBottomLeftRadius: 2,
+          }}
+        />
+      </View>
+
+      {/* ₹ Currency Circular Badge (Bottom-Right) */}
+      <View
+        style={{
+          position: 'absolute',
+          right: -size * 0.04,
+          bottom: -size * 0.02,
+          width: size * 0.44,
+          height: size * 0.44,
+          borderRadius: (size * 0.44) / 2,
+          backgroundColor: color,
+          borderWidth: 1.5,
+          borderColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.12,
+          shadowRadius: 2,
+          elevation: 2,
+        }}
+      >
+        <Text
+          style={{
+            color: '#FFFFFF',
+            fontSize: 10.5,
+            fontWeight: '900',
+            lineHeight: 12,
+            textAlign: 'center',
+            includeFontPadding: false,
+          }}
+        >
+          ₹
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 
