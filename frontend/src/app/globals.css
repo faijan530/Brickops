@@ -87,5 +87,17 @@ select {
 select {
   width: 100%;
   max-width: 100%;
-  appearance: menulist !important;
 }
+
+select:not(.appearance-none):not([class*="appearance-none"]) {
+  appearance: menulist;
+}
+
+select.appearance-none,
+select[class*="appearance-none"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-image: none !important;
+}
+

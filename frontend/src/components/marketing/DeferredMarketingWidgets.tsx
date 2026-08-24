@@ -1,21 +1,54 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { Component, ReactNode, useEffect, useRef, useState } from "react";
+import { DemoLeadForm } from "./DemoLeadForm";
+
+function retryImport<T>(fn: () => Promise<T>, retriesLeft = 2, interval = 500): Promise<T> {
+  return new Promise((resolve, reject) => {
+    fn()
+      .then(resolve)
+      .catch((error) => {
+        if (retriesLeft > 0) {
+          setTimeout(() => {
+            retryImport(fn, retriesLeft - 1, interval).then(resolve, reject);
+          }, interval);
+        } else {
+          reject(error);
+        }
+      });
+  });
+}
+
+class ChunkErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode; fallback: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("Deferred widget boundary caught error:", error);
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
 
 const LazyPublicPricing = dynamic(
-  () => import("./PublicPricing").then((module) => module.PublicPricing),
+  () => retryImport(() => import("./PublicPricing")).then((module) => ({ default: module.PublicPricing || module.default })),
   {
     ssr: false,
     loading: () => <PricingSkeleton />
-  }
-);
-
-const LazyDemoLeadForm = dynamic(
-  () => import("./DemoLeadForm").then((module) => module.DemoLeadForm),
-  {
-    ssr: false,
-    loading: () => <FormSkeleton />
   }
 );
 
@@ -52,12 +85,29 @@ function useNearViewport(rootMargin = "500px") {
 
 export function DeferredPublicPricing({ preview = false }: { preview?: boolean }) {
   const { ref, ready } = useNearViewport("650px");
-  return <div ref={ref}>{ready ? <LazyPublicPricing preview={preview} /> : <PricingSkeleton preview={preview} />}</div>;
+  return (
+    <div ref={ref}>
+      {ready ? (
+        <ChunkErrorBoundary fallback={<PricingSkeleton preview={preview} />}>
+          <LazyPublicPricing preview={preview} />
+        </ChunkErrorBoundary>
+      ) : (
+        <PricingSkeleton preview={preview} />
+      )}
+    </div>
+  );
 }
 
-export function DeferredDemoLeadForm({ compact = false }: { compact?: boolean }) {
-  const { ref, ready } = useNearViewport("450px");
-  return <div ref={ref}>{ready ? <LazyDemoLeadForm compact={compact} /> : <FormSkeleton compact={compact} />}</div>;
+export function DeferredDemoLeadForm({
+  compact = false,
+  title,
+  subtitle
+}: {
+  compact?: boolean;
+  title?: ReactNode;
+  subtitle?: ReactNode;
+}) {
+  return <DemoLeadForm compact={compact} title={title} subtitle={subtitle} />;
 }
 
 function PricingSkeleton({ preview = false }: { preview?: boolean }) {

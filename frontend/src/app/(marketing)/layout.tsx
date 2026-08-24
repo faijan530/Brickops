@@ -6,7 +6,7 @@ export const metadata: Metadata = marketingMetadata;
 
 export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="public-marketing-site overflow-x-clip bg-slate-50 text-slate-900">
+    <div className="public-marketing-site bg-slate-50 text-slate-900">
       {children}
     </div>
   );

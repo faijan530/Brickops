@@ -6,20 +6,13 @@ type BrandFeature = {
   icon: ReactNode;
 };
 
-type BrandStat = {
-  label: string;
-  value: string;
-  icon: ReactNode;
-};
-
 export function AuthBrandPanel({
   badge,
   title,
   highlight,
   subtitle,
   features,
-  footer,
-  stats
+  footer
 }: {
   badge?: string;
   title: string;
@@ -27,52 +20,71 @@ export function AuthBrandPanel({
   subtitle: string;
   features: BrandFeature[];
   footer: string;
-  stats?: BrandStat[];
 }) {
   return (
-    <aside className="relative h-full overflow-hidden rounded-[26px] bg-[#0F172A] p-6 text-white sm:p-9">
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,0.7),rgba(2,6,23,0.92)),radial-gradient(circle_at_85%_20%,rgba(194,65,12,0.45),transparent_45%),radial-gradient(circle_at_5%_85%,rgba(37,99,235,0.25),transparent_50%)]" />
-      <div className="absolute inset-0 opacity-[0.06] [background-image:linear-gradient(transparent_94%,rgba(255,255,255,0.2)_94%),linear-gradient(90deg,transparent_94%,rgba(255,255,255,0.2)_94%)] [background-size:42px_42px]" />
-
-      <div className="relative z-10 flex h-full flex-col">
-        <div className="flex items-center px-[18px]">
-          <img src="/logo_dark_bg.png" alt="BrickOps Logo" className="w-[140px] h-auto object-contain" />
+    <aside className="relative flex h-full flex-col justify-between rounded-[22px] sm:rounded-[26px] bg-[#0A1124] p-7 text-white lg:p-8 xl:p-9 select-none">
+      {/* Top and middle brand content */}
+      <div className="relative z-10 flex flex-col">
+        {/* Logo */}
+        <div className="flex items-center">
+          <img
+            src="/logo_dark_bg.png"
+            alt="BrickOps Logo"
+            className="h-10 w-auto object-contain sm:h-11"
+          />
         </div>
 
-        {badge ? <p className="mt-6 inline-flex w-fit rounded-xl border border-[#C2410C]/50 bg-[#C2410C]/15 px-4 py-2 text-base text-orange-200">{badge}</p> : null}
-
-        <h2 className="mt-6 max-w-[12ch] text-[42px] font-semibold leading-[1.06] sm:text-[54px]">
-          {title} {highlight ? <span className="text-[#C2410C]">{highlight}</span> : null}
-        </h2>
-
-        <p className="mt-5 max-w-[34ch] text-xl leading-8 text-slate-200">{subtitle}</p>
-
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {features.map((feature) => (
-            <li className="flex items-start gap-3" key={feature.title}>
-              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#C2410C] shadow-[0_8px_18px_rgba(194,65,12,0.35)]">{feature.icon}</span>
-              <span>
-                <span className="block text-xl font-semibold">{feature.title}</span>
-                <span className="mt-1 block text-base text-slate-300">{feature.description}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {stats?.length ? (
-          <div className="mt-8 grid grid-cols-3 gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-            {stats.map((stat) => (
-              <div key={stat.label}>
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-[#C2410C]">{stat.icon}</div>
-                <p className="mt-2 text-2xl font-semibold">{stat.value}</p>
-                <p className="text-sm text-slate-300">{stat.label}</p>
-              </div>
-            ))}
+        {/* Product Badge */}
+        {badge ? (
+          <div className="mt-7">
+            <span className="inline-flex items-center rounded-xl border border-[#E9500E]/40 bg-[#E9500E]/10 px-3.5 py-1.5 text-xs font-medium text-[#FF7A3D]">
+              {badge}
+            </span>
           </div>
         ) : null}
 
-        <div className="mt-auto rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur">
-          <p className="text-lg text-slate-100">{footer}</p>
+        {/* Welcome Heading */}
+        <div className="mt-5">
+          <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-white lg:text-[38px] xl:text-[42px]">
+            Welcome back<br />
+            to <span className="text-[#E9500E]">BrickOps</span>
+          </h2>
+          <p className="mt-3 max-w-[34ch] text-sm text-slate-300/90 leading-relaxed xl:text-[15px]">
+            {subtitle}
+          </p>
+        </div>
+
+        {/* Operational Benefits - Compact Single Column */}
+        <ul className="mt-7 space-y-3.5 xl:space-y-4">
+          {features.map((feature) => (
+            <li className="flex items-start gap-3.5" key={feature.title}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E9500E] text-white shadow-sm">
+                {feature.icon}
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <span className="block text-[14px] font-semibold text-white leading-snug">
+                  {feature.title}
+                </span>
+                <span className="block text-[12px] text-slate-300/80 leading-normal mt-0.5 xl:text-[13px]">
+                  {feature.description}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Security Message Bottom Surface */}
+      <div className="relative z-10 mt-8 pt-4">
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-sm">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-300">
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </span>
+          <p className="text-[12px] text-slate-300/90 leading-snug xl:text-[12.5px]">
+            {footer}
+          </p>
         </div>
       </div>
     </aside>

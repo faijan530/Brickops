@@ -69,4 +69,5 @@ export type PricingPlan = {
 export type FaqItem = {
   question: string;
   answer: string;
+  category?: string;
 };

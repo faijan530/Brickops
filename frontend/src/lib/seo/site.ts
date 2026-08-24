@@ -4,7 +4,8 @@ import { marketingFaqs, publicFeatures } from "@/modules/marketing/public-conten
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
 const defaultSiteUrl = process.env.NODE_ENV === "production" ? "https://brickops.co.in" : "http://localhost:3000";
 const siteUrl = configuredSiteUrl && /^https?:\/\//.test(configuredSiteUrl) ? configuredSiteUrl.replace(/\/$/, "") : defaultSiteUrl;
-const whatsappHref = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "/contact";
+const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.trim().replace(/[^\d]/g, "") || "7999109861";
+const whatsappHref = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || `https://wa.me/91${whatsappNumber}`;
 const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "support@jasiqlabs.com";
 const supportPhone = process.env.NEXT_PUBLIC_SUPPORT_PHONE?.trim() || "+91 79991 09861";
 const registeredAddress = process.env.NEXT_PUBLIC_REGISTERED_ADDRESS?.trim()
