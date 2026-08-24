@@ -3116,4 +3116,646 @@ export function IconSalesInvoiceBadge({ size = 26, color = '#EA580C' }: IconProp
   );
 }
 
+/**
+ * Header Illustration for People:
+ * Stylized workforce/team illustration featuring:
+ * - Soft cloud shapes in the sky (#EDF2F7)
+ * - Subtle background urban buildings in pale slate (#EDF2F7, #E2E8F0) with window grids
+ * - Central dark emerald figure (#0D8A58) with two supporting pale mint figures (#A7D7C5)
+ * - Ground greenery and leaf accents at the base
+ */
+export function PeopleHeaderIllustration({ width = 142, height = 110 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'flex-end', position: 'relative' }}>
+      {/* Background Cloud (Top Left) */}
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.10,
+          left: width * 0.12,
+          width: width * 0.20,
+          height: height * 0.12,
+          backgroundColor: '#EDF2F7',
+          borderRadius: 8,
+          opacity: 0.8,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.06,
+          left: width * 0.18,
+          width: width * 0.13,
+          height: height * 0.13,
+          backgroundColor: '#EDF2F7',
+          borderRadius: 7,
+          opacity: 0.8,
+        }}
+      />
 
+      {/* Background Cloud (Top Right) */}
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.08,
+          right: width * 0.14,
+          width: width * 0.22,
+          height: height * 0.12,
+          backgroundColor: '#EDF2F7',
+          borderRadius: 8,
+          opacity: 0.8,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.04,
+          right: width * 0.18,
+          width: width * 0.14,
+          height: height * 0.14,
+          backgroundColor: '#EDF2F7',
+          borderRadius: 7.5,
+          opacity: 0.8,
+        }}
+      />
+
+      {/* Background Buildings Skyline */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: height * 0.14,
+          left: width * 0.02,
+          right: width * 0.02,
+          height: height * 0.68,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          opacity: 0.65,
+        }}
+      >
+        {/* Building 1 (Far Left) */}
+        <View
+          style={{
+            width: width * 0.11,
+            height: '62%',
+            backgroundColor: '#EDF2F7',
+            borderTopLeftRadius: 3,
+            borderTopRightRadius: 3,
+            paddingHorizontal: 2,
+            paddingVertical: 3,
+            gap: 3,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ width: 3.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 3.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 3.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+        </View>
+
+        {/* Building 2 (Mid-Left Tall) */}
+        <View
+          style={{
+            width: width * 0.13,
+            height: '88%',
+            backgroundColor: '#E2E8F0',
+            borderTopLeftRadius: 3,
+            borderTopRightRadius: 3,
+            paddingHorizontal: 2,
+            paddingVertical: 3,
+            gap: 3.5,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+        </View>
+
+        {/* Building 3 (Mid-Right Tall) */}
+        <View
+          style={{
+            width: width * 0.13,
+            height: '98%',
+            backgroundColor: '#E2E8F0',
+            borderTopLeftRadius: 3,
+            borderTopRightRadius: 3,
+            paddingHorizontal: 2,
+            paddingVertical: 3,
+            gap: 3.5,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 4.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+        </View>
+
+        {/* Building 4 (Far Right) */}
+        <View
+          style={{
+            width: width * 0.11,
+            height: '70%',
+            backgroundColor: '#EDF2F7',
+            borderTopLeftRadius: 3,
+            borderTopRightRadius: 3,
+            paddingHorizontal: 2,
+            paddingVertical: 3,
+            gap: 3,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ width: 3.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 3.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+          <View style={{ width: 3.5, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* 3 Stylized People Figures */}
+      <View
+        style={{
+          width: width * 0.90,
+          height: height * 0.78,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          zIndex: 3,
+        }}
+      >
+        {/* Left Supporting Person (Pale Mint) */}
+        <View
+          style={{
+            alignItems: 'center',
+            marginRight: -width * 0.04,
+            zIndex: 1,
+          }}
+        >
+          {/* Head */}
+          <View
+            style={{
+              width: width * 0.17,
+              height: width * 0.17,
+              borderRadius: (width * 0.17) / 2,
+              backgroundColor: '#A7D7C5',
+              marginBottom: 4,
+            }}
+          />
+          {/* Torso */}
+          <View
+            style={{
+              width: width * 0.27,
+              height: height * 0.44,
+              backgroundColor: '#A7D7C5',
+              borderTopLeftRadius: width * 0.135,
+              borderTopRightRadius: width * 0.135,
+            }}
+          />
+        </View>
+
+        {/* Central Person (Front, Dark Emerald) */}
+        <View
+          style={{
+            alignItems: 'center',
+            zIndex: 4,
+            marginBottom: 0,
+          }}
+        >
+          {/* Head */}
+          <View
+            style={{
+              width: width * 0.20,
+              height: width * 0.20,
+              borderRadius: (width * 0.20) / 2,
+              backgroundColor: '#0D8A58',
+              marginBottom: 4,
+            }}
+          />
+          {/* Torso */}
+          <View
+            style={{
+              width: width * 0.33,
+              height: height * 0.52,
+              backgroundColor: '#0D8A58',
+              borderTopLeftRadius: width * 0.165,
+              borderTopRightRadius: width * 0.165,
+            }}
+          />
+        </View>
+
+        {/* Right Supporting Person (Pale Mint) */}
+        <View
+          style={{
+            alignItems: 'center',
+            marginLeft: -width * 0.04,
+            zIndex: 1,
+          }}
+        >
+          {/* Head */}
+          <View
+            style={{
+              width: width * 0.17,
+              height: width * 0.17,
+              borderRadius: (width * 0.17) / 2,
+              backgroundColor: '#A7D7C5',
+              marginBottom: 4,
+            }}
+          />
+          {/* Torso */}
+          <View
+            style={{
+              width: width * 0.27,
+              height: height * 0.44,
+              backgroundColor: '#A7D7C5',
+              borderTopLeftRadius: width * 0.135,
+              borderTopRightRadius: width * 0.135,
+            }}
+          />
+        </View>
+      </View>
+
+      {/* Decorative Ground Foliage / Leaf Accents */}
+      {/* Left Bush */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.02,
+          bottom: height * 0.02,
+          zIndex: 5,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+        }}
+      >
+        <View
+          style={{
+            width: 10,
+            height: 14,
+            backgroundColor: '#0D8A58',
+            borderTopLeftRadius: 8,
+            borderTopRightRadius: 8,
+            transform: [{ rotate: '-20deg' }],
+          }}
+        />
+        <View
+          style={{
+            width: 13,
+            height: 18,
+            backgroundColor: '#059669',
+            borderTopLeftRadius: 10,
+            borderTopRightRadius: 10,
+            marginLeft: -4,
+          }}
+        />
+      </View>
+
+      {/* Right Bush */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.02,
+          bottom: height * 0.02,
+          zIndex: 5,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+        }}
+      >
+        <View
+          style={{
+            width: 13,
+            height: 18,
+            backgroundColor: '#059669',
+            borderTopLeftRadius: 10,
+            borderTopRightRadius: 10,
+          }}
+        />
+        <View
+          style={{
+            width: 10,
+            height: 14,
+            backgroundColor: '#0D8A58',
+            borderTopLeftRadius: 8,
+            borderTopRightRadius: 8,
+            marginLeft: -4,
+            transform: [{ rotate: '20deg' }],
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Customers Outline Icon (Green)
+ * Clean users / customer double silhouette outline
+ */
+export function IconPeopleCustomersOutline({ size = 26, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Primary Person (Left foreground) */}
+      <View style={{ position: 'absolute', left: size * 0.09, bottom: size * 0.12, alignItems: 'center', zIndex: 2 }}>
+        {/* Head */}
+        <View
+          style={{
+            width: size * 0.32,
+            height: size * 0.32,
+            borderRadius: (size * 0.32) / 2,
+            borderWidth: stroke,
+            borderColor: color,
+            backgroundColor: '#E8F8F0',
+            marginBottom: 2,
+          }}
+        />
+        {/* Shoulders */}
+        <View
+          style={{
+            width: size * 0.52,
+            height: size * 0.28,
+            borderTopLeftRadius: size * 0.26,
+            borderTopRightRadius: size * 0.26,
+            borderWidth: stroke,
+            borderColor: color,
+            borderBottomWidth: stroke,
+            borderRadius: 3,
+            backgroundColor: '#E8F8F0',
+          }}
+        />
+      </View>
+
+      {/* Secondary Person (Right offset) */}
+      <View style={{ position: 'absolute', right: size * 0.09, bottom: size * 0.18, alignItems: 'center', opacity: 0.95 }}>
+        {/* Head */}
+        <View
+          style={{
+            width: size * 0.28,
+            height: size * 0.28,
+            borderRadius: (size * 0.28) / 2,
+            borderWidth: stroke,
+            borderColor: color,
+            marginBottom: 2,
+          }}
+        />
+        {/* Shoulders */}
+        <View
+          style={{
+            width: size * 0.44,
+            height: size * 0.24,
+            borderTopLeftRadius: size * 0.22,
+            borderTopRightRadius: size * 0.22,
+            borderWidth: stroke,
+            borderColor: color,
+            borderBottomWidth: stroke,
+            borderRadius: 3,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Vendors Handshake Outline Icon (Blue)
+ * Clean partnership / handshake outline
+ */
+export function IconVendorsHandshakeOutline({ size = 26, color = '#2563EB' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.90, height: size * 0.70, alignItems: 'center', justifyContent: 'center' }}>
+        {/* Left Arm / Sleeve */}
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            width: size * 0.22,
+            height: size * 0.32,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+            transform: [{ rotate: '25deg' }],
+            backgroundColor: '#EFF6FF',
+          }}
+        />
+
+        {/* Right Arm / Sleeve */}
+        <View
+          style={{
+            position: 'absolute',
+            right: 0,
+            width: size * 0.22,
+            height: size * 0.32,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+            transform: [{ rotate: '-25deg' }],
+            backgroundColor: '#EFF6FF',
+          }}
+        />
+
+        {/* Center Interlocking Hands Body */}
+        <View
+          style={{
+            width: size * 0.50,
+            height: size * 0.36,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 6,
+            backgroundColor: '#EFF6FF',
+            alignItems: 'center',
+            justifyContent: 'space-evenly',
+            paddingVertical: 2,
+            zIndex: 2,
+          }}
+        >
+          <View style={{ width: '80%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          <View style={{ width: '60%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+        </View>
+
+        {/* Clasped Thumb Wrap */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.08,
+            left: size * 0.28,
+            width: size * 0.22,
+            height: size * 0.16,
+            borderTopWidth: stroke,
+            borderLeftWidth: stroke,
+            borderColor: color,
+            borderTopLeftRadius: 5,
+            zIndex: 3,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Labour Worker Outline Icon (Orange)
+ * Clean safety helmet / hard hat worker outline
+ */
+export function IconLabourWorkerOutline({ size = 26, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Helmet Dome */}
+      <View
+        style={{
+          width: size * 0.52,
+          height: size * 0.26,
+          borderTopLeftRadius: size * 0.26,
+          borderTopRightRadius: size * 0.26,
+          borderWidth: stroke,
+          borderColor: color,
+          backgroundColor: '#FFF4EC',
+          zIndex: 3,
+          alignItems: 'center',
+        }}
+      >
+        {/* Helmet Top Ridge */}
+        <View
+          style={{
+            width: stroke,
+            height: '60%',
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+      </View>
+
+      {/* Helmet Brim */}
+      <View
+        style={{
+          width: size * 0.68,
+          height: stroke * 1.3,
+          backgroundColor: color,
+          borderRadius: stroke / 2,
+          marginTop: -stroke * 0.65,
+          zIndex: 4,
+        }}
+      />
+
+      {/* Face */}
+      <View
+        style={{
+          width: size * 0.38,
+          height: size * 0.20,
+          borderBottomLeftRadius: size * 0.19,
+          borderBottomRightRadius: size * 0.19,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopWidth: 0,
+          zIndex: 2,
+          marginTop: -stroke * 0.3,
+          backgroundColor: '#FFF4EC',
+        }}
+      />
+
+      {/* Shoulders */}
+      <View
+        style={{
+          width: size * 0.74,
+          height: size * 0.22,
+          borderTopLeftRadius: size * 0.22,
+          borderTopRightRadius: size * 0.22,
+          borderWidth: stroke,
+          borderColor: color,
+          borderBottomWidth: stroke,
+          borderRadius: 3,
+          marginTop: size * 0.02,
+          backgroundColor: '#FFF4EC',
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Staff ID Badge Outline Icon (Purple)
+ * Clean employee ID lanyard card outline with avatar & lines
+ */
+export function IconStaffBadgeOutline({ size = 26, color = '#7C3AED' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  const cardW = size * 0.70;
+  const cardH = size * 0.84;
+
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Top Lanyard Clip Loop */}
+      <View
+        style={{
+          width: size * 0.22,
+          height: size * 0.13,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 3,
+          marginBottom: -stroke * 0.5,
+          zIndex: 3,
+          backgroundColor: '#F5F3FF',
+        }}
+      />
+
+      {/* Card Outer Body */}
+      <View
+        style={{
+          width: cardW,
+          height: cardH,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.12,
+          backgroundColor: '#F5F3FF',
+          paddingHorizontal: size * 0.08,
+          paddingTop: size * 0.10,
+          paddingBottom: size * 0.08,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Top Punch Hole Slot */}
+        <View
+          style={{
+            width: size * 0.18,
+            height: stroke * 1.1,
+            backgroundColor: color,
+            borderRadius: 1,
+            marginBottom: 2,
+          }}
+        />
+
+        {/* User Mini Avatar */}
+        <View style={{ alignItems: 'center', marginBottom: 2 }}>
+          {/* Avatar Head */}
+          <View
+            style={{
+              width: size * 0.20,
+              height: size * 0.20,
+              borderRadius: (size * 0.20) / 2,
+              borderWidth: stroke * 0.9,
+              borderColor: color,
+              marginBottom: 1,
+            }}
+          />
+          {/* Avatar Shoulders */}
+          <View
+            style={{
+              width: size * 0.36,
+              height: size * 0.13,
+              borderTopLeftRadius: size * 0.14,
+              borderTopRightRadius: size * 0.14,
+              borderWidth: stroke * 0.9,
+              borderColor: color,
+              borderBottomWidth: 0,
+            }}
+          />
+        </View>
+
+        {/* Text Lines */}
+        <View style={{ width: '100%', gap: 3, alignItems: 'center' }}>
+          <View style={{ width: '75%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          <View style={{ width: '48%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
