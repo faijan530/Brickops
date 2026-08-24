@@ -202,13 +202,14 @@ export default function SubscriptionPage() {
   }
 
   const { subscription, billingAccount, invoices, payments, plans } = data;
-  const isTrial = subscription.effectiveStatus === "TRIAL";
-  const isExpired = ["EXPIRED", "CANCELLED"].includes(subscription.effectiveStatus) || subscription.plan.code === "FREE";
+  const isHistoricalFreeTransition = subscription.plan.code === "FREE" && subscription.effectiveStatus === "TRIAL";
+  const isTrial = subscription.effectiveStatus === "TRIAL" && !isHistoricalFreeTransition;
+  const isExpired = ["EXPIRED", "CANCELLED"].includes(subscription.effectiveStatus) || (subscription.plan.code === "FREE" && !isHistoricalFreeTransition);
   const recoveryRequired = subscription.paymentRecoveryRequired || ["PAST_DUE", "SUSPENDED"].includes(subscription.effectiveStatus);
   const pending = subscription.pendingChange;
   const planChangePending = pending && (pending.changeType === "UPGRADE" || pending.changeType === "DOWNGRADE");
   const cancellationPending = pending?.changeType === "CANCEL" || subscription.cancelAtPeriodEnd;
-  const remainingDays = isTrial && subscription.trialEndsAt ? Math.max(0, Math.ceil((new Date(subscription.trialEndsAt).getTime() - Date.now()) / 86_400_000)) : null;
+  const remainingDays = subscription.effectiveStatus === "TRIAL" && subscription.trialEndsAt ? Math.max(0, Math.ceil((new Date(subscription.trialEndsAt).getTime() - Date.now()) / 86_400_000)) : null;
   const currentPublicPlan = plans.find((plan) => plan.code === subscription.plan.code);
 
   return (
@@ -224,6 +225,23 @@ export default function SubscriptionPage() {
 
       {error ? <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div> : null}
       {notice ? <div role="status" className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">{notice}</div> : null}
+
+      {isHistoricalFreeTransition ? (
+        <section className="rounded-[30px] border border-emerald-200 bg-[linear-gradient(135deg,#ecfdf5_0%,#fff_55%,#fff7ed_100%)] p-6 shadow-sm sm:p-7">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700"><Sparkles className="h-5 w-5" /></div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">10-Day Transition Access</p>
+                <h2 className="mt-1 text-xl font-bold text-slate-950">{remainingDays === 0 ? "Transition access ends today" : `${remainingDays} day${remainingDays === 1 ? "" : "s"} remaining`}</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Your previous BrickOps FREE account has temporary operational access until {formatDateTime(subscription.trialEndsAt)}. Continue working, review your records and export what you need. Your existing data is not changed by this transition.</p>
+                <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-500">Choose a paid plan anytime to continue without interruption. This one-time transition does not reactivate the permanent FREE plan and does not reset when plans are viewed.</p>
+              </div>
+            </div>
+            <a href="#plans" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-emerald-700 px-5 text-sm font-bold text-white hover:bg-emerald-800">Choose Paid Plan<ArrowRight className="ml-2 h-4 w-4" /></a>
+          </div>
+        </section>
+      ) : null}
 
       {isExpired ? (
         <section className="overflow-hidden rounded-[30px] border border-orange-200 bg-[radial-gradient(circle_at_90%_10%,rgba(233,80,14,0.14),transparent_34%),linear-gradient(135deg,#fff7ed_0%,#fff_60%)] p-6 shadow-[0_22px_70px_rgba(15,23,42,0.08)] sm:p-8">
@@ -285,26 +303,26 @@ export default function SubscriptionPage() {
       <section className="relative overflow-hidden rounded-[32px] border border-slate-200 bg-[radial-gradient(circle_at_90%_0%,rgba(233,80,14,0.18),transparent_34%),linear-gradient(135deg,#0F1B33_0%,#172643_100%)] p-6 text-white shadow-[0_26px_80px_rgba(15,27,51,0.18)] sm:p-8">
         <div className="grid gap-7 lg:grid-cols-[1.25fr_0.75fr] lg:items-end">
           <div>
-            <div className="flex flex-wrap gap-2"><span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-200">Current plan</span><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${isTrial ? "bg-emerald-400/15 text-emerald-200" : isExpired ? "bg-amber-400/15 text-amber-100" : "bg-blue-400/15 text-blue-100"}`}>{humanize(subscription.effectiveStatus)}</span></div>
+            <div className="flex flex-wrap gap-2"><span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-slate-200">Current plan</span><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${isHistoricalFreeTransition || isTrial ? "bg-emerald-400/15 text-emerald-200" : isExpired ? "bg-amber-400/15 text-amber-100" : "bg-blue-400/15 text-blue-100"}`}>{isHistoricalFreeTransition ? "Transition Access" : humanize(subscription.effectiveStatus)}</span></div>
             <h2 className="mt-5 text-4xl font-bold tracking-[-0.04em]">{subscription.plan.name}</h2>
-            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300">{isTrial ? "You have the selected plan's entitlements only until the stored trial end time. Activate a paid subscription any time." : isExpired ? "Operational access is blocked. Your data remains preserved while you choose and activate a paid plan." : cancellationPending ? "Renewal is cancelled. Current paid access continues only through the existing paid period." : "Paid access is driven by server-verified provider state. Browser success alone never changes entitlements."}</p>
-            <div className="mt-6 flex flex-wrap gap-3"><a href="#plans" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white">{isExpired ? "Choose Plan" : isTrial ? "Activate or Compare" : "Change Plan"}<ArrowRight className="ml-2 h-4 w-4" /></a><a href="#history" className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-white/20 bg-white/5 px-5 text-sm font-semibold text-white">Billing History</a></div>
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300">{isHistoricalFreeTransition ? "Your historical FREE account has temporary operational access only until the stored transition end time. Your data stays unchanged while you choose a paid plan." : isTrial ? "You have the selected plan's entitlements only until the stored trial end time. Activate a paid subscription any time." : isExpired ? "Operational access is blocked. Your data remains preserved while you choose and activate a paid plan." : cancellationPending ? "Renewal is cancelled. Current paid access continues only through the existing paid period." : "Paid access is driven by server-verified provider state. Browser success alone never changes entitlements."}</p>
+            <div className="mt-6 flex flex-wrap gap-3"><a href="#plans" className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E9500E] px-5 text-sm font-semibold text-white">{isHistoricalFreeTransition ? "Choose Paid Plan" : isExpired ? "Choose Plan" : isTrial ? "Activate or Compare" : "Change Plan"}<ArrowRight className="ml-2 h-4 w-4" /></a><a href="#history" className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-white/20 bg-white/5 px-5 text-sm font-semibold text-white">Billing History</a></div>
           </div>
-          <div className="grid grid-cols-2 gap-3"><Metric label="Trial ends" value={formatDate(subscription.trialEndsAt)} /><Metric label="Period ends" value={formatDate(subscription.currentPeriodEnd)} /><Metric label="Plant limit" value={String(subscription.plan.maxPlants ?? "Flexible")} /><Metric label="Provider" value={subscription.billingProvider ? humanize(subscription.billingProvider.status) : "Not linked"} /></div>
+          <div className="grid grid-cols-2 gap-3"><Metric label={isHistoricalFreeTransition ? "Transition ends" : "Trial ends"} value={formatDate(subscription.trialEndsAt)} /><Metric label="Period ends" value={formatDate(subscription.currentPeriodEnd)} /><Metric label="Plant limit" value={String(subscription.plan.maxPlants ?? "Flexible")} /><Metric label="Provider" value={subscription.billingProvider ? humanize(subscription.billingProvider.status) : "Not linked"} /></div>
         </div>
       </section>
 
       <section id="plans" className="scroll-mt-28 rounded-[30px] border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-orange-700">Available plans</p><h2 className="mt-1 text-2xl font-bold text-slate-950">Choose what fits your plant</h2><p className="mt-2 text-sm leading-6 text-slate-600">Trial days shown here are current settings for new trial grants. They do not change an already-started trial.</p></div>
+          <div><p className="text-xs font-bold uppercase tracking-[0.15em] text-orange-700">Available plans</p><h2 className="mt-1 text-2xl font-bold text-slate-950">Choose what fits your plant</h2><p className="mt-2 text-sm leading-6 text-slate-600">{isHistoricalFreeTransition ? "Your one-time transition window is separate from the trial settings shown for eligible new tenants. Activating a paid plan ends the transition and starts paid access immediately." : "Trial days shown here are current settings for new trial grants. They do not change an already-started trial."}</p></div>
           <div className="inline-flex rounded-2xl bg-slate-100 p-1"><button type="button" onClick={() => setCycle("MONTHLY")} className={`min-h-10 rounded-xl px-4 text-sm font-bold ${cycle === "MONTHLY" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"}`}>Monthly</button><button type="button" onClick={() => setCycle("YEARLY")} className={`min-h-10 rounded-xl px-4 text-sm font-bold ${cycle === "YEARLY" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500"}`}>Annual {bestAnnualSaving > 0 ? <span className="ml-1 text-emerald-700">-{bestAnnualSaving}%</span> : null}</button></div>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {plans.map((plan) => {
             const price = plan.prices.find((item) => item.billingCycle === cycle) ?? plan.prices[0];
-            const isCurrent = plan.code === subscription.plan.code && !isExpired;
+            const isCurrent = plan.code === subscription.plan.code && !isExpired && !isHistoricalFreeTransition;
             const trialCopy = plan.trialDays > 0 ? `${plan.trialDays}-day trial for eligible new tenants` : "No trial configured";
-            const href = isExpired || isTrial || subscription.plan.code === "FREE"
+            const href = isExpired || isTrial || isHistoricalFreeTransition || subscription.plan.code === "FREE"
               ? `/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`
               : `/dashboard/subscription/change?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`;
             return (
@@ -312,7 +330,7 @@ export default function SubscriptionPage() {
                 <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">{plan.name}</p><p className="mt-2 text-2xl font-bold text-slate-950">{price ? formatMoney(price.amount, price.currency) : "Custom"}</p><p className="mt-1 text-xs text-slate-500">{price ? (price.billingCycle === "YEARLY" ? "per year" : "per month") : "Talk to Sales"}</p></div>{plan.isRecommended ? <Sparkles className="h-5 w-5 text-orange-600" /> : null}</div>
                 <div className="mt-4 rounded-2xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">{trialCopy}</div>
                 <ul className="mt-4 space-y-2 text-sm text-slate-600">{plan.features.slice(0, 4).map((feature) => <li key={feature} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 flex-none text-emerald-600" /><span>{feature}</span></li>)}</ul>
-                {isCurrent ? <div className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-slate-100 text-sm font-bold text-slate-500">Current plan</div> : plan.ctaMode === "TALK_TO_SALES" || !price ? <Link href="/contact?intent=enterprise" className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-slate-950 px-4 text-sm font-bold text-white">Talk to Sales</Link> : <Link href={href} className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-[#E9500E] px-4 text-sm font-bold text-white">{isExpired ? "Activate Plan" : isTrial ? "Activate / Switch" : "Change Plan"}<ArrowRight className="ml-2 h-4 w-4" /></Link>}
+                {isCurrent ? <div className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-slate-100 text-sm font-bold text-slate-500">Current plan</div> : plan.ctaMode === "TALK_TO_SALES" || !price ? <Link href="/contact?intent=enterprise" className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-slate-950 px-4 text-sm font-bold text-white">Talk to Sales</Link> : <Link href={href} className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-[#E9500E] px-4 text-sm font-bold text-white">{isHistoricalFreeTransition || isExpired ? "Activate Plan" : isTrial ? "Activate / Switch" : "Change Plan"}<ArrowRight className="ml-2 h-4 w-4" /></Link>}
               </article>
             );
           })}
@@ -321,7 +339,7 @@ export default function SubscriptionPage() {
 
       <section className="grid gap-5 lg:grid-cols-2">
         <div className="rounded-[28px] border border-slate-200 bg-white p-5 sm:p-6"><div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-emerald-700" /><div><h2 className="font-bold text-slate-950">Billing identity</h2><p className="text-xs text-slate-500">Used for future subscription billing documents</p></div></div><dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2"><Info label="Billing name" value={billingAccount.billingName} /><Info label="Mobile" value={billingAccount.billingMobile} /><Info label="Email" value={billingAccount.billingEmail ?? "Not provided"} /><Info label="GSTIN" value={billingAccount.gstin ?? "Not provided"} /></dl></div>
-        <div className="rounded-[28px] border border-slate-200 bg-white p-5 sm:p-6"><div className="flex items-center gap-3"><CalendarDays className="h-5 w-5 text-orange-700" /><div><h2 className="font-bold text-slate-950">Subscription lifecycle</h2><p className="text-xs text-slate-500">Stored and effective state are both visible</p></div></div><dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2"><Info label="Stored status" value={humanize(subscription.status)} /><Info label="Effective status" value={humanize(subscription.effectiveStatus)} /><Info label="Trial start" value={formatDate(subscription.trialStartedAt)} /><Info label="Trial end" value={formatDate(subscription.trialEndsAt)} /></dl></div>
+        <div className="rounded-[28px] border border-slate-200 bg-white p-5 sm:p-6"><div className="flex items-center gap-3"><CalendarDays className="h-5 w-5 text-orange-700" /><div><h2 className="font-bold text-slate-950">Subscription lifecycle</h2><p className="text-xs text-slate-500">Stored and effective state are both visible</p></div></div><dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2"><Info label="Stored status" value={humanize(subscription.status)} /><Info label="Effective status" value={isHistoricalFreeTransition ? "Transition Access" : humanize(subscription.effectiveStatus)} /><Info label={isHistoricalFreeTransition ? "Transition start" : "Trial start"} value={formatDate(subscription.trialStartedAt)} /><Info label={isHistoricalFreeTransition ? "Transition end" : "Trial end"} value={formatDate(subscription.trialEndsAt)} /></dl></div>
       </section>
 
       {subscription.status === "ACTIVE" && subscription.currentPeriodEnd && !subscription.cancelAtPeriodEnd && !recoveryRequired ? (
