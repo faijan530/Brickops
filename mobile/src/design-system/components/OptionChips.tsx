@@ -1,4 +1,4 @@
-import { Pressable,StyleSheet,Text,View } from 'react-native'; import { colors,radius,spacing } from '../tokens';
-export type Option={id:string;label:string;meta?:string};
+import { Pressable,StyleSheet,Text,View } from 'react-native'; import { colors,spacing } from '../tokens';
+export type Option={id:string;label:string;meta?:string|undefined};
 export function OptionChips({label,options,value,onChange}:{label:string;options:Option[];value:string|null|undefined;onChange:(id:string)=>void}){return <View style={s.group}><Text style={s.label}>{label}</Text><View style={s.wrap}>{options.map(o=><Pressable key={o.id} onPress={()=>onChange(o.id)} style={[s.chip,o.id===value&&s.selected]}><Text style={o.id===value?s.selectedText:s.text}>{o.label}{o.meta?` · ${o.meta}`:''}</Text></Pressable>)}</View></View>}
 const s=StyleSheet.create({group:{gap:spacing.xs},label:{color:colors.text,fontWeight:'800'},wrap:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},chip:{minHeight:44,maxWidth:'100%',paddingHorizontal:spacing.md,borderWidth:1,borderColor:colors.border,borderRadius:999,justifyContent:'center',backgroundColor:colors.surface},selected:{backgroundColor:colors.primary,borderColor:colors.primary},text:{color:colors.text},selectedText:{color:'#FFF',fontWeight:'800'}});

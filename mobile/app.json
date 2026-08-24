@@ -11,7 +11,6 @@
       "package": "com.jasiqlabs.brickops",
       "versionCode": 1,
       "allowBackup": false,
-      "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
@@ -43,7 +42,7 @@
           "android": {
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
-            "usesCleartextTraffic": false
+            "usesCleartextTraffic": true
           }
         }
       ]

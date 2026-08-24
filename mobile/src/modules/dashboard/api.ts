@@ -25,11 +25,11 @@ export type DashboardOverview = {
   };
 };
 export type DashboardActionItems = {
-  lowStock: Array<{ id: string; currentQuantity: number; lowStockThreshold: number; material: { id: string; name: string }; unit: { code: string }; plant: { id: string; name: string } }>;
-  alerts: Array<{ id: string; message: string; severity: 'HIGH' | 'CRITICAL'; plant?: { name: string } | null }>;
-  labourOutstanding: Array<{ currentOutstanding: number; labour: { id: string; name: string }; plant: { id: string; name: string } }>;
-  customerDue: Array<{ customer: { id: string; name: string }; amount: number }>;
-  vendorPayable: Array<{ vendor: { id: string; name: string }; amount: number }>;
+  lowStock: { id: string; currentQuantity: number; lowStockThreshold: number; material: { id: string; name: string }; unit: { code: string }; plant: { id: string; name: string } }[];
+  alerts: { id: string; message: string; severity: 'HIGH' | 'CRITICAL'; plant?: { name: string } | null }[];
+  labourOutstanding: { currentOutstanding: number; labour: { id: string; name: string }; plant: { id: string; name: string } }[];
+  customerDue: { customer: { id: string; name: string }; amount: number }[];
+  vendorPayable: { vendor: { id: string; name: string }; amount: number }[];
 };
 
 function query(params: DashboardParams): string {

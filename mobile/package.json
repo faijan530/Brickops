@@ -1,6 +1,56 @@
 {
-  "name":"brickops-mobile","version":"0.1.0","private":true,"main":"expo-router/entry","packageManager":"npm@10.9.2","engines":{"node":">=22.13.0"},
-  "scripts":{"start":"expo start --dev-client","android":"expo run:android","prebuild":"expo prebuild --platform android","typecheck":"tsc --noEmit","lint":"expo lint","test:core":"node --experimental-strip-types --test tests/*.test.ts","verify":"npm run typecheck && npm run lint && npm run test:core"},
-  "dependencies":{"@react-native-async-storage/async-storage":"2.2.0","@tanstack/react-query":"5.101.4","expo":"57.0.9","expo-background-task":"57.0.9","expo-build-properties":"57.0.8","expo-constants":"57.0.9","expo-crypto":"57.0.1","expo-dev-client":"57.0.10","expo-file-system":"57.0.2","expo-linking":"57.0.5","expo-localization":"57.0.1","expo-network":"57.0.1","expo-router":"57.0.10","expo-secure-store":"57.0.1","expo-sharing":"57.0.8","expo-splash-screen":"57.0.6","expo-sqlite":"57.0.1","expo-status-bar":"57.0.1","expo-task-manager":"57.0.7","i18next":"26.3.6","react":"19.2.3","react-i18next":"17.0.11","react-native":"0.86.2","react-native-safe-area-context":"5.7.0","react-native-screens":"4.26.0","zod":"4.4.3","zustand":"5.0.15"},
-  "devDependencies":{"@types/react":"19.2.2","eslint":"9.39.1","eslint-config-expo":"57.0.1","typescript":"6.0.3"},"type":"module"
+  "name": "brickops-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "packageManager": "npm@10.9.2",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "prebuild": "expo prebuild --platform android",
+    "typecheck": "tsc --noEmit",
+    "lint": "expo lint",
+    "test:core": "tsx --test tests/auth-access.test.ts tests/customers.test.ts tests/dashboard.test.ts tests/expenses.test.ts tests/foundation.test.ts tests/inventory.test.ts tests/labour.test.ts tests/localization.test.ts tests/management.test.ts tests/production.test.ts tests/sales.test.ts tests/sync-engine.test.ts tests/vendors.test.ts",
+    "verify": "npm run typecheck && npm run lint && npm run test:core"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@tanstack/react-query": "5.101.4",
+    "expo": "~57.0.15",
+    "expo-background-task": "57.0.12",
+    "expo-build-properties": "57.0.13",
+    "expo-constants": "57.0.13",
+    "expo-crypto": "57.0.1",
+    "expo-dev-client": "57.0.14",
+    "expo-file-system": "57.0.5",
+    "expo-linking": "57.0.7",
+    "expo-localization": "57.0.1",
+    "expo-network": "57.0.1",
+    "expo-router": "57.0.15",
+    "expo-secure-store": "57.0.1",
+    "expo-sharing": "57.0.14",
+    "expo-splash-screen": "57.0.7",
+    "expo-sqlite": "57.0.1",
+    "expo-status-bar": "57.0.1",
+    "expo-task-manager": "57.0.12",
+    "i18next": "26.3.6",
+    "react": "19.2.3",
+    "react-i18next": "17.0.11",
+    "react-native": "0.86.2",
+    "react-native-safe-area-context": "5.7.0",
+    "react-native-screens": "4.26.0",
+    "zod": "4.4.3",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.4",
+    "eslint": "9.39.1",
+    "eslint-config-expo": "57.0.1",
+    "tsx": "4.19.3",
+    "typescript": "6.0.3"
+  },
+  "type": "module"
 }

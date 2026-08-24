@@ -23,7 +23,7 @@ export async function refreshOfflineProfile(input: {
   const write = <T>(key: string, data: T, scopedPlant: string | null = null) =>
     writeReadCache({ key, tenantId, userId, plantId: scopedPlant, data });
 
-  const jobs: Array<Promise<void>> = [
+  const jobs: Promise<void>[] = [
     managementApi.bricks().then(async (rows) => {
       await Promise.all([
         write(scopedKey('production:bricks'), rows),
@@ -73,7 +73,7 @@ export async function refreshOfflineProfile(input: {
       ]);
     }),
     expensesApi.sync(plantId).then((snapshot) => write(`expense:sync:${tenantId}:${userId}:${plantId}`, snapshot, plantId)),
-    Promise.all([labourApi.list(plantId), labourApi.categories]).then(async ([labours, categories]) => {
+    Promise.all([labourApi.list(plantId), labourApi.categories()]).then(async ([labours, categories]) => {
       await Promise.all([
         write(`labour:list:${tenantId}:${userId}:${plantId}`, labours.items, plantId),
         write(`labour:categories:${tenantId}:${userId}:${plantId}`, categories.items, plantId)
