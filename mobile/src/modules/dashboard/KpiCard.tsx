@@ -1,11 +1,193 @@
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '@/design-system/tokens';
 import { formatCurrencyINR, formatNumber } from '@/core/i18n';
 import { useAppStore } from '@/core/state/app-store';
+import {
+  IconTrendingUp,
+  IconWallet,
+  IconUser,
+  IconStore,
+  IconFactory,
+  IconCubes,
+  IconReceipt,
+  IconCart,
+  IconUsers,
+  IconBox,
+  IconWorker,
+} from '@/design-system/components/BrickIcons';
 import type { DashboardCardModel } from './model';
+
+interface KpiCardConfig {
+  renderIcon: (color: string, size: number) => React.ReactNode;
+  color: string;
+  bgColor: string;
+}
+
+const cardConfigMap: Record<string, KpiCardConfig> = {
+  sales: {
+    renderIcon: (color, size) => <IconTrendingUp color={color} size={size} />,
+    color: '#10B981',
+    bgColor: '#ECFDF5',
+  },
+  collections: {
+    renderIcon: (color, size) => <IconWallet color={color} size={size} />,
+    color: '#10B981',
+    bgColor: '#ECFDF5',
+  },
+  customerDue: {
+    renderIcon: (color, size) => <IconUser color={color} size={size} />,
+    color: '#F97316',
+    bgColor: '#FFF7ED',
+  },
+  vendorPayable: {
+    renderIcon: (color, size) => <IconStore color={color} size={size} />,
+    color: '#F97316',
+    bgColor: '#FFF7ED',
+  },
+  production: {
+    renderIcon: (color, size) => <IconFactory color={color} size={size} />,
+    color: '#3B82F6',
+    bgColor: '#EFF6FF',
+  },
+  finishedStock: {
+    renderIcon: (color, size) => <IconCubes color={color} size={size} />,
+    color: '#A855F7',
+    bgColor: '#FAF5FF',
+  },
+  expenses: {
+    renderIcon: (color, size) => <IconReceipt color={color} size={size} />,
+    color: '#F43F5E',
+    bgColor: '#FFF1F2',
+  },
+  purchases: {
+    renderIcon: (color, size) => <IconCart color={color} size={size} />,
+    color: '#3B82F6',
+    bgColor: '#EFF6FF',
+  },
+  labourOutstanding: {
+    renderIcon: (color, size) => <IconUsers color={color} size={size} />,
+    color: '#A855F7',
+    bgColor: '#FAF5FF',
+  },
+  cashier: {
+    renderIcon: (color, size) => <IconWallet color={color} size={size} />,
+    color: '#10B981',
+    bgColor: '#ECFDF5',
+  },
+  lowStock: {
+    renderIcon: (color, size) => <IconBox color={color} size={size} />,
+    color: '#F59E0B',
+    bgColor: '#FFFBEB',
+  },
+  labourCost: {
+    renderIcon: (color, size) => <IconWorker color={color} size={size} />,
+    color: '#F43F5E',
+    bgColor: '#FFF1F2',
+  },
+};
+
+const defaultConfig: KpiCardConfig = {
+  renderIcon: (color, size) => <IconTrendingUp color={color} size={size} />,
+  color: '#10B981',
+  bgColor: '#ECFDF5',
+};
 
 export function KpiCard({ card, label }: { card: DashboardCardModel; label: string }) {
   const locale = useAppStore((state) => state.locale) ?? 'en-IN';
-  return <View style={styles.card}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{card.money ? formatCurrencyINR(card.value, locale) : formatNumber(card.value, locale)}</Text>{card.secondary ? <Text style={styles.secondary}>{card.secondary}</Text> : null}</View>;
+  const config = cardConfigMap[card.key] ?? defaultConfig;
+  const formattedValue = card.money ? formatCurrencyINR(card.value, locale) : formatNumber(card.value, locale);
+  const changePercentage = card.changePct != null ? `${card.changePct.toFixed(2)}%` : '0.00%';
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.topRow}>
+        <View style={[styles.iconTile, { backgroundColor: config.bgColor }]}>
+          {config.renderIcon(config.color, 24)}
+        </View>
+        <View style={styles.labelValueContainer}>
+          <Text style={styles.label} numberOfLines={2}>{label}</Text>
+          <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {formattedValue}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.spacer} />
+
+      <View style={styles.bottomRow}>
+        <Text style={styles.comparisonLabel}>
+          {card.comparisonLabel ?? 'vs yesterday'}
+        </Text>
+        <Text style={[styles.percentage, { color: config.color }]}>
+          {changePercentage}
+        </Text>
+      </View>
+    </View>
+  );
 }
-const styles = StyleSheet.create({ card: { width: '48%', minHeight: 112, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs }, label: { color: colors.textMuted, fontSize: 13, fontWeight: '700' }, value: { color: colors.text, fontSize: 20, fontWeight: '900' }, secondary: { color: colors.textMuted, fontSize: 12 } });
+
+const styles = StyleSheet.create({
+  card: {
+    width: '48%',
+    minHeight: 126,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 18,
+    padding: 13,
+    justifyContent: 'space-between',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1.5,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+  },
+  iconTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  labelValueContainer: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  label: {
+    color: '#334155',
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 16,
+  },
+  value: {
+    color: '#0F172A',
+    fontSize: 18.5,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  spacer: {
+    flex: 1,
+    minHeight: 8,
+  },
+  bottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 2,
+  },
+  comparisonLabel: {
+    color: '#64748B',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  percentage: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+});
