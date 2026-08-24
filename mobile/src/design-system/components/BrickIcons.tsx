@@ -921,6 +921,27 @@ export function IconBrickOpsLogo({ size = 22, color = '#0D8A58' }: IconProps) {
 }
 
 /**
+ * Chevron Left Icon
+ */
+export function IconChevronLeft({ size = 16, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.1);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.44,
+          height: size * 0.44,
+          borderTopWidth: stroke,
+          borderLeftWidth: stroke,
+          borderColor: color,
+          transform: [{ rotate: '-45deg' }, { translateX: size * 0.06 }],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
  * Chevron Right Icon
  */
 export function IconChevronRight({ size = 16, color = '#0D8A58' }: IconProps) {

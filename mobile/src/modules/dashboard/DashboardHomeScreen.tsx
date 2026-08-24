@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { readReadCache, writeReadCache, type CachedRead } from '@/core/storage/read-cache';
 import { Screen } from '@/design-system/components/Screen';
+import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
 import { colors } from '@/design-system/tokens';
 import {
   IconBrickOpsLogo,
@@ -37,6 +38,7 @@ export function DashboardHomeScreen() {
   const [period, setPeriod] = useState<DashboardPeriod>('TODAY');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [activePicker, setActivePicker] = useState<'from' | 'to' | null>(null);
   const [cached, setCached] = useState<CachedRead<DashboardOverview> | null>(null);
 
   const params = useMemo(
@@ -167,32 +169,46 @@ export function DashboardHomeScreen() {
                 <Text style={styles.customInputLabel}>
                   {t('dashboard.from', { defaultValue: 'From (YYYY-MM-DD)' })}
                 </Text>
-                <View style={styles.customInputBox}>
+                <Pressable
+                  style={styles.customInputBox}
+                  onPress={() => setActivePicker('from')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('dashboard.selectStartDate', { defaultValue: 'Select start date' })}
+                >
                   <IconCalendar size={15} color="#0D8A58" />
-                  <TextInput
-                    style={styles.customTextInput}
-                    placeholder="Select start date"
-                    placeholderTextColor="#94A3B8"
-                    value={dateFrom}
-                    onChangeText={setDateFrom}
-                  />
-                </View>
+                  <Text
+                    style={[
+                      styles.customDateText,
+                      !dateFrom && styles.customPlaceholderText,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {dateFrom || t('dashboard.selectStartDate', { defaultValue: 'Select start date' })}
+                  </Text>
+                </Pressable>
               </View>
 
               <View style={styles.customInputWrapper}>
                 <Text style={styles.customInputLabel}>
                   {t('dashboard.to', { defaultValue: 'To (YYYY-MM-DD)' })}
                 </Text>
-                <View style={styles.customInputBox}>
+                <Pressable
+                  style={styles.customInputBox}
+                  onPress={() => setActivePicker('to')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('dashboard.selectEndDate', { defaultValue: 'Select end date' })}
+                >
                   <IconCalendar size={15} color="#0D8A58" />
-                  <TextInput
-                    style={styles.customTextInput}
-                    placeholder="Select end date"
-                    placeholderTextColor="#94A3B8"
-                    value={dateTo}
-                    onChangeText={setDateTo}
-                  />
-                </View>
+                  <Text
+                    style={[
+                      styles.customDateText,
+                      !dateTo && styles.customPlaceholderText,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {dateTo || t('dashboard.selectEndDate', { defaultValue: 'Select end date' })}
+                  </Text>
+                </Pressable>
               </View>
             </View>
 
@@ -398,6 +414,26 @@ export function DashboardHomeScreen() {
           </View>
         </View>
       </View>
+
+      {/* Date Picker Modal */}
+      <BrickDatePickerModal
+        visible={activePicker !== null}
+        onClose={() => setActivePicker(null)}
+        title={
+          activePicker === 'from'
+            ? t('dashboard.selectStartDate', { defaultValue: 'Select start date' })
+            : t('dashboard.selectEndDate', { defaultValue: 'Select end date' })
+        }
+        selectedDate={activePicker === 'from' ? dateFrom : dateTo}
+        onSelectDate={(dateStr) => {
+          if (activePicker === 'from') {
+            setDateFrom(dateStr);
+          } else if (activePicker === 'to') {
+            setDateTo(dateStr);
+          }
+        }}
+        minDate={activePicker === 'to' && dateFrom ? dateFrom : undefined}
+      />
     </Screen>
   );
 }
@@ -561,12 +597,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
-  customTextInput: {
+  customDateText: {
     flex: 1,
     color: '#0F172A',
-    fontSize: 12.5,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  customPlaceholderText: {
+    color: '#94A3B8',
     fontWeight: '500',
-    paddingVertical: 0,
   },
   applyFilterButton: {
     backgroundColor: '#F0FDF4',
