@@ -2,15 +2,14 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import hpp from "hpp";
-import rateLimit from "express-rate-limit";
 import { config } from "./core/config";
-import { securityLogger } from "./core/logger";
 import { sanitizeRequest } from "./core/security/sanitize";
 import { slowApiLogger } from "./core/middleware/slow-api-logger";
 import { errorHandler } from "./core/middleware/error-handler";
 import { errorLoggerMiddleware } from "./core/middleware/error-logger.middleware";
 import { correlationIdMiddleware } from "./core/middleware/correlation-id.middleware";
 import { requestLoggerMiddleware } from "./core/middleware/request-logger.middleware";
+import { emergencyApiRateLimiter, webhookRateLimiter } from "./core/middleware/rate-limit.middleware";
 import { authRoutes } from "./modules/auth/routes/auth.routes";
 import { billingWebhookRoutes } from "./modules/billing/routes/billing-webhook.routes";
 import { platformAdminAuthRoutes } from "./modules/platform-admin-auth/routes/platform-admin-auth.routes";
@@ -71,11 +70,12 @@ import { exportsRoutes } from "./modules/exports/routes/exports.routes";
 import { dashboardSyncRoutes } from "./modules/dashboard-sync/routes/dashboard-sync.routes";
 import { advanceSettlementRoutes } from "./modules/advance-settlement/routes/advance-settlement.routes";
 import { successResponse } from "./shared/utils/api-response";
-import { AppError } from "./core/exceptions/app-error";
-import { errorResponse } from "./shared/utils/api-response";
 
 const app = express();
-const isAutomatedTestRun = config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
+
+if (config.TRUST_PROXY_HOPS > 0) {
+  app.set("trust proxy", config.TRUST_PROXY_HOPS);
+}
 
 app.use(helmet());
 const corsOrigin = config.CORS_ORIGIN.includes(",")
@@ -88,43 +88,29 @@ app.use(
     credentials: true
   })
 );
-app.use(
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: isAutomatedTestRun ? 100000 : 200,
-    handler: (req, res) => {
-      securityLogger.rateLimited({ path: req.originalUrl, method: req.method, ip: req.ip });
-      errorResponse(res, new AppError("Too many requests", 429, "RATE_LIMITED", { userMessage: "Too many requests, please try again later." }));
-    }
-  })
-);
 
-// Payment webhooks must receive the exact raw bytes used by Razorpay to create
-// X-Razorpay-Signature. Mount this before express.json()/sanitization.
-app.use("/api/v1/webhooks", billingWebhookRoutes);
-
-app.use(express.json({ limit: "1mb" }));
-app.use(hpp());
-app.use(sanitizeRequest);
 app.use(correlationIdMiddleware);
 app.use(slowApiLogger);
 app.use(requestLoggerMiddleware);
 
 app.get("/health", (_req, res) => successResponse(res, "OK", { status: "healthy" }));
 
+app.use("/api/v1/webhooks", webhookRateLimiter, billingWebhookRoutes);
+app.use(emergencyApiRateLimiter);
+
+app.use(express.json({ limit: "1mb" }));
+app.use(hpp());
+app.use(sanitizeRequest);
+
 app.use("/api/v1/auth", authRoutes);
 
-// Platform control plane. These routes use a separate JWT audience, secret and session table.
 app.use("/api/v1/platform-admin/auth", platformAdminAuthRoutes);
 app.use("/api/v1/platform-admin/plans", saasPlanRoutes);
 app.use("/api/v1/platform-admin/tenants/:tenantId/subscription", subscriptionAdminRoutes);
 app.use("/api/v1/platform-admin/tenants/:tenantId/payments", subscriptionPaymentRoutes);
 app.use("/api/v1/platform-admin", platformAdminRoutes);
 
-// Public marketing capture is deliberately unauthenticated and never tenant-scoped.
 app.use("/api/v1/public", publicLeadRoutes);
-
-// Tenant-visible subscription state and public plan catalogue.
 app.use("/api/v1/subscription", tenantSubscriptionRoutes);
 
 app.use("/api/v1/tenants", tenantRoutes);
