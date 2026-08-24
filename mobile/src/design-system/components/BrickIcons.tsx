@@ -1101,9 +1101,6 @@ export function IconFileChart({ size = 20, color = '#6366F1' }: IconProps) {
   );
 }
 
-/**
- * Trend Line Icon (for Reports sub-row)
- */
 export function IconTrendLine({ size = 16, color = '#6366F1' }: IconProps) {
   const stroke = Math.max(1.6, size * 0.1);
   return (
@@ -1149,3 +1146,1271 @@ export function IconTrendLine({ size = 16, color = '#6366F1' }: IconProps) {
     </View>
   );
 }
+
+/**
+ * List Icon (for Action Centre "All" filter)
+ */
+export function IconList({ size = 18, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.09);
+  const dotSize = Math.max(2.4, size * 0.14);
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'center', gap: size * 0.18 }}>
+      {/* Row 1 */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.14 }}>
+        <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: color }} />
+        <View style={{ flex: 1, height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      </View>
+      {/* Row 2 */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.14 }}>
+        <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: color }} />
+        <View style={{ flex: 1, height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      </View>
+      {/* Row 3 */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.14 }}>
+        <View style={{ width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: color }} />
+        <View style={{ width: '60%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Clock Icon (for Action Centre "Overdue" filter)
+ */
+export function IconClock({ size = 18, color = '#64748B' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.09);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.88,
+          height: size * 0.88,
+          borderRadius: (size * 0.88) / 2,
+          borderWidth: stroke,
+          borderColor: color,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {/* Hour hand */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.18,
+            width: stroke,
+            height: size * 0.28,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+        {/* Minute hand */}
+        <View
+          style={{
+            position: 'absolute',
+            left: size * 0.38,
+            top: size * 0.38,
+            width: size * 0.24,
+            height: stroke,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+        {/* Center pivot dot */}
+        <View
+          style={{
+            width: stroke * 1.4,
+            height: stroke * 1.4,
+            borderRadius: stroke,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Calendar Check Icon (for Action Centre "Upcoming" filter)
+ */
+export function IconCalendarCheck({ size = 18, color = '#64748B' }: IconProps) {
+  const stroke = Math.max(1.5, size * 0.09);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.86,
+          height: size * 0.82,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.16,
+          alignItems: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Top header bar */}
+        <View
+          style={{
+            width: '100%',
+            height: size * 0.24,
+            backgroundColor: color,
+          }}
+        />
+        {/* Grid dots */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-evenly', width: '100%', marginTop: size * 0.12 }}>
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, borderRadius: stroke, backgroundColor: color }} />
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, borderRadius: stroke, backgroundColor: color }} />
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, borderRadius: stroke, backgroundColor: color }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Lightbulb Icon (for Action Centre Informational Banner)
+ */
+export function IconLightbulb({ size = 24, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Radiant glow rays */}
+      <View style={{ position: 'absolute', top: 0, width: stroke, height: size * 0.12, backgroundColor: color, borderRadius: stroke / 2 }} />
+      <View style={{ position: 'absolute', left: 0, top: size * 0.28, width: size * 0.12, height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      <View style={{ position: 'absolute', right: 0, top: size * 0.28, width: size * 0.12, height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      <View style={{ position: 'absolute', left: size * 0.06, top: size * 0.08, width: size * 0.1, height: stroke, backgroundColor: color, borderRadius: stroke / 2, transform: [{ rotate: '-45deg' }] }} />
+      <View style={{ position: 'absolute', right: size * 0.06, top: size * 0.08, width: size * 0.1, height: stroke, backgroundColor: color, borderRadius: stroke / 2, transform: [{ rotate: '45deg' }] }} />
+
+      {/* Bulb Dome */}
+      <View
+        style={{
+          width: size * 0.58,
+          height: size * 0.58,
+          borderRadius: (size * 0.58) / 2,
+          borderWidth: stroke,
+          borderColor: color,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#FFF7ED',
+          marginTop: size * 0.04,
+        }}
+      >
+        {/* Filament M shape */}
+        <View style={{ width: size * 0.24, height: size * 0.2, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: stroke, height: '100%', backgroundColor: color, borderRadius: stroke / 2 }} />
+        </View>
+      </View>
+      {/* Bulb base */}
+      <View
+        style={{
+          width: size * 0.28,
+          height: size * 0.18,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopWidth: 0,
+          borderBottomLeftRadius: size * 0.06,
+          borderBottomRightRadius: size * 0.06,
+          marginTop: -stroke * 0.6,
+          backgroundColor: '#FFF7ED',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View style={{ width: '65%', height: stroke * 0.8, backgroundColor: color, borderRadius: 1 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Customer / Entity Icon (for Action Card Tile)
+ */
+export function IconCustomerEntity({ size = 24, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Office Building on left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.06,
+          bottom: size * 0.1,
+          width: size * 0.44,
+          height: size * 0.7,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.08,
+          backgroundColor: '#FFF1EB',
+          padding: size * 0.05,
+          justifyContent: 'space-evenly',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, backgroundColor: color, borderRadius: 1 }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, backgroundColor: color, borderRadius: 1 }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: stroke * 1.2, height: stroke * 1.2, backgroundColor: color, borderRadius: 1 }} />
+        </View>
+      </View>
+      {/* User silhouette in front on right */}
+      <View
+        style={{
+          position: 'absolute',
+          right: size * 0.06,
+          bottom: size * 0.08,
+          alignItems: 'center',
+          zIndex: 2,
+        }}
+      >
+        <View
+          style={{
+            width: size * 0.32,
+            height: size * 0.32,
+            borderRadius: (size * 0.32) / 2,
+            backgroundColor: color,
+            marginBottom: size * 0.03,
+            borderWidth: 1.5,
+            borderColor: '#FFF1EB',
+          }}
+        />
+        <View
+          style={{
+            width: size * 0.5,
+            height: size * 0.26,
+            borderTopLeftRadius: size * 0.2,
+            borderTopRightRadius: size * 0.2,
+            backgroundColor: color,
+            borderWidth: 1.5,
+            borderColor: '#FFF1EB',
+            borderBottomWidth: 0,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration: Clipboard Checklist + Vibrant 3D Emerald Alert Bell + Sparkles
+ * Matches the exact visual language, contrast, and depth of AccountsHeaderIllustration.
+ */
+export function ActionCentreIllustration({ width = 126, height = 114 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.06,
+          top: height * 0.08,
+          width: width * 0.74,
+          height: width * 0.74,
+          borderRadius: (width * 0.74) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.65,
+        }}
+      />
+
+      {/* Decorative Mint Leaf Accent on left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.06,
+          bottom: height * 0.18,
+          width: width * 0.16,
+          height: height * 0.28,
+          backgroundColor: '#A7F3D0',
+          borderTopLeftRadius: 18,
+          borderBottomRightRadius: 18,
+          transform: [{ rotate: '-25deg' }],
+          opacity: 0.8,
+        }}
+      />
+
+      {/* Floating Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.12, left: width * 0.1 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.08, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Clipboard Backing (Charcoal/Slate) */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          top: height * 0.1,
+          width: width * 0.52,
+          height: height * 0.84,
+          backgroundColor: '#475569',
+          borderRadius: 14,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.08,
+          shadowRadius: 6,
+          elevation: 2,
+        }}
+      >
+        {/* Top Binder Clip */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -height * 0.05,
+            alignSelf: 'center',
+            width: width * 0.22,
+            height: height * 0.09,
+            backgroundColor: '#1E293B',
+            borderRadius: 5,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 4,
+          }}
+        >
+          <View style={{ width: width * 0.1, height: height * 0.034, borderRadius: 2, backgroundColor: '#64748B' }} />
+        </View>
+
+        {/* Paper Sheet */}
+        <View
+          style={{
+            marginTop: height * 0.055,
+            marginHorizontal: width * 0.03,
+            height: height * 0.74,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            paddingHorizontal: 7,
+            paddingVertical: 8,
+            gap: 7,
+          }}
+        >
+          {/* Checklist Item 1 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ flex: 1, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+
+          {/* Checklist Item 2 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ width: '65%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+
+          {/* Checklist Item 3 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ width: '55%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+
+          {/* Checklist Item 4 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ width: '45%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+        </View>
+      </View>
+
+      {/* 3D Vibrant Emerald Notification Bell in Foreground (Lower-Right) */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.06,
+          bottom: height * 0.03,
+          width: width * 0.42,
+          height: height * 0.58,
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          zIndex: 5,
+        }}
+      >
+        {/* Bell Top Suspension Loop */}
+        <View
+          style={{
+            width: 14,
+            height: 12,
+            borderRadius: 6,
+            borderWidth: 2.5,
+            borderColor: '#065F46',
+            backgroundColor: '#0D8A58',
+            marginBottom: -3,
+            zIndex: 1,
+          }}
+        />
+
+        {/* Bell Body Container with 3D Depth */}
+        <View
+          style={{
+            width: width * 0.36,
+            height: height * 0.38,
+            backgroundColor: '#0D8A58',
+            borderTopLeftRadius: (width * 0.36) / 2,
+            borderTopRightRadius: (width * 0.36) / 2,
+            borderBottomLeftRadius: 6,
+            borderBottomRightRadius: 6,
+            borderWidth: 1.5,
+            borderColor: '#065F46',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.18,
+            shadowRadius: 6,
+            elevation: 5,
+            alignItems: 'center',
+            overflow: 'hidden',
+          }}
+        >
+          {/* 3D Curved Light Reflection (Gleam) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 4,
+              left: 4,
+              width: width * 0.11,
+              height: height * 0.22,
+              borderRadius: width * 0.055,
+              backgroundColor: '#A7F3D0',
+              opacity: 0.55,
+              transform: [{ rotate: '-18deg' }],
+            }}
+          />
+
+          {/* Subtle Inner Contour Band */}
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 4,
+              left: 0,
+              right: 0,
+              height: 2,
+              backgroundColor: '#065F46',
+              opacity: 0.6,
+            }}
+          />
+        </View>
+
+        {/* Bell Flared Bottom Lip Rim */}
+        <View
+          style={{
+            width: width * 0.42,
+            height: 6.5,
+            backgroundColor: '#065F46',
+            borderRadius: 3.5,
+            marginTop: -3,
+            zIndex: 6,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.12,
+            shadowRadius: 2,
+            elevation: 2,
+          }}
+        />
+
+        {/* Bell Clapper */}
+        <View
+          style={{
+            width: 12,
+            height: 7,
+            backgroundColor: '#064E3B',
+            borderBottomLeftRadius: 6,
+            borderBottomRightRadius: 6,
+            marginTop: -1,
+            zIndex: 4,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Bottom Brand Visual: High Fidelity Fly-Ash Brick Manufacturing Art
+ * (Factory Silos, Conveyor Truss, and Stacks of Fly-Ash Bricks with Dual Hollow Holes)
+ */
+export function ActionCentreFactoryVisual({ height = 220 }: { height?: number }) {
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        right: -8,
+        bottom: 0,
+        width: '84%',
+        height,
+        justifyContent: 'flex-end',
+        alignItems: 'flex-end',
+        opacity: 0.9,
+      }}
+      pointerEvents="none"
+    >
+      {/* Background Silo 1 (Left Silo) */}
+      <View style={{ position: 'absolute', right: 78, top: 12, width: 50, alignItems: 'center' }}>
+        {/* Top Dome */}
+        <View style={{ width: 44, height: 16, backgroundColor: '#E2E8F0', borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1.5, borderColor: '#CBD5E1' }} />
+        {/* Silo Body with Bands */}
+        <View
+          style={{
+            width: 50,
+            height: 125,
+            backgroundColor: '#F1F5F9',
+            borderWidth: 1.5,
+            borderColor: '#CBD5E1',
+            justifyContent: 'space-evenly',
+            paddingVertical: 12,
+          }}
+        >
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+        </View>
+        {/* Conical Hopper */}
+        <View
+          style={{
+            width: 0,
+            height: 0,
+            borderLeftWidth: 25,
+            borderRightWidth: 25,
+            borderTopWidth: 24,
+            borderLeftColor: 'transparent',
+            borderRightColor: 'transparent',
+            borderTopColor: '#E2E8F0',
+          }}
+        />
+        {/* Legs */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: 48, height: 28 }}>
+          <View style={{ width: 3, height: '100%', backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 3, height: '100%', backgroundColor: '#94A3B8' }} />
+        </View>
+      </View>
+
+      {/* Background Silo 2 (Right Silo) */}
+      <View style={{ position: 'absolute', right: 14, top: 12, width: 50, alignItems: 'center' }}>
+        {/* Top Dome */}
+        <View style={{ width: 44, height: 16, backgroundColor: '#E2E8F0', borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1.5, borderColor: '#CBD5E1' }} />
+        {/* Silo Body */}
+        <View
+          style={{
+            width: 50,
+            height: 125,
+            backgroundColor: '#F1F5F9',
+            borderWidth: 1.5,
+            borderColor: '#CBD5E1',
+            justifyContent: 'space-evenly',
+            paddingVertical: 12,
+          }}
+        >
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ height: 1.5, backgroundColor: '#CBD5E1' }} />
+        </View>
+        {/* Conical Hopper */}
+        <View
+          style={{
+            width: 0,
+            height: 0,
+            borderLeftWidth: 25,
+            borderRightWidth: 25,
+            borderTopWidth: 24,
+            borderLeftColor: 'transparent',
+            borderRightColor: 'transparent',
+            borderTopColor: '#E2E8F0',
+          }}
+        />
+        {/* Legs */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: 48, height: 28 }}>
+          <View style={{ width: 3, height: '100%', backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 3, height: '100%', backgroundColor: '#94A3B8' }} />
+        </View>
+      </View>
+
+      {/* Slanted Conveyor Belt Bridge */}
+      <View
+        style={{
+          position: 'absolute',
+          right: 110,
+          top: 90,
+          width: 145,
+          height: 14,
+          backgroundColor: '#E2E8F0',
+          borderWidth: 1.2,
+          borderColor: '#94A3B8',
+          transform: [{ rotate: '-28deg' }],
+          opacity: 0.85,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6 }}>
+          <View style={{ width: 1.5, height: '100%', backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 1.5, height: '100%', backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 1.5, height: '100%', backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 1.5, height: '100%', backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 1.5, height: '100%', backgroundColor: '#94A3B8' }} />
+        </View>
+      </View>
+
+      {/* Fly-Ash Brick Stacks Grid with Hollow Cavities */}
+      <View
+        style={{
+          width: 232,
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1.5,
+          borderColor: '#CBD5E1',
+          borderRadius: 10,
+          padding: 7,
+          gap: 5,
+          shadowColor: '#000',
+          shadowOffset: { width: -2, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          elevation: 3,
+          marginRight: 6,
+          marginBottom: 10,
+          zIndex: 3,
+        }}
+      >
+        {/* Layer 1 */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4.5 }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <View
+              key={`b1-${i}`}
+              style={{
+                flex: 1,
+                height: 18,
+                backgroundColor: '#EDE8E3',
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 3.5,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-evenly',
+              }}
+            >
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+            </View>
+          ))}
+        </View>
+
+        {/* Layer 2 */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4.5 }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <View
+              key={`b2-${i}`}
+              style={{
+                flex: 1,
+                height: 18,
+                backgroundColor: '#EDE8E3',
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 3.5,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-evenly',
+              }}
+            >
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+            </View>
+          ))}
+        </View>
+
+        {/* Layer 3 */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4.5 }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <View
+              key={`b3-${i}`}
+              style={{
+                flex: 1,
+                height: 18,
+                backgroundColor: '#EDE8E3',
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 3.5,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-evenly',
+              }}
+            >
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+            </View>
+          ))}
+        </View>
+
+        {/* Layer 4 */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4.5 }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <View
+              key={`b4-${i}`}
+              style={{
+                flex: 1,
+                height: 18,
+                backgroundColor: '#EDE8E3',
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 3.5,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-evenly',
+              }}
+            >
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+              <View style={{ width: 4.5, height: 9, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Accounts:
+ * Soft mint background glow, clipboard checklist with green checkmarks,
+ * and green calculator with display & keypad in the foreground.
+ */
+export function AccountsHeaderIllustration({ width = 126, height = 114 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.06,
+          top: height * 0.08,
+          width: width * 0.74,
+          height: width * 0.74,
+          borderRadius: (width * 0.74) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.65,
+        }}
+      />
+
+      {/* Decorative Mint Leaf Accent on left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.06,
+          bottom: height * 0.18,
+          width: width * 0.16,
+          height: height * 0.28,
+          backgroundColor: '#A7F3D0',
+          borderTopLeftRadius: 18,
+          borderBottomRightRadius: 18,
+          transform: [{ rotate: '-25deg' }],
+          opacity: 0.8,
+        }}
+      />
+
+      {/* Floating Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.12, left: width * 0.1 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.08, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Clipboard Backing */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          top: height * 0.1,
+          width: width * 0.52,
+          height: height * 0.84,
+          backgroundColor: '#475569',
+          borderRadius: 14,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.08,
+          shadowRadius: 6,
+          elevation: 2,
+        }}
+      >
+        {/* Top Binder Clip */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -height * 0.05,
+            alignSelf: 'center',
+            width: width * 0.22,
+            height: height * 0.09,
+            backgroundColor: '#1E293B',
+            borderRadius: 5,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 4,
+          }}
+        >
+          <View style={{ width: width * 0.1, height: height * 0.034, borderRadius: 2, backgroundColor: '#64748B' }} />
+        </View>
+
+        {/* Paper Sheet */}
+        <View
+          style={{
+            marginTop: height * 0.055,
+            marginHorizontal: width * 0.03,
+            height: height * 0.74,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            paddingHorizontal: 7,
+            paddingVertical: 8,
+            gap: 7,
+          }}
+        >
+          {/* Checklist Item 1 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ flex: 1, height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+
+          {/* Checklist Item 2 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ width: '65%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+
+          {/* Checklist Item 3 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ width: '55%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+
+          {/* Checklist Item 4 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View
+              style={{
+                width: 7,
+                height: 4,
+                borderLeftWidth: 1.8,
+                borderBottomWidth: 1.8,
+                borderColor: '#10B981',
+                transform: [{ rotate: '-45deg' }, { translateY: -1 }],
+              }}
+            />
+            <View style={{ width: '45%', height: 3.5, backgroundColor: '#CBD5E1', borderRadius: 2 }} />
+          </View>
+        </View>
+      </View>
+
+      {/* 3D Green Calculator in Foreground (Lower-Right) */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.08,
+          bottom: height * 0.04,
+          width: width * 0.35,
+          height: height * 0.52,
+          backgroundColor: '#0D8A58',
+          borderRadius: 10,
+          borderWidth: 1.5,
+          borderColor: '#065F46',
+          padding: 5,
+          zIndex: 5,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.16,
+          shadowRadius: 6,
+          elevation: 4,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Calculator LCD Screen */}
+        <View
+          style={{
+            width: '100%',
+            height: '28%',
+            backgroundColor: '#064E3B',
+            borderRadius: 4,
+            borderWidth: 1,
+            borderColor: '#047857',
+            justifyContent: 'center',
+            alignItems: 'flex-end',
+            paddingHorizontal: 4,
+          }}
+        >
+          <View style={{ width: '50%', height: 2.5, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+
+        {/* Calculator Button Grid (3x3) */}
+        <View style={{ gap: 2.5 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#059669' }} />
+            <View style={{ width: 8, height: 6, borderRadius: 2, backgroundColor: '#10B981' }} />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 1. Receive Payment Icon (Arrow pointing down into open tray)
+ * Semantic: Green (#0D8A58)
+ */
+export function IconReceivePayment({ size = 24, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(2, size * 0.085);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Downward Arrow Stem */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.14,
+          width: stroke,
+          height: size * 0.44,
+          backgroundColor: color,
+          borderRadius: stroke / 2,
+        }}
+      />
+      {/* Downward Arrowhead */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.36,
+          width: size * 0.38,
+          height: size * 0.38,
+          borderBottomWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          transform: [{ rotate: '45deg' }],
+        }}
+      />
+      {/* Bottom Tray */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.12,
+          width: size * 0.74,
+          height: size * 0.3,
+          borderLeftWidth: stroke,
+          borderRightWidth: stroke,
+          borderBottomWidth: stroke,
+          borderColor: color,
+          borderBottomLeftRadius: size * 0.14,
+          borderBottomRightRadius: size * 0.14,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * 2. Vendor Payment Icon (Arrow pointing up out of tray)
+ * Semantic: Blue (#2563EB)
+ */
+export function IconVendorPayment({ size = 24, color = '#2563EB' }: IconProps) {
+  const stroke = Math.max(2, size * 0.085);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Upward Arrow Stem */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.14,
+          width: stroke,
+          height: size * 0.44,
+          backgroundColor: color,
+          borderRadius: stroke / 2,
+        }}
+      />
+      {/* Upward Arrowhead */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.14,
+          width: size * 0.38,
+          height: size * 0.38,
+          borderTopWidth: stroke,
+          borderLeftWidth: stroke,
+          borderColor: color,
+          transform: [{ rotate: '45deg' }],
+        }}
+      />
+      {/* Bottom Tray */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.12,
+          width: size * 0.74,
+          height: size * 0.3,
+          borderLeftWidth: stroke,
+          borderRightWidth: stroke,
+          borderBottomWidth: stroke,
+          borderColor: color,
+          borderBottomLeftRadius: size * 0.14,
+          borderBottomRightRadius: size * 0.14,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * 3. Cashier Accounts Icon (Payment Card with stripe & chip/badge)
+ * Semantic: Purple (#8B5CF6)
+ */
+export function IconCashierCard({ size = 24, color = '#8B5CF6' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Card Outer Body */}
+      <View
+        style={{
+          width: size * 0.88,
+          height: size * 0.64,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.14,
+          justifyContent: 'space-between',
+          paddingVertical: size * 0.08,
+          paddingHorizontal: size * 0.1,
+        }}
+      >
+        {/* Top Magnetic Stripe */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.12,
+            left: 0,
+            right: 0,
+            height: stroke * 1.2,
+            backgroundColor: color,
+          }}
+        />
+        {/* Lower Left Chip / Heart Badge */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: size * 0.1,
+            left: size * 0.12,
+            width: size * 0.22,
+            height: size * 0.18,
+            borderRadius: 3,
+            borderWidth: stroke * 0.9,
+            borderColor: color,
+          }}
+        />
+        {/* Lower Right mini line */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: size * 0.14,
+            right: size * 0.12,
+            width: size * 0.24,
+            height: stroke * 0.9,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 4. Expenses Receipt Icon (Document with wavy/zigzag bottom edge)
+ * Semantic: Orange (#EA580C)
+ */
+export function IconExpensesReceipt({ size = 24, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Receipt Body */}
+      <View
+        style={{
+          width: size * 0.72,
+          height: size * 0.84,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.1,
+          paddingHorizontal: size * 0.1,
+          paddingVertical: size * 0.14,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Content line 1 */}
+        <View style={{ width: '60%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+        {/* Content line 2 */}
+        <View style={{ width: '80%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+        {/* Content line 3 */}
+        <View style={{ width: '45%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+        {/* Zigzag / scalloped bottom cutout simulation */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: -stroke * 0.6,
+            left: size * 0.15,
+            right: size * 0.15,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ width: 3, height: stroke * 1.5, backgroundColor: '#FFFFFF', transform: [{ rotate: '45deg' }] }} />
+          <View style={{ width: 3, height: stroke * 1.5, backgroundColor: '#FFFFFF', transform: [{ rotate: '-45deg' }] }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 5. Labour Payment Group Icon (Two workers / team silhouette)
+ * Semantic: Teal (#0D9488)
+ */
+export function IconLabourGroup({ size = 24, color = '#0D9488' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Back Person (Right offset) */}
+      <View style={{ position: 'absolute', right: size * 0.1, top: size * 0.12, opacity: 0.65, alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.28,
+            height: size * 0.28,
+            borderRadius: (size * 0.28) / 2,
+            borderWidth: stroke,
+            borderColor: color,
+            marginBottom: size * 0.04,
+          }}
+        />
+        <View
+          style={{
+            width: size * 0.44,
+            height: size * 0.24,
+            borderTopLeftRadius: size * 0.2,
+            borderTopRightRadius: size * 0.2,
+            borderWidth: stroke,
+            borderColor: color,
+            borderBottomWidth: 0,
+          }}
+        />
+      </View>
+
+      {/* Front Person (Left foreground) */}
+      <View style={{ position: 'absolute', left: size * 0.1, bottom: size * 0.14, alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.34,
+            height: size * 0.34,
+            borderRadius: (size * 0.34) / 2,
+            borderWidth: stroke,
+            borderColor: color,
+            backgroundColor: '#FFFFFF',
+            marginBottom: size * 0.04,
+          }}
+        />
+        <View
+          style={{
+            width: size * 0.54,
+            height: size * 0.28,
+            borderTopLeftRadius: size * 0.24,
+            borderTopRightRadius: size * 0.24,
+            borderWidth: stroke,
+            borderColor: color,
+            backgroundColor: '#FFFFFF',
+            borderBottomWidth: 0,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+

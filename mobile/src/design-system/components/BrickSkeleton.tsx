@@ -252,7 +252,151 @@ export function HomeSkeleton() {
   );
 }
 
+/**
+ * Full-screen skeleton matching the Action Centre layout
+ */
+export function ActionCentreSkeleton() {
+  return (
+    <ShimmerProvider>
+      <View style={styles.actionCentreSkeletonScreen}>
+        {/* Header Skeleton */}
+        <View style={styles.acHeaderRow}>
+          <View style={styles.acHeaderLeft}>
+            <SkeletonLine width={180} height={28} borderRadius={8} />
+            <SkeletonLine width={220} height={14} borderRadius={5} style={{ marginTop: 8 }} />
+            <SkeletonLine width={160} height={14} borderRadius={5} style={{ marginTop: 4 }} />
+          </View>
+          <SkeletonBox width={90} height={90} borderRadius={18} />
+        </View>
+
+        {/* 4-Segment Filter Bar Skeleton */}
+        <View style={styles.acFilterBar}>
+          <SkeletonBox width="23%" height={38} borderRadius={10} style={styles.filterPillActive} />
+          <SkeletonBox width="23%" height={38} borderRadius={10} style={styles.filterPill} />
+          <SkeletonBox width="23%" height={38} borderRadius={10} style={styles.filterPill} />
+          <SkeletonBox width="23%" height={38} borderRadius={10} style={styles.filterPill} />
+        </View>
+
+        {/* Heading + Count Badge Skeleton */}
+        <View style={styles.acSectionHeader}>
+          <SkeletonLine width={140} height={20} borderRadius={6} />
+          <SkeletonBox width={60} height={24} borderRadius={12} />
+        </View>
+
+        {/* Action Card Skeleton */}
+        <View style={styles.acPendingCard}>
+          <View style={styles.acCardTopRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <SkeletonBox width={48} height={48} borderRadius={14} />
+              <View style={{ gap: 6 }}>
+                <SkeletonLine width={90} height={16} borderRadius={5} />
+                <SkeletonLine width={110} height={13} borderRadius={4} />
+              </View>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 6 }}>
+              <SkeletonLine width={100} height={18} borderRadius={5} />
+              <SkeletonLine width={65} height={12} borderRadius={4} />
+            </View>
+          </View>
+
+          <View style={styles.acDivider} />
+
+          <View style={styles.acCardBottomRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <SkeletonBox width={40} height={40} borderRadius={12} />
+              <View style={{ gap: 4 }}>
+                <SkeletonLine width={45} height={11} borderRadius={4} />
+                <SkeletonLine width={80} height={13} borderRadius={4} />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <SkeletonBox width={75} height={26} borderRadius={13} />
+              <SkeletonCircle size={18} />
+            </View>
+          </View>
+        </View>
+
+        {/* Informational Banner Skeleton */}
+        <View style={styles.acBanner}>
+          <SkeletonBox width={48} height={48} borderRadius={14} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <SkeletonLine width={180} height={15} borderRadius={5} />
+            <SkeletonLine width="90%" height={12} borderRadius={4} />
+          </View>
+          <SkeletonCircle size={18} />
+        </View>
+      </View>
+    </ShimmerProvider>
+  );
+}
+
+export function AccountsSkeleton() {
+  return (
+    <ShimmerProvider>
+      <View style={styles.accountsSkeletonContainer}>
+        {/* Header Skeleton */}
+        <View style={styles.accountsHeaderRow}>
+          <View style={{ flex: 1, gap: 8, paddingRight: 16 }}>
+            <SkeletonLine width={140} height={28} borderRadius={8} />
+            <SkeletonLine width="90%" height={14} borderRadius={5} />
+            <SkeletonLine width="75%" height={14} borderRadius={5} />
+          </View>
+          <SkeletonBox width={100} height={100} borderRadius={20} />
+        </View>
+
+        {/* 5 Action Cards Skeleton */}
+        <View style={{ gap: 11, marginTop: 8 }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <View key={i} style={styles.accountCardSkeleton}>
+              <SkeletonBox width={46} height={46} borderRadius={14} />
+              <SkeletonLine width={150} height={18} borderRadius={6} style={{ flex: 1, marginLeft: 14 }} />
+              <SkeletonCircle size={18} />
+            </View>
+          ))}
+        </View>
+
+        {/* Brand Area Skeleton */}
+        <View style={styles.accountsBrandSkeleton}>
+          <View style={{ gap: 8, width: 140 }}>
+            <SkeletonLine width={110} height={22} borderRadius={6} />
+            <SkeletonLine width={130} height={13} borderRadius={4} />
+            <SkeletonLine width={120} height={13} borderRadius={4} />
+          </View>
+          <SkeletonBox width={120} height={100} borderRadius={12} />
+        </View>
+      </View>
+    </ShimmerProvider>
+  );
+}
+
 const styles = StyleSheet.create({
+  accountsSkeletonContainer: {
+    padding: 20,
+    gap: 16,
+  },
+  accountsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+  },
+  accountCardSkeleton: {
+    height: 78,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  accountsBrandSkeleton: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 20,
+    height: 120,
+  },
   staticBox: {
     backgroundColor: '#E2E8F0',
     overflow: 'hidden',
@@ -398,5 +542,68 @@ const styles = StyleSheet.create({
     height: 160,
     borderRadius: 20,
     overflow: 'hidden',
+  },
+  actionCentreSkeletonScreen: {
+    flex: 1,
+    padding: 16,
+    gap: 20,
+  },
+  acHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  acHeaderLeft: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  acFilterBar: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 6,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+  },
+  acSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  acPendingCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  acCardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  acDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+  },
+  acCardBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  acBanner: {
+    backgroundColor: '#FFF5F0',
+    borderWidth: 1,
+    borderColor: '#FFE4D6',
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
 });

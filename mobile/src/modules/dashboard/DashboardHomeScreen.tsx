@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { readReadCache, writeReadCache, type CachedRead } from '@/core/storage/read-cache';
+import { refreshOfflineProfile } from '@/core/sync/offline-profile';
+import { refreshSyncSummary } from '@/core/sync/outbox';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
 import { BrickLoadingSpinner } from '@/design-system/components/BrickLoadingSpinner';
@@ -35,6 +37,7 @@ const periods: DashboardPeriod[] = ['TODAY', 'MTD', 'YTD', 'CUSTOM'];
 
 export function DashboardHomeScreen() {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const activePlantId = useAppStore((state) => state.activePlantId);
   const user = useAuthAccessStore((state) => state.user);
   const accessMode = useAuthAccessStore((state) => state.mode);
@@ -43,6 +46,7 @@ export function DashboardHomeScreen() {
   const [dateTo, setDateTo] = useState('');
   const [activePicker, setActivePicker] = useState<'from' | 'to' | null>(null);
   const [cached, setCached] = useState<CachedRead<DashboardOverview> | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const params = useMemo(
     () => ({
@@ -65,6 +69,34 @@ export function DashboardHomeScreen() {
     queryFn: () => dashboardApi.actionItems(params),
     enabled: valid && accessMode === 'OPERATIONAL',
   });
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.allSettled([
+        query.refetch(),
+        actions.refetch(),
+        qc.invalidateQueries({ queryKey: ['dashboard'] }),
+      ]);
+      if (user?.tenantId && user?.id) {
+        const tasks: Promise<unknown>[] = [refreshSyncSummary(user.tenantId, user.id)];
+        if (activePlantId) {
+          tasks.push(
+            refreshOfflineProfile({
+              tenantId: user.tenantId,
+              userId: user.id,
+              plantId: activePlantId,
+            }),
+          );
+        }
+        await Promise.allSettled(tasks);
+      }
+    } catch {
+      // Graceful offline behavior
+    } finally {
+      setTimeout(() => setRefreshing(false), 450);
+    }
+  }, [query, actions, qc, user, activePlantId]);
 
   useEffect(() => {
     if (user) void readReadCache<DashboardOverview>(cacheKey, user.tenantId, user.id).then(setCached);
@@ -99,14 +131,24 @@ export function DashboardHomeScreen() {
 
   if (isInitialLoading) {
     return (
-      <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+      <Screen
+        style={styles.screenSafeArea}
+        contentStyle={styles.screenContent}
+        refreshing={refreshing}
+        onRefresh={handleRefresh}
+      >
         <HomeSkeleton />
       </Screen>
     );
   }
 
   return (
-    <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+    <Screen
+      style={styles.screenSafeArea}
+      contentStyle={styles.screenContent}
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+    >
       {/* Header Container with darker green background & compact height */}
       <MotionView delay={0} duration={260} translateY={6}>
         <View style={styles.headerContainer}>
