@@ -474,10 +474,10 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   bodyContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     paddingBottom: 88,
-    gap: 14,
+    gap: 12,
   },
   filterContainer: {
     flexDirection: 'row',
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 12,
+    rowGap: 10,
   },
   toggleCardsButton: {
     backgroundColor: '#FFFFFF',

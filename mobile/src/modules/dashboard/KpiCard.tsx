@@ -102,10 +102,10 @@ export function KpiCard({ card, label }: { card: DashboardCardModel; label: stri
     <View style={styles.card}>
       <View style={styles.topRow}>
         <View style={[styles.iconTile, { backgroundColor: config.bgColor }]}>
-          {config.renderIcon(config.color, 24)}
+          {config.renderIcon(config.color, 20)}
         </View>
         <View style={styles.labelValueContainer}>
-          <Text style={styles.label} numberOfLines={2}>{label}</Text>
+          <Text style={styles.label} numberOfLines={1}>{label}</Text>
           <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {formattedValue}
           </Text>
@@ -128,29 +128,29 @@ export function KpiCard({ card, label }: { card: DashboardCardModel; label: stri
 
 const styles = StyleSheet.create({
   card: {
-    width: '48%',
-    minHeight: 126,
+    width: '48.6%',
+    minHeight: 114,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 18,
-    padding: 13,
+    borderRadius: 16,
+    padding: 11,
     justifyContent: 'space-between',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1.5 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
-    elevation: 1.5,
+    elevation: 1,
   },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 9,
+    alignItems: 'center',
+    gap: 8,
   },
   iconTile: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -160,20 +160,20 @@ const styles = StyleSheet.create({
   },
   label: {
     color: '#334155',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
-    lineHeight: 16,
+    lineHeight: 15,
   },
   value: {
     color: '#0F172A',
-    fontSize: 18.5,
+    fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginTop: 2,
+    marginTop: 1,
   },
   spacer: {
     flex: 1,
-    minHeight: 8,
+    minHeight: 6,
   },
   bottomRow: {
     flexDirection: 'row',
@@ -183,11 +183,11 @@ const styles = StyleSheet.create({
   },
   comparisonLabel: {
     color: '#64748B',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '500',
   },
   percentage: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
 });
