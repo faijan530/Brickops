@@ -1,6 +1,6 @@
 import { apiRequest } from '@/core/api/client';
 export type PlantOption={id:string;name:string}; export type RoleOption={id:string;name:string};
-export type Staff={id:string;fullName:string;email?:string|null;mobile:string;status:'ACTIVE'|'INACTIVE';role:RoleOption;memberships:Array<{plant:PlantOption}>};
+export type Staff={id:string;fullName:string;email?:string|null;mobile:string;status:'ACTIVE'|'INACTIVE';role:RoleOption;memberships:{plant:PlantOption}[]};
 export type MasterRow={id:string;name:string;code?:string;sizeLabel?:string;description?:string|null;status?:string;unit?:{id:string;name:string;code:string};unitId?:string};
 function qs(params:Record<string,string|number|undefined>){const s=new URLSearchParams();Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!=='')s.set(k,String(v));});const q=s.toString();return q?`?${q}`:'';}
 export const managementApi={

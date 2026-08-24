@@ -84,7 +84,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
       await pruneSyncedOutbox(user.tenantId, user.id);
       try { await registerBackgroundSyncTask(); } catch (error) { telemetry.captureError(error, 'sync.background.register'); }
     })();
-  }, [user?.id, user?.tenantId]);
+  }, [user]);
 
   useEffect(() => {
     const online = isProbablyOnline(connectivity);
@@ -96,7 +96,7 @@ export function SyncProvider({ children }: PropsWithChildren) {
     } else if (mode === 'OPERATIONAL') {
       void syncSafely(false);
     }
-  }, [connectivity.isConnected, connectivity.isInternetReachable, mode, user?.id]);
+  }, [connectivity, mode, user]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -121,14 +121,14 @@ export function SyncProvider({ children }: PropsWithChildren) {
     if (!user || mode !== 'OPERATIONAL' || !isProbablyOnline(connectivity)) return;
     const checkedAt = Date.parse(verifiedAt ?? '');
     if (Number.isFinite(checkedAt) && Date.now() - checkedAt < 60_000) void syncSafely(false);
-  }, [mode, user?.id]);
+  }, [connectivity, mode, user, verifiedAt]);
 
   useEffect(() => {
     if (!user) {
       lastProfileRef.current = {};
       useAppStore.getState().setSyncSummary({ pending: 0, needsAttention: 0, syncing: false });
     }
-  }, [user?.id]);
+  }, [user]);
 
   return children;
 }

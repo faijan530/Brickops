@@ -18,7 +18,6 @@ export function AuthBootstrapScreen() {
   const [error, setError] = useState(false);
 
   const bootstrap = async () => {
-    setError(false);
     useAuthAccessStore.getState().setAccess('BOOTSTRAPPING');
     const [credentials, connectivity, snapshot] = await Promise.all([readSessionCredentials(), getConnectivitySnapshot(), readLastVerifiedAccess()]);
 
@@ -56,13 +55,26 @@ export function AuthBootstrapScreen() {
         return;
       }
       useAuthAccessStore.getState().setAccess('VERIFY_ERROR', snapshot.user);
-      setError(true);
+      throw cause;
     }
   };
 
-  useEffect(() => { void bootstrap(); }, []);
+  const retry = () => {
+    setError(false);
+    void bootstrap().catch(() => setError(true));
+  };
 
-  return <Screen scroll={false}><View style={styles.center}>{error ? <><Text style={styles.title}>{t('auth.verifyFailed')}</Text><Text style={styles.body}>{t('auth.verifyFailedBody')}</Text><PrimaryButton label={t('common.retry')} onPress={() => void bootstrap()} /></> : <><ActivityIndicator size="large" color={colors.primary} /><Text style={styles.body}>{t('auth.checkingAccess')}</Text></>}</View></Screen>;
+  useEffect(() => {
+    let active = true;
+    void bootstrap().catch(() => {
+      if (active) setError(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return <Screen scroll={false}><View style={styles.center}>{error ? <><Text style={styles.title}>{t('auth.verifyFailed')}</Text><Text style={styles.body}>{t('auth.verifyFailedBody')}</Text><PrimaryButton label={t('common.retry')} onPress={retry} /></> : <><ActivityIndicator size="large" color={colors.primary} /><Text style={styles.body}>{t('auth.checkingAccess')}</Text></>}</View></Screen>;
 }
 
 const styles = StyleSheet.create({ center: { flex: 1, justifyContent: 'center', gap: spacing.md }, title: { color: colors.text, fontSize: 24, fontWeight: '800' }, body: { color: colors.textMuted, fontSize: 16, lineHeight: 24 } });

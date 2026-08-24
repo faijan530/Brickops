@@ -7,7 +7,7 @@ import { Screen } from '@/design-system/components/Screen';
 import { colors, radius, spacing } from '@/design-system/tokens';
 import { reportsApi, type ReportType } from './api';
 
-function rows(value: unknown, prefix = ''): Array<[string,string]> {
+function rows(value: unknown, prefix = ''): [string,string][] {
   if (value == null) return [];
   if (typeof value !== 'object') return [[prefix || 'value', String(value)]];
   if (Array.isArray(value)) return value.slice(0,20).flatMap((item,index)=>rows(item, `${prefix}${prefix?'.':''}${index+1}`));

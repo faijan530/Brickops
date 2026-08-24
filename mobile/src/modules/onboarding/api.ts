@@ -19,8 +19,4 @@ export const onboardingApi = {
   plants: () => apiRequest<PlantSummary[]>('/plants')
 };
 
-export function onboardingDestination(status: OnboardingStatus): '/onboarding/plant' | '/onboarding/masters' | '/(tabs)' {
-  if (!status.plantSetupCompleted) return '/onboarding/plant';
-  if (!status.masterSetupCompleted) return '/onboarding/masters';
-  return '/(tabs)';
-}
+export { onboardingDestination } from './model';

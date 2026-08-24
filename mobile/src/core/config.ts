@@ -3,7 +3,16 @@ import { z } from 'zod';
 const apiBaseUrlSchema = z
   .string()
   .url()
-  .refine((value) => value.startsWith('https://'), 'BrickOps API URL must use HTTPS')
+  .refine(
+    (value) =>
+      value.startsWith('https://') ||
+      (typeof __DEV__ !== 'undefined' && Boolean(__DEV__)) ||
+      process.env.NODE_ENV !== 'production' ||
+      value.startsWith('http://localhost') ||
+      value.startsWith('http://127.0.0.1') ||
+      value.startsWith('http://10.0.2.2'),
+    'BrickOps API URL must use HTTPS in production'
+  )
   .transform((value) => value.replace(/\/+$/, ''))
   .refine((value) => value.endsWith('/api/v1'), 'BrickOps API URL must end with /api/v1');
 

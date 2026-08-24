@@ -29,9 +29,18 @@ export function SyncStatusScreen() {
     if (!user) return;
     await refreshSyncSummary(user.tenantId, user.id);
     setItems(await listVisibleOutboxItems(user.tenantId, user.id));
-  }, [user?.id, user?.tenantId]);
+  }, [user]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      if (!user) return;
+      await refreshSyncSummary(user.tenantId, user.id);
+      const rows = await listVisibleOutboxItems(user.tenantId, user.id);
+      if (active) setItems(rows);
+    })();
+    return () => { active = false; };
+  }, [user]);
 
   const syncNow = async () => {
     if (!user || busy) return;
