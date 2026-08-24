@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import type { Request } from "express";
 import rateLimit from "express-rate-limit";
 import { config } from "../config";
 import { AppError } from "../exceptions/app-error";
@@ -12,12 +14,25 @@ type RateLimitPolicy = {
   message: string;
   userMessage: string;
   skipSuccessfulRequests?: boolean;
+  keyGenerator?: (req: Request) => string;
 };
 
 const isAutomatedTestRun =
   config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
 
 const AUTOMATED_TEST_MAX = 100000;
+
+/**
+ * Account + client-IP login key without storing the raw login identifier in the
+ * limiter store. This prevents one user's failed attempts on shared plant Wi-Fi
+ * from temporarily locking out every other account on that same network.
+ */
+export const loginAccountIpKey = (req: Request): string => {
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown-ip";
+  const rawIdentifier = typeof req.body?.identifier === "string" ? req.body.identifier.trim().toLowerCase() : "unknown-account";
+  const accountHash = createHash("sha256").update(rawIdentifier).digest("hex").slice(0, 32);
+  return `${ip}:${accountHash}`;
+};
 
 /**
  * Shared BrickOps rate-limit builder.
@@ -35,6 +50,7 @@ export const createBrickOpsRateLimiter = (policy: RateLimitPolicy, respectAutoma
     standardHeaders: true,
     legacyHeaders: false,
     skipSuccessfulRequests: policy.skipSuccessfulRequests ?? false,
+    ...(policy.keyGenerator ? { keyGenerator: policy.keyGenerator } : {}),
     handler: (req, res) => {
       res.locals.errorCode = policy.errorCode;
       securityLogger.rateLimited({
@@ -84,17 +100,19 @@ export const webhookRateLimiter = createBrickOpsRateLimiter({
 });
 
 /**
- * Only failed login attempts should consume the strict login allowance.
- * Successful logins are removed from the counter by express-rate-limit.
+ * Only failed login attempts consume the strict allowance. The bucket is scoped
+ * by account + client IP, so unrelated users on the same plant network do not
+ * compete with each other. Successful logins are removed from the counter.
  */
 export const loginRateLimiter = createBrickOpsRateLimiter({
-  name: "AUTH_LOGIN_FAILURE_IP",
+  name: "AUTH_LOGIN_FAILURE_ACCOUNT_IP",
   windowMinutes: config.RATE_LIMIT_LOGIN_WINDOW_MINUTES,
   max: config.RATE_LIMIT_LOGIN_MAX,
   errorCode: "AUTH_LOGIN_RATE_LIMITED",
   message: "Too many failed login attempts",
   userMessage: "Too many failed login attempts. Please try again later.",
-  skipSuccessfulRequests: true
+  skipSuccessfulRequests: true,
+  keyGenerator: loginAccountIpKey
 });
 
 export const registerRateLimiter = createBrickOpsRateLimiter({
