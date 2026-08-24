@@ -15,6 +15,7 @@ import {
   IconBox,
   IconWorker,
 } from '@/design-system/components/BrickIcons';
+import { PressableMotion } from '@/design-system/motion/BrickMotion';
 import type { DashboardCardModel } from './model';
 
 interface KpiCardConfig {
@@ -99,7 +100,7 @@ export function KpiCard({ card, label }: { card: DashboardCardModel; label: stri
   const changePercentage = card.changePct != null ? `${card.changePct.toFixed(2)}%` : '0.00%';
 
   return (
-    <View style={styles.card}>
+    <PressableMotion style={styles.card} scaleOnPress={0.985}>
       <View style={styles.topRow}>
         <View style={[styles.iconTile, { backgroundColor: config.bgColor }]}>
           {config.renderIcon(config.color, 20)}
@@ -122,7 +123,7 @@ export function KpiCard({ card, label }: { card: DashboardCardModel; label: stri
           {changePercentage}
         </Text>
       </View>
-    </View>
+    </PressableMotion>
   );
 }
 

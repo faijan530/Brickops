@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,9 @@ import { useAppStore } from '@/core/state/app-store';
 import { readReadCache, writeReadCache, type CachedRead } from '@/core/storage/read-cache';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
+import { BrickLoadingSpinner } from '@/design-system/components/BrickLoadingSpinner';
+import { HomeSkeleton } from '@/design-system/components/BrickSkeleton';
+import { ExpandableMotionView, MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import { colors } from '@/design-system/tokens';
 import {
   IconBrickOpsLogo,
@@ -92,142 +95,172 @@ export function DashboardHomeScreen() {
       actions.data.vendorPayable.length
     : 0;
 
+  const isInitialLoading = !overview && query.isLoading;
+
+  if (isInitialLoading) {
+    return (
+      <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+        <HomeSkeleton />
+      </Screen>
+    );
+  }
+
   return (
     <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
       {/* Header Container with darker green background & compact height */}
-      <View style={styles.headerContainer}>
-        <View style={styles.headerTitles}>
-          <Text style={styles.welcomeText}>
-            {t('dashboard.welcomeBack', { defaultValue: 'Welcome back,' })}
-          </Text>
-          <Text style={styles.title}>{t('dashboard.title')}</Text>
-          <View style={styles.userBadgePill}>
-            <Text style={styles.subtitle}>{user?.fullName || 'testing'}</Text>
-            <IconCheckBadge size={15} color="#0D8A58" />
+      <MotionView delay={0} duration={260} translateY={6}>
+        <View style={styles.headerContainer}>
+          <View style={styles.headerTitles}>
+            <Text style={styles.welcomeText}>
+              {t('dashboard.welcomeBack', { defaultValue: 'Welcome back,' })}
+            </Text>
+            <Text style={styles.title}>{t('dashboard.title')}</Text>
+            <View style={styles.userBadgePill}>
+              <Text style={styles.subtitle}>{user?.fullName || 'testing'}</Text>
+              <IconCheckBadge size={15} color="#0D8A58" />
+            </View>
           </View>
-        </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('language.changeTitle')}
-          style={styles.globeButton}
-          onPress={() => router.push('/language')}
-        >
-          <IconGlobe size={22} color="#101828" />
-        </Pressable>
-      </View>
+          <PressableMotion
+            accessibilityRole="button"
+            accessibilityLabel={t('language.changeTitle')}
+            style={styles.globeButton}
+            scaleOnPress={0.96}
+            onPress={() => router.push('/language')}
+          >
+            <IconGlobe size={22} color="#101828" />
+          </PressableMotion>
+        </View>
+      </MotionView>
 
       {/* Main Body */}
       <View style={styles.bodyContainer}>
         {/* Date Filter Control */}
-        <View style={styles.filterContainer}>
-          {periods.map((item, index) => {
-            const isSelected = period === item;
-            const label = t(`dashboard.${item.toLowerCase()}`);
-            return (
-              <View key={item} style={styles.filterSegmentWrapper}>
-                {index > 0 && !isSelected && period !== periods[index - 1] && (
-                  <View style={styles.filterDivider} />
-                )}
-                <Pressable
-                  onPress={() => setPeriod(item)}
-                  style={[
-                    styles.filterSegment,
-                    isSelected && styles.filterSegmentSelected,
-                    !isSelected && item === 'CUSTOM' && styles.filterSegmentCustom,
-                  ]}
-                >
-                  {isSelected && item === 'TODAY' && (
-                    <View style={styles.segmentIcon}>
-                      <IconCalendar size={14} color="#FFFFFF" />
-                    </View>
+        <MotionView delay={40} duration={260} translateY={8}>
+          <View style={styles.filterContainer}>
+            {periods.map((item, index) => {
+              const isSelected = period === item;
+              const label = t(`dashboard.${item.toLowerCase()}`);
+              return (
+                <View key={item} style={styles.filterSegmentWrapper}>
+                  {index > 0 && !isSelected && period !== periods[index - 1] && (
+                    <View style={styles.filterDivider} />
                   )}
-                  <Text style={isSelected ? styles.filterTextSelected : styles.filterText}>
-                    {label}
-                  </Text>
-                  {!isSelected && item === 'CUSTOM' && (
-                    <View style={styles.segmentIconRight}>
-                      <IconCalendar size={14} color="#64748B" />
-                    </View>
-                  )}
-                  {isSelected && item === 'CUSTOM' && (
-                    <View style={styles.segmentIconRight}>
-                      <IconCalendar size={14} color="#FFFFFF" />
-                    </View>
-                  )}
-                </Pressable>
-              </View>
-            );
-          })}
-        </View>
+                  <PressableMotion
+                    onPress={() => setPeriod(item)}
+                    scaleOnPress={0.98}
+                    style={[
+                      styles.filterSegment,
+                      isSelected && styles.filterSegmentSelected,
+                      !isSelected && item === 'CUSTOM' && styles.filterSegmentCustom,
+                    ]}
+                  >
+                    {isSelected && item === 'TODAY' && (
+                      <View style={styles.segmentIcon}>
+                        <IconCalendar size={14} color="#FFFFFF" />
+                      </View>
+                    )}
+                    <Text style={isSelected ? styles.filterTextSelected : styles.filterText}>
+                      {label}
+                    </Text>
+                    {isSelected && query.isFetching && (
+                      <View style={{ marginLeft: 4 }}>
+                        <BrickLoadingSpinner size="sm" color="#FFFFFF" trackColor="rgba(255,255,255,0.3)" />
+                      </View>
+                    )}
+                    {!isSelected && item === 'CUSTOM' && (
+                      <View style={styles.segmentIconRight}>
+                        <IconCalendar size={14} color="#64748B" />
+                      </View>
+                    )}
+                    {isSelected && item === 'CUSTOM' && !query.isFetching && (
+                      <View style={styles.segmentIconRight}>
+                        <IconCalendar size={14} color="#FFFFFF" />
+                      </View>
+                    )}
+                  </PressableMotion>
+                </View>
+              );
+            })}
+          </View>
+        </MotionView>
 
         {/* Custom Date Range Picker Inputs */}
-        {period === 'CUSTOM' ? (
-          <View style={styles.customContainer}>
-            <View style={styles.customInputsRow}>
-              <View style={styles.customInputWrapper}>
-                <Text style={styles.customInputLabel}>
-                  {t('dashboard.from', { defaultValue: 'From (YYYY-MM-DD)' })}
-                </Text>
-                <Pressable
-                  style={styles.customInputBox}
-                  onPress={() => setActivePicker('from')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('dashboard.selectStartDate', { defaultValue: 'Select start date' })}
-                >
-                  <IconCalendar size={15} color="#0D8A58" />
-                  <Text
-                    style={[
-                      styles.customDateText,
-                      !dateFrom && styles.customPlaceholderText,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {dateFrom || t('dashboard.selectStartDate', { defaultValue: 'Select start date' })}
+        <ExpandableMotionView expanded={period === 'CUSTOM'}>
+          {period === 'CUSTOM' ? (
+            <View style={styles.customContainer}>
+              <View style={styles.customInputsRow}>
+                <View style={styles.customInputWrapper}>
+                  <Text style={styles.customInputLabel}>
+                    {t('dashboard.from', { defaultValue: 'From (YYYY-MM-DD)' })}
                   </Text>
-                </Pressable>
+                  <PressableMotion
+                    style={styles.customInputBox}
+                    onPress={() => setActivePicker('from')}
+                    scaleOnPress={0.985}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('dashboard.selectStartDate', { defaultValue: 'Select start date' })}
+                  >
+                    <IconCalendar size={15} color="#0D8A58" />
+                    <Text
+                      style={[
+                        styles.customDateText,
+                        !dateFrom && styles.customPlaceholderText,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {dateFrom || t('dashboard.selectStartDate', { defaultValue: 'Select start date' })}
+                    </Text>
+                  </PressableMotion>
+                </View>
+
+                <View style={styles.customInputWrapper}>
+                  <Text style={styles.customInputLabel}>
+                    {t('dashboard.to', { defaultValue: 'To (YYYY-MM-DD)' })}
+                  </Text>
+                  <PressableMotion
+                    style={styles.customInputBox}
+                    onPress={() => setActivePicker('to')}
+                    scaleOnPress={0.985}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('dashboard.selectEndDate', { defaultValue: 'Select end date' })}
+                  >
+                    <IconCalendar size={15} color="#0D8A58" />
+                    <Text
+                      style={[
+                        styles.customDateText,
+                        !dateTo && styles.customPlaceholderText,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {dateTo || t('dashboard.selectEndDate', { defaultValue: 'Select end date' })}
+                    </Text>
+                  </PressableMotion>
+                </View>
               </View>
 
-              <View style={styles.customInputWrapper}>
-                <Text style={styles.customInputLabel}>
-                  {t('dashboard.to', { defaultValue: 'To (YYYY-MM-DD)' })}
+              <PressableMotion
+                style={styles.applyFilterButton}
+                scaleOnPress={0.985}
+                onPress={() => {
+                  if (valid) {
+                    void query.refetch();
+                    void actions.refetch();
+                  }
+                }}
+              >
+                {query.isFetching ? (
+                  <BrickLoadingSpinner size="sm" color="#0D8A58" />
+                ) : (
+                  <IconFilter size={15} color="#0D8A58" />
+                )}
+                <Text style={styles.applyFilterText}>
+                  {t('dashboard.applyFilter', { defaultValue: 'Apply Filter' })}
                 </Text>
-                <Pressable
-                  style={styles.customInputBox}
-                  onPress={() => setActivePicker('to')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('dashboard.selectEndDate', { defaultValue: 'Select end date' })}
-                >
-                  <IconCalendar size={15} color="#0D8A58" />
-                  <Text
-                    style={[
-                      styles.customDateText,
-                      !dateTo && styles.customPlaceholderText,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {dateTo || t('dashboard.selectEndDate', { defaultValue: 'Select end date' })}
-                  </Text>
-                </Pressable>
-              </View>
+              </PressableMotion>
             </View>
-
-            <Pressable
-              style={styles.applyFilterButton}
-              onPress={() => {
-                if (valid) {
-                  void query.refetch();
-                  void actions.refetch();
-                }
-              }}
-            >
-              <IconFilter size={15} color="#0D8A58" />
-              <Text style={styles.applyFilterText}>
-                {t('dashboard.applyFilter', { defaultValue: 'Apply Filter' })}
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
+          ) : null}
+        </ExpandableMotionView>
 
         {!query.data && cached ? (
           <Text style={styles.cached}>
@@ -239,16 +272,19 @@ export function DashboardHomeScreen() {
         ) : null}
 
         {/* 2-Column KPI Grid - 6 cards default */}
-        <View style={styles.grid}>
-          {visibleCards.map((card) => (
-            <KpiCard key={card.key} card={card} label={t(`dashboard.${card.key}`)} />
-          ))}
-        </View>
+        <MotionView delay={80} duration={260} translateY={8}>
+          <View style={[styles.grid, query.isFetching && { opacity: 0.88 }]}>
+            {visibleCards.map((card) => (
+              <KpiCard key={card.key} card={card} label={t(`dashboard.${card.key}`)} />
+            ))}
+          </View>
+        </MotionView>
 
         {/* Show More / Show Less Toggle Button */}
         {cards.length > 6 ? (
-          <Pressable
+          <PressableMotion
             style={styles.toggleCardsButton}
+            scaleOnPress={0.985}
             onPress={() => setExpandedCards(!expandedCards)}
           >
             <Text style={styles.toggleCardsText}>
@@ -257,162 +293,192 @@ export function DashboardHomeScreen() {
                 : t('dashboard.showMore', { defaultValue: `Show more (${cards.length - 6})` })}
             </Text>
             <Text style={styles.toggleCardsIcon}>{expandedCards ? '▲' : '▼'}</Text>
-          </Pressable>
+          </PressableMotion>
         ) : null}
 
         {/* Action Centre & Reports Cards */}
-        <View style={styles.actionRow}>
-          <Pressable style={styles.actionCard} onPress={() => router.push('/action-centre')}>
-            <View style={styles.actionCardHeader}>
-              <View style={styles.actionIconBoxOrange}>
-                <IconTargetArrow size={18} color="#EA580C" />
+        <MotionView delay={120} duration={260} translateY={8}>
+          <View style={styles.actionRow}>
+            <PressableMotion
+              style={styles.actionCard}
+              scaleOnPress={0.985}
+              onPress={() => router.push('/action-centre')}
+            >
+              <View style={styles.actionCardHeader}>
+                <View style={styles.actionIconBoxOrange}>
+                  <IconTargetArrow size={18} color="#EA580C" />
+                </View>
+                <View style={styles.circularChevronNeutral}>
+                  <IconChevronRight size={11} color="#64748B" />
+                </View>
               </View>
-              <View style={styles.circularChevronNeutral}>
-                <IconChevronRight size={11} color="#64748B" />
-              </View>
-            </View>
 
-            <View style={styles.actionCardMiddle}>
-              <Text style={styles.actionCardTitle}>
-                {t('dashboard.actionCentre', { defaultValue: 'Action centre' })}
-              </Text>
-              <Text style={styles.actionCardSubtitle} numberOfLines={2}>
-                {t('dashboard.actionSubtitle', {
-                  defaultValue: 'Track and manage your pending actions',
-                })}
-              </Text>
-            </View>
-
-            <View style={styles.actionDivider} />
-
-            <View style={styles.actionFooterRow}>
-              <View style={styles.actionBadgeBoxOrange}>
-                <Text style={styles.actionBadgeNumber}>{attentionCount || 1}</Text>
-              </View>
-              <View style={styles.actionFooterTextCol}>
-                <Text style={styles.actionFooterTitle} numberOfLines={1}>
-                  {t('dashboard.pendingActions', { defaultValue: 'Pending actions' })}
+              <View style={styles.actionCardMiddle}>
+                <Text style={styles.actionCardTitle}>
+                  {t('dashboard.actionCentre', { defaultValue: 'Action centre' })}
                 </Text>
-                <Text style={styles.actionFooterSubtitle} numberOfLines={1}>
-                  {t('dashboard.needsAttention', { defaultValue: 'Needs your attention' })}
+                <Text style={styles.actionCardSubtitle} numberOfLines={2}>
+                  {t('dashboard.actionSubtitle', {
+                    defaultValue: 'Track and manage your pending actions',
+                  })}
                 </Text>
               </View>
-            </View>
-          </Pressable>
 
-          <Pressable style={styles.actionCard} onPress={() => router.push('/reports')}>
-            <View style={styles.actionCardHeader}>
-              <View style={styles.actionIconBoxPurple}>
-                <IconFileChart size={18} color="#6366F1" />
-              </View>
-              <View style={styles.circularChevronNeutral}>
-                <IconChevronRight size={11} color="#64748B" />
-              </View>
-            </View>
+              <View style={styles.actionDivider} />
 
-            <View style={styles.actionCardMiddle}>
-              <Text style={styles.actionCardTitle}>
-                {t('dashboard.reports', { defaultValue: 'Reports' })}
-              </Text>
-              <Text style={styles.actionCardSubtitle} numberOfLines={2}>
-                {t('dashboard.reportsSubtitle', {
-                  defaultValue: 'Insights and performance at a glance',
-                })}
-              </Text>
-            </View>
-
-            <View style={styles.reportsFooterContainer}>
-              <View style={styles.reportsIconCirclePurple}>
-                <IconTrendLine size={14} color="#6366F1" />
+              <View style={styles.actionFooterRow}>
+                <View style={styles.actionBadgeBoxOrange}>
+                  <Text style={styles.actionBadgeNumber}>{attentionCount || 1}</Text>
+                </View>
+                <View style={styles.actionFooterTextCol}>
+                  <Text style={styles.actionFooterTitle} numberOfLines={1}>
+                    {t('dashboard.pendingActions', { defaultValue: 'Pending actions' })}
+                  </Text>
+                  <Text style={styles.actionFooterSubtitle} numberOfLines={1}>
+                    {t('dashboard.needsAttention', { defaultValue: 'Needs your attention' })}
+                  </Text>
+                </View>
               </View>
-              <View style={styles.actionFooterTextCol}>
-                <Text style={styles.actionFooterTitle} numberOfLines={1}>
-                  {t('dashboard.viewAllReports', { defaultValue: 'View all reports' })}
+            </PressableMotion>
+
+            <PressableMotion
+              style={styles.actionCard}
+              scaleOnPress={0.985}
+              onPress={() => router.push('/reports')}
+            >
+              <View style={styles.actionCardHeader}>
+                <View style={styles.actionIconBoxPurple}>
+                  <IconFileChart size={18} color="#6366F1" />
+                </View>
+                <View style={styles.circularChevronNeutral}>
+                  <IconChevronRight size={11} color="#64748B" />
+                </View>
+              </View>
+
+              <View style={styles.actionCardMiddle}>
+                <Text style={styles.actionCardTitle}>
+                  {t('dashboard.reports', { defaultValue: 'Reports' })}
                 </Text>
-                <Text style={styles.actionFooterSubtitle} numberOfLines={1}>
-                  {t('dashboard.exploreInsights', { defaultValue: 'Explore detailed insights' })}
+                <Text style={styles.actionCardSubtitle} numberOfLines={2}>
+                  {t('dashboard.reportsSubtitle', {
+                    defaultValue: 'Insights and performance at a glance',
+                  })}
                 </Text>
               </View>
-            </View>
-          </Pressable>
-        </View>
+
+              <View style={styles.reportsFooterContainer}>
+                <View style={styles.reportsIconCirclePurple}>
+                  <IconTrendLine size={14} color="#6366F1" />
+                </View>
+                <View style={styles.actionFooterTextCol}>
+                  <Text style={styles.actionFooterTitle} numberOfLines={1}>
+                    {t('dashboard.viewAllReports', { defaultValue: 'View all reports' })}
+                  </Text>
+                  <Text style={styles.actionFooterSubtitle} numberOfLines={1}>
+                    {t('dashboard.exploreInsights', { defaultValue: 'Explore detailed insights' })}
+                  </Text>
+                </View>
+              </View>
+            </PressableMotion>
+          </View>
+        </MotionView>
 
         {/* Quick Actions 2-Column Grid */}
-        <View style={styles.quickSection}>
-          <Text style={styles.sectionTitle}>{t('dashboard.quickActions')}</Text>
-          <View style={styles.quickGrid}>
-            <Pressable style={styles.quickCard} onPress={() => router.push('/(tabs)/operations')}>
-              <View style={styles.quickIconTile}>
-                <IconFactory size={20} color="#0D8A58" />
-              </View>
-              <Text style={styles.quickLabel} numberOfLines={2}>
-                {t('dashboard.recordProduction')}
-              </Text>
-              <View style={styles.circularChevronSm}>
-                <IconChevronRight size={12} color="#0D8A58" />
-              </View>
-            </Pressable>
+        <MotionView delay={160} duration={260} translateY={8}>
+          <View style={styles.quickSection}>
+            <Text style={styles.sectionTitle}>{t('dashboard.quickActions')}</Text>
+            <View style={styles.quickGrid}>
+              <PressableMotion
+                style={styles.quickCard}
+                scaleOnPress={0.985}
+                onPress={() => router.push('/(tabs)/operations')}
+              >
+                <View style={styles.quickIconTile}>
+                  <IconFactory size={20} color="#0D8A58" />
+                </View>
+                <Text style={styles.quickLabel} numberOfLines={2}>
+                  {t('dashboard.recordProduction')}
+                </Text>
+                <View style={styles.circularChevronSm}>
+                  <IconChevronRight size={12} color="#0D8A58" />
+                </View>
+              </PressableMotion>
 
-            <Pressable style={styles.quickCard} onPress={() => router.push('/(tabs)/operations')}>
-              <View style={styles.quickIconTile}>
-                <IconTag size={20} color="#0D8A58" />
-              </View>
-              <Text style={styles.quickLabel} numberOfLines={2}>
-                {t('dashboard.newSale')}
-              </Text>
-              <View style={styles.circularChevronSm}>
-                <IconChevronRight size={12} color="#0D8A58" />
-              </View>
-            </Pressable>
+              <PressableMotion
+                style={styles.quickCard}
+                scaleOnPress={0.985}
+                onPress={() => router.push('/(tabs)/operations')}
+              >
+                <View style={styles.quickIconTile}>
+                  <IconTag size={20} color="#0D8A58" />
+                </View>
+                <Text style={styles.quickLabel} numberOfLines={2}>
+                  {t('dashboard.newSale')}
+                </Text>
+                <View style={styles.circularChevronSm}>
+                  <IconChevronRight size={12} color="#0D8A58" />
+                </View>
+              </PressableMotion>
 
-            <Pressable style={styles.quickCard} onPress={() => router.push('/(tabs)/accounts')}>
-              <View style={styles.quickIconTile}>
-                <IconUser size={20} color="#0D8A58" />
-              </View>
-              <Text style={styles.quickLabel} numberOfLines={2}>
-                {t('dashboard.customerPayment')}
-              </Text>
-              <View style={styles.circularChevronSm}>
-                <IconChevronRight size={12} color="#0D8A58" />
-              </View>
-            </Pressable>
+              <PressableMotion
+                style={styles.quickCard}
+                scaleOnPress={0.985}
+                onPress={() => router.push('/(tabs)/accounts')}
+              >
+                <View style={styles.quickIconTile}>
+                  <IconUser size={20} color="#0D8A58" />
+                </View>
+                <Text style={styles.quickLabel} numberOfLines={2}>
+                  {t('dashboard.customerPayment')}
+                </Text>
+                <View style={styles.circularChevronSm}>
+                  <IconChevronRight size={12} color="#0D8A58" />
+                </View>
+              </PressableMotion>
 
-            <Pressable style={styles.quickCard} onPress={() => router.push('/(tabs)/accounts')}>
-              <View style={styles.quickIconTile}>
-                <IconWallet size={20} color="#0D8A58" />
-              </View>
-              <Text style={styles.quickLabel} numberOfLines={2}>
-                {t('dashboard.addExpense')}
-              </Text>
-              <View style={styles.circularChevronSm}>
-                <IconChevronRight size={12} color="#0D8A58" />
-              </View>
-            </Pressable>
+              <PressableMotion
+                style={styles.quickCard}
+                scaleOnPress={0.985}
+                onPress={() => router.push('/(tabs)/accounts')}
+              >
+                <View style={styles.quickIconTile}>
+                  <IconWallet size={20} color="#0D8A58" />
+                </View>
+                <Text style={styles.quickLabel} numberOfLines={2}>
+                  {t('dashboard.addExpense')}
+                </Text>
+                <View style={styles.circularChevronSm}>
+                  <IconChevronRight size={12} color="#0D8A58" />
+                </View>
+              </PressableMotion>
+            </View>
           </View>
-        </View>
+        </MotionView>
 
         {/* BrickOps Marketing / Operations Hero Banner Card */}
-        <View style={styles.bannerCard}>
-          <Image
-            source={require('../../../assets/hero_banner.jpg')}
-            style={styles.bannerImage}
-            resizeMode="cover"
-          />
-          <View style={styles.bannerOverlay} />
-          <View style={styles.bannerContent}>
-            <View style={styles.bannerLogoRow}>
-              <IconBrickOpsLogo size={20} color="#0D8A58" />
-              <Text style={styles.bannerLogoText}>BrickOps</Text>
+        <MotionView delay={200} duration={260} translateY={8}>
+          <View style={styles.bannerCard}>
+            <Image
+              source={require('../../../assets/hero_banner.jpg')}
+              style={styles.bannerImage}
+              resizeMode="cover"
+            />
+            <View style={styles.bannerOverlay} />
+            <View style={styles.bannerContent}>
+              <View style={styles.bannerLogoRow}>
+                <IconBrickOpsLogo size={20} color="#0D8A58" />
+                <Text style={styles.bannerLogoText}>BrickOps</Text>
+              </View>
+              <Text style={styles.bannerHeadline}>
+                Manufacture better.
+                {'\n'}
+                Operate smarter.
+              </Text>
+              <Text style={styles.bannerSubtext}>Fly ash bricks. Stronger tomorrow.</Text>
+              <View style={styles.bannerAccentBar} />
             </View>
-            <Text style={styles.bannerHeadline}>
-              Manufacture better.
-              {'\n'}
-              Operate smarter.
-            </Text>
-            <Text style={styles.bannerSubtext}>Fly ash bricks. Stronger tomorrow.</Text>
-            <View style={styles.bannerAccentBar} />
           </View>
-        </View>
+        </MotionView>
       </View>
 
       {/* Date Picker Modal */}
