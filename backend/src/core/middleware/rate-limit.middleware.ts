@@ -1,0 +1,137 @@
+import rateLimit from "express-rate-limit";
+import { config } from "../config";
+import { AppError } from "../exceptions/app-error";
+import { securityLogger } from "../logger";
+import { errorResponse } from "../../shared/utils/api-response";
+
+type RateLimitPolicy = {
+  name: string;
+  windowMinutes: number;
+  max: number;
+  errorCode: string;
+  message: string;
+  userMessage: string;
+  skipSuccessfulRequests?: boolean;
+};
+
+const isAutomatedTestRun =
+  config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
+
+const AUTOMATED_TEST_MAX = 100000;
+
+/**
+ * Shared BrickOps rate-limit builder.
+ *
+ * Normal automated suites use a deliberately high ceiling so existing regression
+ * tests are not coupled to production traffic policy. Focused limiter tests can
+ * pass `false` as the second argument to exercise the real supplied limit.
+ */
+export const createBrickOpsRateLimiter = (policy: RateLimitPolicy, respectAutomatedTestMode = true) => {
+  const effectiveMax = respectAutomatedTestMode && isAutomatedTestRun ? AUTOMATED_TEST_MAX : policy.max;
+
+  return rateLimit({
+    windowMs: policy.windowMinutes * 60 * 1000,
+    max: effectiveMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipSuccessfulRequests: policy.skipSuccessfulRequests ?? false,
+    handler: (req, res) => {
+      securityLogger.rateLimited({
+        limiter: policy.name,
+        path: req.originalUrl,
+        method: req.method,
+        ip: req.ip,
+        limit: effectiveMax,
+        windowMinutes: policy.windowMinutes
+      });
+      errorResponse(
+        res,
+        new AppError(policy.message, 429, policy.errorCode, {
+          userMessage: policy.userMessage
+        })
+      );
+    }
+  });
+};
+
+/**
+ * High, per-real-client-IP emergency ceiling. This is intentionally generous:
+ * it protects Node/PostgreSQL from runaway clients without acting as a normal
+ * ERP usage quota.
+ */
+export const emergencyApiRateLimiter = createBrickOpsRateLimiter({
+  name: "GENERAL_EMERGENCY_IP",
+  windowMinutes: config.RATE_LIMIT_EMERGENCY_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_EMERGENCY_MAX,
+  errorCode: "RATE_LIMITED",
+  message: "Too many requests",
+  userMessage: "Too many requests from this network. Please try again shortly."
+});
+
+/**
+ * Razorpay/provider callbacks must never compete with normal browser traffic.
+ * Signature verification and webhook idempotency remain the primary security
+ * controls; this separate high ceiling is only a resource-abuse guardrail.
+ */
+export const webhookRateLimiter = createBrickOpsRateLimiter({
+  name: "PAYMENT_WEBHOOK_IP",
+  windowMinutes: config.RATE_LIMIT_WEBHOOK_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_WEBHOOK_MAX,
+  errorCode: "WEBHOOK_RATE_LIMITED",
+  message: "Too many webhook requests",
+  userMessage: "Too many webhook requests."
+});
+
+/**
+ * Only failed login attempts should consume the strict login allowance.
+ * Successful logins are removed from the counter by express-rate-limit.
+ */
+export const loginRateLimiter = createBrickOpsRateLimiter({
+  name: "AUTH_LOGIN_FAILURE_IP",
+  windowMinutes: config.RATE_LIMIT_LOGIN_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_LOGIN_MAX,
+  errorCode: "AUTH_LOGIN_RATE_LIMITED",
+  message: "Too many failed login attempts",
+  userMessage: "Too many failed login attempts. Please try again later.",
+  skipSuccessfulRequests: true
+});
+
+export const registerRateLimiter = createBrickOpsRateLimiter({
+  name: "AUTH_REGISTER_IP",
+  windowMinutes: config.RATE_LIMIT_REGISTER_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_REGISTER_MAX,
+  errorCode: "AUTH_REGISTER_RATE_LIMITED",
+  message: "Too many registration attempts",
+  userMessage: "Too many registration attempts. Please try again later."
+});
+
+export const refreshRateLimiter = createBrickOpsRateLimiter({
+  name: "AUTH_REFRESH_IP",
+  windowMinutes: config.RATE_LIMIT_REFRESH_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_REFRESH_MAX,
+  errorCode: "AUTH_REFRESH_RATE_LIMITED",
+  message: "Too many refresh requests",
+  userMessage: "Too many session refresh requests. Please try again shortly."
+});
+
+export const publicLeadRateLimiter = createBrickOpsRateLimiter({
+  name: "PUBLIC_LEAD_IP",
+  windowMinutes: config.RATE_LIMIT_PUBLIC_LEAD_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_PUBLIC_LEAD_MAX,
+  errorCode: "PUBLIC_LEAD_RATE_LIMITED",
+  message: "Too many demo requests",
+  userMessage: "Too many requests. Please try again later."
+});
+
+/**
+ * PDF/export generation is materially more expensive than ordinary CRUD reads.
+ * It therefore receives its own conservative bucket after authentication.
+ */
+export const exportRateLimiter = createBrickOpsRateLimiter({
+  name: "REPORT_EXPORT_IP",
+  windowMinutes: config.RATE_LIMIT_EXPORT_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_EXPORT_MAX,
+  errorCode: "REPORT_EXPORT_RATE_LIMITED",
+  message: "Too many export requests",
+  userMessage: "Too many export requests. Please try again shortly."
+});
