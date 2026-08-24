@@ -145,6 +145,7 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
   const trialRemainingDays = subscription.effectiveStatus === "TRIAL" && subscription.trialEndsAt
     ? Math.max(0, Math.ceil((new Date(subscription.trialEndsAt).getTime() - Date.now()) / 86_400_000))
     : null;
+  const isHistoricalFreeTransition = subscription.plan.code === "FREE" && subscription.effectiveStatus === "TRIAL";
 
   return (
     <AuthGuard>
@@ -170,10 +171,16 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
           {subscription.effectiveStatus === "TRIAL" && pathname !== "/dashboard/subscription" ? (
             <div className={`mb-5 flex flex-col justify-between gap-3 rounded-2xl border px-4 py-3 text-sm sm:flex-row sm:items-center ${trialRemainingDays !== null && trialRemainingDays <= 3 ? "border-amber-300 bg-amber-50 text-amber-950" : "border-emerald-200 bg-emerald-50 text-emerald-950"}`}>
               <div>
-                <p className="font-bold">{subscription.plan.name} trial · {trialRemainingDays === 0 ? "ends today" : `${trialRemainingDays ?? "—"} day${trialRemainingDays === 1 ? "" : "s"} remaining`}</p>
-                <p className="mt-0.5 text-xs opacity-80">Trial ends {formatTrialEnd(subscription.trialEndsAt)}. Your stored trial window does not reset when plans are viewed or changed.</p>
+                <p className="font-bold">
+                  {isHistoricalFreeTransition ? "10-Day Transition Access" : `${subscription.plan.name} trial`} · {trialRemainingDays === 0 ? "ends today" : `${trialRemainingDays ?? "—"} day${trialRemainingDays === 1 ? "" : "s"} remaining`}
+                </p>
+                <p className="mt-0.5 text-xs opacity-80">
+                  {isHistoricalFreeTransition
+                    ? `Temporary access ends ${formatTrialEnd(subscription.trialEndsAt)}. Your existing data stays safe; choose a paid plan to continue without interruption.`
+                    : `Trial ends ${formatTrialEnd(subscription.trialEndsAt)}. Your stored trial window does not reset when plans are viewed or changed.`}
+                </p>
               </div>
-              {isOwner ? <Link href="/dashboard/subscription" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-slate-950 px-4 text-xs font-bold text-white">Activate Plan</Link> : <span className="text-xs font-semibold">Account Owner can activate the plan</span>}
+              {isOwner ? <Link href="/dashboard/subscription" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-slate-950 px-4 text-xs font-bold text-white">Choose Paid Plan</Link> : <span className="text-xs font-semibold">Account Owner can choose a paid plan</span>}
             </div>
           ) : null}
           {children}
