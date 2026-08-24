@@ -36,6 +36,7 @@ export const createBrickOpsRateLimiter = (policy: RateLimitPolicy, respectAutoma
     legacyHeaders: false,
     skipSuccessfulRequests: policy.skipSuccessfulRequests ?? false,
     handler: (req, res) => {
+      res.locals.errorCode = policy.errorCode;
       securityLogger.rateLimited({
         limiter: policy.name,
         path: req.originalUrl,
