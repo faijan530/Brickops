@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import supertest from "supertest";
-import { createBrickOpsRateLimiter } from "../../src/core/middleware/rate-limit.middleware";
+import { createBrickOpsRateLimiter, loginAccountIpKey } from "../../src/core/middleware/rate-limit.middleware";
 
 const policy = (name: string, max: number, skipSuccessfulRequests = false) => ({
   name,
@@ -63,6 +63,45 @@ test("rate limit: successful login-style requests do not consume failed-attempt 
   assert.equal(secondFailure.status, 401);
   assert.equal(blocked.status, 429);
   assert.equal(blocked.body.errorCode, "TEST_LOGIN_RATE_LIMITED");
+});
+
+test("rate limit: failed login bucket is isolated by account plus client IP", async () => {
+  const app = express();
+  app.set("trust proxy", 1);
+  app.use(express.json());
+  app.post(
+    "/login",
+    createBrickOpsRateLimiter(
+      {
+        ...policy("TEST_ACCOUNT_LOGIN", 2, true),
+        keyGenerator: loginAccountIpKey
+      },
+      false
+    ),
+    (req, res) => (req.body?.password === "correct-password" ? res.sendStatus(200) : res.sendStatus(401))
+  );
+
+  const request = supertest(app);
+  const sharedPlantIp = "203.0.113.35";
+
+  const badA = { identifier: "owner-a@example.com", password: "wrong-password" };
+  const badB = { identifier: "owner-b@example.com", password: "wrong-password" };
+
+  assert.equal((await request.post("/login").set("X-Forwarded-For", sharedPlantIp).send(badA)).status, 401);
+  assert.equal((await request.post("/login").set("X-Forwarded-For", sharedPlantIp).send(badA)).status, 401);
+
+  const blockedA = await request.post("/login").set("X-Forwarded-For", sharedPlantIp).send(badA);
+  assert.equal(blockedA.status, 429);
+  assert.equal(blockedA.body.errorCode, "TEST_ACCOUNT_LOGIN_RATE_LIMITED");
+
+  const independentB = await request.post("/login").set("X-Forwarded-For", sharedPlantIp).send(badB);
+  assert.equal(independentB.status, 401, "one account's failed attempts must not lock another account on the same network");
+
+  const successfulB = await request
+    .post("/login")
+    .set("X-Forwarded-For", sharedPlantIp)
+    .send({ identifier: badB.identifier, password: "correct-password" });
+  assert.equal(successfulB.status, 200);
 });
 
 test("rate limit: a high emergency ceiling does not reproduce the historical 200-request outage", async () => {
