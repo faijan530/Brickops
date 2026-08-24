@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Prisma } from "@prisma/client";
 import supertest from "supertest";
 import { app } from "../../src/app";
@@ -42,7 +44,15 @@ async function createPaidPlan() {
   return { plan, priceVersionId };
 }
 
-test("historical FREE transition: temporary access works, expires exactly, and paid activation does not grant a second trial", async () => {
+test("historical FREE transition: temporary access works with legacy lifecycle timestamps, expires exactly, and paid activation does not grant a second trial", async () => {
+  const correctiveMigration = readFileSync(
+    resolve(process.cwd(), "prisma/migrations/20260824141500_free_transition_production_eligibility/migration.sql"),
+    "utf8"
+  );
+  assert.doesNotMatch(correctiveMigration, /currentPeriodStart"\s+IS\s+NULL/i, "corrective migration must not exclude legacy FREE rows with currentPeriodStart");
+  assert.match(correctiveMigration, /FREE_TRANSITION_ACCESS_GRANTED/);
+  assert.match(correctiveMigration, /NOT EXISTS/);
+
   const oldProvider = config.BILLING_PROVIDER;
   const oldRate = config.BILLING_GST_RATE_BPS;
   (config as any).BILLING_PROVIDER = "stub";
@@ -74,6 +84,7 @@ test("historical FREE transition: temporary access works, expires exactly, and p
 
     const transitionStart = new Date();
     const transitionEnd = new Date(transitionStart.getTime() + 10 * 24 * 60 * 60 * 1000);
+    const legacyFreePeriodStart = new Date(transitionStart.getTime() - 30 * 24 * 60 * 60 * 1000);
     await prisma.tenantSubscription.update({
       where: { tenantId },
       data: {
@@ -81,7 +92,7 @@ test("historical FREE transition: temporary access works, expires exactly, and p
         status: "TRIAL",
         trialStartedAt: transitionStart,
         trialEndsAt: transitionEnd,
-        currentPeriodStart: null,
+        currentPeriodStart: legacyFreePeriodStart,
         currentPeriodEnd: null,
         graceEndsAt: null,
         cancelAtPeriodEnd: false,
@@ -98,6 +109,7 @@ test("historical FREE transition: temporary access works, expires exactly, and p
     assert.equal(transitionState.status, 200, JSON.stringify(transitionState.body));
     assert.equal(transitionState.body.data.plan.code, "FREE");
     assert.equal(transitionState.body.data.effectiveStatus, "TRIAL");
+    assert.ok(transitionState.body.data.currentPeriodStart, "legacy FREE currentPeriodStart may remain populated during transition");
     assert.equal(new Date(transitionState.body.data.trialEndsAt).getTime() - new Date(transitionState.body.data.trialStartedAt).getTime(), 10 * 24 * 60 * 60 * 1000);
 
     await prisma.tenantSubscription.update({
@@ -143,6 +155,7 @@ test("historical FREE transition: temporary access works, expires exactly, and p
     assert.equal(activated.trialEndsAt, null, "paid activation must not grant the target plan's configured 7-day trial");
     assert.ok(activated.currentPeriodStart);
     assert.ok(activated.currentPeriodEnd);
+    assert.notEqual(activated.currentPeriodStart!.getTime(), legacyFreePeriodStart.getTime(), "paid activation must replace the legacy FREE period start");
 
     const operationalAfterPayment = await request.get("/api/v1/tenants/me").set(headers);
     assert.equal(operationalAfterPayment.status, 200, JSON.stringify(operationalAfterPayment.body));
