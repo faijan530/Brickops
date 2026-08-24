@@ -1,5 +1,5 @@
 import React from 'react';
-import { type ColorValue, View } from 'react-native';
+import { type ColorValue, Image, View } from 'react-native';
 
 interface IconProps {
   size?: number;
@@ -1667,6 +1667,135 @@ export function ActionCentreIllustration({ width = 126, height = 114 }: { width?
             zIndex: 4,
           }}
         />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 4-Point Emerald Sparkle Star
+ */
+export function SparkleStar({ size = 16, color = '#0D8A58' }: { size?: number; color?: string }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Vertical spike */}
+      <View
+        style={{
+          position: 'absolute',
+          width: size * 0.28,
+          height: size,
+          backgroundColor: color,
+          borderRadius: size * 0.14,
+        }}
+      />
+      {/* Horizontal spike */}
+      <View
+        style={{
+          position: 'absolute',
+          width: size,
+          height: size * 0.28,
+          backgroundColor: color,
+          borderRadius: size * 0.14,
+        }}
+      />
+      {/* Center gleam */}
+      <View
+        style={{
+          position: 'absolute',
+          width: size * 0.44,
+          height: size * 0.44,
+          borderRadius: size * 0.22,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.75,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Business Pulse / Home Screen
+ * Displays exact 3D clay factory model render with silos, conveyor truss,
+ * hollow blocks, brick stacks, ambient birds & sun, dot grid, and 3 emerald sparkles.
+ */
+export function BusinessPulseIllustration({ width = 180, height = 118 }: { width?: number; height?: number }) {
+  return (
+    <View
+      style={{
+        width,
+        height,
+        position: 'relative',
+        overflow: 'hidden',
+        justifyContent: 'flex-end',
+        alignItems: 'flex-end',
+      }}
+    >
+      {/* 1. Subtle Dot Grid Matrix on Top-Right */}
+      <View style={{ position: 'absolute', right: 8, top: 6, opacity: 0.55, gap: 5, zIndex: 1 }}>
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1.25, backgroundColor: '#86EFAC' }} />
+        </View>
+      </View>
+
+      {/* 2. Exact 3D Factory Model Artwork */}
+      <View
+        style={{
+          position: 'absolute',
+          right: 0,
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+        }}
+        pointerEvents="none"
+      >
+        <Image
+          source={require('../../../assets/images/home_header_factory.png')}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="cover"
+        />
+      </View>
+
+      {/* 3. Three 3D Emerald Cross Sparkles matching the mockup */}
+      {/* Top-Right Sparkle */}
+      <View style={{ position: 'absolute', top: height * 0.18, right: width * 0.16, zIndex: 10 }}>
+        <SparkleStar size={16} color="#0D8A58" />
+      </View>
+
+      {/* Middle-Left Sparkle */}
+      <View style={{ position: 'absolute', top: height * 0.40, right: width * 0.36, zIndex: 10 }}>
+        <SparkleStar size={15} color="#0D8A58" />
+      </View>
+
+      {/* Lower-Right Sparkle */}
+      <View style={{ position: 'absolute', top: height * 0.58, right: width * 0.14, zIndex: 10 }}>
+        <SparkleStar size={18} color="#0D8A58" />
       </View>
     </View>
   );

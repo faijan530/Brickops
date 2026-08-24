@@ -15,6 +15,7 @@ import { HomeSkeleton } from '@/design-system/components/BrickSkeleton';
 import { ExpandableMotionView, MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import { colors } from '@/design-system/tokens';
 import {
+  BusinessPulseIllustration,
   IconBrickOpsLogo,
   IconCalendar,
   IconCheckBadge,
@@ -22,7 +23,6 @@ import {
   IconFactory,
   IconFileChart,
   IconFilter,
-  IconGlobe,
   IconTag,
   IconTargetArrow,
   IconTrendLine,
@@ -163,15 +163,7 @@ export function DashboardHomeScreen() {
             </View>
           </View>
 
-          <PressableMotion
-            accessibilityRole="button"
-            accessibilityLabel={t('language.changeTitle')}
-            style={styles.globeButton}
-            scaleOnPress={0.96}
-            onPress={() => router.push('/language')}
-          >
-            <IconGlobe size={22} color="#101828" />
-          </PressableMotion>
+          <BusinessPulseIllustration width={180} height={118} />
         </View>
       </MotionView>
 
@@ -556,17 +548,20 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     backgroundColor: '#C8EAD9',
-    paddingHorizontal: 20,
+    paddingLeft: 20,
+    paddingRight: 0,
     paddingTop: 12,
-    paddingBottom: 22,
+    paddingBottom: 16,
     borderBottomLeftRadius: 22,
     borderBottomRightRadius: 22,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   headerTitles: {
     gap: 3,
+    zIndex: 2,
   },
   welcomeText: {
     color: '#0D8A58',
@@ -601,21 +596,6 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontSize: 13.5,
     fontWeight: '700',
-  },
-  globeButton: {
-    width: 48,
-    height: 48,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#A7D9BF',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0D8A58',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
   },
   bodyContainer: {
     paddingHorizontal: 16,
