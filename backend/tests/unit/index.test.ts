@@ -19,6 +19,7 @@ import "./platform-admin-mfa.test";
 import "./public-lead.test";
 import "./production-recipe.validator.test";
 import "./production.override.validator.test";
+import "./rate-limit.middleware.test";
 import "./sales-calculation.test";
 import "./sales-report-pdf.test";
 import "./sales-stock.test";
