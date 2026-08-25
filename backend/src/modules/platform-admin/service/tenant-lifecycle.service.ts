@@ -32,6 +32,11 @@ type BillingDeletionGuardRow = {
   openPlanChanges: bigint;
 };
 
+type LockedTenantRow = {
+  status: "ACTIVE" | "INACTIVE";
+  deletedAt: Date | null;
+};
+
 function auditValue(value: Prisma.JsonValue | null): LifecycleAuditValue {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return value as LifecycleAuditValue;
@@ -52,6 +57,25 @@ export class TenantLifecycleService {
       where: { tenantId, action: { in: [...DELETION_ACTIONS] } },
       orderBy: { createdAt: "desc" }
     });
+  }
+
+  private async latestDeletionAuditTx(tx: Prisma.TransactionClient, tenantId: string) {
+    return tx.platformAdminAuditLog.findFirst({
+      where: { tenantId, action: { in: [...DELETION_ACTIONS] } },
+      orderBy: { createdAt: "desc" }
+    });
+  }
+
+  private async lockTenant(tx: Prisma.TransactionClient, tenantId: string): Promise<LockedTenantRow> {
+    const rows = await tx.$queryRaw<LockedTenantRow[]>(Prisma.sql`
+      SELECT "status"::text AS "status", "deletedAt"
+      FROM public."Tenant"
+      WHERE "id" = ${tenantId}::uuid
+      FOR UPDATE
+    `);
+    const tenant = rows[0];
+    if (!tenant) throw new AppError("Tenant not found", 404, "PLATFORM_TENANT_NOT_FOUND");
+    return tenant;
   }
 
   private async assertDeletionBillingSafe(tenantId: string) {
@@ -131,19 +155,19 @@ export class TenantLifecycleService {
   }
 
   async suspend(tenantId: string, reason: string, meta: LifecycleMeta) {
-    const tenant = await this.tenantOrThrow(tenantId);
-    if (tenant.deletedAt) throw new AppError("Deleted tenant cannot be suspended", 409, "TENANT_ALREADY_DELETED");
-
-    const lifecycle = await this.get(tenantId);
-    if (lifecycle.lifecycleStatus === "DELETION_SCHEDULED") {
-      throw new AppError("Tenant is already scheduled for deletion", 409, "TENANT_DELETION_ALREADY_SCHEDULED");
-    }
-    if (tenant.status === "INACTIVE") {
-      throw new AppError("Tenant is already suspended", 409, "TENANT_ALREADY_SUSPENDED");
-    }
-
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      const tenant = await this.lockTenant(tx, tenantId);
+      if (tenant.deletedAt) throw new AppError("Deleted tenant cannot be suspended", 409, "TENANT_ALREADY_DELETED");
+
+      const latestDeletion = await this.latestDeletionAuditTx(tx, tenantId);
+      if (latestDeletion?.action === "TENANT_DELETION_SCHEDULED") {
+        throw new AppError("Tenant is already scheduled for deletion", 409, "TENANT_DELETION_ALREADY_SCHEDULED");
+      }
+      if (tenant.status === "INACTIVE") {
+        throw new AppError("Tenant is already suspended", 409, "TENANT_ALREADY_SUSPENDED");
+      }
+
       await tx.tenant.update({ where: { id: tenantId }, data: { status: "INACTIVE" } });
       await tx.session.updateMany({
         where: { tenantId, status: "ACTIVE" },
@@ -170,18 +194,18 @@ export class TenantLifecycleService {
   }
 
   async reactivate(tenantId: string, reason: string, meta: LifecycleMeta) {
-    const tenant = await this.tenantOrThrow(tenantId);
-    if (tenant.deletedAt) throw new AppError("Deleted tenant cannot be reactivated", 409, "TENANT_ALREADY_DELETED");
-
-    const lifecycle = await this.get(tenantId);
-    if (lifecycle.lifecycleStatus === "DELETION_SCHEDULED") {
-      throw new AppError("Cancel scheduled deletion before reactivating the tenant", 409, "TENANT_DELETION_ALREADY_SCHEDULED");
-    }
-    if (tenant.status === "ACTIVE") {
-      throw new AppError("Tenant is already active", 409, "TENANT_ALREADY_ACTIVE");
-    }
-
     await prisma.$transaction(async (tx) => {
+      const tenant = await this.lockTenant(tx, tenantId);
+      if (tenant.deletedAt) throw new AppError("Deleted tenant cannot be reactivated", 409, "TENANT_ALREADY_DELETED");
+
+      const latestDeletion = await this.latestDeletionAuditTx(tx, tenantId);
+      if (latestDeletion?.action === "TENANT_DELETION_SCHEDULED") {
+        throw new AppError("Cancel scheduled deletion before reactivating the tenant", 409, "TENANT_DELETION_ALREADY_SCHEDULED");
+      }
+      if (tenant.status === "ACTIVE") {
+        throw new AppError("Tenant is already active", 409, "TENANT_ALREADY_ACTIVE");
+      }
+
       await tx.tenant.update({ where: { id: tenantId }, data: { status: "ACTIVE" } });
       await tx.platformAdminAuditLog.create({
         data: {
@@ -218,21 +242,15 @@ export class TenantLifecycleService {
     const now = new Date();
     const deletionEffectiveAt = new Date(now.getTime() + DELETION_RECOVERY_DAYS * DAY_MS);
     const previousLifecycleStatus: "ACTIVE" | "SUSPENDED" = tenant.status === "ACTIVE" ? "ACTIVE" : "SUSPENDED";
-    let alreadyScheduled = false;
 
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`
-        SELECT "id" FROM public."Tenant" WHERE "id" = ${tenantId}::uuid FOR UPDATE
-      `);
-      const latestDeletion = await tx.platformAdminAuditLog.findFirst({
-        where: { tenantId, action: { in: [...DELETION_ACTIONS] } },
-        orderBy: { createdAt: "desc" }
-      });
-      if (latestDeletion?.action === "TENANT_DELETION_SCHEDULED") {
-        alreadyScheduled = true;
-        return;
-      }
+      const lockedTenant = await this.lockTenant(tx, tenantId);
+      if (lockedTenant.deletedAt) throw new AppError("Tenant is already permanently deleted", 409, "TENANT_ALREADY_DELETED");
 
+      const latestDeletion = await this.latestDeletionAuditTx(tx, tenantId);
+      if (latestDeletion?.action === "TENANT_DELETION_SCHEDULED") return;
+
+      const lockedPreviousLifecycleStatus: "ACTIVE" | "SUSPENDED" = lockedTenant.status === "ACTIVE" ? "ACTIVE" : "SUSPENDED";
       await tx.tenant.update({ where: { id: tenantId }, data: { status: "INACTIVE" } });
       await tx.session.updateMany({
         where: { tenantId, status: "ACTIVE" },
@@ -245,13 +263,13 @@ export class TenantLifecycleService {
           action: "TENANT_DELETION_SCHEDULED",
           entityType: "tenant",
           entityId: tenantId,
-          oldValue: { lifecycleStatus: previousLifecycleStatus, status: tenant.status },
+          oldValue: { lifecycleStatus: lockedPreviousLifecycleStatus, status: lockedTenant.status },
           newValue: {
             lifecycleStatus: "DELETION_SCHEDULED",
             status: "INACTIVE",
             deletionScheduledAt: now.toISOString(),
             deletionEffectiveAt: deletionEffectiveAt.toISOString(),
-            previousLifecycleStatus
+            previousLifecycleStatus: lockedPreviousLifecycleStatus
           },
           reason: input.reason,
           correlationId: meta.correlationId,
@@ -261,7 +279,7 @@ export class TenantLifecycleService {
       });
     });
 
-    if (alreadyScheduled) return this.get(tenantId);
+    void previousLifecycleStatus;
     return this.get(tenantId);
   }
 
@@ -283,21 +301,26 @@ export class TenantLifecycleService {
       throw new AppError("Deletion recovery window has expired", 409, "TENANT_DELETION_RECOVERY_EXPIRED");
     }
 
-    const restoredLifecycle = scheduled.previousLifecycleStatus === "ACTIVE" ? "ACTIVE" : "SUSPENDED";
-    const restoredStatus = restoredLifecycle === "ACTIVE" ? "ACTIVE" : "INACTIVE";
-
     await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`
-        SELECT "id" FROM public."Tenant" WHERE "id" = ${tenantId}::uuid FOR UPDATE
-      `);
-      const latestLockedDeletion = await tx.platformAdminAuditLog.findFirst({
-        where: { tenantId, action: { in: [...DELETION_ACTIONS] } },
-        orderBy: { createdAt: "desc" }
-      });
+      const lockedTenant = await this.lockTenant(tx, tenantId);
+      if (lockedTenant.deletedAt) throw new AppError("Permanent deletion has already completed", 409, "TENANT_ALREADY_DELETED");
+
+      const latestLockedDeletion = await this.latestDeletionAuditTx(tx, tenantId);
       if (!latestLockedDeletion || latestLockedDeletion.action !== "TENANT_DELETION_SCHEDULED") {
         throw new AppError("Tenant is not scheduled for deletion", 409, "TENANT_DELETION_NOT_SCHEDULED");
       }
 
+      const lockedScheduled = auditValue(latestLockedDeletion.newValue);
+      const lockedEffectiveAt = lockedScheduled.deletionEffectiveAt ? new Date(lockedScheduled.deletionEffectiveAt) : null;
+      if (!lockedEffectiveAt || Number.isNaN(lockedEffectiveAt.getTime())) {
+        throw new AppError("Scheduled deletion metadata is invalid", 500, "TENANT_DELETION_METADATA_INVALID");
+      }
+      if (lockedEffectiveAt.getTime() <= Date.now()) {
+        throw new AppError("Deletion recovery window has expired", 409, "TENANT_DELETION_RECOVERY_EXPIRED");
+      }
+
+      const restoredLifecycle = lockedScheduled.previousLifecycleStatus === "ACTIVE" ? "ACTIVE" : "SUSPENDED";
+      const restoredStatus = restoredLifecycle === "ACTIVE" ? "ACTIVE" : "INACTIVE";
       await tx.tenant.update({ where: { id: tenantId }, data: { status: restoredStatus } });
       await tx.platformAdminAuditLog.create({
         data: {
@@ -308,8 +331,8 @@ export class TenantLifecycleService {
           entityId: tenantId,
           oldValue: {
             lifecycleStatus: "DELETION_SCHEDULED",
-            deletionEffectiveAt: deletionEffectiveAt.toISOString(),
-            previousLifecycleStatus: scheduled.previousLifecycleStatus ?? "SUSPENDED"
+            deletionEffectiveAt: lockedEffectiveAt.toISOString(),
+            previousLifecycleStatus: lockedScheduled.previousLifecycleStatus ?? "SUSPENDED"
           },
           newValue: { lifecycleStatus: restoredLifecycle, status: restoredStatus },
           reason,
@@ -356,19 +379,21 @@ export class TenantLifecycleService {
 
     const now = new Date();
     const transactionResult = await prisma.$transaction(async (tx) => {
-      const lockedRows = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>(Prisma.sql`
-        SELECT "deletedAt" FROM public."Tenant" WHERE "id" = ${tenantId}::uuid FOR UPDATE
-      `);
-      const lockedTenant = lockedRows[0];
-      if (!lockedTenant) throw new AppError("Tenant not found", 404, "PLATFORM_TENANT_NOT_FOUND");
+      const lockedTenant = await this.lockTenant(tx, tenantId);
       if (lockedTenant.deletedAt) return { alreadyFinalized: true, deletedAt: lockedTenant.deletedAt };
 
-      const latestLockedDeletion = await tx.platformAdminAuditLog.findFirst({
-        where: { tenantId, action: { in: [...DELETION_ACTIONS] } },
-        orderBy: { createdAt: "desc" }
-      });
+      const latestLockedDeletion = await this.latestDeletionAuditTx(tx, tenantId);
       if (!latestLockedDeletion || latestLockedDeletion.action !== "TENANT_DELETION_SCHEDULED") {
         throw new AppError("Tenant is not scheduled for deletion", 409, "TENANT_DELETION_NOT_SCHEDULED");
+      }
+
+      const lockedScheduled = auditValue(latestLockedDeletion.newValue);
+      const lockedEffectiveAt = lockedScheduled.deletionEffectiveAt ? new Date(lockedScheduled.deletionEffectiveAt) : null;
+      if (!lockedEffectiveAt || Number.isNaN(lockedEffectiveAt.getTime())) {
+        throw new AppError("Scheduled deletion metadata is invalid", 500, "TENANT_DELETION_METADATA_INVALID");
+      }
+      if (lockedEffectiveAt.getTime() > Date.now()) {
+        throw new AppError("Tenant deletion recovery window is still active", 409, "TENANT_DELETION_RECOVERY_ACTIVE");
       }
 
       const users = await tx.user.findMany({ where: { tenantId }, select: { id: true } });
@@ -430,7 +455,7 @@ export class TenantLifecycleService {
           action: "TENANT_PERMANENTLY_DELETED",
           entityType: "tenant",
           entityId: tenantId,
-          oldValue: { lifecycleStatus: "DELETION_SCHEDULED", deletionEffectiveAt: deletionEffectiveAt.toISOString() },
+          oldValue: { lifecycleStatus: "DELETION_SCHEDULED", deletionEffectiveAt: lockedEffectiveAt.toISOString() },
           newValue: { lifecycleStatus: "PERMANENTLY_DELETED", deletedAt: now.toISOString(), identifiersReleased: true },
           reason: input.reason,
           correlationId: meta.correlationId,
