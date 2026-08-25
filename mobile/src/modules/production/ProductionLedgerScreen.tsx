@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -272,25 +273,44 @@ export function ProductionLedgerScreen() {
             onChangeText={setSearch}
           />
 
-          <View style={s.chipsRow}>
-            {filterTabs.map((tab) => {
-              const isSelected = activeFilter === tab.id;
-              return (
-                <PressableMotion
-                  key={tab.id}
-                  scaleOnPress={0.95}
-                  style={[s.chip, isSelected ? s.chipSelected : s.chipUnselected]}
-                  onPress={() => setActiveFilter(tab.id)}
-                  accessibilityRole="button"
-                >
-                  <Text
-                    style={[s.chipText, isSelected ? s.chipTextSelected : s.chipTextUnselected]}
-                  >
-                    {tab.label}
-                  </Text>
-                </PressableMotion>
-              );
-            })}
+          <View style={s.filterContainer}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              overScrollMode="never"
+              contentContainerStyle={s.filterScrollContent}
+              style={s.filterScrollView}
+            >
+              {filterTabs.map((tab, index) => {
+                const isSelected = activeFilter === tab.id;
+                return (
+                  <View key={tab.id} style={s.filterSegmentWrapper}>
+                    {index > 0 && !isSelected && activeFilter !== filterTabs[index - 1]?.id && (
+                      <View style={s.filterDivider} />
+                    )}
+                    <PressableMotion
+                      onPress={() => setActiveFilter(tab.id)}
+                      scaleOnPress={0.97}
+                      style={[
+                        s.filterSegment,
+                        isSelected && s.filterSegmentSelected,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={tab.label}
+                    >
+                      <Text
+                        style={isSelected ? s.filterTextSelected : s.filterText}
+                        numberOfLines={1}
+                      >
+                        {tab.label}
+                      </Text>
+                    </PressableMotion>
+                  </View>
+                );
+              })}
+            </ScrollView>
           </View>
         </View>
 
@@ -575,34 +595,68 @@ const s = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
   },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
+  filterContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     borderWidth: 1,
-  },
-  chipSelected: {
-    backgroundColor: '#E6F7EE',
-    borderColor: '#0B8F52',
-  },
-  chipUnselected: {
-    backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
+    padding: 4,
+    height: 46,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+    justifyContent: 'center',
   },
-  chipText: {
+  filterScrollView: {
+    flex: 1,
+    height: '100%',
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  filterScrollContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: '100%',
+    paddingHorizontal: 2,
+  },
+  filterSegmentWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: '100%',
+  },
+  filterDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: '#E2E8F0',
+  },
+  filterSegment: {
+    height: '100%',
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  filterSegmentSelected: {
+    backgroundColor: '#0D8A58',
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  filterText: {
+    color: '#334155',
     fontSize: 13,
     fontWeight: '600',
   },
-  chipTextSelected: {
-    color: '#0B8F52',
-  },
-  chipTextUnselected: {
-    color: '#64748B',
+  filterTextSelected: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
 
   /* Section Header */
