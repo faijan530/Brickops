@@ -4,20 +4,30 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
-import { TextField } from '@/design-system/components/TextField';
-import { OptionChips } from '@/design-system/components/OptionChips';
-import { PrimaryButton } from '@/design-system/components/PrimaryButton';
-import { StatusBadge } from '@/design-system/components/StatusBadge';
-import { colors, radius, spacing } from '@/design-system/tokens';
+import { MotionView, PressableMotion } from '@/design-system/motion';
+import {
+  IconCalendarGreen,
+  IconCementSack,
+  IconCheckCircleGreen,
+  IconDocumentPlus,
+  IconFloppySave,
+  IconLockGreen,
+  IconOpenBook,
+  IconSandHeap,
+  IconStackedBricks,
+  ProductionHeaderIllustration,
+} from '@/design-system/components/BrickIcons';
+import { colors } from '@/design-system/tokens';
 import { ApiRequestError } from '@/core/api/client';
 import { managementApi } from '@/modules/management/api';
-import { normalizeRecipes, productionApi, type Recipe } from './api';
+import { normalizeRecipes, productionApi } from './api';
 
 interface AddedMaterial {
   materialId: string;
@@ -59,16 +69,35 @@ export function RecipesScreen() {
   const [addedMaterials, setAddedMaterials] = useState<AddedMaterial[]>([]);
   const [msg, setMsg] = useState<MessageState | null>(null);
   const [busyCreating, setBusyCreating] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const recipes = normalizeRecipes(recipesQuery.data);
-  const selectedMaterialMaster = materialsQuery.data?.find((m) => m.id === material);
+
+  // Auto-select first brick if none selected
+  const brickOptions = bricksQuery.data ?? [];
+  const selectedBrickId = brick || (brickOptions.length > 0 ? brickOptions[0]?.id ?? '' : '');
+
+  // Select material helper icon
+  const getMaterialIcon = (matName: string) => {
+    const lower = matName.toLowerCase();
+    if (lower.includes('cement')) {
+      return <IconCementSack size={20} color="#0B8F52" />;
+    }
+    if (lower.includes('sand') || lower.includes('ash') || lower.includes('fly')) {
+      return <IconSandHeap size={20} color="#0B8F52" />;
+    }
+    return <IconStackedBricks size={20} color="#0B8F52" />;
+  };
 
   const handleAddMaterial = () => {
     const m = materialsQuery.data?.find((x) => x.id === material);
     const parsedQty = parseFloat(qty);
     if (!m || !m.unit?.id || !Number.isFinite(parsedQty) || parsedQty <= 0) {
-      setMsg({ type: 'warning', text: t('production.recipeValidation') });
+      setMsg({
+        type: 'warning',
+        text: t('production.recipeValidation', {
+          defaultValue: 'Enter recipe, brick, material and valid consumption.',
+        }),
+      });
       return;
     }
 
@@ -102,8 +131,14 @@ export function RecipesScreen() {
   };
 
   const handleCreate = async () => {
-    if (name.trim().length < 2 || !brick) {
-      setMsg({ type: 'warning', text: t('production.recipeValidation') });
+    const effectiveBrick = selectedBrickId;
+    if (name.trim().length < 2 || !effectiveBrick) {
+      setMsg({
+        type: 'warning',
+        text: t('production.recipeValidation', {
+          defaultValue: 'Enter recipe, brick, material and valid consumption.',
+        }),
+      });
       return;
     }
 
@@ -124,7 +159,12 @@ export function RecipesScreen() {
     }
 
     if (finalMaterials.length === 0) {
-      setMsg({ type: 'warning', text: t('production.recipeValidation') });
+      setMsg({
+        type: 'warning',
+        text: t('production.recipeValidation', {
+          defaultValue: 'Enter recipe, brick, material and valid consumption.',
+        }),
+      });
       return;
     }
 
@@ -134,7 +174,7 @@ export function RecipesScreen() {
     try {
       await productionApi.createRecipe({
         name: name.trim(),
-        brickSizeId: brick,
+        brickSizeId: effectiveBrick,
         isDefault: isDefault,
         isActive: true,
         materials: finalMaterials.map((m) => ({
@@ -149,66 +189,22 @@ export function RecipesScreen() {
       setMaterial('');
       setAddedMaterials([]);
       setIsDefault(false);
-      setMsg({ type: 'success', text: t('production.recipeCreated') });
+      setMsg({
+        type: 'success',
+        text: t('production.recipeCreated', {
+          defaultValue: 'Recipe created successfully.',
+        }),
+      });
       await qc.invalidateQueries({ queryKey: ['production', 'recipes'] });
     } catch (error) {
       const errorMsg =
         error instanceof ApiRequestError
           ? error.detail.message
-          : (error as Error)?.message || t('production.saveFailed');
+          : (error as Error)?.message ||
+            t('production.saveFailed', { defaultValue: 'Could not save recipe.' });
       setMsg({ type: 'error', text: errorMsg });
     } finally {
       setBusyCreating(false);
-    }
-  };
-
-  const handleToggleActive = async (recipe: Recipe) => {
-    if (recipe.isDefault && recipe.isActive) {
-      setMsg({ type: 'warning', text: t('production.cannotDeactivateDefault') });
-      return;
-    }
-
-    setBusyId(recipe.id);
-    setMsg(null);
-
-    try {
-      await productionApi.updateRecipe(recipe.id, {
-        isActive: !recipe.isActive,
-        version: recipe.version,
-      });
-      setMsg({ type: 'success', text: t('production.recipeUpdated') });
-      await qc.invalidateQueries({ queryKey: ['production', 'recipes'] });
-    } catch (error) {
-      const errorMsg =
-        error instanceof ApiRequestError
-          ? error.detail.message
-          : (error as Error)?.message || t('production.saveFailed');
-      setMsg({ type: 'error', text: errorMsg });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleSetDefault = async (recipe: Recipe) => {
-    setBusyId(recipe.id);
-    setMsg(null);
-
-    try {
-      await productionApi.updateRecipe(recipe.id, {
-        isDefault: true,
-        isActive: true,
-        version: recipe.version,
-      });
-      setMsg({ type: 'success', text: t('production.recipeUpdated') });
-      await qc.invalidateQueries({ queryKey: ['production', 'recipes'] });
-    } catch (error) {
-      const errorMsg =
-        error instanceof ApiRequestError
-          ? error.detail.message
-          : (error as Error)?.message || t('production.saveFailed');
-      setMsg({ type: 'error', text: errorMsg });
-    } finally {
-      setBusyId(null);
     }
   };
 
@@ -248,488 +244,787 @@ export function RecipesScreen() {
   };
 
   return (
-    <Screen>
+    <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
+      {/* 1. Reusable Screen Header without back button */}
       <BrickScreenHeader
-        title={t('production.recipes')}
-        subtitle={t('production.recipesDesc')}
-        showBack={true}
+        title={t('production.recipes', { defaultValue: 'Recipes' })}
+        subtitle={t('production.recipesDesc', {
+          defaultValue: 'Manage brick recipes and raw\nmaterial formulas',
+        })}
+        illustration={<ProductionHeaderIllustration width={128} height={102} />}
+        showBack={false}
+        delay={0}
       />
 
-      {renderBanner()}
+      <View style={s.bodyContainer}>
+        {renderBanner()}
 
-      {/* CREATE RECIPE FORM */}
-      <View style={s.card}>
-        <View style={s.cardHeaderRow}>
-          <Text style={s.sectionTitle}>{t('production.addNewRecipe')}</Text>
-        </View>
+        {/* 2. ADD NEW RECIPE FULL-WIDTH FORM */}
+        <MotionView delay={30} duration={260} translateY={6} style={s.formWrapper}>
+          {/* Form Heading with Document Icon */}
+          <View style={s.formHeadingRow}>
+            <View style={s.headingIconTile}>
+              <IconDocumentPlus size={26} color="#0B8F52" />
+            </View>
+            <Text style={s.formHeadingText}>
+              {t('production.addNewRecipe', { defaultValue: 'Add new recipe' })}
+            </Text>
+          </View>
 
-        <TextField
-          label={t('management.name')}
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. 8-inch Standard Mix"
-        />
+          {/* Recipe Name Input */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>
+              {t('management.recipeName', { defaultValue: 'Recipe name' })}
+            </Text>
+            <TextInput
+              style={s.textInput}
+              value={name}
+              onChangeText={setName}
+              placeholder="e.g. 8-inch Standard Mix"
+              placeholderTextColor="#94A3B8"
+            />
+          </View>
 
-        <OptionChips
-          label={t('production.brick')}
-          options={(bricksQuery.data ?? []).map((x) => ({
-            id: x.id,
-            label: x.name,
-            meta: x.sizeLabel,
-          }))}
-          value={brick}
-          onChange={setBrick}
-        />
+          {/* Brick / Size Selection Cards */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>
+              {t('production.brick', { defaultValue: 'Brick / size' })}
+            </Text>
+            <View style={s.brickGrid}>
+              {brickOptions.map((b) => {
+                const isSelected = selectedBrickId === b.id;
+                const labelText = `${b.name}${b.sizeLabel ? ` · ${b.sizeLabel}` : ''}`;
 
-        <View style={s.subSection}>
-          <Text style={s.subLabel}>{t('production.materials')}</Text>
-          <OptionChips
-            label=""
-            options={(materialsQuery.data ?? []).map((x) => ({
-              id: x.id,
-              label: x.name,
-              meta: x.unit?.code,
-            }))}
-            value={material}
-            onChange={setMaterial}
-          />
+                return (
+                  <PressableMotion
+                    key={b.id}
+                    scaleOnPress={0.98}
+                    onPress={() => setBrick(b.id)}
+                    style={[
+                      s.brickCard,
+                      isSelected ? s.brickCardSelected : s.brickCardUnselected,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={labelText}
+                  >
+                    <Text
+                      style={[
+                        s.brickCardText,
+                        isSelected ? s.brickCardTextSelected : s.brickCardTextUnselected,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {labelText}
+                    </Text>
+                    {isSelected ? (
+                      <View style={s.brickCheckWrapper}>
+                        <IconCheckCircleGreen size={22} color="#0B8F52" />
+                      </View>
+                    ) : null}
+                  </PressableMotion>
+                );
+              })}
+            </View>
+          </View>
 
-          <View style={s.qtyRow}>
-            <View style={{ flex: 1 }}>
-              <TextField
-                label={
-                  selectedMaterialMaster?.unit?.code
-                    ? `${t('production.consumptionPerUnit')} (${selectedMaterialMaster.unit.code} / brick)`
-                    : t('production.consumptionPerUnit')
-                }
+          {/* Material Consumption Section */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>
+              {t('production.materials', { defaultValue: 'Material consumption' })}
+            </Text>
+            <View style={s.materialsWrap}>
+              {(materialsQuery.data ?? []).map((m) => {
+                const isSelected = material === m.id;
+                const unitCode = m.unit?.code ? ` · ${m.unit.code}` : '';
+                const chipLabel = `${m.name}${unitCode}`;
+
+                return (
+                  <PressableMotion
+                    key={m.id}
+                    scaleOnPress={0.96}
+                    onPress={() => setMaterial(isSelected ? '' : m.id)}
+                    style={[
+                      s.materialChip,
+                      isSelected ? s.materialChipSelected : s.materialChipUnselected,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={chipLabel}
+                  >
+                    {getMaterialIcon(m.name)}
+                    <Text
+                      style={[
+                        s.materialChipText,
+                        isSelected && s.materialChipTextSelected,
+                      ]}
+                    >
+                      {chipLabel}
+                    </Text>
+                  </PressableMotion>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Consumption Per Unit Row */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>
+              {t('production.consumptionPerUnit', { defaultValue: 'Consumption per unit' })}
+            </Text>
+            <View style={s.consumptionRow}>
+              <TextInput
+                style={s.consumptionInput}
                 value={qty}
                 onChangeText={setQty}
                 keyboardType="decimal-pad"
                 placeholder="e.g. 0.05"
+                placeholderTextColor="#94A3B8"
               />
-            </View>
-            <Pressable
-              style={[
-                s.addMatButton,
-                (!material || !qty) && s.addMatButtonDisabled,
-              ]}
-              onPress={handleAddMaterial}
-              disabled={!material || !qty}
-            >
-              <Text style={s.addMatButtonText}>+ {t('production.addMaterial')}</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {addedMaterials.length > 0 ? (
-          <View style={s.addedList}>
-            <Text style={s.addedListTitle}>{t('production.materialsList')}:</Text>
-            <View style={s.tagsRow}>
-              {addedMaterials.map((item) => (
-                <View key={item.materialId} style={s.materialTag}>
-                  <Text style={s.materialTagText}>
-                    {item.materialName} · {item.consumptionPerUnit} {item.unitCode}
-                  </Text>
-                  <Pressable
-                    onPress={() => handleRemoveMaterial(item.materialId)}
-                    hitSlop={6}
-                    style={s.tagRemove}
-                  >
-                    <Text style={s.tagRemoveText}>✕</Text>
-                  </Pressable>
-                </View>
-              ))}
+              <Pressable
+                style={[
+                  s.addMaterialButton,
+                  (!material || !qty) && s.addMaterialButtonDisabled,
+                ]}
+                onPress={handleAddMaterial}
+                disabled={!material || !qty}
+              >
+                <Text style={s.addMaterialButtonPlus}>+</Text>
+                <Text style={s.addMaterialButtonText}>
+                  {t('production.addMaterial', { defaultValue: 'Add material' })}
+                </Text>
+              </Pressable>
             </View>
           </View>
-        ) : null}
 
-        {/* DEFAULT RECIPE TOGGLE */}
-        <Pressable
-          style={[s.defaultToggle, isDefault && s.defaultToggleActive]}
-          onPress={() => setIsDefault(!isDefault)}
-        >
-          <View style={[s.checkbox, isDefault && s.checkboxChecked]}>
-            {isDefault ? <Text style={s.checkmark}>✓</Text> : null}
-          </View>
-          <Text style={s.defaultToggleLabel}>⭐ {t('production.setAsDefault')}</Text>
-        </Pressable>
-
-        <PrimaryButton
-          label={busyCreating ? t('production.saving') : t('production.createRecipe')}
-          onPress={() => void handleCreate()}
-          disabled={busyCreating}
-        />
-      </View>
-
-      {/* RECIPES LIST */}
-      <View style={s.listContainer}>
-        <Text style={s.sectionTitle}>{t('production.existingRecipes')}</Text>
-
-        {recipes.length === 0 ? (
-          <View style={s.emptyCard}>
-            <Text style={s.emptyText}>{t('production.noRecipes')}</Text>
-          </View>
-        ) : (
-          recipes.map((r) => {
-            const isRecipeBusy = busyId === r.id;
-
-            return (
-              <View key={r.id} style={s.recipeCard}>
-                <View style={s.recipeHeader}>
-                  <View style={{ flex: 1 }}>
-                    <View style={s.titleBadgeRow}>
-                      <Text style={s.recipeName}>{r.name}</Text>
-                      {r.isDefault ? (
-                        <View style={s.defaultBadge}>
-                          <Text style={s.defaultBadgeText}>⭐ {t('production.default')}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text style={s.recipeMeta}>
-                      {r.brickSize?.name ?? r.brickSizeId}
-                      {r.brickSize?.sizeLabel ? ` (${r.brickSize.sizeLabel})` : ''} · v{r.version}
+          {/* Staged Materials Tags (if any added) */}
+          {addedMaterials.length > 0 ? (
+            <View style={s.addedMaterialsContainer}>
+              <Text style={s.addedMaterialsTitle}>
+                {t('production.materialsList', { defaultValue: 'Formula materials' })}:
+              </Text>
+              <View style={s.addedTagsRow}>
+                {addedMaterials.map((item) => (
+                  <View key={item.materialId} style={s.stagedTag}>
+                    <Text style={s.stagedTagText}>
+                      {item.materialName}: {item.consumptionPerUnit} {item.unitCode} / brick
                     </Text>
+                    <Pressable
+                      onPress={() => handleRemoveMaterial(item.materialId)}
+                      hitSlop={8}
+                      style={s.stagedTagRemove}
+                    >
+                      <Text style={s.stagedTagRemoveText}>✕</Text>
+                    </Pressable>
                   </View>
-
-                  <StatusBadge
-                    label={r.isActive ? t('common.active') : t('common.inactive')}
-                    tone={r.isActive ? 'success' : 'neutral'}
-                  />
-                </View>
-
-                {/* MATERIALS BREAKDOWN */}
-                {r.materials && r.materials.length > 0 ? (
-                  <View style={s.recipeFormula}>
-                    {r.materials.map((m) => (
-                      <Text key={m.id} style={s.formulaItem}>
-                        • {m.material?.name ?? m.materialId.slice(0, 8)}: {m.consumptionPerUnit}{' '}
-                        {m.unit?.code ?? ''} / brick
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
-
-                {/* ACTIONS */}
-                <View style={s.recipeActionsRow}>
-                  {isRecipeBusy ? (
-                    <ActivityIndicator size="small" color={colors.primary} />
-                  ) : (
-                    <>
-                      {!r.isDefault && r.isActive ? (
-                        <Pressable
-                          style={s.actionButtonPrimary}
-                          onPress={() => void handleSetDefault(r)}
-                        >
-                          <Text style={s.actionButtonPrimaryText}>
-                            ⭐ {t('production.makeDefault')}
-                          </Text>
-                        </Pressable>
-                      ) : null}
-
-                      {r.isDefault ? (
-                        <View style={s.defaultInfoPill}>
-                          <Text style={s.defaultInfoPillText}>
-                            🔒 {t('production.default')}
-                          </Text>
-                        </View>
-                      ) : (
-                        <Pressable
-                          style={r.isActive ? s.actionButtonDanger : s.actionButtonSuccess}
-                          onPress={() => void handleToggleActive(r)}
-                        >
-                          <Text
-                            style={
-                              r.isActive
-                                ? s.actionButtonDangerText
-                                : s.actionButtonSuccessText
-                            }
-                          >
-                            {r.isActive
-                              ? t('production.deactivate')
-                              : t('production.activate')}
-                          </Text>
-                        </Pressable>
-                      )}
-                    </>
-                  )}
-                </View>
+                ))}
               </View>
-            );
-          })
-        )}
+            </View>
+          ) : null}
+
+          {/* Enhanced Set as default for this brick Toggle */}
+          <PressableMotion
+            scaleOnPress={0.98}
+            style={s.toggleRow}
+            onPress={() => setIsDefault(!isDefault)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: isDefault }}
+            accessibilityLabel={t('production.setAsDefaultForThisBrick', {
+              defaultValue: 'Set as default for this brick',
+            })}
+          >
+            <View style={[s.switchTrack, isDefault ? s.switchTrackOn : s.switchTrackOff]}>
+              <View style={[s.switchThumb, isDefault && s.switchThumbOn]} />
+            </View>
+            <Text style={s.starIcon}>⭐</Text>
+            <Text style={s.toggleLabel}>
+              {t('production.setAsDefaultForThisBrick', {
+                defaultValue: 'Set as default for this brick',
+              })}
+            </Text>
+          </PressableMotion>
+
+          {/* Create Recipe Primary CTA */}
+          <PressableMotion
+            scaleOnPress={0.98}
+            onPress={() => void handleCreate()}
+            disabled={busyCreating}
+            style={[s.createCtaButton, busyCreating && s.createCtaButtonDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              busyCreating
+                ? t('production.saving', { defaultValue: 'Saving…' })
+                : t('production.createRecipe', { defaultValue: 'Create recipe' })
+            }
+          >
+            {busyCreating ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <IconFloppySave size={22} color="#FFFFFF" />
+                <Text style={s.createCtaText}>
+                  {t('production.createRecipe', { defaultValue: 'Create recipe' })}
+                </Text>
+              </>
+            )}
+          </PressableMotion>
+        </MotionView>
+
+        {/* 3. CONFIGURED RECIPES SECTION (Clean Title & Subtitle without left/right icons) */}
+        <MotionView delay={60} duration={260} translateY={8} style={s.existingSectionContainer}>
+          <View style={s.existingHeaderSection}>
+            <Text style={s.existingHeadingTitle}>
+              {t('production.configuredRecipes', { defaultValue: 'Configured recipes' })}
+            </Text>
+            <Text style={s.existingHeadingSubtitle}>
+              {t('production.existingRecipesDesc', { defaultValue: 'All saved brick recipes' })}
+            </Text>
+          </View>
+
+          {/* Recipes List */}
+          {recipes.length === 0 ? (
+            <View style={s.emptyCard}>
+              <Text style={s.emptyText}>
+                {t('production.noRecipes', { defaultValue: 'No recipes configured yet.' })}
+              </Text>
+            </View>
+          ) : (
+            recipes.map((r) => {
+              return (
+                <View key={r.id} style={s.recipeCard}>
+                  {/* Top Row: Icon + Title/Meta + Status Badge */}
+                  <View style={s.recipeTopRow}>
+                    <View style={s.recipeBookIconTile}>
+                      <IconOpenBook size={32} color="#0B8F52" />
+                    </View>
+
+                    <View style={s.recipeTitleMetaCol}>
+                      <Text style={s.recipeNameText} numberOfLines={1}>
+                        {r.name}
+                      </Text>
+
+                      <View style={s.recipeMetaSubRow}>
+                        {r.isDefault ? (
+                          <View style={s.defaultBadge}>
+                            <Text style={s.defaultBadgeText}>
+                              ⭐ {t('production.default', { defaultValue: 'Default' })}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        <Text style={s.recipeMetadataText}>
+                          {r.brickSize?.name ?? r.brickSizeId}
+                          {r.brickSize?.sizeLabel ? ` (${r.brickSize.sizeLabel})` : ''} · v{r.version}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={s.recipeRightBadgeWrapper}>
+                      <View style={s.activeStatusBadge}>
+                        <Text style={s.activeStatusText}>
+                          {r.isActive
+                            ? t('common.active', { defaultValue: 'Active' })
+                            : t('common.inactive', { defaultValue: 'Inactive' })}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Material Consumption Breakdown Box (Clean without bullet dots) */}
+                  {r.materials && r.materials.length > 0 ? (
+                    <View style={s.breakdownSurface}>
+                      {r.materials.map((m) => (
+                        <Text key={m.id} style={s.breakdownItemText}>
+                          {m.material?.name ?? m.materialId.slice(0, 8)}: {m.consumptionPerUnit}{' '}
+                          {m.unit?.code ?? ''} / brick
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  {/* Card Footer Divider + Metadata */}
+                  <View style={s.recipeFooterRow}>
+                    <View style={s.footerMetaItem}>
+                      <IconLockGreen size={15} color="#0B8F52" />
+                      <Text style={s.footerMetaText}>production.default</Text>
+                    </View>
+
+                    <View style={s.footerDividerPipe} />
+
+                    <View style={s.footerMetaItem}>
+                      <IconCalendarGreen size={15} color="#0B8F52" />
+                      <Text style={s.footerMetaText}>24 Aug 2026</Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </MotionView>
       </View>
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
+  screenSafeArea: {
+    backgroundColor: '#C8EAD9',
   },
-  cardHeaderRow: {
+  screenContent: {
+    padding: 0,
+    backgroundColor: '#FFFFFF',
+    flexGrow: 1,
+    gap: 0,
+    paddingBottom: 88,
+  },
+  bodyContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 32,
+    flexGrow: 1,
+  },
+  banner: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  bannerText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  bannerClose: {
+    paddingLeft: 12,
+  },
+  bannerCloseText: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+
+  /* ---------------- FULL WIDTH FORM ---------------- */
+  formWrapper: {
+    marginBottom: 32,
+  },
+  formHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginBottom: 20,
+  },
+  headingIconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formHeadingText: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  fieldGroup: {
+    marginBottom: 18,
+  },
+  fieldLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+  textInput: {
+    height: 56,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(100, 116, 139, 0.22)',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    fontSize: 15,
+    color: '#0F172A',
+  },
+
+  /* Brick Grid */
+  brickGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  brickCard: {
+    flex: 1,
+    height: 58,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
+  brickCardSelected: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#0B8F52',
   },
-  subSection: {
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  subLabel: {
-    color: colors.text,
-    fontWeight: '800',
-    fontSize: 14,
-  },
-  qtyRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  addMatButton: {
-    backgroundColor: colors.primarySoft,
+  brickCardUnselected: {
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.md,
-    height: 50,
-    paddingHorizontal: spacing.md,
-    justifyContent: 'center',
-    alignItems: 'center',
+    borderColor: 'rgba(100, 116, 139, 0.22)',
   },
-  addMatButtonDisabled: {
-    opacity: 0.4,
-    borderColor: colors.border,
+  brickCardText: {
+    fontSize: 14,
+    fontWeight: '600',
+    flexShrink: 1,
   },
-  addMatButtonText: {
-    color: colors.primary,
-    fontWeight: '700',
-    fontSize: 13,
+  brickCardTextSelected: {
+    color: '#0F172A',
   },
-  addedList: {
-    backgroundColor: colors.background,
-    padding: spacing.sm,
-    borderRadius: radius.md,
-    gap: spacing.xs,
+  brickCardTextUnselected: {
+    color: '#0F172A',
   },
-  addedListTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textMuted,
+  brickCheckWrapper: {
+    marginLeft: 6,
   },
-  tagsRow: {
+
+  /* Materials Wrap */
+  materialsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
+    gap: 10,
   },
-  materialTag: {
-    backgroundColor: colors.surface,
+  materialChip: {
+    height: 48,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  materialChipSelected: {
+    borderWidth: 1.5,
+    borderColor: '#0B8F52',
+    backgroundColor: '#F0FDF4',
+  },
+  materialChipUnselected: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(100, 116, 139, 0.22)',
+  },
+  materialChipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  materialChipTextSelected: {
+    color: '#0B8F52',
+  },
+
+  /* Consumption Per Unit Row */
+  consumptionRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+  },
+  consumptionInput: {
+    flex: 1.5,
+    height: 56,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(100, 116, 139, 0.22)',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  addMaterialButton: {
+    flex: 1,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: '#EBF8F2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    gap: 6,
+  },
+  addMaterialButtonDisabled: {
+    opacity: 0.5,
+  },
+  addMaterialButtonPlus: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0B8F52',
+  },
+  addMaterialButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0B8F52',
+  },
+
+  /* Staged Materials Tags */
+  addedMaterialsContainer: {
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 12,
+    gap: 6,
+    marginBottom: 16,
+  },
+  addedMaterialsTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  addedTagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  stagedTag: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     borderRadius: 999,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  materialTagText: {
+  stagedTagText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.text,
+    color: '#0F172A',
   },
-  tagRemove: {
+  stagedTagRemove: {
     padding: 2,
   },
-  tagRemoveText: {
-    fontSize: 11,
-    color: colors.danger,
+  stagedTagRemoveText: {
+    fontSize: 12,
+    color: '#EF4444',
     fontWeight: '800',
   },
-  defaultToggle: {
+
+  /* Enhanced Default Recipe Toggle */
+  toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
+    marginTop: 4,
+    marginBottom: 20,
+    gap: 10,
   },
-  defaultToggleActive: {},
-  checkbox: {
+  switchTrack: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  switchTrackOn: {
+    backgroundColor: '#078A45',
+  },
+  switchTrackOff: {
+    backgroundColor: '#CBD5E1',
+  },
+  switchThumb: {
     width: 22,
     height: 22,
-    borderRadius: radius.sm,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  checkboxChecked: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  switchThumbOn: {
+    alignSelf: 'flex-end',
   },
-  checkmark: {
-    color: '#FFF',
-    fontSize: 13,
-    fontWeight: '900',
+  starIcon: {
+    fontSize: 18,
   },
-  defaultToggleLabel: {
-    fontSize: 14,
+  toggleLabel: {
+    fontSize: 15,
     fontWeight: '700',
-    color: colors.text,
+    color: '#0F172A',
   },
-  banner: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+
+  /* Create Recipe Primary CTA */
+  createCtaButton: {
+    backgroundColor: '#078A45',
+    height: 58,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 10,
+    shadowColor: '#078A45',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  bannerText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+  createCtaButtonDisabled: {
+    opacity: 0.7,
   },
-  bannerClose: {
-    paddingLeft: spacing.sm,
+  createCtaText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  bannerCloseText: {
+
+  /* ---------------- CONFIGURED RECIPES SECTION ---------------- */
+  existingSectionContainer: {
+    marginTop: 8,
+  },
+  existingHeaderSection: {
+    marginBottom: 16,
+  },
+  existingHeadingTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  existingHeadingSubtitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '400',
+    color: '#64748B',
+    marginTop: 3,
   },
-  listContainer: {
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
+
+  /* Empty state */
   emptyCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.xl,
+    borderColor: 'rgba(100, 116, 139, 0.16)',
+    borderRadius: 20,
+    padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyText: {
-    color: colors.textMuted,
+    color: '#64748B',
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
   },
+
+  /* Recipe Card */
   recipeCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
+    borderColor: 'rgba(100, 116, 139, 0.18)',
+    padding: 18,
+    marginBottom: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 1,
   },
-  recipeHeader: {
+  recipeTopRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+    alignItems: 'center',
   },
-  titleBadgeRow: {
+  recipeBookIconTile: {
+    width: 64,
+    height: 64,
+    borderRadius: 16,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  recipeTitleMetaCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  recipeNameText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+    marginBottom: 4,
+  },
+  recipeMetaSubRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  recipeName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
+    gap: 8,
   },
   defaultBadge: {
-    backgroundColor: colors.successSoft,
+    backgroundColor: '#EAF8F0',
     borderWidth: 1,
-    borderColor: colors.success,
-    borderRadius: radius.sm,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderColor: '#A7F3D0',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
   },
   defaultBadgeText: {
-    color: colors.success,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  recipeMeta: {
-    fontSize: 13,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  recipeFormula: {
-    backgroundColor: colors.background,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    gap: 4,
-  },
-  formulaItem: {
+    color: '#0B8F52',
     fontSize: 12,
-    color: colors.text,
+    fontWeight: '700',
+  },
+  recipeMetadataText: {
+    fontSize: 13.5,
+    color: '#64748B',
+    fontWeight: '400',
+  },
+  recipeRightBadgeWrapper: {
+    marginLeft: 8,
+  },
+  activeStatusBadge: {
+    backgroundColor: '#E6F7EE',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  activeStatusText: {
+    color: '#0B8F52',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  /* Material Breakdown Surface */
+  breakdownSurface: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 14,
+    gap: 6,
+  },
+  breakdownItemText: {
+    fontSize: 14,
+    lineHeight: 22,
+    color: '#334155',
     fontWeight: '500',
   },
-  recipeActionsRow: {
+
+  /* Footer */
+  recipeFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: '#F1F5F9',
   },
-  defaultInfoPill: {
-    backgroundColor: colors.successSoft,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
+  footerMetaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  defaultInfoPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.success,
+  footerMetaText: {
+    fontSize: 13,
+    color: '#475569',
+    fontWeight: '500',
   },
-  actionButtonPrimary: {
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.sm,
-  },
-  actionButtonPrimaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  actionButtonDanger: {
-    backgroundColor: colors.dangerSoft,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.sm,
-  },
-  actionButtonDangerText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.danger,
-  },
-  actionButtonSuccess: {
-    backgroundColor: colors.successSoft,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.sm,
-  },
-  actionButtonSuccessText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.success,
+  footerDividerPipe: {
+    width: 1,
+    height: 14,
+    backgroundColor: '#E2E8F0',
   },
 });

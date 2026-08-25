@@ -6142,4 +6142,407 @@ export function RecentProductionFactoryWatermark({ width = 110, height = 75 }: {
   );
 }
 
+/**
+ * ====================================================================
+ * RECIPES SCREEN ICONS (Approved Visual Reference Suite)
+ * ====================================================================
+ */
+
+/**
+ * Document with Plus icon for "Add new recipe"
+ */
+export function IconDocumentPlus({ size = 26, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 1.9;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Document page */}
+      <View
+        style={{
+          width: size * 0.72,
+          height: size * 0.86,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 3,
+          position: 'relative',
+        }}
+      >
+        {/* Top-right dog-ear fold line */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -stroke,
+            right: -stroke,
+            width: size * 0.22,
+            height: size * 0.22,
+            borderLeftWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            backgroundColor: '#E6F7EE',
+            borderBottomLeftRadius: 2,
+          }}
+        />
+        {/* Horizontal text lines on doc */}
+        <View
+          style={{
+            position: 'absolute',
+            left: 3,
+            top: 5,
+            width: size * 0.32,
+            height: stroke,
+            backgroundColor: color,
+            borderRadius: 1,
+          }}
+        />
+        {/* Plus badge on bottom-left / center */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 3,
+            left: 3,
+            width: size * 0.38,
+            height: size * 0.38,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ position: 'absolute', width: size * 0.32, height: stroke, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: stroke, height: size * 0.32, backgroundColor: color, borderRadius: 1 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Checkmark in Green Circle for selected Brick Size Option
+ */
+export function IconCheckCircleGreen({ size = 24, color = '#0B8F52' }: { size?: number; color?: string }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: color,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <View style={{ width: size * 0.55, height: size * 0.35, transform: [{ rotate: '-45deg' }], marginTop: -1 }}>
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 0,
+            width: 2.2,
+            height: size * 0.28,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 1,
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 0,
+            width: size * 0.52,
+            height: 2.2,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 1,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Floppy disk / save icon for "Create recipe" CTA button
+ */
+export function IconFloppySave({ size = 22, color = '#FFFFFF' }: { size?: number; color?: string }) {
+  const stroke = 1.9;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.86,
+          height: size * 0.86,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 3,
+          position: 'relative',
+        }}
+      >
+        {/* Top Shutter */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -stroke,
+            left: size * 0.14,
+            width: size * 0.44,
+            height: size * 0.32,
+            borderLeftWidth: stroke,
+            borderRightWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderBottomLeftRadius: 2,
+            borderBottomRightRadius: 2,
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ width: stroke, height: size * 0.14, backgroundColor: color, marginTop: 1 }} />
+        </View>
+        {/* Bottom Label Area */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: -stroke,
+            left: size * 0.1,
+            width: size * 0.52,
+            height: size * 0.32,
+            borderLeftWidth: stroke,
+            borderRightWidth: stroke,
+            borderTopWidth: stroke,
+            borderColor: color,
+            borderTopLeftRadius: 2,
+            borderTopRightRadius: 2,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * List Bullets icon for "Existing recipes" section header
+ */
+export function IconListBullets({ size = 24, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 2;
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'space-around', paddingVertical: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
+        <View style={{ flex: 1, height: stroke, backgroundColor: color, borderRadius: 1 }} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
+        <View style={{ flex: 1, height: stroke, backgroundColor: color, borderRadius: 1 }} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
+        <View style={{ flex: 1, height: stroke, backgroundColor: color, borderRadius: 1 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Sliders / Filter icon for filter button
+ */
+export function IconFilterSliders({ size = 22, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 1.8;
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'space-around', paddingVertical: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', position: 'relative' }}>
+        <View style={{ width: '100%', height: stroke, backgroundColor: color, borderRadius: 1 }} />
+        <View
+          style={{
+            position: 'absolute',
+            left: size * 0.22,
+            width: 5,
+            height: 9,
+            borderRadius: 2,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', position: 'relative' }}>
+        <View style={{ width: '100%', height: stroke, backgroundColor: color, borderRadius: 1 }} />
+        <View
+          style={{
+            position: 'absolute',
+            right: size * 0.22,
+            width: 5,
+            height: 9,
+            borderRadius: 2,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', position: 'relative' }}>
+        <View style={{ width: '100%', height: stroke, backgroundColor: color, borderRadius: 1 }} />
+        <View
+          style={{
+            position: 'absolute',
+            left: size * 0.42,
+            width: 5,
+            height: 9,
+            borderRadius: 2,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Lock icon for production.default in recipe footer
+ */
+export function IconLockGreen({ size = 16, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 1.6;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.5,
+          height: size * 0.44,
+          borderTopLeftRadius: size * 0.25,
+          borderTopRightRadius: size * 0.25,
+          borderWidth: stroke,
+          borderColor: color,
+          borderBottomWidth: 0,
+          marginBottom: -1,
+        }}
+      />
+      <View
+        style={{
+          width: size * 0.7,
+          height: size * 0.52,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View style={{ width: stroke, height: 3, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Three vertical dots icon for card actions ⋮
+ */
+export function IconThreeDotsVertical({ size = 20, color = '#0F172A' }: { size?: number; color?: string }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'space-around', paddingVertical: 2 }}>
+      <View style={{ width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: color }} />
+      <View style={{ width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: color }} />
+      <View style={{ width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/**
+ * Stacked Bricks icon for Bheksi / clay / aggregates
+ */
+export function IconStackedBricks({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 1.6;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.65,
+          height: size * 0.3,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+          marginBottom: 1,
+        }}
+      />
+      <View style={{ flexDirection: 'row', gap: 1 }}>
+        <View
+          style={{
+            width: size * 0.42,
+            height: size * 0.3,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+          }}
+        />
+        <View
+          style={{
+            width: size * 0.42,
+            height: size * 0.3,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Cement Sack / Bag icon for Cement · BAG
+ */
+export function IconCementSack({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 1.6;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.34, height: 3, backgroundColor: color, borderRadius: 1.5, marginBottom: 1 }} />
+      <View
+        style={{
+          width: size * 0.74,
+          height: size * 0.68,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopLeftRadius: 4,
+          borderTopRightRadius: 4,
+          borderBottomLeftRadius: 5,
+          borderBottomRightRadius: 5,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View style={{ width: size * 0.28, height: size * 0.28, borderRadius: size * 0.14, borderWidth: 1.2, borderColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Sand Pile / Granule Mound icon for Sand · TON and Fly Ash · TON
+ */
+export function IconSandHeap({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = 1.6;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.84, height: size * 0.64, position: 'relative', alignItems: 'center', justifyContent: 'flex-end' }}>
+        <View
+          style={{
+            position: 'absolute',
+            left: 2,
+            bottom: 2,
+            width: size * 0.44,
+            height: stroke,
+            backgroundColor: color,
+            transform: [{ rotate: '-35deg' }],
+            borderRadius: 1,
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            right: 2,
+            bottom: 2,
+            width: size * 0.44,
+            height: stroke,
+            backgroundColor: color,
+            transform: [{ rotate: '35deg' }],
+            borderRadius: 1,
+          }}
+        />
+        <View style={{ width: '90%', height: stroke, backgroundColor: color, borderRadius: 1 }} />
+        <View style={{ position: 'absolute', top: size * 0.22, width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+        <View style={{ position: 'absolute', bottom: size * 0.2, left: size * 0.28, width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+        <View style={{ position: 'absolute', bottom: size * 0.2, right: size * 0.28, width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
 
