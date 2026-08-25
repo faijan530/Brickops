@@ -6545,4 +6545,41 @@ export function IconSandHeap({ size = 20, color = '#0B8F52' }: { size?: number; 
   );
 }
 
+export function IconPlus({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+  const stroke = Math.max(1.8, size * 0.1);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.6, height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      <View style={{ position: 'absolute', width: stroke, height: size * 0.6, backgroundColor: color, borderRadius: stroke / 2 }} />
+    </View>
+  );
+}
+
+export function IconClose({ size = 20, color = '#64748B' }: { size?: number; color?: string }) {
+  const stroke = Math.max(1.8, size * 0.1);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.6, height: stroke, backgroundColor: color, borderRadius: stroke / 2, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ position: 'absolute', width: size * 0.6, height: stroke, backgroundColor: color, borderRadius: stroke / 2, transform: [{ rotate: '-45deg' }] }} />
+    </View>
+  );
+}
+
+export function IconTrash({ size = 20, color = '#94A3B8' }: { size?: number; color?: string }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Lid */}
+      <View style={{ width: size * 0.7, height: 1.8, backgroundColor: color, borderRadius: 1 }} />
+      {/* Handle */}
+      <View style={{ width: size * 0.3, height: 2.5, borderWidth: 1.2, borderColor: color, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2, position: 'absolute', top: size * 0.12 }} />
+      {/* Bin */}
+      <View style={{ width: size * 0.54, height: size * 0.52, borderWidth: 1.5, borderColor: color, borderTopWidth: 0, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, marginTop: 2, alignItems: 'center', justifyContent: 'space-evenly', flexDirection: 'row' }}>
+        <View style={{ width: 1.2, height: size * 0.32, backgroundColor: color, borderRadius: 0.6 }} />
+        <View style={{ width: 1.2, height: size * 0.32, backgroundColor: color, borderRadius: 0.6 }} />
+      </View>
+    </View>
+  );
+}
+
+
 

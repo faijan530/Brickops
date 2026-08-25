@@ -1,23 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
-  IconCalendarGreen,
+  IconCementSack,
+  IconCheckCircleGreen,
   IconClipboardCheck,
+  IconClose,
   IconIsometricBricksStack,
+  IconPlus,
+  IconSandHeap,
+  IconStackedBricks,
+  IconTrash,
   ProductionHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
@@ -94,13 +101,34 @@ export function ProductionEntryScreen() {
   const [busy, setBusy] = useState(false);
   const [isCalculating, setIsCalculating] = useState(false);
 
-  const recipes = useMemo(
+  // Manual material add modal state
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedAddMaterialId, setSelectedAddMaterialId] = useState('');
+  const [addMaterialQty, setAddMaterialQty] = useState('');
+  const [addMaterialError, setAddMaterialError] = useState<string | null>(null);
+
+  const activeRecipes = useMemo(
     () =>
       normalizeRecipes(recipeOptions.data).filter(
         (r) => !brickSizeId || r.brickSizeId === brickSizeId
       ),
     [recipeOptions.data, brickSizeId]
   );
+
+  const activeMaterials = useMemo(
+    () => (materialOptions.data ?? []).filter((m) => m.status !== 'INACTIVE'),
+    [materialOptions.data]
+  );
+
+  // Check if any material is currently overridden
+  const hasOverrides = useMemo(() => {
+    return materials.some((m) => {
+      if (typeof m.calculatedQuantity === 'number') {
+        return Math.abs(m.quantityConsumed - m.calculatedQuantity) > 0.001 || !!m.isOverridden;
+      }
+      return !!m.isOverridden;
+    });
+  }, [materials]);
 
   // Auto-select first brick & default recipe if none selected
   useEffect(() => {
@@ -114,7 +142,16 @@ export function ProductionEntryScreen() {
     }
   }, [brickOptions.data, recipeOptions.data, brickSizeId]);
 
-  // Load existing draft
+  // When brickSizeId changes, auto-select its default recipe
+  const handleSelectBrick = (bId: string) => {
+    setBrickSizeId(bId);
+    const defaultRec = normalizeRecipes(recipeOptions.data).find(
+      (r) => r.brickSizeId === bId && r.isDefault
+    ) ?? normalizeRecipes(recipeOptions.data).find((r) => r.brickSizeId === bId);
+    setRecipeId(defaultRec ? defaultRec.id : '');
+  };
+
+  // Load existing draft on initial mount
   useEffect(() => {
     if (!user) return;
     void readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_DRAFT').then((row) => {
@@ -124,7 +161,7 @@ export function ProductionEntryScreen() {
       setRecipeId(row.payload.recipeId ?? '');
       setQuantity(row.payload.quantity);
       setShift(row.payload.shift || 'Morning');
-      setNotes(row.payload.notes);
+      setNotes(row.payload.notes || '');
       setMaterials(row.payload.materialConsumptions || []);
     });
   }, [user]);
@@ -141,7 +178,7 @@ export function ProductionEntryScreen() {
     [brickSizeId, recipeId, quantity, shift, notes, materials]
   );
 
-  // Auto-save draft
+  // Auto-save draft debounce
   useEffect(() => {
     if (!user || !plantId || (!brickSizeId && !quantity && !notes)) return;
     const timer = setTimeout(
@@ -159,63 +196,119 @@ export function ProductionEntryScreen() {
     return () => clearTimeout(timer);
   }, [draft, user, plantId, draftId, brickSizeId, quantity, notes]);
 
-  const prepare = async (): Promise<boolean> => {
+  // Live Auto-Calculation whenever brickSizeId, recipeId, or quantity changes
+  const materialsRef = useRef(materials);
+  materialsRef.current = materials;
+
+  useEffect(() => {
     const qty = Number(quantity);
     if (!brickSizeId || !Number.isFinite(qty) || qty <= 0) {
-      setFeedback({
-        type: 'error',
-        message: t('production.validation', { defaultValue: 'Please enter a valid production quantity.' }),
-      });
-      return false;
-    }
-    if (access !== 'OPERATIONAL') {
-      setFeedback({
-        type: 'info',
-        message: t('production.prepareOnline', { defaultValue: 'Online connection needed to auto-calculate material formula.' }),
-      });
-      return false;
+      // If quantity is cleared or 0, only keep manually added materials without calculatedQuantity
+      setMaterials((prev) => prev.filter((m) => typeof m.calculatedQuantity !== 'number'));
+      return;
     }
 
-    setIsCalculating(true);
-    try {
-      const result = await productionApi.calculate({
-        brickSizeId,
-        quantityProduced: qty,
-        ...(recipeId ? { recipeId } : {}),
-      });
+    let isCancelled = false;
+    const calcTimer = setTimeout(async () => {
+      const selectedRecipe =
+        activeRecipes.find((r) => r.id === recipeId) ??
+        activeRecipes.find((r) => r.isDefault) ??
+        activeRecipes[0];
 
-      if (result.recipe?.id) setRecipeId(result.recipe.id);
-      setMaterials(
-        result.materialConsumptions.map((m) => ({
+      // 1. Calculate local formula baseline
+      let recipeCalculations: { materialId: string; unitId: string; calculatedQuantity: number }[] = [];
+      if (selectedRecipe && selectedRecipe.materials?.length) {
+        recipeCalculations = selectedRecipe.materials.map((m) => ({
           materialId: m.materialId,
           unitId: m.unitId,
-          quantityConsumed: Number(m.calculatedQuantity),
-          calculatedQuantity: Number(m.calculatedQuantity),
-        }))
-      );
-      setFeedback({
-        type: 'success',
-        message: t('production.materialsPrepared', { defaultValue: 'Raw material consumptions calculated successfully.' }),
-      });
-      return true;
-    } catch {
-      setFeedback({
-        type: 'error',
-        message: t('production.prepareOnline', { defaultValue: 'Could not calculate materials. Check formula or connection.' }),
-      });
-      return false;
-    } finally {
-      setIsCalculating(false);
-    }
-  };
+          calculatedQuantity: parseFloat((Number(m.consumptionPerUnit) * qty).toFixed(3)),
+        }));
+      }
 
+      // If online, also attempt API calculation for exact server sync
+      if (access === 'OPERATIONAL') {
+        setIsCalculating(true);
+        try {
+          const res = await productionApi.calculate({
+            brickSizeId,
+            quantityProduced: qty,
+            ...(selectedRecipe ? { recipeId: selectedRecipe.id } : {}),
+          });
+          if (!isCancelled && res.materialConsumptions?.length) {
+            recipeCalculations = res.materialConsumptions.map((m) => ({
+              materialId: m.materialId,
+              unitId: m.unitId,
+              calculatedQuantity: Number(m.calculatedQuantity),
+            }));
+          }
+        } catch {
+          // Fallback to local formula silently
+        } finally {
+          if (!isCancelled) setIsCalculating(false);
+        }
+      }
+
+      if (isCancelled) return;
+
+      // 2. Merge calculated recipe items with current materials, preserving user overrides
+      const prevMaterials = materialsRef.current;
+      const prevMap = new Map(prevMaterials.map((m) => [m.materialId, m]));
+
+      // Build updated list from recipe calculations
+      const updatedRecipeList: MaterialConsumption[] = recipeCalculations.map((calcItem) => {
+        const existing = prevMap.get(calcItem.materialId);
+        if (existing) {
+          // If user previously modified this row
+          const wasOverridden =
+            existing.isOverridden ||
+            (typeof existing.calculatedQuantity === 'number' &&
+              Math.abs(existing.quantityConsumed - existing.calculatedQuantity) > 0.001);
+
+          if (wasOverridden) {
+            return {
+              materialId: calcItem.materialId,
+              unitId: calcItem.unitId,
+              quantityConsumed: existing.quantityConsumed,
+              calculatedQuantity: calcItem.calculatedQuantity,
+              isOverridden: true,
+              overrideReason: existing.overrideReason,
+            };
+          }
+        }
+
+        return {
+          materialId: calcItem.materialId,
+          unitId: calcItem.unitId,
+          quantityConsumed: calcItem.calculatedQuantity,
+          calculatedQuantity: calcItem.calculatedQuantity,
+          isOverridden: false,
+          overrideReason: undefined,
+        };
+      });
+
+      // Keep any manual materials (materials that are NOT part of the recipe)
+      const recipeMatIdSet = new Set(recipeCalculations.map((c) => c.materialId));
+      const manualMaterials = prevMaterials.filter(
+        (m) => typeof m.calculatedQuantity !== 'number' && !recipeMatIdSet.has(m.materialId)
+      );
+
+      setMaterials([...updatedRecipeList, ...manualMaterials]);
+    }, 280);
+
+    return () => {
+      isCancelled = true;
+      clearTimeout(calcTimer);
+    };
+  }, [brickSizeId, recipeId, quantity, activeRecipes, access]);
+
+  // Quick Quantity Addition
   const handleQuickAddQty = (amt: number) => {
     const curr = parseInt(quantity, 10) || 0;
     const nextVal = String(curr + amt);
     setQuantity(nextVal);
-    setMaterials([]);
   };
 
+  // Repeat Last Batch Setup
   const repeat = async () => {
     if (!user) return;
     const row = await readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_LAST');
@@ -223,6 +316,7 @@ export function ProductionEntryScreen() {
       setBrickSizeId(row.payload.brickSizeId);
       setRecipeId(row.payload.recipeId ?? '');
       setShift(row.payload.shift || 'Morning');
+      setQuantity(row.payload.quantity || '');
       setMaterials(row.payload.materialConsumptions || []);
       setFeedback({
         type: 'info',
@@ -231,27 +325,181 @@ export function ProductionEntryScreen() {
     }
   };
 
+  // Update consumed quantity for a specific row (Handles Override)
+  const handleUpdateMaterialQty = (materialId: string, valStr: string) => {
+    const parsed = parseFloat(valStr);
+    const newQty = Number.isFinite(parsed) ? parsed : 0;
+
+    setMaterials((prev) =>
+      prev.map((m) => {
+        if (m.materialId !== materialId) return m;
+
+        const isCalc = typeof m.calculatedQuantity === 'number';
+        const isOverridden = isCalc ? Math.abs(newQty - (m.calculatedQuantity ?? 0)) > 0.001 : false;
+
+        return {
+          ...m,
+          quantityConsumed: newQty,
+          isOverridden,
+          overrideReason: isOverridden ? m.overrideReason : undefined,
+        };
+      })
+    );
+  };
+
+  // Update override reason for a specific row
+  const handleUpdateOverrideReason = (materialId: string, reason: string) => {
+    setMaterials((prev) =>
+      prev.map((m) => (m.materialId === materialId ? { ...m, overrideReason: reason } : m))
+    );
+  };
+
+  // Reset a specific material back to its formula calculated quantity
+  const handleResetRowOverride = (materialId: string) => {
+    setMaterials((prev) =>
+      prev.map((m) => {
+        if (m.materialId !== materialId) return m;
+        const baseCalc = m.calculatedQuantity ?? m.quantityConsumed;
+        return {
+          ...m,
+          quantityConsumed: baseCalc,
+          isOverridden: false,
+          overrideReason: undefined,
+        };
+      })
+    );
+  };
+
+  // Reset all overrides across all rows
+  const handleResetAllOverrides = () => {
+    setMaterials((prev) =>
+      prev.map((m) => {
+        if (typeof m.calculatedQuantity === 'number') {
+          return {
+            ...m,
+            quantityConsumed: m.calculatedQuantity,
+            isOverridden: false,
+            overrideReason: undefined,
+          };
+        }
+        return m;
+      })
+    );
+  };
+
+  // Remove a material from the list
+  const handleRemoveMaterial = (materialId: string) => {
+    setMaterials((prev) => prev.filter((m) => m.materialId !== materialId));
+  };
+
+  // Add a new manual material
+  const handleAddManualMaterial = () => {
+    if (!selectedAddMaterialId) {
+      setAddMaterialError('Please select a material.');
+      return;
+    }
+    const parsedQty = parseFloat(addMaterialQty);
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+      setAddMaterialError('Enter a valid consumption quantity.');
+      return;
+    }
+
+    const mat = activeMaterials.find((m) => m.id === selectedAddMaterialId);
+    if (!mat) {
+      setAddMaterialError('Selected material not found.');
+      return;
+    }
+
+    const unitId = mat.unitId || mat.unit?.id || unitOptions.data[0]?.id;
+    if (!unitId) {
+      setAddMaterialError('Material unit is required.');
+      return;
+    }
+
+    // Check if already in materials list
+    if (materials.some((m) => m.materialId === selectedAddMaterialId)) {
+      setMaterials((prev) =>
+        prev.map((m) =>
+          m.materialId === selectedAddMaterialId
+            ? { ...m, quantityConsumed: parsedQty }
+            : m
+        )
+      );
+    } else {
+      setMaterials((prev) => [
+        ...prev,
+        {
+          materialId: mat.id,
+          unitId,
+          quantityConsumed: parsedQty,
+        },
+      ]);
+    }
+
+    setShowAddModal(false);
+    setSelectedAddMaterialId('');
+    setAddMaterialQty('');
+    setAddMaterialError(null);
+  };
+
+  // Material icon helper
+  const getMaterialIcon = (name: string) => {
+    const lower = name.toLowerCase();
+    if (lower.includes('cement')) {
+      return <IconCementSack size={20} color="#0B8F52" />;
+    }
+    if (lower.includes('sand') || lower.includes('ash') || lower.includes('dust') || lower.includes('clay')) {
+      return <IconSandHeap size={20} color="#0B8F52" />;
+    }
+    return <IconStackedBricks size={20} color="#0B8F52" />;
+  };
+
+  // Submit production entry
   const submit = async () => {
     if (!user || !plantId) return;
     setBusy(true);
     setFeedback(null);
 
-    let ready = materials.length > 0;
-    if (!ready && access === 'OPERATIONAL') {
-      ready = await prepare();
-    }
-
     const qty = Number(quantity);
     if (!brickSizeId || !Number.isFinite(qty) || qty <= 0) {
       setFeedback({
         type: 'error',
-        message: t('production.validation', { defaultValue: 'Please select a brick size and enter quantity.' }),
+        message: t('production.validation', { defaultValue: 'Please select a brick size and enter produced quantity.' }),
       });
       setBusy(false);
       return;
     }
 
-    const recipe = recipes.find((r) => r.id === recipeId);
+    if (materials.length === 0) {
+      setFeedback({
+        type: 'error',
+        message: t('production.noMaterials', { defaultValue: 'At least one material consumption entry is required.' }),
+      });
+      setBusy(false);
+      return;
+    }
+
+    // Validate override reasons
+    for (const m of materials) {
+      const isOverridden =
+        m.isOverridden ||
+        (typeof m.calculatedQuantity === 'number' &&
+          Math.abs(m.quantityConsumed - m.calculatedQuantity) > 0.001);
+
+      if (isOverridden) {
+        if (!m.overrideReason || m.overrideReason.trim().length < 3) {
+          const matObj = materialOptions.data.find((x) => x.id === m.materialId);
+          setFeedback({
+            type: 'error',
+            message: `Please enter an override reason (min 3 chars) for "${matObj?.name ?? 'overridden material'}".`,
+          });
+          setBusy(false);
+          return;
+        }
+      }
+    }
+
+    const recipe = activeRecipes.find((r) => r.id === recipeId);
     const key = Crypto.randomUUID();
     const payload: ProductionPayload = {
       plantId,
@@ -259,16 +507,26 @@ export function ProductionEntryScreen() {
       productionDate: new Date().toISOString(),
       quantityProduced: qty,
       idempotencyKey: key,
-      materialConsumptions: materials,
-      ...(shift.trim() ? { shift: shift.trim() } : {}),
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
-      ...(recipe
-        ? {
-            recipeId: recipe.id,
-            recipeName: recipe.name,
-            recipeVersion: recipe.version,
-          }
-        : {}),
+      materialConsumptions: materials.map((m) => {
+        const isOverridden =
+          typeof m.calculatedQuantity === 'number'
+            ? Math.abs(m.quantityConsumed - m.calculatedQuantity) > 0.001
+            : !!m.isOverridden;
+
+        return {
+          materialId: m.materialId,
+          unitId: m.unitId,
+          quantityConsumed: m.quantityConsumed,
+          calculatedQuantity: typeof m.calculatedQuantity === 'number' ? m.calculatedQuantity : undefined,
+          isOverridden: isOverridden ? true : undefined,
+          overrideReason: isOverridden ? m.overrideReason?.trim() : undefined,
+        };
+      }),
+      shift: shift.trim() || undefined,
+      notes: notes.trim() || undefined,
+      recipeId: recipe?.id || undefined,
+      recipeName: recipe?.name || undefined,
+      recipeVersion: recipe?.version || undefined,
     };
 
     try {
@@ -317,10 +575,11 @@ export function ProductionEntryScreen() {
       setQuantity('');
       setNotes('');
       setMaterials([]);
-    } catch {
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.message || err?.message || 'Failed to record production batch.';
       setFeedback({
         type: 'error',
-        message: t('production.saveFailed', { defaultValue: 'Failed to record production batch.' }),
+        message: errMsg,
       });
     } finally {
       setBusy(false);
@@ -382,11 +641,7 @@ export function ProductionEntryScreen() {
                       s.brickChip,
                       isSelected ? s.brickChipSelected : s.brickChipUnselected,
                     ]}
-                    onPress={() => {
-                      setBrickSizeId(b.id);
-                      setRecipeId('');
-                      setMaterials([]);
-                    }}
+                    onPress={() => handleSelectBrick(b.id)}
                     accessibilityRole="button"
                   >
                     <Text
@@ -413,13 +668,13 @@ export function ProductionEntryScreen() {
             </View>
 
             {/* Field: Recipe Selection */}
-            {recipes.length > 0 ? (
+            {activeRecipes.length > 0 ? (
               <>
                 <Text style={[s.fieldLabel, { marginTop: 16 }]}>
                   {t('production.recipe', { defaultValue: 'Recipe / Formula' })}
                 </Text>
                 <View style={s.recipeChipsRow}>
-                  {recipes.map((r) => {
+                  {activeRecipes.map((r) => {
                     const isSelected = recipeId === r.id;
                     return (
                       <PressableMotion
@@ -429,10 +684,7 @@ export function ProductionEntryScreen() {
                           s.recipeChip,
                           isSelected ? s.recipeChipSelected : s.recipeChipUnselected,
                         ]}
-                        onPress={() => {
-                          setRecipeId(r.id);
-                          setMaterials([]);
-                        }}
+                        onPress={() => setRecipeId(r.id)}
                         accessibilityRole="button"
                       >
                         <Text
@@ -466,10 +718,7 @@ export function ProductionEntryScreen() {
               <TextInput
                 style={s.qtyInput}
                 value={quantity}
-                onChangeText={(v) => {
-                  setQuantity(v);
-                  setMaterials([]);
-                }}
+                onChangeText={setQuantity}
                 placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="decimal-pad"
@@ -523,66 +772,189 @@ export function ProductionEntryScreen() {
               })}
             </View>
 
-            {/* Auto-Calculated Material Consumption Card */}
-            {materials.length > 0 ? (
-              <View style={s.materialsCard}>
-                <View style={s.materialsHeaderRow}>
-                  <View style={s.materialsHeaderLeft}>
-                    <IconClipboardCheck size={18} color="#0B8F52" />
-                    <Text style={s.materialsTitle}>
-                      {t('production.materials', { defaultValue: 'Calculated Material Deduction' })}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => void prepare()}
-                    disabled={isCalculating}
-                  >
-                    <Text style={s.recalculateText}>
-                      {isCalculating ? 'Calculating…' : '⚡ Re-calculate'}
-                    </Text>
-                  </Pressable>
+            {/* 4. DIRECT LIVE MATERIAL CONSUMPTION SECTION (No Preview Button!) */}
+            <View style={s.consumptionSection}>
+              {/* Section Header */}
+              <View style={s.consumptionHeaderRow}>
+                <View style={s.consumptionHeaderLeft}>
+                  <IconClipboardCheck size={20} color="#0B8F52" />
+                  <Text style={s.consumptionSectionTitle}>
+                    {t('production.materialConsumption', { defaultValue: 'Material Consumption' })}
+                  </Text>
+                  {materials.length > 0 ? (
+                    <View style={s.matCountBadge}>
+                      <Text style={s.matCountBadgeText}>{materials.length}</Text>
+                    </View>
+                  ) : null}
                 </View>
 
-                <View style={s.materialsList}>
+                <View style={s.consumptionHeaderActions}>
+                  {hasOverrides ? (
+                    <PressableMotion
+                      scaleOnPress={0.94}
+                      style={s.resetAllBtn}
+                      onPress={handleResetAllOverrides}
+                    >
+                      <Text style={s.resetAllBtnText}>Reset Overrides</Text>
+                    </PressableMotion>
+                  ) : null}
+
+                  <PressableMotion
+                    scaleOnPress={0.94}
+                    style={s.addMaterialBtn}
+                    onPress={() => {
+                      setSelectedAddMaterialId(activeMaterials[0]?.id ?? '');
+                      setAddMaterialQty('');
+                      setAddMaterialError(null);
+                      setShowAddModal(true);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <IconPlus size={14} color="#078A45" />
+                    <Text style={s.addMaterialBtnText}>
+                      {t('production.addMaterial', { defaultValue: 'Add Material' })}
+                    </Text>
+                  </PressableMotion>
+                </View>
+              </View>
+
+              {/* Live Loading Indicator */}
+              {isCalculating ? (
+                <View style={s.calcIndicatorRow}>
+                  <ActivityIndicator size="small" color="#0B8F52" />
+                  <Text style={s.calcIndicatorText}>Recalculating recipe formulas…</Text>
+                </View>
+              ) : null}
+
+              {/* Material Items List */}
+              {materials.length > 0 ? (
+                <View style={s.materialsListContainer}>
                   {materials.map((m) => {
                     const matObj = materialOptions.data.find((x) => x.id === m.materialId);
                     const matName = matObj?.name ?? m.materialId.slice(0, 8);
                     const unitObj = unitOptions.data.find((x) => x.id === m.unitId);
-                    const unitLabel = unitObj?.code || unitObj?.name || '';
+                    const unitCode = unitObj?.code || unitObj?.name || 'unit';
+
+                    const hasFormula = typeof m.calculatedQuantity === 'number';
+                    const diff = hasFormula ? m.quantityConsumed - (m.calculatedQuantity ?? 0) : 0;
+                    const isOverridden = hasFormula
+                      ? Math.abs(diff) > 0.001 || !!m.isOverridden
+                      : false;
 
                     return (
-                      <View key={m.materialId} style={s.materialRow}>
-                        <Text style={s.materialName} numberOfLines={1}>
-                          • {matName}
-                        </Text>
-                        <Text style={s.materialQuantity}>
-                          {formatNumber(m.quantityConsumed, locale)} {unitLabel}
-                        </Text>
+                      <View
+                        key={m.materialId}
+                        style={[
+                          s.materialCard,
+                          isOverridden && s.materialCardOverridden,
+                        ]}
+                      >
+                        {/* Top Row: Icon + Name + Unit + Delete */}
+                        <View style={s.materialCardTopRow}>
+                          <View style={s.materialIconTile}>
+                            {getMaterialIcon(matName)}
+                          </View>
+
+                          <View style={s.materialTitleCol}>
+                            <Text style={s.materialCardName} numberOfLines={1}>
+                              {matName}
+                            </Text>
+                            <Text style={s.materialUnitLabel}>Unit: {unitCode}</Text>
+                          </View>
+
+                          {/* Consumed Quantity Input */}
+                          <View style={s.materialQtyInputWrap}>
+                            <TextInput
+                              style={[
+                                s.materialQtyInput,
+                                isOverridden && s.materialQtyInputOverridden,
+                              ]}
+                              value={String(m.quantityConsumed)}
+                              onChangeText={(v) => handleUpdateMaterialQty(m.materialId, v)}
+                              keyboardType="decimal-pad"
+                              selectTextOnFocus
+                            />
+                            <Text style={s.materialQtyInputUnit}>{unitCode}</Text>
+                          </View>
+
+                          {/* Delete Material Button */}
+                          <Pressable
+                            style={s.deleteMaterialBtn}
+                            onPress={() => handleRemoveMaterial(m.materialId)}
+                            hitSlop={8}
+                          >
+                            <IconTrash size={16} color="#94A3B8" />
+                          </Pressable>
+                        </View>
+
+                        {/* Status & Override Details */}
+                        {hasFormula ? (
+                          isOverridden ? (
+                            <View style={s.overrideBox}>
+                              <View style={s.overrideHeaderRow}>
+                                <View style={s.overrideBadge}>
+                                  <Text style={s.overrideBadgeText}>⚠️ Overridden</Text>
+                                </View>
+                                <Text style={s.overrideDiffText}>
+                                  Calculated: {m.calculatedQuantity} → Final: {m.quantityConsumed} (
+                                  {diff > 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2)} {unitCode})
+                                </Text>
+                                <Pressable
+                                  onPress={() => handleResetRowOverride(m.materialId)}
+                                  hitSlop={6}
+                                >
+                                  <Text style={s.resetRowBtnText}>↺ Reset</Text>
+                                </Pressable>
+                              </View>
+
+                              {/* Override Reason Field */}
+                              <View style={s.reasonInputContainer}>
+                                <Text style={s.reasonLabel}>
+                                  Reason for override <Text style={{ color: '#DC2626' }}>*</Text>
+                                </Text>
+                                <TextInput
+                                  style={s.reasonInput}
+                                  value={m.overrideReason || ''}
+                                  onChangeText={(r) => handleUpdateOverrideReason(m.materialId, r)}
+                                  placeholder="e.g. Moisture variance in fly ash, batch adjustment..."
+                                  placeholderTextColor="#94A3B8"
+                                />
+                              </View>
+                            </View>
+                          ) : (
+                            <View style={s.autoCalcTag}>
+                              <IconCheckCircleGreen size={13} color="#0B8F52" />
+                              <Text style={s.autoCalcTagText}>
+                                Auto-calculated: {m.calculatedQuantity} {unitCode} (from recipe formula)
+                              </Text>
+                            </View>
+                          )
+                        ) : (
+                          <View style={s.manualTag}>
+                            <Text style={s.manualTagText}>➕ Manually Added</Text>
+                          </View>
+                        )}
                       </View>
                     );
                   })}
                 </View>
-              </View>
-            ) : quantity && Number(quantity) > 0 ? (
-              <PressableMotion
-                scaleOnPress={0.97}
-                style={s.calculateBtn}
-                onPress={() => void prepare()}
-                disabled={isCalculating}
-                accessibilityRole="button"
-              >
-                {isCalculating ? (
-                  <ActivityIndicator size="small" color="#0B8F52" />
-                ) : (
-                  <Text style={s.calculateBtnText}>
-                    ⚡ {t('production.calculateMaterials', { defaultValue: 'Preview Raw Material Consumption' })}
+              ) : (
+                /* Empty Prompt State when quantity is 0 or no materials */
+                <View style={s.emptyMaterialsBox}>
+                  <Text style={s.emptyMaterialsTitle}>
+                    {Number(quantity) > 0
+                      ? 'No recipe materials linked to this brick size.'
+                      : 'Enter production quantity above to calculate raw materials.'}
                   </Text>
-                )}
-              </PressableMotion>
-            ) : null}
+                  <Text style={s.emptyMaterialsSubtitle}>
+                    You can also tap "+ Add Material" to manually add materials to this batch.
+                  </Text>
+                </View>
+              )}
+            </View>
 
             {/* Field: Notes */}
-            <Text style={[s.fieldLabel, { marginTop: 16 }]}>
+            <Text style={[s.fieldLabel, { marginTop: 20 }]}>
               {t('production.notes', { defaultValue: 'Notes & Kiln Details (Optional)' })}
             </Text>
             <TextInput
@@ -643,6 +1015,97 @@ export function ProductionEntryScreen() {
           </View>
         </MotionView>
       </View>
+
+      {/* 5. ADD MATERIAL MODAL */}
+      <Modal
+        visible={showAddModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAddModal(false)}
+      >
+        <View style={s.modalBackdrop}>
+          <View style={s.modalSheet}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Add Raw Material</Text>
+              <Pressable onPress={() => setShowAddModal(false)} hitSlop={8}>
+                <IconClose size={20} color="#64748B" />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+              {/* Select Material */}
+              <Text style={s.modalFieldLabel}>Select Material *</Text>
+              <View style={s.modalChipsRow}>
+                {activeMaterials.map((mat) => {
+                  const isSelected = selectedAddMaterialId === mat.id;
+                  const unit = unitOptions.data.find((u) => u.id === (mat.unitId || mat.unit?.id));
+                  return (
+                    <Pressable
+                      key={mat.id}
+                      style={[
+                        s.modalChip,
+                        isSelected ? s.modalChipSelected : s.modalChipUnselected,
+                      ]}
+                      onPress={() => setSelectedAddMaterialId(mat.id)}
+                    >
+                      <Text
+                        style={[
+                          s.modalChipText,
+                          isSelected ? s.modalChipTextSelected : s.modalChipTextUnselected,
+                        ]}
+                      >
+                        {mat.name} {unit?.code ? `(${unit.code})` : ''}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Quantity Input */}
+              <Text style={[s.modalFieldLabel, { marginTop: 16 }]}>
+                Consumption Quantity *
+              </Text>
+              <View style={s.modalQtyRow}>
+                <TextInput
+                  style={s.modalQtyInput}
+                  value={addMaterialQty}
+                  onChangeText={setAddMaterialQty}
+                  placeholder="0"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                  autoFocus
+                />
+                <Text style={s.modalUnitLabel}>
+                  {(() => {
+                    const mat = activeMaterials.find((m) => m.id === selectedAddMaterialId);
+                    const unit = unitOptions.data.find((u) => u.id === (mat?.unitId || mat?.unit?.id));
+                    return unit?.code || unit?.name || 'unit';
+                  })()}
+                </Text>
+              </View>
+
+              {addMaterialError ? (
+                <Text style={s.modalErrorText}>{addMaterialError}</Text>
+              ) : null}
+            </ScrollView>
+
+            <View style={s.modalActionsRow}>
+              <Pressable
+                style={s.modalCancelBtn}
+                onPress={() => setShowAddModal(false)}
+              >
+                <Text style={s.modalCancelBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={s.modalAddBtn}
+                onPress={handleAddManualMaterial}
+              >
+                <Text style={s.modalAddBtnText}>Add to Batch</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -752,7 +1215,6 @@ const s = StyleSheet.create({
   },
   brickChipSizeSelected: {
     color: '#078A45',
-    fontWeight: '600',
   },
   brickChipSizeUnselected: {
     color: '#64748B',
@@ -765,12 +1227,12 @@ const s = StyleSheet.create({
     gap: 8,
   },
   recipeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
   },
   recipeChipSelected: {
@@ -787,13 +1249,12 @@ const s = StyleSheet.create({
   },
   recipeChipNameSelected: {
     color: '#0B8F52',
-    fontWeight: '700',
   },
   recipeChipNameUnselected: {
     color: '#475569',
   },
   recipeChipVersion: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
   },
   recipeChipVersionSelected: {
@@ -803,32 +1264,32 @@ const s = StyleSheet.create({
     color: '#94A3B8',
   },
 
-  /* Quantity Field */
+  /* Quantity Produced Input */
   qtyInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
-    borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
+    height: 52,
   },
   qtyInput: {
     flex: 1,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   qtyUnitText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#64748B',
+    marginLeft: 8,
   },
-
-  /* Quick Quantity Steppers */
   quickQtyRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 8,
   },
@@ -841,18 +1302,20 @@ const s = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   quickQtyText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     color: '#475569',
   },
 
-  /* Shift Selector */
+  /* Shifts */
   shiftsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   shiftChip: {
     flex: 1,
+    minWidth: 70,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
@@ -879,136 +1342,333 @@ const s = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* Materials Card */
-  materialsCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
+  /* 4. MATERIAL CONSUMPTION SECTION */
+  consumptionSection: {
+    marginTop: 22,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 16,
-    marginTop: 16,
   },
-  materialsHeaderRow: {
+  consumptionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  materialsHeaderLeft: {
+  consumptionHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  materialsTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  recalculateText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0B8F52',
-  },
-  materialsList: {
     gap: 8,
   },
-  materialRow: {
+  consumptionSectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  matCountBadge: {
+    backgroundColor: '#E6F7EE',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 8,
+  },
+  matCountBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#078A45',
+  },
+  consumptionHeaderActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
   },
-  materialName: {
-    fontSize: 13.5,
-    color: '#334155',
-    fontWeight: '500',
-    flex: 1,
+  resetAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
   },
-  materialQuantity: {
-    fontSize: 13.5,
-    color: '#0F172A',
+  resetAllBtnText: {
+    fontSize: 11,
     fontWeight: '700',
+    color: '#B45309',
   },
-
-  /* Calculate Button */
-  calculateBtn: {
-    height: 44,
-    borderRadius: 12,
+  addMaterialBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
     backgroundColor: '#E6F7EE',
     borderWidth: 1,
     borderColor: '#A7F3D0',
+  },
+  addMaterialBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#078A45',
+  },
+  calcIndicatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    marginBottom: 8,
+  },
+  calcIndicatorText: {
+    fontSize: 12,
+    color: '#0B8F52',
+    fontWeight: '500',
+  },
+
+  /* Material Cards List */
+  materialsListContainer: {
+    gap: 10,
+  },
+  materialCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+  },
+  materialCardOverridden: {
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFDF5',
+  },
+  materialCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  materialIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 14,
   },
-  calculateBtnText: {
-    fontSize: 13,
+  materialTitleCol: {
+    flex: 1,
+  },
+  materialCardName: {
+    fontSize: 14,
     fontWeight: '700',
+    color: '#0F172A',
+  },
+  materialUnitLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  materialQtyInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    height: 38,
+    minWidth: 110,
+  },
+  materialQtyInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'right',
+    paddingVertical: 0,
+  },
+  materialQtyInputOverridden: {
+    color: '#B45309',
+  },
+  materialQtyInputUnit: {
+    fontSize: 11,
+    color: '#64748B',
+    marginLeft: 4,
+    fontWeight: '500',
+  },
+  deleteMaterialBtn: {
+    padding: 6,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  /* Auto-Calc Tag */
+  autoCalcTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  autoCalcTagText: {
+    fontSize: 11.5,
     color: '#0B8F52',
+    fontWeight: '500',
+  },
+  manualTag: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  manualTagText: {
+    fontSize: 11.5,
+    color: '#2563EB',
+    fontWeight: '600',
+  },
+
+  /* Override Box */
+  overrideBox: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#FEF3C7',
+    gap: 8,
+  },
+  overrideHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  overrideBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  overrideBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  overrideDiffText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#92400E',
+    fontWeight: '600',
+  },
+  resetRowBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#078A45',
+    textDecorationLine: 'underline',
+  },
+  reasonInputContainer: {
+    gap: 4,
+  },
+  reasonLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  reasonInput: {
+    height: 38,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    fontSize: 12.5,
+    color: '#0F172A',
+  },
+
+  /* Empty Materials State */
+  emptyMaterialsBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderStyle: 'dashed',
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyMaterialsTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  emptyMaterialsSubtitle: {
+    fontSize: 11.5,
+    color: '#94A3B8',
+    textAlign: 'center',
   },
 
   /* Notes */
   notesInput: {
-    minHeight: 76,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    padding: 14,
     fontSize: 14,
     color: '#0F172A',
     textAlignVertical: 'top',
+    minHeight: 70,
   },
 
   /* Feedback */
   feedbackBanner: {
+    marginTop: 16,
+    borderRadius: 12,
     padding: 12,
-    borderRadius: 10,
-    marginTop: 14,
+    borderWidth: 1,
   },
   feedbackSuccess: {
     backgroundColor: '#E6F7EE',
-    borderWidth: 1,
     borderColor: '#A7F3D0',
   },
   feedbackError: {
     backgroundColor: '#FEF2F2',
-    borderWidth: 1,
     borderColor: '#FECACA',
   },
   feedbackInfo: {
     backgroundColor: '#EFF6FF',
-    borderWidth: 1,
     borderColor: '#BFDBFE',
   },
   feedbackText: {
     fontSize: 13,
     fontWeight: '600',
-    textAlign: 'center',
   },
   feedbackTextSuccess: {
-    color: '#0B8F52',
+    color: '#065F46',
   },
   feedbackTextError: {
-    color: '#DC2626',
+    color: '#991B1B',
   },
   feedbackTextInfo: {
-    color: '#2563EB',
+    color: '#1E40AF',
   },
 
   /* Submit Button */
   submitButton: {
-    height: 52,
-    borderRadius: 14,
     backgroundColor: '#078A45',
+    borderRadius: 14,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
+    marginTop: 24,
     shadowColor: '#078A45',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3,
   },
   submitButtonDisabled: {
     opacity: 0.6,
@@ -1017,5 +1677,131 @@ const s = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+
+  /* Modal */
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '85%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  modalFieldLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 8,
+  },
+  modalChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  modalChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  modalChipSelected: {
+    backgroundColor: '#E6F7EE',
+    borderColor: '#0B8F52',
+  },
+  modalChipUnselected: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  modalChipText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  modalChipTextSelected: {
+    color: '#0B8F52',
+  },
+  modalChipTextUnselected: {
+    color: '#475569',
+  },
+  modalQtyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 48,
+    backgroundColor: '#FFFFFF',
+  },
+  modalQtyInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  modalUnitLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+    marginLeft: 8,
+  },
+  modalErrorText: {
+    fontSize: 12,
+    color: '#DC2626',
+    marginTop: 8,
+    fontWeight: '600',
+  },
+  modalActionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 20,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  modalAddBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#078A45',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalAddBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

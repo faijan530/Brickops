@@ -1,7 +1,7 @@
 import { apiRequest } from '@/core/api/client';
 export type Production={id:string;plantId:string;brickSizeId:string;productionDate:string;shift?:string|null;quantityProduced:string;notes?:string|null;idempotencyKey:string;recipeId?:string|null;recipeName?:string|null;recipeVersion?:number|null;brickSize?:{id:string;name:string;sizeLabel:string};plant?:{id:string;name:string};};
-export type MaterialConsumption={materialId:string;unitId:string;quantityConsumed:number;calculatedQuantity?:number;isOverridden?:boolean;overrideReason?:string};
-export type ProductionPayload={plantId:string;brickSizeId:string;productionDate:string;shift?:string;quantityProduced:number;notes?:string;recipeId?:string;recipeName?:string;recipeVersion?:number;idempotencyKey:string;materialConsumptions:MaterialConsumption[]};
+export type MaterialConsumption={materialId:string;unitId:string;quantityConsumed:number;calculatedQuantity?:number|undefined;isOverridden?:boolean|undefined;overrideReason?:string|undefined};
+export type ProductionPayload={plantId:string;brickSizeId:string;productionDate:string;shift?:string|undefined;quantityProduced:number;notes?:string|undefined;recipeId?:string|undefined;recipeName?:string|undefined;recipeVersion?:number|undefined;idempotencyKey:string;materialConsumptions:MaterialConsumption[]};
 export type Recipe={id:string;name:string;brickSizeId:string;isDefault:boolean;isActive:boolean;version:number;brickSize?:{name:string;sizeLabel:string};materials:{id:string;materialId:string;unitId:string;consumptionPerUnit:string;material?:{name:string};unit?:{code:string}}[]};
 function q(p:Record<string,string|number|boolean|undefined>){const s=new URLSearchParams();Object.entries(p).forEach(([k,v])=>{if(v!==undefined)s.set(k,String(v))});return s.toString()?`?${s}`:''}
 export const productionApi={
