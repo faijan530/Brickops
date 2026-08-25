@@ -8,9 +8,10 @@ import { useCreateCustomerAdjustment, useCreateCustomerPayment, useCustomerLedge
 import { useCustomerStore } from "@/modules/customer/store";
 import { useCashiers } from "@/modules/cashier/hooks";
 import { useAuthStore } from "@/store/auth.store";
-import type { CustomerPaymentDto } from "@/modules/customer/api";
+import type { CustomerLedgerDto, CustomerPaymentDto } from "@/modules/customer/api";
 import { errorMapper } from "@/utils/error";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
+import { ChevronDown, Truck } from "lucide-react";
 
 type ViewMode = "SPLIT" | "TIMELINE";
 type QuickRange = "THIS_MONTH" | "LAST_MONTH" | "THIS_FINANCIAL_YEAR" | "CUSTOM";
@@ -29,6 +30,7 @@ export default function CustomerStatementPage() {
   const [purchasePage, setPurchasePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
   const [timelinePage, setTimelinePage] = useState(1);
+  const [expandedPurchaseIds, setExpandedPurchaseIds] = useState<Record<string, boolean>>({});
   const [openPayment, setOpenPayment] = useState(false);
   const [openAdjustment, setOpenAdjustment] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -37,6 +39,10 @@ export default function CustomerStatementPage() {
   const [confirmReversePayment, setConfirmReversePayment] = useState<CustomerPaymentDto | null>(null);
   const [reversalReason, setReversalReason] = useState("");
   const [reversalError, setReversalError] = useState<string | null>(null);
+
+  const toggleExpandPurchase = (rowId: string) => {
+    setExpandedPurchaseIds((prev) => ({ ...prev, [rowId]: !prev[rowId] }));
+  };
 
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE">("CASH");
@@ -242,9 +248,9 @@ export default function CustomerStatementPage() {
             <p className="text-xl font-semibold text-rose-600">Outstanding {formatCurrency(outstanding)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => setOpenPayment(true)}>Record Payment</button>
-            {canAdjust ? <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => setOpenAdjustment(true)}>Adjust Balance</button> : null}
-            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => window.print()}>Print</button>
+            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenPayment(true)}>Record Payment</button>
+            {canAdjust ? <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenAdjustment(true)}>Adjust Balance</button> : null}
+            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => window.print()}>Print</button>
             <ButtonLoader className="onboard-btn-primary" isLoading={downloadPdf.isPending} loadingText="Preparing..." onClick={handleDownload}>Download PDF</ButtonLoader>
           </div>
         </div>
@@ -276,60 +282,94 @@ export default function CustomerStatementPage() {
 
       {viewMode === "SPLIT" ? (
         <section className="grid gap-4 lg:grid-cols-2">
+          {/* Purchase History Panel */}
           <Panel title="Purchase History" loadingText="Loading purchases..." loading={purchases.isLoading} error={purchases.error ? "Unable to load customer statement. Please refresh and try again." : null} onRetry={() => void purchases.refetch()}>
             {purchaseRows.length === 0 ? <div className="p-4 text-sm text-slate-500">No purchases found.</div> : (
               <>
-                <div className="hidden grid-cols-[1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 md:grid"><span>Invoice No</span><span>Date</span><span>Amount</span></div>
-                {purchaseRows.map((row) => <RowMobileDesktop key={row.id} primary={row.referenceId ?? row.id.slice(0, 8)} date={row.createdAt} amount={formatCurrency(Number(row.debit))} desktopCols={[row.referenceId ?? row.id.slice(0, 8), new Date(row.createdAt).toLocaleDateString(), formatCurrency(Number(row.debit))]} />)}
+                <div className="hidden grid-cols-4 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 md:grid items-center">
+                  <span>Invoice & Date</span>
+                  <span>Brick & Quantity</span>
+                  <span className="text-right">Total Amount</span>
+                  <span className="text-right">Action</span>
+                </div>
+                {purchaseRows.map((row) => (
+                  <PurchaseHistoryRow
+                    key={row.id}
+                    row={row}
+                    isExpanded={Boolean(expandedPurchaseIds[row.id])}
+                    onToggle={() => toggleExpandPurchase(row.id)}
+                  />
+                ))}
               </>
             )}
             <PaginationBlock label="Purchases" page={purchases.data?.page ?? purchasePage} pageSize={purchases.data?.pageSize ?? 10} total={purchases.data?.total ?? 0} onPrev={() => setPurchasePage((p) => Math.max(1, p - 1))} onNext={() => setPurchasePage((p) => p + 1)} />
           </Panel>
 
+          {/* Payment History Panel */}
           <Panel title="Payment History" loadingText="Loading payments..." loading={payments.isLoading} error={payments.error ? "Unable to load customer statement. Please refresh and try again." : null} onRetry={() => void payments.refetch()}>
             {paymentRows.length === 0 ? <div className="p-4 text-sm text-slate-500">No payments found.</div> : (
               <>
-                <div className="hidden grid-cols-[1fr_1fr_1fr_1fr_1fr_1fr] gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 md:grid"><span>Receipt No</span><span>Date</span><span>Payment Method</span><span>Amount</span><span>Status</span><span>Action</span></div>
+                <div className="hidden grid-cols-4 gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 md:grid items-center">
+                  <span>Receipt & Date</span>
+                  <span>Method</span>
+                  <span className="text-right">Amount</span>
+                  <span className="text-right">Action</span>
+                </div>
                 {paymentRows.map((row) => (
-                  <div key={row.id} className="border-b border-slate-100 px-4 py-3">
-                    <div className="space-y-2 md:hidden">
+                  <div key={row.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/30">
+                    {/* Mobile Card */}
+                    <div className="space-y-2.5 p-4 md:hidden">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-semibold">{row.id.slice(0, 8).toUpperCase()}</p>
-                          <p className="text-sm text-slate-600">{new Date(row.paymentDate).toLocaleDateString()}</p>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-900 text-sm">#{row.id.slice(0, 8).toUpperCase()}</span>
+                            <PaymentStatusBadge status={row.status} />
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5">{new Date(row.paymentDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</p>
                         </div>
-                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.status === "REVERSED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>{row.status === "REVERSED" ? "Reversed" : "Active"}</span>
+                        <div className="text-right">
+                          <p className="text-base font-bold text-slate-900">{formatCurrency(Number(row.amount))}</p>
+                          <p className="text-xs text-slate-600">{row.paymentMethod.replace("_", " ")}</p>
+                        </div>
                       </div>
-                      <p className="text-sm text-slate-700">Mode: {row.paymentMethod.replace("_", " ")}</p>
-                      <p className="text-sm">Amount: <span className="font-semibold">{formatCurrency(Number(row.amount))}</span></p>
-                      {row.status === "REVERSED" ? (
-                        <p className="text-xs text-slate-500">Reversal recorded{row.reversedAt ? ` on ${new Date(row.reversedAt).toLocaleDateString()}` : ""}.</p>
+                      {row.status !== "REVERSED" ? (
+                        <div className="pt-1 flex justify-end">
+                          <button
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50 hover:bg-rose-100 transition"
+                            type="button"
+                            disabled={reversePayment.isPending}
+                            onClick={() => {
+                              setReversalError(null);
+                              setConfirmReversePayment(row);
+                            }}
+                          >
+                            Reverse Payment
+                          </button>
+                        </div>
                       ) : (
-                        <button
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 disabled:opacity-50"
-                          type="button"
-                          disabled={reversePayment.isPending}
-                          onClick={() => {
-                            setReversalError(null);
-                            setConfirmReversePayment(row);
-                          }}
-                        >
-                          Reverse Payment
-                        </button>
+                        <p className="text-xs text-slate-500 text-right">Reversal recorded{row.reversedAt ? ` on ${new Date(row.reversedAt).toLocaleDateString()}` : ""}.</p>
                       )}
                     </div>
-                    <div className="hidden grid-cols-[1fr_1fr_1fr_1fr_1fr_1fr] gap-2 text-sm md:grid md:items-center">
-                      <span>{row.id.slice(0, 8).toUpperCase()}</span>
-                      <span>{new Date(row.paymentDate).toLocaleDateString()}</span>
-                      <span>{row.paymentMethod.replace("_", " ")}</span>
-                      <span>{formatCurrency(Number(row.amount))}</span>
-                      <span><PaymentStatusBadge status={row.status} /></span>
-                      <span>
+
+                    {/* Desktop Row */}
+                    <div className="hidden grid-cols-4 items-center gap-2 px-4 py-3.5 text-sm md:grid">
+                      <div className="min-w-0 pr-1">
+                        <span className="font-bold text-slate-900 text-sm">#{row.id.slice(0, 8).toUpperCase()}</span>
+                        <div className="text-xs text-slate-500 mt-0.5">{new Date(row.paymentDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</div>
+                      </div>
+                      <div className="text-xs font-semibold text-slate-700">
+                        {row.paymentMethod.replace("_", " ")}
+                      </div>
+                      <div className="text-right pr-1">
+                        <div className="font-bold text-slate-900 text-sm">{formatCurrency(Number(row.amount))}</div>
+                        <div className="mt-0.5"><PaymentStatusBadge status={row.status} /></div>
+                      </div>
+                      <div className="flex justify-end">
                         {row.status === "REVERSED" ? (
-                          <span className="text-xs text-slate-500">No action</span>
+                          <span className="text-xs text-slate-400 font-medium">Reversed</span>
                         ) : (
                           <button
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 disabled:opacity-50"
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50 hover:bg-rose-100 hover:border-rose-300 transition"
                             type="button"
                             disabled={reversePayment.isPending}
                             onClick={() => {
@@ -340,7 +380,7 @@ export default function CustomerStatementPage() {
                             Reverse
                           </button>
                         )}
-                      </span>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -598,8 +638,230 @@ export default function CustomerStatementPage() {
   );
 }
 
+function PurchaseHistoryRow({
+  row,
+  isExpanded,
+  onToggle
+}: {
+  row: CustomerLedgerDto;
+  isExpanded: boolean;
+  onToggle: () => void;
+}) {
+  const sale = row.sale;
+  const items = sale?.items ?? [];
+  const totalQty = items.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
+  const brickTypesLabel = items.length === 0
+    ? "Standard Supply"
+    : items.length === 1
+    ? items[0].brickName
+    : `${items[0].brickName} + ${items.length - 1} more`;
+
+  const formattedDate = new Date(sale?.salesDate || row.createdAt).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+
+  const invoiceLabel = sale?.invoiceNumber || (row.referenceId ? row.referenceId.slice(0, 8).toUpperCase() : row.id.slice(0, 8).toUpperCase());
+  const debitAmount = Number(row.debit || sale?.totalAmount || 0);
+  const bricksAmount = sale ? Number(sale.subtotalAmount || 0) : debitAmount;
+  const transportCharge = sale ? Number(sale.transportCharge || 0) : 0;
+  const gstAmount = sale ? Number(sale.gstAmount || 0) : 0;
+  const totalAmount = sale ? Number(sale.totalAmount || debitAmount) : debitAmount;
+
+  return (
+    <div className={`border-b border-slate-100 transition-colors ${isExpanded ? "bg-slate-50/60" : "hover:bg-slate-50/30"}`}>
+      {/* Mobile Card Layout */}
+      <div className="space-y-3 p-4 md:hidden">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-slate-900 text-sm">#{invoiceLabel}</span>
+              {sale?.salesStatus ? (
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
+                  {sale.salesStatus}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-xs text-slate-500">{formattedDate}</p>
+          </div>
+          <div className="text-right">
+            <div className="font-bold text-slate-900 text-base">{formatCurrency(debitAmount)}</div>
+            {sale?.paymentStatus ? (
+              <span className={`inline-block text-[10px] font-semibold uppercase tracking-wider ${
+                sale.paymentStatus === "PAID" ? "text-emerald-700" : sale.paymentStatus === "PARTIAL" ? "text-amber-700" : "text-rose-700"
+              }`}>
+                {sale.paymentStatus}
+              </span>
+            ) : (
+              <span className="text-[11px] text-slate-500">Total</span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100/80">
+          <div className="min-w-0">
+            <p className="font-medium text-slate-900 text-xs truncate">{brickTypesLabel}</p>
+            {totalQty > 0 ? (
+              <p className="text-[11px] font-semibold text-amber-700 mt-0.5">
+                {totalQty.toLocaleString("en-IN")} pcs
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onToggle}
+            className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold shadow-xs transition ${
+              isExpanded
+                ? "border-orange-300 bg-orange-50 text-orange-700"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            <span>{isExpanded ? "Hide" : "View Detail"}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isExpanded ? "rotate-180 text-orange-600" : "text-slate-400"}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop Row Layout */}
+      <div className="hidden grid-cols-4 items-center gap-2 px-4 py-3.5 text-sm md:grid">
+        {/* Column 1: Invoice & Date */}
+        <div className="min-w-0 pr-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="font-bold text-slate-900 text-sm">#{invoiceLabel}</span>
+            {sale?.salesStatus ? (
+              <span className="rounded-full bg-emerald-50 px-1.5 py-0.2 text-[10px] font-medium text-emerald-700 border border-emerald-200">
+                {sale.salesStatus}
+              </span>
+            ) : null}
+          </div>
+          <div className="text-xs text-slate-500 mt-0.5">{formattedDate}</div>
+        </div>
+
+        {/* Column 2: Brick Type (top) & Qty (below) */}
+        <div className="min-w-0 pr-1">
+          <div className="font-semibold text-slate-800 text-sm truncate" title={items.map(i => i.brickName).join(", ") || brickTypesLabel}>
+            {brickTypesLabel}
+          </div>
+          <div className="text-xs font-semibold text-amber-700 mt-0.5">
+            {totalQty > 0 ? `${totalQty.toLocaleString("en-IN")} pcs` : "-"}
+          </div>
+        </div>
+
+        {/* Column 3: Total Amount */}
+        <div className="text-right pr-1">
+          <div className="font-bold text-slate-900 text-sm">{formatCurrency(debitAmount)}</div>
+          {sale?.paymentStatus ? (
+            <div className={`text-[10px] font-semibold uppercase tracking-wider mt-0.5 ${
+              sale.paymentStatus === "PAID" ? "text-emerald-700" : sale.paymentStatus === "PARTIAL" ? "text-amber-700" : "text-rose-700"
+            }`}>
+              {sale.paymentStatus}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Column 4: View Detail Action */}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onToggle}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              isExpanded
+                ? "border-orange-400 bg-orange-50 text-orange-700 shadow-xs"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            <span>{isExpanded ? "Hide" : "View Detail"}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isExpanded ? "rotate-180 text-orange-600" : "text-slate-400"}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Expandable Detail Section Directly Under Row */}
+      {isExpanded ? (
+        <div className="border-t border-slate-200/80 bg-slate-50/70 p-4 sm:p-5">
+          <div className="space-y-3.5">
+            {/* Itemized Table with Equal Columns */}
+            {items.length > 0 ? (
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full table-fixed text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+                        <th className="w-1/4 px-3.5 py-2.5">Brick Type</th>
+                        <th className="w-1/4 px-3.5 py-2.5 text-right">Quantity</th>
+                        <th className="w-1/4 px-3.5 py-2.5 text-right">Rate</th>
+                        <th className="w-1/4 px-3.5 py-2.5 text-right">Brick Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-800">
+                      {items.map((item, idx) => (
+                        <tr key={item.id ?? idx} className="hover:bg-slate-50/50">
+                          <td className="w-1/4 px-3.5 py-2.5">
+                            <div className="font-semibold text-slate-900 truncate">{item.brickName}</div>
+                            {item.brickCode ? <div className="text-[11px] text-slate-500 truncate">Size: {item.brickCode}</div> : null}
+                          </td>
+                          <td className="w-1/4 px-3.5 py-2.5 text-right font-medium">
+                            {Number(item.quantity).toLocaleString("en-IN")} pcs
+                          </td>
+                          <td className="w-1/4 px-3.5 py-2.5 text-right text-slate-600">
+                            {formatCurrency(Number(item.rate))}
+                          </td>
+                          <td className="w-1/4 px-3.5 py-2.5 text-right font-bold text-slate-900">
+                            {formatCurrency(Number(item.amount))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-600">
+                <p className="font-semibold text-slate-800">Recorded Sale Amount: {formatCurrency(debitAmount)}</p>
+                <p className="text-slate-500 mt-0.5">Itemized brick line items were not attached to this transaction record.</p>
+              </div>
+            )}
+
+            {/* Financial Summary Cards Grid */}
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Bricks Amount</span>
+                <p className="mt-1 text-base font-bold text-slate-900">{formatCurrency(bricksAmount)}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Transportation</span>
+                  <Truck className="h-3.5 w-3.5 text-slate-400" />
+                </div>
+                <p className="mt-1 text-base font-bold text-slate-900">{formatCurrency(transportCharge)}</p>
+                {sale?.transportNotes ? (
+                  <p className="mt-0.5 text-[11px] text-slate-500 truncate" title={sale.transportNotes}>
+                    {sale.transportNotes}
+                  </p>
+                ) : null}
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 shadow-xs">
+                <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Total Amount</span>
+                <p className="mt-1 text-lg font-extrabold text-emerald-900">{formatCurrency(totalAmount)}</p>
+              </div>
+            </div>
+
+            {/* Additional Notes / Remarks */}
+            {row.notes || sale?.notes ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+                <span className="font-semibold">Remarks:</span> {row.notes || sale?.notes}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function PaymentStatusBadge({ status }: { status: "ACTIVE" | "REVERSED" }) {
-  return <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${status === "REVERSED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>{status === "REVERSED" ? "Reversed" : "Active"}</span>;
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${status === "REVERSED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>{status === "REVERSED" ? "Reversed" : "Active"}</span>;
 }
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -622,17 +884,6 @@ function Panel({ title, children, loadingText, loading, error, onRetry }: { titl
       {loading ? <div className="p-4"><p className="mb-2 text-sm text-slate-600">{loadingText}</p><TableSkeleton rows={4} columns={4} /></div> : null}
       {error ? <div className="p-4"><RetryState message={error} onRetry={onRetry} /></div> : null}
       {!loading && !error ? children : null}
-    </div>
-  );
-}
-
-function RowMobileDesktop({ primary, date, amount, desktopCols }: { primary: string; date: string; amount: string; desktopCols: string[] }) {
-  return (
-    <div className="border-b border-slate-100 px-4 py-3">
-      <div className="space-y-1 text-sm md:hidden"><p className="font-semibold">{primary}</p><p className="text-slate-600">{new Date(date).toLocaleDateString()}</p><p>Amount: <span className="font-semibold">{amount}</span></p></div>
-      <div className="hidden gap-2 text-sm md:grid" style={{ gridTemplateColumns: `repeat(${desktopCols.length}, minmax(0, 1fr))` }}>
-        {desktopCols.map((col, idx) => <span key={`${primary}-${idx}`}>{col}</span>)}
-      </div>
     </div>
   );
 }
