@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -38,7 +37,6 @@ export function SalesHubScreen() {
   const locale: SupportedLocale = useAppStore((s) => s.locale) ?? 'en-IN';
 
   const [activeTab, setActiveTab] = useState<SalesFilterTab>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   // TanStack Query for live dynamic sales data
@@ -74,7 +72,7 @@ export function SalesHubScreen() {
   }, [qc, user, plantId]);
 
   const salesData = salesQuery.data;
-  const rows = salesData?.rows ?? [];
+  const rows = useMemo(() => salesData?.rows ?? [], [salesData]);
 
   // Summary Metrics
   const totalBilling = Number(salesData?.summary?.totalBilling ?? 0);
@@ -85,14 +83,6 @@ export function SalesHubScreen() {
   // Filtered rows for fast scanning
   const filteredRows = useMemo(() => {
     let list = rows;
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter((x) => {
-        const customerName = x.customer?.name?.toLowerCase() ?? '';
-        const inv = x.invoiceNumber?.toLowerCase() ?? '';
-        return customerName.includes(q) || inv.includes(q);
-      });
-    }
 
     if (activeTab === 'DUE') {
       list = list.filter(
@@ -110,7 +100,7 @@ export function SalesHubScreen() {
     }
 
     return list;
-  }, [rows, searchQuery, activeTab]);
+  }, [rows, activeTab]);
 
   // Tab counts
   const tabCounts = useMemo(() => {
@@ -349,16 +339,16 @@ export function SalesHubScreen() {
                 <IconReceipt size={32} color="#059669" />
               </View>
               <Text style={styles.emptyTitle}>
-                {searchQuery || activeTab !== 'ALL'
+                {activeTab !== 'ALL'
                   ? 'No matching sales found'
                   : 'No sales recorded yet'}
               </Text>
               <Text style={styles.emptyDescription}>
-                {searchQuery || activeTab !== 'ALL'
-                  ? 'Try clearing your search or choosing a different filter.'
+                {activeTab !== 'ALL'
+                  ? 'Try choosing a different filter tab.'
                   : 'Create your first customer sale and invoice now.'}
               </Text>
-              {!searchQuery && activeTab === 'ALL' ? (
+              {activeTab === 'ALL' ? (
                 <PressableMotion
                   scaleOnPress={0.96}
                   style={styles.emptyActionBtn}

@@ -70,6 +70,7 @@ export function DamageScreen() {
   // Auto-select first brick if none selected
   React.useEffect(() => {
     if (!selectedBrickId && bricksList.length > 0 && bricksList[0]?.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedBrickId(bricksList[0].id);
     }
   }, [bricksList, selectedBrickId]);

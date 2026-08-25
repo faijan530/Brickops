@@ -607,3 +607,5 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 });
+
+export const BrickSkeleton = SkeletonBox;

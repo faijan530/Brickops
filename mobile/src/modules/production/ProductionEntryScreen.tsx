@@ -134,6 +134,7 @@ export function ProductionEntryScreen() {
   useEffect(() => {
     if (!brickSizeId && brickOptions.data.length > 0 && brickOptions.data[0]?.id) {
       const firstBrickId = brickOptions.data[0].id;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setBrickSizeId(firstBrickId);
       const defaultRec = normalizeRecipes(recipeOptions.data).find(
         (r) => r.brickSizeId === firstBrickId && r.isDefault
@@ -198,12 +199,15 @@ export function ProductionEntryScreen() {
 
   // Live Auto-Calculation whenever brickSizeId, recipeId, or quantity changes
   const materialsRef = useRef(materials);
-  materialsRef.current = materials;
+  useEffect(() => {
+    materialsRef.current = materials;
+  }, [materials]);
 
   useEffect(() => {
     const qty = Number(quantity);
     if (!brickSizeId || !Number.isFinite(qty) || qty <= 0) {
       // If quantity is cleared or 0, only keep manually added materials without calculatedQuantity
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMaterials((prev) => prev.filter((m) => typeof m.calculatedQuantity !== 'number'));
       return;
     }
@@ -947,7 +951,7 @@ export function ProductionEntryScreen() {
                       : 'Enter production quantity above to calculate raw materials.'}
                   </Text>
                   <Text style={s.emptyMaterialsSubtitle}>
-                    You can also tap "+ Add Material" to manually add materials to this batch.
+                    You can also tap &quot;+ Add Material&quot; to manually add materials to this batch.
                   </Text>
                 </View>
               )}

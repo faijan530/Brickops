@@ -16,17 +16,29 @@ import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader'
 import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import {
-  IconCalendar,
-  IconCalendarGreen,
-  IconCheckBadge,
-  IconHardHat,
-  IconLabourWorkerOutline,
+  Boxes,
+  Calculator,
+  Calendar,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Clock,
+  HardHat,
+  Layers,
+  Plus,
   ProductionHeaderIllustration,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  Truck,
+  Wallet,
+  Wrench,
+  Zap,
 } from '@/design-system/components/BrickIcons';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { enqueueOutbox } from '@/core/sync/outbox';
-import { formatCurrencyINR, formatDate, formatNumber } from '@/core/i18n';
+import { formatCurrencyINR, formatDate } from '@/core/i18n';
 import { labourApi, type EntryMode, type WorkType } from './api';
 import { calculatedDayAmount, dayFraction, labourBalance } from './model';
 import { useLabourOptions } from './useLabourOptions';
@@ -144,7 +156,7 @@ export function LabourWorkScreen() {
     }
   };
 
-  // Date helper
+  // Date helpers
   const isToday = (d: Date) => {
     const today = new Date();
     return d.toDateString() === today.toDateString();
@@ -231,14 +243,28 @@ export function LabourWorkScreen() {
     }
   };
 
-  const getCategoryEmoji = (name: string) => {
+  const renderCategoryLucideIcon = (name: string, isSelected: boolean, size = 16) => {
     const lower = name.toLowerCase();
-    if (lower.includes('clean') || lower.includes('machine')) return '🧹';
-    if (lower.includes('mould') || lower.includes('press')) return '🧱';
-    if (lower.includes('load') || lower.includes('unloading')) return '🚚';
-    if (lower.includes('stack') || lower.includes('brick')) return '🏗️';
-    if (lower.includes('driver') || lower.includes('tractor')) return '🚜';
-    return '⚡';
+    const color = isSelected ? '#FFFFFF' : '#059669';
+    if (lower.includes('clean') || lower.includes('machine')) {
+      return <Sparkles size={size} color={color} />;
+    }
+    if (lower.includes('mould') || lower.includes('press')) {
+      return <Boxes size={size} color={color} />;
+    }
+    if (lower.includes('load') || lower.includes('unloading')) {
+      return <Truck size={size} color={color} />;
+    }
+    if (lower.includes('stack') || lower.includes('brick')) {
+      return <Layers size={size} color={color} />;
+    }
+    if (lower.includes('driver') || lower.includes('tractor')) {
+      return <Truck size={size} color={color} />;
+    }
+    if (lower.includes('maint') || lower.includes('repair')) {
+      return <Wrench size={size} color={color} />;
+    }
+    return <Zap size={size} color={color} />;
   };
 
   const getInitials = (name: string) => {
@@ -251,28 +277,36 @@ export function LabourWorkScreen() {
 
   return (
     <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
-      {/* 1. Curved Mint Header */}
+      {/* 1. Curved Mint Header with Lucide Back Icon & Illustration */}
       <BrickScreenHeader
         title={t('labour.recordWork', { defaultValue: 'Record work' })}
         subtitle={t('labour.recordWorkDesc', {
-          defaultValue: 'Log daily labour shifts,\npiece-rate and wage entries',
+          defaultValue: 'Log daily labour shifts, piece-rate and wage entries',
         })}
-        illustration={<ProductionHeaderIllustration width={128} height={102} />}
+        illustration={<ProductionHeaderIllustration width={120} height={96} />}
         showBack={true}
+        onBack={() => router.back()}
         delay={0}
       />
 
       <View style={s.bodyContainer}>
-        <MotionView delay={30} duration={260} translateY={6}>
-          <View style={s.formWrapper}>
-            {/* 1. Shift Date Selector */}
-            <View style={s.sectionTitleRow}>
-              <Text style={s.fieldLabel}>
-                {t('labour.workDate', { defaultValue: 'Work date' })}
-              </Text>
-              <Text style={s.currentDateBadge}>
-                {formatDate(selectedDate.toISOString(), locale)}
-              </Text>
+        {/* 1. Shift Date Selector Card */}
+        <MotionView delay={20} duration={240} translateY={6}>
+          <View style={s.cardSection}>
+            <View style={s.sectionHeaderRow}>
+              <View style={s.sectionTitleLeft}>
+                <View style={s.iconBadge}>
+                  <CalendarDays size={16} color="#059669" />
+                </View>
+                <Text style={s.sectionHeading}>
+                  {t('labour.workDate', { defaultValue: 'Work date' })}
+                </Text>
+              </View>
+              <View style={s.datePillBadge}>
+                <Text style={s.currentDateBadgeText}>
+                  {formatDate(selectedDate.toISOString(), locale)}
+                </Text>
+              </View>
             </View>
 
             <View style={s.datePillsRow}>
@@ -282,6 +316,7 @@ export function LabourWorkScreen() {
                 onPress={handleSetToday}
                 accessibilityRole="button"
               >
+                <Sun size={13} color={isToday(selectedDate) ? '#FFFFFF' : '#475569'} />
                 <Text style={[s.datePillText, isToday(selectedDate) && s.datePillTextActive]}>
                   {t('common.today', { defaultValue: 'Today' })}
                 </Text>
@@ -293,6 +328,7 @@ export function LabourWorkScreen() {
                 onPress={handleSetYesterday}
                 accessibilityRole="button"
               >
+                <Clock size={13} color={isYesterday(selectedDate) ? '#FFFFFF' : '#475569'} />
                 <Text style={[s.datePillText, isYesterday(selectedDate) && s.datePillTextActive]}>
                   {t('common.yesterday', { defaultValue: 'Yesterday' })}
                 </Text>
@@ -307,24 +343,37 @@ export function LabourWorkScreen() {
                 onPress={() => setShowDatePicker(true)}
                 accessibilityRole="button"
               >
+                <Calendar
+                  size={13}
+                  color={!isToday(selectedDate) && !isYesterday(selectedDate) ? '#FFFFFF' : '#475569'}
+                />
                 <Text
                   style={[
                     s.datePillText,
                     !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillTextActive,
                   ]}
                 >
-                  📅 {t('common.customDate', { defaultValue: 'Custom' })}
+                  {t('common.customDate', { defaultValue: 'Custom' })}
                 </Text>
               </PressableMotion>
             </View>
+          </View>
+        </MotionView>
 
-            {/* 2. Labourer Selection (Horizontal Carousel / Selector Cards) */}
-            <View style={[s.sectionTitleRow, { marginTop: 18 }]}>
-              <Text style={s.fieldLabel}>
-                {t('labour.labourer', { defaultValue: 'Select Labourer' })}
-              </Text>
+        {/* 2. Labourer Selection Card */}
+        <MotionView delay={40} duration={240} translateY={6}>
+          <View style={s.cardSection}>
+            <View style={s.sectionHeaderRow}>
+              <View style={s.sectionTitleLeft}>
+                <View style={s.iconBadge}>
+                  <HardHat size={16} color="#059669" />
+                </View>
+                <Text style={s.sectionHeading}>
+                  {t('labour.labourer', { defaultValue: 'Labourer' })}
+                </Text>
+              </View>
               <Text style={s.countHint}>
-                {activeLabours.length} {t('common.active', { defaultValue: 'active' })}
+                {activeLabours.length} {t('common.active', { defaultValue: 'Active' })}
               </Text>
             </View>
 
@@ -364,7 +413,7 @@ export function LabourWorkScreen() {
                         </View>
                         {isSelected ? (
                           <View style={s.selectedCheckBadge}>
-                            <Text style={s.selectedCheckText}>✓</Text>
+                            <Check size={11} color="#FFFFFF" strokeWidth={3} />
                           </View>
                         ) : null}
                       </View>
@@ -402,11 +451,23 @@ export function LabourWorkScreen() {
                 })}
               </ScrollView>
             )}
+          </View>
+        </MotionView>
 
-            {/* 3. Category Selection */}
-            <Text style={[s.fieldLabel, { marginTop: 18 }]}>
-              {t('labour.category', { defaultValue: 'Work category / Task' })}
-            </Text>
+        {/* 3. Category Selection Card */}
+        <MotionView delay={60} duration={240} translateY={6}>
+          <View style={s.cardSection}>
+            <View style={s.sectionHeaderRow}>
+              <View style={s.sectionTitleLeft}>
+                <View style={s.iconBadge}>
+                  <Layers size={16} color="#059669" />
+                </View>
+                <Text style={s.sectionHeading}>
+                  {t('labour.category', { defaultValue: 'Category' })}
+                </Text>
+              </View>
+            </View>
+
             {activeCategories.length === 0 ? (
               <View style={s.emptyHintBox}>
                 <Text style={s.emptyHintText}>
@@ -417,7 +478,6 @@ export function LabourWorkScreen() {
               <View style={s.categoryChipsWrap}>
                 {activeCategories.map((c) => {
                   const isSelected = categoryId === c.id;
-                  const emoji = getCategoryEmoji(c.name);
                   return (
                     <PressableMotion
                       key={c.id}
@@ -429,7 +489,9 @@ export function LabourWorkScreen() {
                       onPress={() => setCategoryId(c.id)}
                       accessibilityRole="button"
                     >
-                      <Text style={s.categoryChipEmoji}>{emoji}</Text>
+                      <View style={s.categoryIconBox}>
+                        {renderCategoryLucideIcon(c.name, isSelected, 15)}
+                      </View>
                       <Text
                         style={[
                           s.categoryChipText,
@@ -443,11 +505,24 @@ export function LabourWorkScreen() {
                 })}
               </View>
             )}
+          </View>
+        </MotionView>
 
-            {/* 4. Entry Mode Toggle (Day-wise vs Piece-rate) */}
-            <Text style={[s.fieldLabel, { marginTop: 20 }]}>
-              {t('labour.entryMode', { defaultValue: 'Entry mode' })}
-            </Text>
+        {/* 4. Entry Mode & Calculation Configurator */}
+        <MotionView delay={80} duration={240} translateY={6}>
+          <View style={s.cardSection}>
+            <View style={s.sectionHeaderRow}>
+              <View style={s.sectionTitleLeft}>
+                <View style={s.iconBadge}>
+                  <Zap size={16} color="#059669" />
+                </View>
+                <Text style={s.sectionHeading}>
+                  {t('labour.entryMode', { defaultValue: 'Entry mode' })}
+                </Text>
+              </View>
+            </View>
+
+            {/* Segmented Mode Selector */}
             <View style={s.segmentedContainer}>
               <PressableMotion
                 scaleOnPress={0.97}
@@ -458,13 +533,14 @@ export function LabourWorkScreen() {
                 onPress={() => setEntryMode('DAY_WISE')}
                 accessibilityRole="button"
               >
+                <Sun size={15} color={entryMode === 'DAY_WISE' ? '#078A45' : '#64748B'} />
                 <Text
                   style={[
                     s.segmentTabText,
                     entryMode === 'DAY_WISE' ? s.segmentTabTextActive : s.segmentTabTextInactive,
                   ]}
                 >
-                  📅 {t('labour.dayWise', { defaultValue: 'Shift / Day-wise' })}
+                  {t('labour.dayWise', { defaultValue: 'Day-wise' })}
                 </Text>
               </PressableMotion>
 
@@ -477,23 +553,24 @@ export function LabourWorkScreen() {
                 onPress={() => setEntryMode('CUSTOM_WORK')}
                 accessibilityRole="button"
               >
+                <Zap size={15} color={entryMode === 'CUSTOM_WORK' ? '#078A45' : '#64748B'} />
                 <Text
                   style={[
                     s.segmentTabText,
                     entryMode === 'CUSTOM_WORK' ? s.segmentTabTextActive : s.segmentTabTextInactive,
                   ]}
                 >
-                  ⚡ {t('labour.customWork', { defaultValue: 'Piece-rate / Custom' })}
+                  {t('labour.customWork', { defaultValue: 'Custom work' })}
                 </Text>
               </PressableMotion>
             </View>
 
             {/* 5. Inputs based on Entry Mode */}
             {entryMode === 'DAY_WISE' ? (
-              <>
+              <View style={s.dayWiseBlock}>
                 {/* Work Type: Full / Half / Quarter */}
-                <Text style={[s.fieldLabel, { marginTop: 18 }]}>
-                  {t('labour.workType', { defaultValue: 'Shift duration' })}
+                <Text style={s.subSectionLabel}>
+                  {t('labour.workType', { defaultValue: 'Work type' })}
                 </Text>
                 <View style={s.workTypesGrid}>
                   {WORK_TYPES.map((wt) => {
@@ -510,30 +587,28 @@ export function LabourWorkScreen() {
                         onPress={() => setWorkType(wt.id)}
                         accessibilityRole="button"
                       >
-                        <View style={s.workTypeTopRow}>
+                        <Text
+                          style={[
+                            s.workTypeLabel,
+                            isSelected ? s.workTypeLabelSelected : s.workTypeLabelUnselected,
+                          ]}
+                        >
+                          {t(wt.labelKey, { defaultValue: wt.defaultLabel })}
+                        </Text>
+                        <View
+                          style={[
+                            s.multiplierBadge,
+                            isSelected ? s.multiplierBadgeSelected : s.multiplierBadgeUnselected,
+                          ]}
+                        >
                           <Text
                             style={[
-                              s.workTypeLabel,
-                              isSelected ? s.workTypeLabelSelected : s.workTypeLabelUnselected,
+                              s.multiplierText,
+                              isSelected ? s.multiplierTextSelected : s.multiplierTextUnselected,
                             ]}
                           >
-                            {t(wt.labelKey, { defaultValue: wt.defaultLabel })}
+                            {wt.fraction}
                           </Text>
-                          <View
-                            style={[
-                              s.multiplierBadge,
-                              isSelected ? s.multiplierBadgeSelected : s.multiplierBadgeUnselected,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                s.multiplierText,
-                                isSelected ? s.multiplierTextSelected : s.multiplierTextUnselected,
-                              ]}
-                            >
-                              {wt.fraction}
-                            </Text>
-                          </View>
                         </View>
                         <Text
                           style={[
@@ -549,9 +624,9 @@ export function LabourWorkScreen() {
                 </View>
 
                 {/* Daily Rate Input */}
-                <View style={[s.sectionTitleRow, { marginTop: 18 }]}>
-                  <Text style={s.fieldLabel}>
-                    {t('labour.dailyRate', { defaultValue: 'Daily wage rate' })}
+                <View style={[s.sectionTitleRow, { marginTop: 16 }]}>
+                  <Text style={s.subSectionLabel}>
+                    {t('labour.dailyRate', { defaultValue: 'Daily rate' })}
                   </Text>
                   {selectedLabour?.defaultDailyRate != null &&
                   rate !== String(selectedLabour.defaultDailyRate) ? (
@@ -561,7 +636,8 @@ export function LabourWorkScreen() {
                       style={s.resetRateBtn}
                       accessibilityRole="button"
                     >
-                      <Text style={s.resetRateText}>↺ Reset to ₹{selectedLabour.defaultDailyRate}</Text>
+                      <RotateCcw size={11} color="#078A45" />
+                      <Text style={s.resetRateText}>Reset to ₹{selectedLabour.defaultDailyRate}</Text>
                     </PressableMotion>
                   ) : null}
                 </View>
@@ -589,16 +665,17 @@ export function LabourWorkScreen() {
                       onPress={() => handleQuickAddRate(step)}
                       accessibilityRole="button"
                     >
-                      <Text style={s.quickAddText}>+₹{step}</Text>
+                      <Plus size={11} color="#475569" />
+                      <Text style={s.quickAddText}>₹{step}</Text>
                     </PressableMotion>
                   ))}
                 </View>
-              </>
+              </View>
             ) : (
-              <>
+              <View style={s.customWorkBlock}>
                 {/* Custom / Piece Rate Mode */}
-                <Text style={[s.fieldLabel, { marginTop: 18 }]}>
-                  {t('labour.finalAmount', { defaultValue: 'Total piece work amount' })}
+                <Text style={s.subSectionLabel}>
+                  {t('labour.finalAmount', { defaultValue: 'Total custom work amount' })}
                 </Text>
                 <View style={s.inputWrapper}>
                   <Text style={s.currencyPrefix}>₹</Text>
@@ -614,9 +691,12 @@ export function LabourWorkScreen() {
 
                 {/* Optional Piece Calculator Helper */}
                 <View style={s.pieceCalcBox}>
-                  <Text style={s.pieceCalcTitle}>
-                    🧮 Piece-rate calculator helper (optional)
-                  </Text>
+                  <View style={s.pieceCalcTitleRow}>
+                    <Calculator size={15} color="#0D8A58" />
+                    <Text style={s.pieceCalcTitle}>
+                      Piece-rate calculation helper
+                    </Text>
+                  </View>
                   <View style={s.pieceCalcRow}>
                     <View style={s.pieceCalcCol}>
                       <Text style={s.pieceCalcLabel}>Units / Bricks</Text>
@@ -651,33 +731,39 @@ export function LabourWorkScreen() {
                     </PressableMotion>
                   </View>
                 </View>
-              </>
+              </View>
             )}
+          </View>
+        </MotionView>
 
-            {/* 6. Live Hero Wage Summary Preview Card */}
-            <View style={s.wageSummaryCard}>
-              <View style={s.wageSummaryLeft}>
-                <View style={s.wageSummaryHeaderRow}>
-                  <Text style={s.wageSummaryLabel}>
-                    {t('labour.workAmount', { defaultValue: 'Total wage amount' })}
-                  </Text>
-                  <View style={s.wageLiveBadge}>
-                    <Text style={s.wageLiveBadgeText}>LIVE</Text>
-                  </View>
-                </View>
+        {/* 6. Live Hero Wage Summary Preview Card */}
+        <MotionView delay={100} duration={240} translateY={6}>
+          <View style={s.wageSummaryCard}>
+            <View style={s.wageSummaryHeaderRow}>
+              <View style={s.wageSummaryHeaderLeft}>
+                <Wallet size={18} color="#34D399" />
+                <Text style={s.wageSummaryLabel}>
+                  {t('labour.workAmount', { defaultValue: 'Work amount' })}
+                </Text>
+              </View>
+              <View style={s.wageLiveBadge}>
+                <Text style={s.wageLiveBadgeText}>LIVE</Text>
+              </View>
+            </View>
 
+            <View style={s.wageSummaryBodyRow}>
+              <View style={s.wageFormulaCol}>
                 {entryMode === 'DAY_WISE' ? (
                   <Text style={s.wageCalculationFormula}>
                     ₹{effectiveRate || 0} × {dayFraction(workType)} ({t(`labour.${workType.toLowerCase()}`, { defaultValue: workType })})
                   </Text>
                 ) : (
                   <Text style={s.wageCalculationFormula}>
-                    {t('labour.fixedPieceRate', { defaultValue: 'Fixed / Custom Piece Rate' })}
+                    {t('labour.fixedPieceRate', { defaultValue: 'Fixed / Piece-rate amount' })}
                   </Text>
                 )}
-
                 <Text style={s.wageCreditedNote} numberOfLines={1}>
-                  Credited to {selectedLabour?.name || 'worker'}'s ledger
+                  Credited to {selectedLabour?.name || 'worker'}&apos;s ledger
                 </Text>
               </View>
 
@@ -685,9 +771,13 @@ export function LabourWorkScreen() {
                 {formatCurrencyINR(finalAmount || 0, locale)}
               </Text>
             </View>
+          </View>
+        </MotionView>
 
-            {/* 7. Remarks / Notes with Quick Tags */}
-            <Text style={[s.fieldLabel, { marginTop: 20 }]}>
+        {/* 7. Remarks & Notes */}
+        <MotionView delay={120} duration={240} translateY={6}>
+          <View style={s.cardSection}>
+            <Text style={s.sectionHeading}>
               {t('production.notes', { defaultValue: 'Remarks & notes (optional)' })}
             </Text>
 
@@ -703,13 +793,17 @@ export function LabourWorkScreen() {
                     onPress={() => handleToggleRemarkTag(tag)}
                     accessibilityRole="button"
                   >
+                    {isActive ? (
+                      <Check size={11} color="#078A45" />
+                    ) : (
+                      <Plus size={11} color="#64748B" />
+                    )}
                     <Text
                       style={[
                         s.quickRemarkTagText,
                         isActive && s.quickRemarkTagTextActive,
                       ]}
                     >
-                      {isActive ? '✓ ' : '+ '}
                       {tag}
                     </Text>
                   </PressableMotion>
@@ -726,47 +820,51 @@ export function LabourWorkScreen() {
               multiline
               numberOfLines={3}
             />
+          </View>
+        </MotionView>
 
-            {/* Feedback Alert */}
-            {feedback ? (
-              <View
+        {/* Feedback Alert Banner */}
+        {feedback ? (
+          <MotionView delay={0} duration={200}>
+            <View
+              style={[
+                s.feedbackBanner,
+                feedback.type === 'success' ? s.feedbackSuccess : s.feedbackError,
+              ]}
+            >
+              <Text
                 style={[
-                  s.feedbackBanner,
-                  feedback.type === 'success' ? s.feedbackSuccess : s.feedbackError,
+                  s.feedbackText,
+                  feedback.type === 'success' ? s.feedbackTextSuccess : s.feedbackTextError,
                 ]}
               >
-                <Text
-                  style={[
-                    s.feedbackText,
-                    feedback.type === 'success' ? s.feedbackTextSuccess : s.feedbackTextError,
-                  ]}
-                >
-                  {feedback.message}
+                {feedback.message}
+              </Text>
+            </View>
+          </MotionView>
+        ) : null}
+
+        {/* 8. Save Primary Action Button */}
+        <MotionView delay={140} duration={260} translateY={10}>
+          <PressableMotion
+            scaleOnPress={0.98}
+            style={[s.submitButton, isSubmitting && s.submitButtonDisabled]}
+            onPress={() => void handleSave()}
+            disabled={isSubmitting}
+            accessibilityRole="button"
+            accessibilityLabel="Record work"
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <View style={s.submitBtnContent}>
+                <CheckCircle2 size={20} color="#FFFFFF" />
+                <Text style={s.submitButtonText}>
+                  {t('labour.recordWork', { defaultValue: 'Record Work Entry' })} · {formatCurrencyINR(finalAmount || 0, locale)}
                 </Text>
               </View>
-            ) : null}
-
-            {/* 8. Save Primary Action Button */}
-            <PressableMotion
-              scaleOnPress={0.98}
-              style={[s.submitButton, isSubmitting && s.submitButtonDisabled]}
-              onPress={() => void handleSave()}
-              disabled={isSubmitting}
-              accessibilityRole="button"
-              accessibilityLabel="Record work"
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <View style={s.submitBtnContent}>
-                  <Text style={s.submitButtonIcon}>✓</Text>
-                  <Text style={s.submitButtonText}>
-                    {t('labour.recordWork', { defaultValue: 'Record Work Entry' })} · {formatCurrencyINR(finalAmount || 0, locale)}
-                  </Text>
-                </View>
-              )}
-            </PressableMotion>
-          </View>
+            )}
+          </PressableMotion>
         </MotionView>
       </View>
 
@@ -789,49 +887,86 @@ export function LabourWorkScreen() {
 const s = StyleSheet.create({
   screenSafeArea: {
     backgroundColor: '#C8EAD9',
+    flex: 1,
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
     gap: 0,
-    paddingBottom: 72,
   },
   bodyContainer: {
     paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 32,
-    flexGrow: 1,
+    paddingTop: 16,
+    paddingBottom: 48,
+    gap: 16,
   },
-  formWrapper: {
+
+  /* Card Section Container */
+  cardSection: {
     backgroundColor: '#FFFFFF',
-    marginBottom: 20,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+    padding: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    gap: 12,
   },
-  sectionTitleRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
   },
-  fieldLabel: {
-    fontSize: 14,
+  sectionTitleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeading: {
+    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
-  currentDateBadge: {
+  subSectionLabel: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#334155',
+    letterSpacing: -0.1,
+  },
+  datePillBadge: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  currentDateBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#078A45',
-    backgroundColor: '#E8F8F0',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    color: '#059669',
   },
   countHint: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#059669',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
 
   /* 1. Date Selector Pills */
@@ -840,9 +975,13 @@ const s = StyleSheet.create({
     gap: 8,
   },
   datePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 11,
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
@@ -866,7 +1005,7 @@ const s = StyleSheet.create({
     paddingVertical: 2,
   },
   labourSelectorCard: {
-    width: 125,
+    width: 130,
     padding: 12,
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
@@ -890,9 +1029,9 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   labourAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
@@ -901,7 +1040,7 @@ const s = StyleSheet.create({
     backgroundColor: '#078A45',
   },
   labourAvatarText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#475569',
   },
@@ -909,20 +1048,15 @@ const s = StyleSheet.create({
     color: '#FFFFFF',
   },
   selectedCheckBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#078A45',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selectedCheckText: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
   labourCardName: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 2,
@@ -931,7 +1065,7 @@ const s = StyleSheet.create({
     color: '#078A45',
   },
   labourCardRate: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#64748B',
     marginBottom: 6,
@@ -949,8 +1083,8 @@ const s = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   miniBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   miniTextDue: {
     color: '#DC2626',
@@ -958,17 +1092,18 @@ const s = StyleSheet.create({
   miniTextAdvance: {
     color: '#2563EB',
   },
+
+  /* Empty state */
   emptyHintBox: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
     padding: 14,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    alignItems: 'center',
   },
   emptyHintText: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#64748B',
-    fontStyle: 'italic',
+    textAlign: 'center',
   },
 
   /* 3. Category Chips */
@@ -980,8 +1115,9 @@ const s = StyleSheet.create({
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1.5,
   },
@@ -993,9 +1129,9 @@ const s = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  categoryChipEmoji: {
-    fontSize: 14,
-    marginRight: 6,
+  categoryIconBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   categoryChipText: {
     fontSize: 13,
@@ -1008,24 +1144,26 @@ const s = StyleSheet.create({
     color: '#334155',
   },
 
-  /* 4. Segmented Control */
+  /* 4. Segmented Container */
   segmentedContainer: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 12,
     padding: 4,
+    borderRadius: 12,
     gap: 4,
   },
   segmentTab: {
     flex: 1,
-    height: 42,
-    borderRadius: 9,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 9,
   },
   segmentTabActive: {
     backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1.5 },
     shadowOpacity: 0.08,
     shadowRadius: 3,
@@ -1036,7 +1174,7 @@ const s = StyleSheet.create({
   },
   segmentTabText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   segmentTabTextActive: {
     color: '#078A45',
@@ -1045,19 +1183,28 @@ const s = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* 5. Work Type Cards Grid */
+  /* Day-wise & Custom Blocks */
+  dayWiseBlock: {
+    gap: 12,
+    marginTop: 4,
+  },
+  customWorkBlock: {
+    gap: 12,
+    marginTop: 4,
+  },
+
+  /* Work Types Grid */
   workTypesGrid: {
     flexDirection: 'row',
     gap: 8,
   },
   workTypeCard: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
+    padding: 10,
     borderRadius: 12,
     borderWidth: 1.5,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
   },
   workTypeCardSelected: {
     backgroundColor: '#F0FDF4',
@@ -1067,25 +1214,20 @@ const s = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  workTypeTopRow: {
-    alignItems: 'center',
-    marginBottom: 4,
-  },
   workTypeLabel: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    marginBottom: 3,
+    fontSize: 12,
+    fontWeight: '700',
   },
   workTypeLabelSelected: {
     color: '#078A45',
   },
   workTypeLabelUnselected: {
-    color: '#334155',
+    color: '#475569',
   },
   multiplierBadge: {
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 5,
   },
   multiplierBadgeSelected: {
     backgroundColor: '#DCFCE7',
@@ -1094,7 +1236,7 @@ const s = StyleSheet.create({
     backgroundColor: '#E2E8F0',
   },
   multiplierText: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
   },
   multiplierTextSelected: {
@@ -1104,7 +1246,7 @@ const s = StyleSheet.create({
     color: '#64748B',
   },
   workTypeWagePreview: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '800',
     marginTop: 2,
   },
@@ -1112,103 +1254,121 @@ const s = StyleSheet.create({
     color: '#078A45',
   },
   wagePreviewUnselected: {
-    color: '#94A3B8',
+    color: '#64748B',
   },
 
-  /* Monetary Inputs */
+  /* Rate Inputs */
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   resetRateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ECFDF5',
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#F1F5F9',
   },
   resetRateText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: '#078A45',
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
-    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 48,
   },
   currencyPrefix: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: '#0F172A',
     marginRight: 6,
   },
   textInput: {
     flex: 1,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#0F172A',
+    paddingVertical: 0,
   },
   inputUnitSuffix: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#64748B',
   },
+
+  /* Quick Add Chips */
   quickAddRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 8,
   },
   quickAddChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 8,
     backgroundColor: '#F1F5F9',
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   quickAddText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: '#334155',
   },
 
-  /* Piece Calc Box */
+  /* Piece Calculator */
   pieceCalcBox: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 12,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+  },
+  pieceCalcTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   pieceCalcTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
-    marginBottom: 8,
+    color: '#0D8A58',
   },
   pieceCalcRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
   },
   pieceCalcCol: {
     flex: 1,
+    gap: 4,
   },
   pieceCalcLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: '#64748B',
-    marginBottom: 2,
   },
   pieceMiniInput: {
-    height: 38,
-    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    height: 38,
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
@@ -1217,103 +1377,112 @@ const s = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: '#94A3B8',
-    marginTop: 14,
+    marginBottom: 8,
   },
   pieceCalcApplyBtn: {
-    marginTop: 14,
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: 8,
     backgroundColor: '#078A45',
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pieceCalcApplyText: {
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
   },
 
-  /* 6. Live Hero Wage Summary Card */
+  /* Wage Summary Hero Card */
   wageSummaryCard: {
-    backgroundColor: '#F0FDF4',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#A7F3D0',
+    backgroundColor: '#0F172A',
+    borderRadius: 18,
     padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 20,
-    shadowColor: '#078A45',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  wageSummaryLeft: {
-    flex: 1,
-    paddingRight: 10,
+    gap: 8,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
   wageSummaryHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 3,
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
+    paddingBottom: 8,
+  },
+  wageSummaryHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   wageSummaryLabel: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#078A45',
+    color: '#94A3B8',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   wageLiveBadge: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
+    backgroundColor: '#065F46',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   wageLiveBadgeText: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '900',
-    color: '#15803D',
+    color: '#34D399',
+    letterSpacing: 0.5,
+  },
+  wageSummaryBodyRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  wageFormulaCol: {
+    flex: 1,
+    gap: 2,
   },
   wageCalculationFormula: {
-    fontSize: 12,
-    color: '#475569',
-    fontWeight: '600',
-    marginTop: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#E2E8F0',
   },
   wageCreditedNote: {
     fontSize: 11,
-    color: '#64748B',
     fontWeight: '500',
-    marginTop: 4,
+    color: '#94A3B8',
   },
   wageSummaryAmount: {
     fontSize: 24,
     fontWeight: '900',
-    color: '#078A45',
+    color: '#34D399',
     letterSpacing: -0.5,
   },
 
-  /* 7. Remarks & Quick Tags */
+  /* Remarks */
   quickRemarksRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginBottom: 8,
   },
   quickRemarkTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   quickRemarkTagActive: {
-    backgroundColor: '#E8F8F0',
-    borderColor: '#A7F3D0',
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
   },
   quickRemarkTagText: {
     fontSize: 11.5,
@@ -1321,30 +1490,28 @@ const s = StyleSheet.create({
     color: '#475569',
   },
   quickRemarkTagTextActive: {
-    color: '#078A45',
+    color: '#15803D',
     fontWeight: '700',
   },
   remarksInput: {
-    minHeight: 72,
-    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: 12,
+    padding: 12,
     fontSize: 13.5,
     color: '#0F172A',
     textAlignVertical: 'top',
+    minHeight: 70,
   },
 
-  /* Feedback Alert */
+  /* Feedback */
   feedbackBanner: {
     padding: 12,
-    borderRadius: 10,
-    marginTop: 14,
+    borderRadius: 12,
   },
   feedbackSuccess: {
-    backgroundColor: '#E6F7EE',
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
@@ -1355,47 +1522,41 @@ const s = StyleSheet.create({
   },
   feedbackText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'center',
   },
   feedbackTextSuccess: {
-    color: '#078A45',
+    color: '#059669',
   },
   feedbackTextError: {
     color: '#DC2626',
   },
 
-  /* 8. Save Primary Action Button */
+  /* Submit CTA */
   submitButton: {
+    backgroundColor: '#079447',
     height: 52,
     borderRadius: 14,
-    backgroundColor: '#078A45',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
-    shadowColor: '#078A45',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
+    shadowColor: '#079447',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 4,
   },
   submitButtonDisabled: {
-    opacity: 0.6,
+    opacity: 0.65,
   },
   submitBtnContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  submitButtonIcon: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
   submitButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '800',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
 });

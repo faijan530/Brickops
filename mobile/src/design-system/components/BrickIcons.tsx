@@ -6736,6 +6736,340 @@ export function SalesHeaderIllustration({ width = 126, height = 110 }: { width?:
   );
 }
 
+/**
+ * Modern Vector Icon Components & Lucide Aliases
+ */
+export function IconSun({ size = 20, color = '#059669' }: IconProps) {
+  const stroke = Math.max(1.5, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.44, height: size * 0.44, borderRadius: (size * 0.44) / 2, borderWidth: stroke, borderColor: color }} />
+      <View style={{ position: 'absolute', top: 1, width: stroke, height: size * 0.16, backgroundColor: color, borderRadius: 1 }} />
+      <View style={{ position: 'absolute', bottom: 1, width: stroke, height: size * 0.16, backgroundColor: color, borderRadius: 1 }} />
+      <View style={{ position: 'absolute', left: 1, height: stroke, width: size * 0.16, backgroundColor: color, borderRadius: 1 }} />
+      <View style={{ position: 'absolute', right: 1, height: stroke, width: size * 0.16, backgroundColor: color, borderRadius: 1 }} />
+    </View>
+  );
+}
+
+export function IconCalendarDays({ size = 20, color = '#059669' }: IconProps) {
+  const stroke = Math.max(1.5, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', top: size * 0.06, left: size * 0.25, width: stroke, height: size * 0.18, backgroundColor: color, borderRadius: 1, zIndex: 2 }} />
+      <View style={{ position: 'absolute', top: size * 0.06, right: size * 0.25, width: stroke, height: size * 0.18, backgroundColor: color, borderRadius: 1, zIndex: 2 }} />
+      <View style={{ width: size * 0.82, height: size * 0.74, borderWidth: stroke, borderColor: color, borderRadius: size * 0.14, marginTop: size * 0.12, overflow: 'hidden' }}>
+        <View style={{ width: '100%', height: size * 0.22, backgroundColor: color, opacity: 0.25 }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: size * 0.08, padding: size * 0.08, justifyContent: 'space-around' }}>
+          <View style={{ width: stroke * 1.5, height: stroke * 1.5, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: stroke * 1.5, height: stroke * 1.5, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: stroke * 1.5, height: stroke * 1.5, backgroundColor: color, borderRadius: 1 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function IconCheck({ size = 20, color = '#FFFFFF', strokeWidth }: IconProps & { strokeWidth?: number }) {
+  const stroke = strokeWidth ?? Math.max(2, size * 0.1);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.32, height: stroke, backgroundColor: color, borderRadius: 1, position: 'absolute', left: size * 0.16, bottom: size * 0.36, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ width: size * 0.6, height: stroke, backgroundColor: color, borderRadius: 1, position: 'absolute', right: size * 0.14, bottom: size * 0.44, transform: [{ rotate: '-50deg' }] }} />
+    </View>
+  );
+}
+
+export function IconCheckCircle2({ size = 20, color = '#FFFFFF' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.86, height: size * 0.86, borderRadius: (size * 0.86) / 2, borderWidth: stroke, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        <IconCheck size={size * 0.65} color={color} />
+      </View>
+    </View>
+  );
+}
+
+export function IconRotateCcw({ size = 20, color = '#078A45' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.74, height: size * 0.74, borderRadius: (size * 0.74) / 2, borderWidth: stroke, borderColor: color, borderTopColor: 'transparent', transform: [{ rotate: '-45deg' }] }} />
+      <View style={{ position: 'absolute', top: size * 0.12, left: size * 0.22, width: 0, height: 0, borderLeftWidth: size * 0.14, borderBottomWidth: size * 0.14, borderLeftColor: color, borderBottomColor: 'transparent', borderTopColor: 'transparent' }} />
+    </View>
+  );
+}
+
+export function IconCalculator({ size = 20, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.5, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.76, height: size * 0.88, borderWidth: stroke, borderColor: color, borderRadius: size * 0.12, padding: size * 0.08, justifyContent: 'space-between' }}>
+        <View style={{ width: '100%', height: size * 0.22, backgroundColor: color, opacity: 0.3, borderRadius: size * 0.04 }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: size * 0.06, justifyContent: 'space-around' }}>
+          <View style={{ width: size * 0.12, height: size * 0.1, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: size * 0.12, height: size * 0.1, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: size * 0.12, height: size * 0.1, backgroundColor: color, borderRadius: 1 }} />
+          <View style={{ width: size * 0.12, height: size * 0.1, backgroundColor: color, borderRadius: 1 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function IconSparkles({ size = 20, color = '#059669' }: IconProps) {
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Main 4-point sparkle */}
+      <View style={{ position: 'absolute', width: size * 0.16, height: size * 0.84, backgroundColor: c, borderRadius: size * 0.08 }} />
+      <View style={{ position: 'absolute', width: size * 0.84, height: size * 0.16, backgroundColor: c, borderRadius: size * 0.08 }} />
+      <View style={{ position: 'absolute', width: size * 0.12, height: size * 0.5, backgroundColor: c, borderRadius: size * 0.06, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ position: 'absolute', width: size * 0.5, height: size * 0.12, backgroundColor: c, borderRadius: size * 0.06, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ width: size * 0.28, height: size * 0.28, borderRadius: size * 0.14, backgroundColor: c }} />
+    </View>
+  );
+}
+
+export function IconBoxes({ size = 20, color = '#059669' }: IconProps) {
+  const stroke = Math.max(1.5, size * 0.08);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Bottom Brick */}
+      <View
+        style={{
+          width: size * 0.84,
+          height: size * 0.36,
+          borderWidth: stroke,
+          borderColor: c,
+          borderRadius: 3,
+          position: 'absolute',
+          bottom: size * 0.1,
+          flexDirection: 'row',
+          justifyContent: 'space-evenly',
+        }}
+      >
+        <View style={{ width: stroke, height: '100%', backgroundColor: c, opacity: 0.4 }} />
+      </View>
+      {/* Top Left Brick */}
+      <View
+        style={{
+          width: size * 0.4,
+          height: size * 0.34,
+          borderWidth: stroke,
+          borderColor: c,
+          borderRadius: 3,
+          position: 'absolute',
+          top: size * 0.1,
+          left: size * 0.08,
+        }}
+      />
+      {/* Top Right Brick */}
+      <View
+        style={{
+          width: size * 0.4,
+          height: size * 0.34,
+          borderWidth: stroke,
+          borderColor: c,
+          borderRadius: 3,
+          position: 'absolute',
+          top: size * 0.1,
+          right: size * 0.08,
+        }}
+      />
+    </View>
+  );
+}
+
+export function IconTruck({ size = 20, color = '#059669' }: IconProps) {
+  const stroke = Math.max(1.5, size * 0.08);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Cargo body */}
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.06,
+          top: size * 0.22,
+          width: size * 0.54,
+          height: size * 0.48,
+          borderWidth: stroke,
+          borderColor: c,
+          borderRadius: 2,
+        }}
+      />
+      {/* Cab */}
+      <View
+        style={{
+          position: 'absolute',
+          right: size * 0.06,
+          top: size * 0.34,
+          width: size * 0.32,
+          height: size * 0.36,
+          borderWidth: stroke,
+          borderColor: c,
+          borderTopRightRadius: size * 0.12,
+          borderBottomRightRadius: 2,
+        }}
+      >
+        <View
+          style={{
+            width: size * 0.16,
+            height: size * 0.14,
+            borderBottomWidth: stroke,
+            borderLeftWidth: stroke,
+            borderColor: c,
+            position: 'absolute',
+            top: 0,
+            right: 0,
+          }}
+        />
+      </View>
+      {/* Wheels */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.1,
+          left: size * 0.18,
+          width: size * 0.22,
+          height: size * 0.22,
+          borderRadius: size * 0.11,
+          borderWidth: stroke,
+          borderColor: c,
+          backgroundColor: '#FFFFFF',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.1,
+          right: size * 0.14,
+          width: size * 0.22,
+          height: size * 0.22,
+          borderRadius: size * 0.11,
+          borderWidth: stroke,
+          borderColor: c,
+          backgroundColor: '#FFFFFF',
+        }}
+      />
+    </View>
+  );
+}
+
+export function IconWrench({ size = 20, color = '#059669' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.09);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Handle */}
+      <View
+        style={{
+          position: 'absolute',
+          width: size * 0.18,
+          height: size * 0.65,
+          backgroundColor: c,
+          borderRadius: size * 0.08,
+          transform: [{ rotate: '-45deg' }],
+          bottom: size * 0.1,
+          left: size * 0.24,
+        }}
+      />
+      {/* Wrench head */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.08,
+          right: size * 0.08,
+          width: size * 0.44,
+          height: size * 0.44,
+          borderRadius: size * 0.22,
+          borderWidth: stroke,
+          borderColor: c,
+          backgroundColor: '#FFFFFF',
+          transform: [{ rotate: '45deg' }],
+        }}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            top: -stroke,
+            left: size * 0.1,
+            width: size * 0.2,
+            height: size * 0.2,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function IconZap({ size = 20, color = '#059669' }: IconProps) {
+  const c = color as string;
+  const stroke = Math.max(1.8, size * 0.09);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.1,
+          right: size * 0.32,
+          width: size * 0.28,
+          height: stroke,
+          backgroundColor: c,
+          borderRadius: 1,
+          transform: [{ rotate: '-60deg' }],
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.42,
+          left: size * 0.22,
+          width: size * 0.54,
+          height: stroke,
+          backgroundColor: c,
+          borderRadius: 1,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.12,
+          left: size * 0.32,
+          width: size * 0.32,
+          height: stroke,
+          backgroundColor: c,
+          borderRadius: 1,
+          transform: [{ rotate: '-60deg' }],
+        }}
+      />
+    </View>
+  );
+}
+
+// Lucide-compatible exports
+export const Sun = IconSun;
+export const Clock = IconClock;
+export const Calendar = IconCalendar;
+export const CalendarDays = IconCalendarDays;
+export const HardHat = IconHardHat;
+export const Layers = IconLayers;
+export const Boxes = IconBoxes;
+export const Truck = IconTruck;
+export const Sparkles = IconSparkles;
+export const Zap = IconZap;
+export const Wrench = IconWrench;
+export const Calculator = IconCalculator;
+export const Wallet = IconWallet;
+export const RotateCcw = IconRotateCcw;
+export const Plus = IconPlus;
+export const Check = IconCheck;
+export const CheckCircle2 = IconCheckCircle2;
+
 
 
 
