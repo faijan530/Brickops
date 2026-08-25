@@ -386,31 +386,31 @@ export function IconCart({ size = 24, color = '#3B82F6' }: IconProps) {
   const stroke = Math.max(1.8, size * 0.08);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {/* Basket */}
-      <View
-        style={{
-          width: size * 0.74,
-          height: size * 0.44,
-          borderWidth: stroke,
-          borderColor: color,
-          borderTopRightRadius: size * 0.08,
-          borderBottomLeftRadius: size * 0.08,
-          borderBottomRightRadius: size * 0.08,
-          borderTopWidth: 0,
-          marginTop: -size * 0.06,
-        }}
-      />
       {/* Handle */}
       <View
         style={{
           position: 'absolute',
-          left: size * 0.08,
-          top: size * 0.22,
-          width: size * 0.2,
+          left: size * 0.06,
+          top: size * 0.20,
+          width: size * 0.24,
           height: stroke,
           backgroundColor: color,
           borderRadius: stroke / 2,
-          transform: [{ rotate: '-45deg' }],
+          transform: [{ rotate: '-32deg' }],
+        }}
+      />
+      {/* Basket */}
+      <View
+        style={{
+          width: size * 0.68,
+          height: size * 0.44,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopRightRadius: size * 0.08,
+          borderBottomLeftRadius: size * 0.10,
+          borderBottomRightRadius: size * 0.08,
+          marginTop: -size * 0.04,
+          marginLeft: size * 0.08,
         }}
       />
       {/* Wheels */}
@@ -418,8 +418,9 @@ export function IconCart({ size = 24, color = '#3B82F6' }: IconProps) {
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
-          width: size * 0.5,
+          width: size * 0.44,
           marginTop: size * 0.06,
+          marginLeft: size * 0.10,
         }}
       >
         <View style={{ width: size * 0.12, height: size * 0.12, borderRadius: size * 0.06, backgroundColor: color }} />
@@ -3445,10 +3446,10 @@ export function PeopleHeaderIllustration({ width = 142, height = 110 }: { width?
 }
 
 /**
- * Customers Outline Icon (Green)
- * Clean users / customer double silhouette outline
+ * Customers Icon (Outline)
+ * Clean user group outline for Customers
  */
-export function IconPeopleCustomersOutline({ size = 26, color = '#0D8A58' }: IconProps) {
+export function IconPeopleCustomersOutline({ size = 26, color = '#2563EB' }: IconProps) {
   const stroke = Math.max(1.8, size * 0.075);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -3462,7 +3463,6 @@ export function IconPeopleCustomersOutline({ size = 26, color = '#0D8A58' }: Ico
             borderRadius: (size * 0.32) / 2,
             borderWidth: stroke,
             borderColor: color,
-            backgroundColor: '#E8F8F0',
             marginBottom: 2,
           }}
         />
@@ -3477,7 +3477,6 @@ export function IconPeopleCustomersOutline({ size = 26, color = '#0D8A58' }: Ico
             borderColor: color,
             borderBottomWidth: stroke,
             borderRadius: 3,
-            backgroundColor: '#E8F8F0',
           }}
         />
       </View>
@@ -3514,10 +3513,10 @@ export function IconPeopleCustomersOutline({ size = 26, color = '#0D8A58' }: Ico
 }
 
 /**
- * Vendors Handshake Outline Icon (Blue)
+ * Vendors Handshake Outline
  * Clean partnership / handshake outline
  */
-export function IconVendorsHandshakeOutline({ size = 26, color = '#2563EB' }: IconProps) {
+export function IconVendorsHandshakeOutline({ size = 26, color = '#EA580C' }: IconProps) {
   const stroke = Math.max(1.8, size * 0.075);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -3533,7 +3532,6 @@ export function IconVendorsHandshakeOutline({ size = 26, color = '#2563EB' }: Ic
             borderColor: color,
             borderRadius: 2,
             transform: [{ rotate: '25deg' }],
-            backgroundColor: '#EFF6FF',
           }}
         />
 
@@ -3548,7 +3546,6 @@ export function IconVendorsHandshakeOutline({ size = 26, color = '#2563EB' }: Ic
             borderColor: color,
             borderRadius: 2,
             transform: [{ rotate: '-25deg' }],
-            backgroundColor: '#EFF6FF',
           }}
         />
 
@@ -3560,7 +3557,6 @@ export function IconVendorsHandshakeOutline({ size = 26, color = '#2563EB' }: Ic
             borderWidth: stroke,
             borderColor: color,
             borderRadius: 6,
-            backgroundColor: '#EFF6FF',
             alignItems: 'center',
             justifyContent: 'space-evenly',
             paddingVertical: 2,
@@ -3592,10 +3588,10 @@ export function IconVendorsHandshakeOutline({ size = 26, color = '#2563EB' }: Ic
 }
 
 /**
- * Labour Worker Outline Icon (Orange)
+ * Labour Worker Outline
  * Clean safety helmet / hard hat worker outline
  */
-export function IconLabourWorkerOutline({ size = 26, color = '#EA580C' }: IconProps) {
+export function IconLabourWorkerOutline({ size = 26, color = '#0D8A58' }: IconProps) {
   const stroke = Math.max(1.8, size * 0.075);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -3608,7 +3604,6 @@ export function IconLabourWorkerOutline({ size = 26, color = '#EA580C' }: IconPr
           borderTopRightRadius: size * 0.26,
           borderWidth: stroke,
           borderColor: color,
-          backgroundColor: '#FFF4EC',
           zIndex: 3,
           alignItems: 'center',
         }}
@@ -3648,7 +3643,6 @@ export function IconLabourWorkerOutline({ size = 26, color = '#EA580C' }: IconPr
           borderTopWidth: 0,
           zIndex: 2,
           marginTop: -stroke * 0.3,
-          backgroundColor: '#FFF4EC',
         }}
       />
 
@@ -3662,9 +3656,9 @@ export function IconLabourWorkerOutline({ size = 26, color = '#EA580C' }: IconPr
           borderWidth: stroke,
           borderColor: color,
           borderBottomWidth: stroke,
-          borderRadius: 3,
-          marginTop: size * 0.02,
-          backgroundColor: '#FFF4EC',
+          borderRadius: 2,
+          zIndex: 1,
+          marginTop: -stroke * 0.3,
         }}
       />
     </View>
@@ -3759,3 +3753,912 @@ export function IconStaffBadgeOutline({ size = 26, color = '#7C3AED' }: IconProp
     </View>
   );
 }
+
+/**
+ * Chevron Down Icon (Language Selector)
+ */
+export function IconChevronDown({ size = 16, color = '#07833F' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.11);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.44,
+          height: size * 0.44,
+          borderBottomWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          transform: [{ rotate: '45deg' }, { translateY: -size * 0.08 }],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Sync / Refresh Status Icon
+ */
+export function IconSync({ size = 24, color = '#07833F' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.085);
+  const radius = size * 0.36;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: radius * 2,
+          height: radius * 2,
+          borderRadius: radius,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopColor: 'transparent',
+          transform: [{ rotate: '-35deg' }],
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.16,
+          right: size * 0.16,
+          width: size * 0.22,
+          height: size * 0.22,
+          borderTopWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          transform: [{ rotate: '45deg' }],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Masters / Layers Stack Icon
+ */
+export function IconLayers({ size = 24, color = '#1473E6' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  const w = size * 0.74;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Top Rhombus */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.14,
+          width: w * 0.72,
+          height: w * 0.72,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+          transform: [{ rotate: '45deg' }, { scaleY: 0.46 }],
+        }}
+      />
+      {/* Middle Chevron */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.38,
+          width: w * 0.72,
+          height: w * 0.72,
+          borderBottomWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+          transform: [{ rotate: '45deg' }, { scaleY: 0.46 }],
+        }}
+      />
+      {/* Bottom Chevron */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.58,
+          width: w * 0.72,
+          height: w * 0.72,
+          borderBottomWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+          transform: [{ rotate: '45deg' }, { scaleY: 0.46 }],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Reports / Bar Chart Icon in Rounded Frame
+ */
+export function IconBarChart({ size = 24, color = '#F97316' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  const barWidth = size * 0.12;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.82,
+          height: size * 0.82,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: size * 0.18,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          paddingBottom: size * 0.12,
+          gap: size * 0.08,
+        }}
+      >
+        {/* Left bar (short) */}
+        <View
+          style={{
+            width: barWidth,
+            height: size * 0.24,
+            backgroundColor: color,
+            borderRadius: barWidth / 2,
+          }}
+        />
+        {/* Middle bar (tall) */}
+        <View
+          style={{
+            width: barWidth,
+            height: size * 0.44,
+            backgroundColor: color,
+            borderRadius: barWidth / 2,
+          }}
+        />
+        {/* Right bar (medium) */}
+        <View
+          style={{
+            width: barWidth,
+            height: size * 0.32,
+            backgroundColor: color,
+            borderRadius: barWidth / 2,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Logout Door Arrow Icon
+ */
+export function IconLogout({ size = 22, color = '#FFFFFF' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.09);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Door frame */}
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.12,
+          width: size * 0.44,
+          height: size * 0.74,
+          borderTopWidth: stroke,
+          borderLeftWidth: stroke,
+          borderBottomWidth: stroke,
+          borderTopLeftRadius: size * 0.12,
+          borderBottomLeftRadius: size * 0.12,
+          borderColor: color,
+        }}
+      />
+      {/* Horizontal exit arrow stem */}
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.32,
+          width: size * 0.44,
+          height: stroke,
+          backgroundColor: color,
+          borderRadius: stroke / 2,
+        }}
+      />
+      {/* Arrowhead */}
+      <View
+        style={{
+          position: 'absolute',
+          right: size * 0.12,
+          width: size * 0.28,
+          height: size * 0.28,
+          borderTopWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          transform: [{ rotate: '45deg' }],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for More Screen:
+ * Features a soft white backdrop glow, emerald sparkles, and a stylized 3D settings/preferences console
+ * matching the exact visual style, depth, and color harmony of Operations/Accounts/People illustrations.
+ */
+export function MoreHeaderIllustration({ width = 132, height = 105 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.08,
+          top: height * 0.06,
+          width: width * 0.76,
+          height: width * 0.76,
+          borderRadius: (width * 0.76) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.65,
+        }}
+      />
+
+      {/* Background Soft Cloud/Pill Accent Top-Left */}
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.08,
+          left: width * 0.08,
+          width: width * 0.22,
+          height: height * 0.14,
+          backgroundColor: '#EDF2F7',
+          borderRadius: 8,
+          opacity: 0.8,
+        }}
+      />
+
+      {/* Floating Emerald Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.12, left: width * 0.04 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Emerald Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.06, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Main Settings Card / Console in Background */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          bottom: height * 0.06,
+          width: width * 0.62,
+          height: height * 0.82,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: '#E2E8F0',
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          elevation: 2,
+          padding: 10,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Top Mini Toolbar */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ width: 24, height: 5, borderRadius: 2.5, backgroundColor: '#CBD5E1' }} />
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#34D399' }} />
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#60A5FA' }} />
+          </View>
+        </View>
+
+        {/* Row 1: Setting slider toggle */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F8FAFC',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+          }}
+        >
+          <View style={{ width: '45%', height: 4, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+          {/* Active Switch */}
+          <View
+            style={{
+              width: 22,
+              height: 12,
+              borderRadius: 6,
+              backgroundColor: '#07833F',
+              justifyContent: 'center',
+              paddingHorizontal: 2,
+              alignItems: 'flex-end',
+            }}
+          >
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' }} />
+          </View>
+        </View>
+
+        {/* Row 2: Secondary setting bar */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F8FAFC',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+          }}
+        >
+          <View style={{ width: '35%', height: 4, borderRadius: 2, backgroundColor: '#CBD5E1' }} />
+          <View
+            style={{
+              width: 22,
+              height: 12,
+              borderRadius: 6,
+              backgroundColor: '#E2E8F0',
+              justifyContent: 'center',
+              paddingHorizontal: 2,
+              alignItems: 'flex-start',
+            }}
+          >
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#94A3B8' }} />
+          </View>
+        </View>
+      </View>
+
+      {/* Floating 3D Gear / Shield Orb Foreground Left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.08,
+          bottom: height * 0.12,
+          width: width * 0.36,
+          height: width * 0.36,
+          borderRadius: (width * 0.36) / 2,
+          backgroundColor: '#07833F',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#07833F',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.35,
+          shadowRadius: 8,
+          elevation: 4,
+          borderWidth: 2.5,
+          borderColor: '#FFFFFF',
+        }}
+      >
+        {/* Inner Gear Core */}
+        <View
+          style={{
+            width: width * 0.18,
+            height: width * 0.18,
+            borderRadius: (width * 0.18) / 2,
+            borderWidth: 3,
+            borderColor: '#FFFFFF',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: width * 0.06,
+              height: width * 0.06,
+              borderRadius: (width * 0.06) / 2,
+              backgroundColor: '#FFFFFF',
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Indian Rupee Symbol (Green)
+ * Clean vector Rupee currency symbol for Financial reports
+ */
+export function IconIndianRupee({ size = 24, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.62, height: size * 0.74, position: 'relative' }}>
+        {/* Top Horizontal Bar */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: stroke,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+
+        {/* Second Horizontal Bar */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.17,
+            left: 0,
+            width: '84%',
+            height: stroke,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+
+        {/* Vertical Stem Upper */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: stroke,
+            height: size * 0.42,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+
+        {/* Right Loop / Curve */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: stroke * 0.3,
+            width: size * 0.40,
+            height: size * 0.42,
+            borderTopWidth: stroke,
+            borderRightWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderTopRightRadius: size * 0.20,
+            borderBottomRightRadius: size * 0.20,
+          }}
+        />
+
+        {/* Downward Slanted Leg */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.38,
+            left: size * 0.08,
+            width: size * 0.46,
+            height: stroke,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+            transform: [{ rotate: '42deg' }, { translateX: size * 0.06 }],
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Cash Register Icon (Purple)
+ * Clean POS / cash register icon for Cashier reports
+ */
+export function IconCashRegister({ size = 24, color = '#7C3AED' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Top Display Screen */}
+      <View
+        style={{
+          width: size * 0.46,
+          height: size * 0.22,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 3,
+          backgroundColor: '#F5F3FF',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 1,
+        }}
+      >
+        <View style={{ width: '56%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+      </View>
+
+      {/* Main Register Slanted Body / Keypad */}
+      <View
+        style={{
+          width: size * 0.74,
+          height: size * 0.38,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopLeftRadius: 4,
+          borderTopRightRadius: 4,
+          backgroundColor: '#F5F3FF',
+          paddingVertical: 2,
+          justifyContent: 'space-around',
+          alignItems: 'center',
+        }}
+      >
+        {/* Row 1 Keys */}
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1, backgroundColor: color }} />
+        </View>
+        {/* Row 2 Keys */}
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: 2.5, height: 2.5, borderRadius: 1, backgroundColor: color }} />
+        </View>
+      </View>
+
+      {/* Bottom Cash Drawer */}
+      <View
+        style={{
+          width: size * 0.86,
+          height: size * 0.20,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 3,
+          backgroundColor: '#F5F3FF',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginTop: -stroke * 0.5,
+        }}
+      >
+        {/* Keyhole / Slot */}
+        <View style={{ width: size * 0.24, height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Shopping Bag Icon (Blue)
+ * Clean shopping bag outline for Purchases reports
+ */
+export function IconShoppingBag({ size = 24, color = '#2563EB' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Curved Handle on top */}
+      <View
+        style={{
+          width: size * 0.36,
+          height: size * 0.26,
+          borderTopLeftRadius: size * 0.18,
+          borderTopRightRadius: size * 0.18,
+          borderWidth: stroke,
+          borderColor: color,
+          borderBottomWidth: 0,
+          marginBottom: -stroke,
+          zIndex: 1,
+        }}
+      />
+      {/* Bag Body */}
+      <View
+        style={{
+          width: size * 0.72,
+          height: size * 0.58,
+          borderWidth: stroke,
+          borderColor: color,
+          borderBottomLeftRadius: size * 0.14,
+          borderBottomRightRadius: size * 0.14,
+          borderTopLeftRadius: 4,
+          borderTopRightRadius: 4,
+          backgroundColor: '#EFF6FF',
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Hand with Rupee Payment Icon (Orange)
+ * Clean hand receiving Rupee coin for Collections report card
+ */
+export function IconHandRupeePayment({ size = 24, color = '#EA580C' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Round Rupee Coin Floating Top */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.06,
+          left: size * 0.32,
+          width: size * 0.38,
+          height: size * 0.38,
+          borderRadius: (size * 0.38) / 2,
+          borderWidth: stroke,
+          borderColor: color,
+          backgroundColor: '#FFF7ED',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 3,
+        }}
+      >
+        <Text style={{ fontSize: size * 0.22, fontWeight: '800', color, marginTop: -1 }}>₹</Text>
+      </View>
+
+      {/* Outstretched Receiving Hand Bottom */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.10,
+          left: size * 0.06,
+          width: size * 0.88,
+          height: size * 0.40,
+        }}
+      >
+        {/* Palm base outline */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            width: size * 0.64,
+            height: size * 0.22,
+            borderLeftWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderBottomLeftRadius: 5,
+            borderBottomRightRadius: 4,
+            transform: [{ skewX: '-15deg' }],
+          }}
+        />
+        {/* Forearm / Wrist on left */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.04,
+            left: 0,
+            width: size * 0.22,
+            height: stroke,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+        {/* Upturned Palm & Thumb */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.02,
+            left: size * 0.20,
+            width: size * 0.24,
+            height: size * 0.18,
+            borderTopWidth: stroke,
+            borderRightWidth: stroke,
+            borderColor: color,
+            borderTopRightRadius: 6,
+          }}
+        />
+        {/* Extended Fingertips on right */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: size * 0.04,
+            right: size * 0.02,
+            width: size * 0.32,
+            height: size * 0.18,
+            borderTopWidth: stroke,
+            borderRightWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderTopRightRadius: 6,
+            borderBottomRightRadius: 6,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Vendor Payments Icon (Purple)
+ * Clean invoice / payout bill with rupee symbol for Vendor Payments report
+ */
+export function IconVendorPayments({ size = 24, color = '#7C3AED' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Invoice / Bill Paper Outline */}
+      <View
+        style={{
+          width: size * 0.72,
+          height: size * 0.84,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 4,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingVertical: size * 0.10,
+        }}
+      >
+        {/* Rupee Symbol Center */}
+        <Text style={{ fontSize: size * 0.32, fontWeight: '800', color, lineHeight: size * 0.36 }}>₹</Text>
+        {/* Horizontal Bill Line */}
+        <View style={{ width: '60%', height: stroke, backgroundColor: color, borderRadius: stroke / 2 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Reports Screen:
+ * Subtle business report document with green pie chart, analytics bars,
+ * folded corner, and soft mint background leaves and cloud accents.
+ */
+export function ReportsHeaderIllustration({ width = 142, height = 114 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Background Soft Cloud Top-Right */}
+      <View
+        style={{
+          position: 'absolute',
+          top: height * 0.04,
+          right: width * 0.04,
+          width: width * 0.26,
+          height: height * 0.16,
+          backgroundColor: '#EDF2F7',
+          borderRadius: 8,
+          opacity: 0.75,
+        }}
+      />
+
+      {/* Decorative Mint Leaf Accent Left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.08,
+          bottom: height * 0.14,
+          width: width * 0.18,
+          height: height * 0.32,
+          backgroundColor: '#D1FAE5',
+          borderTopLeftRadius: 20,
+          borderBottomRightRadius: 20,
+          transform: [{ rotate: '-28deg' }],
+          opacity: 0.85,
+        }}
+      />
+
+      {/* Decorative Mint Leaf Accent Right */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.06,
+          bottom: height * 0.10,
+          width: width * 0.16,
+          height: height * 0.28,
+          backgroundColor: '#D1FAE5',
+          borderTopRightRadius: 18,
+          borderBottomLeftRadius: 18,
+          transform: [{ rotate: '22deg' }],
+          opacity: 0.85,
+        }}
+      />
+
+      {/* Main White Report Document Card */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          top: height * 0.06,
+          width: width * 0.56,
+          height: height * 0.86,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 14,
+          borderWidth: 1.5,
+          borderColor: 'rgba(15, 23, 42, 0.06)',
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.06,
+          shadowRadius: 10,
+          elevation: 3,
+          padding: 8,
+          overflow: 'hidden',
+        }}
+      >
+        {/* Top-Right Dog-Ear Fold */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            width: 0,
+            height: 0,
+            borderStyle: 'solid',
+            borderRightWidth: 15,
+            borderBottomWidth: 15,
+            borderRightColor: '#E2E8F0',
+            borderBottomColor: 'transparent',
+          }}
+        />
+
+        {/* Top Row: Pie Chart (Left) + Placeholder Lines (Right) */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+          {/* Pie Chart Circle */}
+          <View
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 13,
+              backgroundColor: '#6EE7B7',
+              position: 'relative',
+              overflow: 'hidden',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {/* Dark emerald slice */}
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                width: 13,
+                height: 13,
+                backgroundColor: '#059669',
+              }}
+            />
+          </View>
+
+          {/* Horizontal Placeholder Lines */}
+          <View style={{ gap: 4, flex: 1 }}>
+            <View style={{ width: '80%', height: 3, borderRadius: 1.5, backgroundColor: '#E2E8F0' }} />
+            <View style={{ width: '55%', height: 3, borderRadius: 1.5, backgroundColor: '#E2E8F0' }} />
+          </View>
+        </View>
+
+        {/* Middle Line */}
+        <View style={{ width: '45%', height: 3, borderRadius: 1.5, backgroundColor: '#E2E8F0', marginTop: 8 }} />
+
+        {/* Bottom Rising Analytics Bar Chart (3 Bars) */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 8,
+            right: 10,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            gap: 4,
+          }}
+        >
+          {/* Bar 1 (Light) */}
+          <View
+            style={{
+              width: 8,
+              height: 18,
+              backgroundColor: '#86EFAC',
+              borderTopLeftRadius: 2.5,
+              borderTopRightRadius: 2.5,
+            }}
+          />
+          {/* Bar 2 (Medium) */}
+          <View
+            style={{
+              width: 8,
+              height: 32,
+              backgroundColor: '#22C55E',
+              borderTopLeftRadius: 2.5,
+              borderTopRightRadius: 2.5,
+            }}
+          />
+          {/* Bar 3 (Dark Emerald) */}
+          <View
+            style={{
+              width: 8,
+              height: 44,
+              backgroundColor: '#059669',
+              borderTopLeftRadius: 2.5,
+              borderTopRightRadius: 2.5,
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+
+
