@@ -142,10 +142,17 @@ test("P2A-02A: permanent finalization releases email/mobile/GSTIN while retainin
     where: { tenantId, action: "TENANT_DELETION_SCHEDULED" },
     orderBy: { createdAt: "desc" }
   });
-  const scheduledValue = scheduleAudit.newValue as Record<string, unknown>;
   await prisma.platformAdminAuditLog.update({
     where: { id: scheduleAudit.id },
-    data: { newValue: { ...scheduledValue, deletionEffectiveAt: new Date(Date.now() - 60_000).toISOString() } }
+    data: {
+      newValue: {
+        lifecycleStatus: "DELETION_SCHEDULED",
+        status: "INACTIVE",
+        deletionScheduledAt: scheduleAudit.createdAt.toISOString(),
+        deletionEffectiveAt: new Date(Date.now() - 60_000).toISOString(),
+        previousLifecycleStatus: "ACTIVE"
+      }
+    }
   });
 
   const wrongConfirmation = await admin.request
