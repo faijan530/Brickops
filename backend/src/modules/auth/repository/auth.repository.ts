@@ -32,7 +32,13 @@ export class AuthRepository {
 
   async findActiveSessionByRefreshTokenId(refreshTokenId: string) {
     return prisma.session.findFirst({
-      where: { refreshTokenId, status: "ACTIVE", expiresAt: { gt: new Date() } },
+      where: {
+        refreshTokenId,
+        status: "ACTIVE",
+        expiresAt: { gt: new Date() },
+        tenant: { status: "ACTIVE", deletedAt: null },
+        user: { status: "ACTIVE", deletedAt: null }
+      },
       include: {
         user: { include: { role: true, tenant: { include: { onboardingStatus: true } } } },
         activePlant: true
