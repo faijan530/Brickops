@@ -8,7 +8,10 @@ import {
   listPlatformLeadsSchema,
   listPlatformTenantsSchema,
   platformDashboardSchema,
+  platformTenantDeletionSchema,
   platformTenantDetailSchema,
+  platformTenantLifecycleReasonSchema,
+  platformTenantLifecycleSchema,
   updatePlatformLeadStatusSchema
 } from "../validator/platform-admin.validator";
 
@@ -19,6 +22,37 @@ router.use(platformAdminAuthMiddleware, requirePlatformRoles("SUPER_ADMIN", "SUP
 router.get("/dashboard", validateRequest(platformDashboardSchema), asyncHandler(controller.dashboard));
 router.get("/tenants", validateRequest(listPlatformTenantsSchema), asyncHandler(controller.tenants));
 router.get("/tenants/:tenantId", validateRequest(platformTenantDetailSchema), asyncHandler(controller.tenantDetail));
+router.get("/tenants/:tenantId/lifecycle", validateRequest(platformTenantLifecycleSchema), asyncHandler(controller.tenantLifecycle));
+router.post(
+  "/tenants/:tenantId/suspend",
+  requirePlatformRoles("SUPER_ADMIN"),
+  validateRequest(platformTenantLifecycleReasonSchema),
+  asyncHandler(controller.suspendTenant)
+);
+router.post(
+  "/tenants/:tenantId/reactivate",
+  requirePlatformRoles("SUPER_ADMIN"),
+  validateRequest(platformTenantLifecycleReasonSchema),
+  asyncHandler(controller.reactivateTenant)
+);
+router.post(
+  "/tenants/:tenantId/deletion-schedule",
+  requirePlatformRoles("SUPER_ADMIN"),
+  validateRequest(platformTenantDeletionSchema),
+  asyncHandler(controller.scheduleTenantDeletion)
+);
+router.post(
+  "/tenants/:tenantId/deletion-cancel",
+  requirePlatformRoles("SUPER_ADMIN"),
+  validateRequest(platformTenantLifecycleReasonSchema),
+  asyncHandler(controller.cancelTenantDeletion)
+);
+router.post(
+  "/tenants/:tenantId/deletion-finalize",
+  requirePlatformRoles("SUPER_ADMIN"),
+  validateRequest(platformTenantDeletionSchema),
+  asyncHandler(controller.finalizeTenantDeletion)
+);
 router.get("/leads", validateRequest(listPlatformLeadsSchema), asyncHandler(controller.leads));
 router.patch(
   "/leads/:leadId/status",
