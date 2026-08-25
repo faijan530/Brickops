@@ -3,6 +3,8 @@ import { z } from "zod";
 const empty = z.object({});
 const publicLeadStatus = z.enum(["NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "CLOSED"]);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const tenantIdParams = z.object({ tenantId: z.string().uuid() });
+const lifecycleReason = z.string().trim().min(3).max(500);
 
 export const platformDashboardSchema = z.object({ body: empty, params: empty, query: empty });
 
@@ -21,7 +23,28 @@ export const listPlatformTenantsSchema = z.object({
 
 export const platformTenantDetailSchema = z.object({
   body: empty,
-  params: z.object({ tenantId: z.string().uuid() }),
+  params: tenantIdParams,
+  query: empty
+});
+
+export const platformTenantLifecycleSchema = z.object({
+  body: empty,
+  params: tenantIdParams,
+  query: empty
+});
+
+export const platformTenantLifecycleReasonSchema = z.object({
+  body: z.object({ reason: lifecycleReason }),
+  params: tenantIdParams,
+  query: empty
+});
+
+export const platformTenantDeletionSchema = z.object({
+  body: z.object({
+    reason: lifecycleReason,
+    confirmBusinessName: z.string().trim().min(1).max(250)
+  }),
+  params: tenantIdParams,
   query: empty
 });
 
