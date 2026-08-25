@@ -6,10 +6,11 @@ export type Recipe={id:string;name:string;brickSizeId:string;isDefault:boolean;i
 function q(p:Record<string,string|number|boolean|undefined>){const s=new URLSearchParams();Object.entries(p).forEach(([k,v])=>{if(v!==undefined)s.set(k,String(v))});return s.toString()?`?${s}`:''}
 export const productionApi={
  list:(plantId?:string)=>apiRequest<Production[]>(`/productions${q({page:1,pageSize:100,plantId})}`), get:(id:string)=>apiRequest<Production>(`/productions/${id}`), create:(p:ProductionPayload)=>apiRequest<{production:Production;reused?:boolean}|Production>('/productions',{method:'POST',body:JSON.stringify(p)}),
- finished:(plantId?:string)=>apiRequest<any[]>(`/finished-stock${q({plantId,page:1,pageSize:100})}`), ledger:(plantId?:string)=>apiRequest<any[]>(`/production-ledger${q({plantId,page:1,pageSize:100})}`),
+ finished:(plantId?:string)=>apiRequest<any[]>(`/finished-stock${q({plantId,page:1,pageSize:100})}`),
+ ledger:async(plantId?:string)=>{const res=await apiRequest<{items:any[];total:number}|any[]>(`/production-ledger${q({plantId,page:1,pageSize:100})}`);return Array.isArray(res)?res:(res?.items??[]);},
  recipes:()=>apiRequest<Recipe[]|{items:Recipe[]}>('/production-recipes?page=1&pageSize=100'), createRecipe:(p:any)=>apiRequest<Recipe>('/production-recipes',{method:'POST',body:JSON.stringify(p)}), updateRecipe:(id:string,p:any)=>apiRequest<Recipe>(`/production-recipes/${id}`,{method:'PATCH',body:JSON.stringify(p)}),
  calculate:(p:{brickSizeId:string;quantityProduced:number;recipeId?:string})=>apiRequest<{recipe:{id:string;name:string;version:number};materialConsumptions:{materialId:string;unitId:string;calculatedQuantity:string}[]}>('/auto-consumption/calculate',{method:'POST',body:JSON.stringify(p)}),
  damage:(p:{plantId:string;brickSizeId:string;quantity:number;reason:string;notes?:string;idempotencyKey:string})=>apiRequest<any>('/damaged-bricks',{method:'POST',body:JSON.stringify(p)}),
- labour:(plantId?:string)=>apiRequest<any[]>(`/labour-entries${q({plantId,page:1,pageSize:100})}`)
+ labour:async(plantId?:string)=>{const res=await apiRequest<{items:any[];total:number}|any[]>(`/labour/work${q({plantId,page:1,pageSize:100})}`);return Array.isArray(res)?res:(res?.items??[]);}
 };
 export { normalizeRecipes } from './model';

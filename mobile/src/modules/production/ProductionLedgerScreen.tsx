@@ -1,1 +1,827 @@
-import { StyleSheet,Text,View } from 'react-native';import { useQuery } from '@tanstack/react-query';import { useTranslation } from 'react-i18next';import { Screen } from '@/design-system/components/Screen';import { colors,radius,spacing } from '@/design-system/tokens';import { useAppStore } from '@/core/state/app-store';import { productionApi } from './api';export function ProductionLedgerScreen(){const {t}=useTranslation();const p=useAppStore(s=>s.activePlantId);const q=useQuery({queryKey:['production','ledger',p],queryFn:()=>productionApi.ledger(p??undefined)});return <Screen><Text style={s.title}>{t('production.ledger')}</Text>{q.data?.map((x:any)=><View key={x.id} style={s.card}><Text style={s.name}>{x.ledgerType}</Text><Text style={s.body}>{x.quantity} → {x.balanceAfter}</Text></View>)}</Screen>}const s=StyleSheet.create({title:{fontSize:28,fontWeight:'900',color:colors.text},card:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.md,padding:spacing.md},name:{fontWeight:'800',color:colors.text},body:{color:colors.textMuted}})
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Screen } from '@/design-system/components/Screen';
+import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
+import { MotionView, PressableMotion } from '@/design-system/motion';
+import {
+  IconCalendarGreen,
+  IconClipboardCheck,
+  IconIsometricBricksStack,
+  IconShieldAlert,
+  ProductionHeaderIllustration,
+} from '@/design-system/components/BrickIcons';
+import { useAppStore } from '@/core/state/app-store';
+import { formatDate, formatNumber } from '@/core/i18n';
+import { productionApi } from './api';
+
+type FilterType = 'ALL' | 'PRODUCTION_IN' | 'DAMAGE_OUT' | 'SALE_OUT' | 'ADJUSTMENT';
+
+export function ProductionLedgerScreen() {
+  const { t } = useTranslation();
+  const activePlantId = useAppStore((s) => s.activePlantId);
+  const locale = useAppStore((s) => s.locale) ?? 'en-IN';
+
+  const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
+  const [search, setSearch] = useState('');
+
+  const ledgerQuery = useQuery({
+    queryKey: ['production', 'ledger', activePlantId],
+    queryFn: () => productionApi.ledger(activePlantId ?? undefined),
+  });
+
+  const rawEntries = useMemo(() => {
+    const data = ledgerQuery.data;
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray((data as any).items)) return (data as any).items;
+    return [];
+  }, [ledgerQuery.data]);
+
+  // Calculate top KPI totals
+  const stats = useMemo(() => {
+    let totalIn = 0;
+    let totalOut = 0;
+
+    rawEntries.forEach((item: any) => {
+      const q = Math.abs(Number(item.quantity) || 0);
+      const type = item.ledgerType;
+      if (type === 'PRODUCTION_IN' || type === 'ADJUSTMENT_IN' || type === 'TRANSFER_IN') {
+        totalIn += q;
+      } else {
+        totalOut += q;
+      }
+    });
+
+    return { totalIn, totalOut, count: rawEntries.length };
+  }, [rawEntries]);
+
+  // Filtered and searched records
+  const filteredEntries = useMemo(() => {
+    const qLower = search.trim().toLowerCase();
+
+    return rawEntries.filter((item: any) => {
+      // Type filtering
+      if (activeFilter === 'PRODUCTION_IN' && item.ledgerType !== 'PRODUCTION_IN') {
+        return false;
+      }
+      if (activeFilter === 'DAMAGE_OUT' && item.ledgerType !== 'DAMAGE_OUT') {
+        return false;
+      }
+      if (activeFilter === 'SALE_OUT' && item.ledgerType !== 'SALE_OUT') {
+        return false;
+      }
+      if (
+        activeFilter === 'ADJUSTMENT' &&
+        item.ledgerType !== 'ADJUSTMENT_IN' &&
+        item.ledgerType !== 'ADJUSTMENT_OUT'
+      ) {
+        return false;
+      }
+
+      // Search filtering
+      if (qLower) {
+        const brickName = item.brickSize?.name?.toLowerCase() ?? '';
+        const sizeLabel = item.brickSize?.sizeLabel?.toLowerCase() ?? '';
+        const notes = item.notes?.toLowerCase() ?? '';
+        const user = item.createdByUser?.fullName?.toLowerCase() ?? '';
+        if (
+          !brickName.includes(qLower) &&
+          !sizeLabel.includes(qLower) &&
+          !notes.includes(qLower) &&
+          !user.includes(qLower)
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [rawEntries, activeFilter, search]);
+
+  const getLedgerTypeDetails = (type: string) => {
+    switch (type) {
+      case 'PRODUCTION_IN':
+        return {
+          label: t('production.productionIn', { defaultValue: 'Production In' }),
+          isPositive: true,
+          badgeBg: '#E6F7EE',
+          badgeColor: '#0B8F52',
+          pillBg: '#F0FDF4',
+          pillColor: '#078A45',
+          sign: '+',
+          icon: <IconIsometricBricksStack size={22} color="#0B8F52" />,
+        };
+      case 'DAMAGE_OUT':
+        return {
+          label: t('production.damageOut', { defaultValue: 'Damage Out' }),
+          isPositive: false,
+          badgeBg: '#FEE2E2',
+          badgeColor: '#DC2626',
+          pillBg: '#FEF2F2',
+          pillColor: '#DC2626',
+          sign: '-',
+          icon: <IconShieldAlert size={22} color="#DC2626" />,
+        };
+      case 'SALE_OUT':
+        return {
+          label: t('production.saleOut', { defaultValue: 'Sale Dispatch' }),
+          isPositive: false,
+          badgeBg: '#E0F2FE',
+          badgeColor: '#0284C7',
+          pillBg: '#F0F9FF',
+          pillColor: '#0284C7',
+          sign: '-',
+          icon: <IconClipboardCheck size={22} color="#0284C7" />,
+        };
+      case 'ADJUSTMENT_IN':
+        return {
+          label: t('production.adjustmentIn', { defaultValue: 'Stock Adjustment (+)' }),
+          isPositive: true,
+          badgeBg: '#EDE9FE',
+          badgeColor: '#7C3AED',
+          pillBg: '#F5F3FF',
+          pillColor: '#7C3AED',
+          sign: '+',
+          icon: <IconIsometricBricksStack size={22} color="#7C3AED" />,
+        };
+      case 'ADJUSTMENT_OUT':
+        return {
+          label: t('production.adjustmentOut', { defaultValue: 'Stock Adjustment (-)' }),
+          isPositive: false,
+          badgeBg: '#FEF3C7',
+          badgeColor: '#D97706',
+          pillBg: '#FFFBEB',
+          pillColor: '#D97706',
+          sign: '-',
+          icon: <IconShieldAlert size={22} color="#D97706" />,
+        };
+      default:
+        return {
+          label: type.replace('_', ' '),
+          isPositive: !type.includes('OUT'),
+          badgeBg: '#F1F5F9',
+          badgeColor: '#475569',
+          pillBg: '#F8FAFC',
+          pillColor: '#475569',
+          sign: type.includes('OUT') ? '-' : '+',
+          icon: <IconIsometricBricksStack size={22} color="#475569" />,
+        };
+    }
+  };
+
+  const filterTabs: { id: FilterType; label: string }[] = [
+    { id: 'ALL', label: t('common.all', { defaultValue: 'All' }) },
+    { id: 'PRODUCTION_IN', label: t('production.production', { defaultValue: 'Production' }) },
+    { id: 'DAMAGE_OUT', label: t('production.damage', { defaultValue: 'Damage' }) },
+    { id: 'SALE_OUT', label: t('sales.title', { defaultValue: 'Sales' }) },
+    { id: 'ADJUSTMENT', label: t('inventory.adjustment', { defaultValue: 'Adjustments' }) },
+  ];
+
+  return (
+    <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
+      {/* 1. Reusable Mint Screen Header */}
+      <BrickScreenHeader
+        title={t('production.ledger', { defaultValue: 'Production ledger' })}
+        subtitle={t('production.ledgerDesc', {
+          defaultValue: 'Track brick stock movements\nand live balances',
+        })}
+        illustration={<ProductionHeaderIllustration width={128} height={102} />}
+        showBack={false}
+        delay={0}
+      />
+
+      <View style={s.bodyContainer}>
+        {/* 2. Top Summary KPI Card */}
+        <MotionView delay={30} duration={260} translateY={6}>
+          <View style={s.summaryCard}>
+            <View style={s.summaryStatsRow}>
+              <View style={s.summaryStatCol}>
+                <Text style={s.summaryStatLabel}>
+                  {t('production.totalProduced', { defaultValue: 'Total Added' })}
+                </Text>
+                <Text style={[s.summaryStatValue, s.statValuePositive]}>
+                  +{formatNumber(stats.totalIn, locale)}
+                </Text>
+              </View>
+
+              <View style={s.summaryDivider} />
+
+              <View style={s.summaryStatCol}>
+                <Text style={s.summaryStatLabel}>
+                  {t('production.totalDeducted', { defaultValue: 'Total Out' })}
+                </Text>
+                <Text style={[s.summaryStatValue, s.statValueNegative]}>
+                  -{formatNumber(stats.totalOut, locale)}
+                </Text>
+              </View>
+
+              <View style={s.summaryDivider} />
+
+              <View style={s.summaryStatCol}>
+                <Text style={s.summaryStatLabel}>
+                  {t('production.entries', { defaultValue: 'Entries' })}
+                </Text>
+                <Text style={s.summaryStatValue}>{stats.count}</Text>
+              </View>
+            </View>
+
+            <View style={s.quickActionsRow}>
+              <PressableMotion
+                scaleOnPress={0.97}
+                style={s.newProductionBtn}
+                onPress={() => router.push('/production/new')}
+                accessibilityRole="button"
+                accessibilityLabel="Record production"
+              >
+                <Text style={s.newProductionBtnText}>
+                  + {t('production.recordProduction', { defaultValue: 'Record production' })}
+                </Text>
+              </PressableMotion>
+
+              <PressableMotion
+                scaleOnPress={0.97}
+                style={s.recordDamageBtn}
+                onPress={() => router.push('/production/damage')}
+                accessibilityRole="button"
+                accessibilityLabel="Record damage"
+              >
+                <Text style={s.recordDamageBtnText}>
+                  {t('production.recordDamage', { defaultValue: 'Damage entry' })}
+                </Text>
+              </PressableMotion>
+            </View>
+          </View>
+        </MotionView>
+
+        {/* 3. Search & Filter Bar */}
+        <View style={s.filterSection}>
+          <TextInput
+            style={s.searchInput}
+            placeholder={t('common.search', { defaultValue: 'Search brick, notes, user…' })}
+            placeholderTextColor="#94A3B8"
+            value={search}
+            onChangeText={setSearch}
+          />
+
+          <View style={s.chipsRow}>
+            {filterTabs.map((tab) => {
+              const isSelected = activeFilter === tab.id;
+              return (
+                <PressableMotion
+                  key={tab.id}
+                  scaleOnPress={0.95}
+                  style={[s.chip, isSelected ? s.chipSelected : s.chipUnselected]}
+                  onPress={() => setActiveFilter(tab.id)}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[s.chipText, isSelected ? s.chipTextSelected : s.chipTextUnselected]}
+                  >
+                    {tab.label}
+                  </Text>
+                </PressableMotion>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 4. Section Title & Live Refresh */}
+        <View style={s.sectionHeaderRow}>
+          <Text style={s.sectionTitle}>
+            {t('production.ledgerHistory', { defaultValue: 'Stock Movement Ledger' })}
+          </Text>
+          {ledgerQuery.isFetching ? (
+            <ActivityIndicator size="small" color="#0B8F52" />
+          ) : (
+            <Text style={s.countBadge}>
+              {filteredEntries.length} {filteredEntries.length === 1 ? 'record' : 'records'}
+            </Text>
+          )}
+        </View>
+
+        {/* 5. Loading / Error / Empty / List State */}
+        {ledgerQuery.isLoading ? (
+          <View style={s.loadingContainer}>
+            <ActivityIndicator size="large" color="#0B8F52" />
+            <Text style={s.loadingText}>
+              {t('common.loading', { defaultValue: 'Loading stock transactions…' })}
+            </Text>
+          </View>
+        ) : ledgerQuery.isError ? (
+          <View style={s.errorCard}>
+            <Text style={s.errorText}>
+              {t('common.errorLoading', { defaultValue: 'Could not load ledger entries.' })}
+            </Text>
+            <Pressable
+              style={s.retryBtn}
+              onPress={() => void ledgerQuery.refetch()}
+            >
+              <Text style={s.retryBtnText}>
+                {t('common.retry', { defaultValue: 'Retry' })}
+              </Text>
+            </Pressable>
+          </View>
+        ) : filteredEntries.length === 0 ? (
+          <MotionView delay={40} duration={240} translateY={6}>
+            <View style={s.emptyCard}>
+              <View style={s.emptyIconTile}>
+                <IconIsometricBricksStack size={36} color="#0B8F52" />
+              </View>
+              <Text style={s.emptyTitle}>
+                {search || activeFilter !== 'ALL'
+                  ? t('common.noMatchingResults', { defaultValue: 'No matching ledger records' })
+                  : t('production.noLedger', { defaultValue: 'No ledger movements recorded yet' })}
+              </Text>
+              <Text style={s.emptySubtitle}>
+                {t('production.noLedgerDesc', {
+                  defaultValue: 'Production batches, sales dispatches, and damaged brick entries will appear here automatically.',
+                })}
+              </Text>
+              <PressableMotion
+                scaleOnPress={0.97}
+                style={s.emptyCtaBtn}
+                onPress={() => router.push('/production/new')}
+              >
+                <Text style={s.emptyCtaText}>
+                  + {t('production.recordProduction', { defaultValue: 'Record production' })}
+                </Text>
+              </PressableMotion>
+            </View>
+          </MotionView>
+        ) : (
+          filteredEntries.map((item: any, idx: number) => {
+            const details = getLedgerTypeDetails(item.ledgerType);
+            const brickName = item.brickSize?.name ?? 'Standard Brick';
+            const sizeLabel = item.brickSize?.sizeLabel ? ` (${item.brickSize.sizeLabel})` : '';
+            const qtyNum = Math.abs(Number(item.quantity) || 0);
+            const balanceBefore = Number(item.balanceBefore);
+            const balanceAfter = Number(item.balanceAfter);
+
+            return (
+              <MotionView
+                key={item.id ?? idx}
+                delay={40 + Math.min(idx * 20, 200)}
+                duration={220}
+                translateY={6}
+              >
+                <View style={s.card}>
+                  {/* Top Row: Icon + Title/Badge + Quantity Pill */}
+                  <View style={s.cardTopRow}>
+                    <View style={[s.cardIconTile, { backgroundColor: details.badgeBg }]}>
+                      {details.icon}
+                    </View>
+
+                    <View style={s.cardTitleCol}>
+                      <Text style={s.cardBrickName} numberOfLines={1}>
+                        {brickName}
+                        {sizeLabel}
+                      </Text>
+                      <View
+                        style={[
+                          s.typeBadge,
+                          { backgroundColor: details.badgeBg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            s.typeBadgeText,
+                            { color: details.badgeColor },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {details.label}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[s.qtyPill, { backgroundColor: details.pillBg }]}>
+                      <Text
+                        style={[
+                          s.qtyPillText,
+                          { color: details.pillColor },
+                        ]}
+                      >
+                        {details.sign}
+                        {formatNumber(qtyNum, locale)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Stock Progression Row (Before -> After) */}
+                  {Number.isFinite(balanceAfter) ? (
+                    <View style={s.balanceProgressSurface}>
+                      <Text style={s.balanceProgressLabel}>
+                        {t('production.balance', { defaultValue: 'Stock balance' })}:
+                      </Text>
+                      <Text style={s.balanceProgressValues}>
+                        {Number.isFinite(balanceBefore)
+                          ? `${formatNumber(balanceBefore, locale)} → `
+                          : ''}
+                        <Text style={s.balanceHighlight}>
+                          {formatNumber(balanceAfter, locale)} pcs
+                        </Text>
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {/* Footer Row: Date, User, Notes */}
+                  <View style={s.cardFooterRow}>
+                    <View style={s.footerItem}>
+                      <IconCalendarGreen size={14} color="#0B8F52" />
+                      <Text style={s.footerText}>
+                        {item.createdAt ? formatDate(item.createdAt, locale) : 'Recent'}
+                      </Text>
+                    </View>
+
+                    {item.createdByUser?.fullName ? (
+                      <>
+                        <View style={s.footerDividerDot} />
+                        <Text style={s.footerText} numberOfLines={1}>
+                          👤 {item.createdByUser.fullName}
+                        </Text>
+                      </>
+                    ) : null}
+                  </View>
+
+                  {item.notes ? (
+                    <Text style={s.notesText} numberOfLines={2}>
+                      💬 {item.notes}
+                    </Text>
+                  ) : null}
+                </View>
+              </MotionView>
+            );
+          })
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+const s = StyleSheet.create({
+  screenSafeArea: {
+    backgroundColor: '#C8EAD9',
+  },
+  screenContent: {
+    padding: 0,
+    backgroundColor: '#FFFFFF',
+    flexGrow: 1,
+    gap: 0,
+    paddingBottom: 88,
+  },
+  bodyContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 32,
+    flexGrow: 1,
+  },
+
+  /* Summary Card */
+  summaryCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 18,
+    marginBottom: 20,
+  },
+  summaryStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    marginBottom: 16,
+  },
+  summaryStatCol: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  summaryStatLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 4,
+  },
+  summaryStatValue: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  statValuePositive: {
+    color: '#078A45',
+  },
+  statValueNegative: {
+    color: '#DC2626',
+  },
+  summaryDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: '#E2E8F0',
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  newProductionBtn: {
+    flex: 1.3,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#078A45',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newProductionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  recordDamageBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordDamageBtnText: {
+    color: '#DC2626',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+
+  /* Search & Filter */
+  filterSection: {
+    marginBottom: 18,
+    gap: 10,
+  },
+  searchInput: {
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  chipSelected: {
+    backgroundColor: '#E6F7EE',
+    borderColor: '#0B8F52',
+  },
+  chipUnselected: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  chipTextSelected: {
+    color: '#0B8F52',
+  },
+  chipTextUnselected: {
+    color: '#64748B',
+  },
+
+  /* Section Header */
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  countBadge: {
+    fontSize: 12.5,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+
+  /* Empty State */
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 22,
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  emptyIconTile: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+    paddingHorizontal: 16,
+  },
+  emptyCtaBtn: {
+    backgroundColor: '#078A45',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  emptyCtaText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  /* Loading & Error */
+  loadingContainer: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  errorCard: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    gap: 10,
+  },
+  errorText: {
+    color: '#991B1B',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  retryBtn: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  /* Card */
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardIconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  cardTitleCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  cardBrickName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 4,
+  },
+  typeBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  typeBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  qtyPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+  qtyPillText: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+
+  /* Balance Progression */
+  balanceProgressSurface: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  balanceProgressLabel: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  balanceProgressValues: {
+    fontSize: 13,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  balanceHighlight: {
+    color: '#0F172A',
+    fontWeight: '800',
+  },
+
+  /* Card Footer */
+  cardFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    gap: 8,
+  },
+  footerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  footerDividerDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: '#CBD5E1',
+  },
+  notesText: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 8,
+    fontStyle: 'italic',
+  },
+});
