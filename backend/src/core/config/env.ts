@@ -18,6 +18,29 @@ const envSchema = z.object({
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
   SLOW_API_MS: z.coerce.number().int().positive().default(500),
 
+  // Provider-neutral reverse-proxy configuration. BrickOps is expected to run
+  // behind one trusted proxy/load-balancer hop in normal production deployments
+  // (Render proxy, Nginx, ALB, DigitalOcean LB, etc.). Set 0 only when Node is
+  // intentionally exposed directly without a proxy.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
+
+  // Production API traffic protection. These are safety ceilings, not normal
+  // ERP usage quotas. Sensitive/expensive endpoints receive separate policies.
+  RATE_LIMIT_EMERGENCY_MAX: z.coerce.number().int().min(1000).max(1000000).default(10000),
+  RATE_LIMIT_EMERGENCY_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  RATE_LIMIT_WEBHOOK_MAX: z.coerce.number().int().min(100).max(1000000).default(10000),
+  RATE_LIMIT_WEBHOOK_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(3).max(100).default(10),
+  RATE_LIMIT_LOGIN_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  RATE_LIMIT_REGISTER_MAX: z.coerce.number().int().min(3).max(100).default(10),
+  RATE_LIMIT_REGISTER_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+  RATE_LIMIT_REFRESH_MAX: z.coerce.number().int().min(30).max(10000).default(300),
+  RATE_LIMIT_REFRESH_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  RATE_LIMIT_PUBLIC_LEAD_MAX: z.coerce.number().int().min(5).max(1000).default(30),
+  RATE_LIMIT_PUBLIC_LEAD_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+  RATE_LIMIT_EXPORT_MAX: z.coerce.number().int().min(10).max(10000).default(120),
+  RATE_LIMIT_EXPORT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+
   // Separate platform-admin trust boundary. Optional at process startup so existing tenant
   // workloads are not bricked by a missing new secret; platform-admin auth fails closed
   // until these are configured.

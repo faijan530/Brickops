@@ -49,6 +49,11 @@ export const securityLogger = {
         severity: "warn",
         reason: String(metadata?.reason ?? "RATE_LIMIT_EXCEEDED"),
         ip: metadata?.ip,
+        limiter: metadata?.limiter,
+        method: metadata?.method,
+        path: metadata?.path,
+        limit: metadata?.limit,
+        windowMinutes: metadata?.windowMinutes,
         module: "security",
         action: "RATE_LIMIT_TRIGGERED"
       },

@@ -11,6 +11,7 @@ import "./platform-plan.p2a02.integration.test";
 import "./platform-leads.p2a03.integration.test";
 import "./public-marketing.p2a03.integration.test";
 import "./registration-paid-plan-trial.p2a03.integration.test";
+import "./free-transition-access.integration.test";
 import "./saas-plan-public-features.p2a03.integration.test";
 import "./expense.integration.test";
 import "./material-purchase.integration.test";
