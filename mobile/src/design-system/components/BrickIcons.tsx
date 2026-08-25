@@ -4830,6 +4830,44 @@ export function IconShieldAlert({ size = 30, color = '#079447' }: IconProps) {
 }
 
 /**
+ * Shield Check Icon (Green/Slate) - For Security / Protection Badges
+ */
+export function IconShieldCheck({ size = 20, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.76,
+          height: size * 0.86,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopLeftRadius: size * 0.38,
+          borderTopRightRadius: size * 0.38,
+          borderBottomLeftRadius: size * 0.4,
+          borderBottomRightRadius: size * 0.4,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {/* Checkmark */}
+        <View
+          style={{
+            width: size * 0.3,
+            height: size * 0.16,
+            borderLeftWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            transform: [{ rotate: '-45deg' }],
+            marginTop: -size * 0.04,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
  * Hard Hat Icon (Green) - For Production Labour Tool Card
  */
 export function IconHardHat({ size = 30, color = '#079447' }: IconProps) {
@@ -6580,6 +6618,124 @@ export function IconTrash({ size = 20, color = '#94A3B8' }: { size?: number; col
     </View>
   );
 }
+
+/**
+ * Sales & Billing Header Illustration
+ * Premium invoice document with rupee coin badge, growth chart bars and soft mint glow
+ */
+export function SalesHeaderIllustration({ width = 126, height = 110 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Soft Glow Circles */}
+      <View
+        style={{
+          position: 'absolute',
+          right: -6,
+          top: -6,
+          width: width * 1.1,
+          height: width * 1.1,
+          borderRadius: (width * 1.1) / 2,
+          borderWidth: 1.2,
+          borderColor: 'rgba(167, 243, 208, 0.45)',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          right: 6,
+          top: 6,
+          width: width * 0.88,
+          height: width * 0.88,
+          borderRadius: (width * 0.88) / 2,
+          backgroundColor: 'rgba(232, 248, 240, 0.55)',
+        }}
+      />
+
+      {/* Floating Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: 10, left: 12 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#079447', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#079447', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: 8, right: 6 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.2, backgroundColor: '#10B981', borderRadius: 1.1 }} />
+          <View style={{ position: 'absolute', width: 2.2, height: 11, backgroundColor: '#10B981', borderRadius: 1.1 }} />
+        </View>
+      </View>
+
+      {/* Main Invoice Card Container */}
+      <View
+        style={{
+          width: 72,
+          height: 84,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 14,
+          borderWidth: 1.5,
+          borderColor: '#D1FAE5',
+          padding: 8,
+          justifyContent: 'space-between',
+          shadowColor: '#079447',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.12,
+          shadowRadius: 10,
+          elevation: 3,
+        }}
+      >
+        {/* Header Ribbon / Dog ear */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ width: 26, height: 5, backgroundColor: '#079447', borderRadius: 2.5 }} />
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#ECFDF5', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#079447' }} />
+          </View>
+        </View>
+
+        {/* Content Item Lines */}
+        <View style={{ gap: 4, marginTop: 4 }}>
+          <View style={{ width: '85%', height: 3.5, backgroundColor: '#E2E8F0', borderRadius: 2 }} />
+          <View style={{ width: '65%', height: 3.5, backgroundColor: '#E2E8F0', borderRadius: 2 }} />
+          <View style={{ width: '45%', height: 3.5, backgroundColor: '#E2E8F0', borderRadius: 2 }} />
+        </View>
+
+        {/* Mini Growth Bar Chart inside card */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 18, marginTop: 2 }}>
+          <View style={{ width: 6, height: 8, backgroundColor: '#A7F3D0', borderRadius: 2 }} />
+          <View style={{ width: 6, height: 12, backgroundColor: '#6EE7B7', borderRadius: 2 }} />
+          <View style={{ width: 6, height: 18, backgroundColor: '#079447', borderRadius: 2 }} />
+          <View style={{ width: 6, height: 15, backgroundColor: '#10B981', borderRadius: 2 }} />
+        </View>
+      </View>
+
+      {/* Floating Rupee Coin Badge on bottom right */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 6,
+          right: 14,
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: '#079447',
+          borderWidth: 2.5,
+          borderColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#079447',
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.25,
+          shadowRadius: 5,
+          elevation: 4,
+        }}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900', marginTop: -1 }}>₹</Text>
+      </View>
+    </View>
+  );
+}
+
 
 
 
