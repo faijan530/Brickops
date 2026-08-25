@@ -3,6 +3,7 @@ export * from './BrickBrandFooter';
 export * from './BrickDatePickerModal';
 export * from './BrickIcons';
 export * from './BrickLoadingSpinner';
+export * from './BrickModuleHubLayout';
 export * from './BrickScreenHeader';
 export * from './BrickSkeleton';
 export * from './OptionChips';

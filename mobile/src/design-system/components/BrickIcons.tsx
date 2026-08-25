@@ -4659,6 +4659,1487 @@ export function ReportsHeaderIllustration({ width = 142, height = 114 }: { width
     </View>
   );
 }
+/**
+ * Open Book Icon (Green) - For Recipes Tool Card
+ */
+export function IconOpenBook({ size = 30, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.9, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.86, height: size * 0.68, flexDirection: 'row', justifyContent: 'space-between', position: 'relative' }}>
+        {/* Left Open Page */}
+        <View
+          style={{
+            width: size * 0.40,
+            height: size * 0.64,
+            borderWidth: stroke,
+            borderRightWidth: 0,
+            borderColor: color,
+            borderTopLeftRadius: size * 0.12,
+            borderBottomLeftRadius: size * 0.08,
+            justifyContent: 'space-evenly',
+            paddingVertical: size * 0.08,
+            paddingHorizontal: size * 0.06,
+          }}
+        >
+          <View style={{ width: '80%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          <View style={{ width: '60%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+        </View>
 
+        {/* Center Spine Crease */}
+        <View
+          style={{
+            position: 'absolute',
+            left: size * 0.43 - stroke / 2,
+            top: size * 0.02,
+            width: stroke,
+            height: size * 0.64,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+
+        {/* Right Open Page */}
+        <View
+          style={{
+            width: size * 0.40,
+            height: size * 0.64,
+            borderWidth: stroke,
+            borderLeftWidth: 0,
+            borderColor: color,
+            borderTopRightRadius: size * 0.12,
+            borderBottomRightRadius: size * 0.08,
+            justifyContent: 'space-evenly',
+            paddingVertical: size * 0.08,
+            paddingHorizontal: size * 0.06,
+            alignItems: 'flex-end',
+          }}
+        >
+          <View style={{ width: '80%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          <View style={{ width: '60%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Clipboard Checklist Icon (Green) - For Production Ledger Tool Card
+ */
+export function IconClipboardCheck({ size = 30, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.9, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.72, height: size * 0.86, position: 'relative' }}>
+        {/* Main Board Body */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.10,
+            left: 0,
+            width: size * 0.72,
+            height: size * 0.76,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: size * 0.12,
+            paddingTop: size * 0.16,
+            paddingHorizontal: size * 0.08,
+            justifyContent: 'space-evenly',
+            paddingBottom: size * 0.06,
+          }}
+        >
+          {/* Row 1 with Check / Dot and Line */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.06 }}>
+            <View style={{ width: size * 0.1, height: size * 0.1, borderRadius: size * 0.05, backgroundColor: color }} />
+            <View style={{ flex: 1, height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          </View>
+          {/* Row 2 with Check / Dot and Line */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.06 }}>
+            <View style={{ width: size * 0.1, height: size * 0.1, borderRadius: size * 0.05, backgroundColor: color }} />
+            <View style={{ width: '70%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          </View>
+          {/* Row 3 with Check / Dot and Line */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.06 }}>
+            <View style={{ width: size * 0.1, height: size * 0.1, borderRadius: size * 0.05, backgroundColor: color }} />
+            <View style={{ width: '50%', height: stroke * 0.9, backgroundColor: color, borderRadius: stroke / 2 }} />
+          </View>
+        </View>
+
+        {/* Top Metal Clip */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.02,
+            left: size * 0.20,
+            width: size * 0.32,
+            height: size * 0.15,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: size * 0.06,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Shield Alert Icon (Green) - For Damage / Breakage Tool Card
+ */
+export function IconShieldAlert({ size = 30, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.9, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.74,
+          height: size * 0.84,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopLeftRadius: size * 0.36,
+          borderTopRightRadius: size * 0.36,
+          borderBottomLeftRadius: size * 0.38,
+          borderBottomRightRadius: size * 0.38,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {/* Exclamation Bar */}
+        <View
+          style={{
+            width: stroke * 1.1,
+            height: size * 0.26,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+            marginBottom: size * 0.06,
+          }}
+        />
+        {/* Exclamation Dot */}
+        <View
+          style={{
+            width: stroke * 1.2,
+            height: stroke * 1.2,
+            borderRadius: (stroke * 1.2) / 2,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Hard Hat Icon (Green) - For Production Labour Tool Card
+ */
+export function IconHardHat({ size = 30, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.9, size * 0.075);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.86, height: size * 0.70, position: 'relative', alignItems: 'center', justifyContent: 'center' }}>
+        {/* Helmet Top Dome */}
+        <View
+          style={{
+            width: size * 0.60,
+            height: size * 0.40,
+            borderTopLeftRadius: size * 0.30,
+            borderTopRightRadius: size * 0.30,
+            borderWidth: stroke,
+            borderColor: color,
+            borderBottomWidth: 0,
+            alignItems: 'center',
+          }}
+        >
+          {/* Central Ridge Crest */}
+          <View
+            style={{
+              width: stroke,
+              height: size * 0.30,
+              backgroundColor: color,
+              borderRadius: stroke / 2,
+            }}
+          />
+        </View>
+
+        {/* Bottom Visor / Brim Base */}
+        <View
+          style={{
+            width: size * 0.82,
+            height: size * 0.16,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: size * 0.08,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 3D Isometric Stacked Bricks Icon (Green) - For Finished Stock Card
+ */
+export function IconIsometricBricks({ size = 42, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.065);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Top Isometric Cube */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.08,
+          alignItems: 'center',
+        }}
+      >
+        {/* Top Rhombus Face */}
+        <View
+          style={{
+            width: size * 0.34,
+            height: size * 0.20,
+            borderWidth: stroke,
+            borderColor: color,
+            transform: [{ rotate: '45deg' }, { skewX: '-15deg' }, { skewY: '-15deg' }],
+            borderRadius: 2,
+          }}
+        />
+        {/* Walls */}
+        <View style={{ flexDirection: 'row', width: size * 0.44, height: size * 0.16, marginTop: -size * 0.06 }}>
+          <View
+            style={{
+              flex: 1,
+              borderLeftWidth: stroke,
+              borderBottomWidth: stroke,
+              borderRightWidth: stroke / 2,
+              borderColor: color,
+              borderBottomLeftRadius: 2,
+            }}
+          />
+          <View
+            style={{
+              flex: 1,
+              borderRightWidth: stroke,
+              borderBottomWidth: stroke,
+              borderLeftWidth: stroke / 2,
+              borderColor: color,
+              borderBottomRightRadius: 2,
+            }}
+          />
+        </View>
+      </View>
+
+      {/* Bottom Left Cube */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.10,
+          left: size * 0.04,
+          alignItems: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: size * 0.32,
+            height: size * 0.18,
+            borderWidth: stroke,
+            borderColor: color,
+            transform: [{ rotate: '45deg' }, { skewX: '-15deg' }, { skewY: '-15deg' }],
+            borderRadius: 2,
+          }}
+        />
+        <View style={{ flexDirection: 'row', width: size * 0.40, height: size * 0.16, marginTop: -size * 0.05 }}>
+          <View
+            style={{
+              flex: 1,
+              borderLeftWidth: stroke,
+              borderBottomWidth: stroke,
+              borderRightWidth: stroke / 2,
+              borderColor: color,
+              borderBottomLeftRadius: 2,
+            }}
+          />
+          <View
+            style={{
+              flex: 1,
+              borderRightWidth: stroke,
+              borderBottomWidth: stroke,
+              borderLeftWidth: stroke / 2,
+              borderColor: color,
+              borderBottomRightRadius: 2,
+            }}
+          />
+        </View>
+      </View>
+
+      {/* Bottom Right Cube */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.10,
+          right: size * 0.04,
+          alignItems: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: size * 0.32,
+            height: size * 0.18,
+            borderWidth: stroke,
+            borderColor: color,
+            transform: [{ rotate: '45deg' }, { skewX: '-15deg' }, { skewY: '-15deg' }],
+            borderRadius: 2,
+          }}
+        />
+        <View style={{ flexDirection: 'row', width: size * 0.40, height: size * 0.16, marginTop: -size * 0.05 }}>
+          <View
+            style={{
+              flex: 1,
+              borderLeftWidth: stroke,
+              borderBottomWidth: stroke,
+              borderRightWidth: stroke / 2,
+              borderColor: color,
+              borderBottomLeftRadius: 2,
+            }}
+          />
+          <View
+            style={{
+              flex: 1,
+              borderRightWidth: stroke,
+              borderBottomWidth: stroke,
+              borderLeftWidth: stroke / 2,
+              borderColor: color,
+              borderBottomRightRadius: 2,
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Outlined Factory Icon (Green) - For Recent Production Card
+ */
+export function IconFactoryOutlined({ size = 42, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.065);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.86, height: size * 0.72, position: 'relative' }}>
+        {/* Left Tall Chimney with lip */}
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 0,
+            width: size * 0.28,
+            height: size * 0.68,
+            borderWidth: stroke,
+            borderColor: color,
+            borderTopLeftRadius: 2,
+            borderTopRightRadius: 2,
+            borderBottomLeftRadius: 3,
+          }}
+        >
+          {/* Top Lip */}
+          <View
+            style={{
+              position: 'absolute',
+              top: -stroke,
+              left: -stroke * 1.5,
+              width: size * 0.28 + stroke * 3,
+              height: stroke * 1.2,
+              backgroundColor: color,
+              borderRadius: stroke / 2,
+            }}
+          />
+        </View>
+
+        {/* Right Sawtooth Roof Body */}
+        <View
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            width: size * 0.60,
+            height: size * 0.52,
+            borderRightWidth: stroke,
+            borderBottomWidth: stroke,
+            borderColor: color,
+            borderBottomRightRadius: 3,
+          }}
+        >
+          {/* Sawtooth Peak 1 */}
+          <View
+            style={{
+              position: 'absolute',
+              top: -size * 0.16,
+              left: 0,
+              width: size * 0.30,
+              height: stroke,
+              backgroundColor: color,
+              transform: [{ rotate: '-32deg' }, { translateY: size * 0.08 }],
+              borderRadius: stroke / 2,
+            }}
+          />
+          {/* Vertical drop 1 */}
+          <View
+            style={{
+              position: 'absolute',
+              top: -size * 0.16,
+              left: size * 0.27,
+              width: stroke,
+              height: size * 0.18,
+              backgroundColor: color,
+            }}
+          />
+          {/* Sawtooth Peak 2 */}
+          <View
+            style={{
+              position: 'absolute',
+              top: -size * 0.16,
+              right: 0,
+              width: size * 0.30,
+              height: stroke,
+              backgroundColor: color,
+              transform: [{ rotate: '-32deg' }, { translateY: size * 0.08 }],
+              borderRadius: stroke / 2,
+            }}
+          />
+
+          {/* Wall Windows / Grid */}
+          <View
+            style={{
+              position: 'absolute',
+              bottom: size * 0.08,
+              left: size * 0.08,
+              right: size * 0.08,
+              flexDirection: 'row',
+              justifyContent: 'space-around',
+            }}
+          >
+            <View style={{ width: stroke * 1.5, height: size * 0.14, backgroundColor: color, borderRadius: 1 }} />
+            <View style={{ width: stroke * 1.5, height: size * 0.14, backgroundColor: color, borderRadius: 1 }} />
+            <View style={{ width: stroke * 1.5, height: size * 0.14, backgroundColor: color, borderRadius: 1 }} />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Green Calendar Icon - For Recorded Date
+ */
+export function IconCalendarGreen({ size = 18, color = '#079447' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.88,
+          height: size * 0.82,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 3.5,
+          position: 'relative',
+          paddingTop: size * 0.22,
+          paddingHorizontal: size * 0.08,
+        }}
+      >
+        {/* Top Header Bar Divider */}
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.20,
+            left: 0,
+            right: 0,
+            height: stroke,
+            backgroundColor: color,
+          }}
+        />
+
+        {/* Top Twin Rings / Binding clips */}
+        <View
+          style={{
+            position: 'absolute',
+            top: -size * 0.10,
+            left: size * 0.16,
+            width: stroke * 1.2,
+            height: size * 0.20,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: -size * 0.10,
+            right: size * 0.16,
+            width: stroke * 1.2,
+            height: size * 0.20,
+            backgroundColor: color,
+            borderRadius: stroke / 2,
+          }}
+        />
+
+        {/* Calendar Grid Dots */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', flex: 1 }}>
+          <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+          <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Subtle Background Watermarks
+ */
+export function FinishedStockWatermark({ width = 120, height = 95 }: { width?: number; height?: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        right: -10,
+        bottom: -10,
+        width,
+        height,
+        opacity: 0.11,
+        overflow: 'hidden',
+        alignItems: 'flex-end',
+        justifyContent: 'flex-end',
+      }}
+    >
+      <View style={{ transform: [{ scale: 1.5 }] }}>
+        <IconIsometricBricks size={75} color="#079447" />
+      </View>
+    </View>
+  );
+}
+
+export function RecentProductionWatermark({ width = 120, height = 95 }: { width?: number; height?: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        right: -10,
+        bottom: -10,
+        width,
+        height,
+        opacity: 0.09,
+        overflow: 'hidden',
+        alignItems: 'flex-end',
+        justifyContent: 'flex-end',
+      }}
+    >
+      <View style={{ transform: [{ scale: 1.4 }] }}>
+        <IconFactoryOutlined size={75} color="#079447" />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Raw Materials & Inventory Screen:
+ * Material storage silos, raw material pallets/bags, conveyor chute,
+ * concentric circular ripples, and sparkle accents.
+ */
+export function InventoryHeaderIllustration({ width = 124, height = 106 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Background Concentric Circular Ripples */}
+      <View
+        style={{
+          position: 'absolute',
+          right: -10,
+          top: -10,
+          width: width * 1.15,
+          height: width * 1.15,
+          borderRadius: (width * 1.15) / 2,
+          borderWidth: 1.2,
+          borderColor: 'rgba(167, 243, 208, 0.45)',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          right: 4,
+          top: 4,
+          width: width * 0.9,
+          height: width * 0.9,
+          borderRadius: (width * 0.9) / 2,
+          borderWidth: 1,
+          borderColor: 'rgba(209, 250, 229, 0.65)',
+          backgroundColor: 'rgba(232, 248, 240, 0.45)',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          right: 18,
+          top: 18,
+          width: width * 0.65,
+          height: width * 0.65,
+          borderRadius: (width * 0.65) / 2,
+          borderWidth: 1,
+          borderColor: 'rgba(209, 250, 229, 0.8)',
+        }}
+      />
+
+      {/* Floating Sparkle Crosses */}
+      <View style={{ position: 'absolute', top: 10, left: 14 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#079447', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#079447', borderRadius: 1 }} />
+        </View>
+      </View>
+      <View style={{ position: 'absolute', top: 8, right: 12 }}>
+        <View style={{ width: 11, height: 11, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 10, height: 2, backgroundColor: '#079447', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 10, backgroundColor: '#079447', borderRadius: 1 }} />
+        </View>
+      </View>
+      <View style={{ position: 'absolute', top: 46, left: 6 }}>
+        <View style={{ width: 8, height: 8, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 7, height: 1.8, backgroundColor: '#079447', borderRadius: 0.9 }} />
+          <View style={{ position: 'absolute', width: 1.8, height: 7, backgroundColor: '#079447', borderRadius: 0.9 }} />
+        </View>
+      </View>
+
+      {/* Main Storage Silos & Raw Material Bags Structure */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 10,
+          right: 4,
+          width: 92,
+          height: 66,
+          alignItems: 'flex-end',
+          justifyContent: 'flex-end',
+        }}
+      >
+        {/* Left Storage Silo (Tall Cylinder) */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            left: 4,
+            width: 26,
+            height: 48,
+            backgroundColor: '#0D8A58',
+            borderTopLeftRadius: 13,
+            borderTopRightRadius: 13,
+            borderBottomLeftRadius: 2,
+            borderBottomRightRadius: 2,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Silo Dome Cap */}
+          <View style={{ width: '100%', height: 12, backgroundColor: '#34D399', opacity: 0.9 }} />
+          {/* Silo Indicator Gauge */}
+          <View style={{ width: 4, height: 22, backgroundColor: '#A7F3D0', borderRadius: 2, alignSelf: 'center', marginTop: 6 }} />
+        </View>
+
+        {/* Right Secondary Silo */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            left: 28,
+            width: 22,
+            height: 38,
+            backgroundColor: '#079447',
+            borderTopLeftRadius: 11,
+            borderTopRightRadius: 11,
+            borderBottomLeftRadius: 2,
+            borderBottomRightRadius: 2,
+            overflow: 'hidden',
+          }}
+        >
+          <View style={{ width: '100%', height: 10, backgroundColor: '#6EE7B7', opacity: 0.9 }} />
+          <View style={{ width: 3, height: 16, backgroundColor: '#D1FAE5', borderRadius: 1.5, alignSelf: 'center', marginTop: 4 }} />
+        </View>
+
+        {/* Stack of Raw Material Bags / Blocks on Right */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            right: 0,
+            width: 38,
+            height: 32,
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+          }}
+        >
+          {/* Top Bag */}
+          <View
+            style={{
+              width: 24,
+              height: 12,
+              backgroundColor: '#34D399',
+              borderRadius: 3,
+              borderWidth: 1,
+              borderColor: '#056835',
+              marginBottom: 2,
+            }}
+          />
+          {/* Bottom Row Bags */}
+          <View style={{ flexDirection: 'row', gap: 2 }}>
+            <View
+              style={{
+                width: 17,
+                height: 12,
+                backgroundColor: '#056835',
+                borderRadius: 3,
+                borderWidth: 1,
+                borderColor: '#044C27',
+              }}
+            />
+            <View
+              style={{
+                width: 17,
+                height: 12,
+                backgroundColor: '#056835',
+                borderRadius: 3,
+                borderWidth: 1,
+                borderColor: '#044C27',
+              }}
+            />
+          </View>
+        </View>
+
+        {/* Base Foundation Platform */}
+        <View
+          style={{
+            width: '100%',
+            height: 6,
+            backgroundColor: '#044C27',
+            borderRadius: 2,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Icon for Stock Adjustment (Slider / Balance Scale)
+ */
+export function IconScaleAdjust({ size = 26, color = '#079447' }: { size?: number; color?: string }) {
+  const stroke = 2;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Central Pillar */}
+      <View style={{ width: stroke, height: size * 0.7, backgroundColor: color, borderRadius: 1 }} />
+      {/* Top Fulcrum Beam */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.2,
+          width: size * 0.75,
+          height: stroke,
+          backgroundColor: color,
+          borderRadius: 1,
+        }}
+      />
+      {/* Left Pan */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.2 + stroke,
+          left: size * 0.12,
+          width: size * 0.28,
+          height: size * 0.35,
+          borderLeftWidth: stroke,
+          borderBottomWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          borderBottomLeftRadius: 4,
+          borderBottomRightRadius: 4,
+        }}
+      />
+      {/* Right Pan */}
+      <View
+        style={{
+          position: 'absolute',
+          top: size * 0.2 + stroke,
+          right: size * 0.12,
+          width: size * 0.28,
+          height: size * 0.35,
+          borderLeftWidth: stroke,
+          borderBottomWidth: stroke,
+          borderRightWidth: stroke,
+          borderColor: color,
+          borderBottomLeftRadius: 4,
+          borderBottomRightRadius: 4,
+        }}
+      />
+      {/* Base */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.12,
+          width: size * 0.5,
+          height: stroke,
+          backgroundColor: color,
+          borderRadius: 1,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Icon for Low Stock Alerts (Box with Warning Bell / Triangle)
+ */
+export function IconLowStockAlert({ size = 26, color = '#079447' }: { size?: number; color?: string }) {
+  const stroke = 2;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Outer Box */}
+      <View
+        style={{
+          width: size * 0.8,
+          height: size * 0.75,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 4,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {/* Warning Exclamation Mark */}
+        <View style={{ width: stroke, height: size * 0.28, backgroundColor: color, borderRadius: 1 }} />
+        <View style={{ width: stroke, height: stroke, backgroundColor: color, borderRadius: 1, marginTop: 2 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Icon for Material Silo & Stock (Cylindrical Silo + Material Mound)
+ */
+export function IconMaterialSilo({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+  const stroke = 2;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Silo Cylinder */}
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.12,
+          bottom: size * 0.12,
+          width: size * 0.36,
+          height: size * 0.72,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopLeftRadius: 8,
+          borderTopRightRadius: 8,
+          borderBottomLeftRadius: 2,
+          borderBottomRightRadius: 2,
+        }}
+      >
+        {/* Dome top line */}
+        <View style={{ width: '100%', height: stroke, backgroundColor: color, marginTop: size * 0.18 }} />
+      </View>
+      {/* Material Heap on Right */}
+      <View
+        style={{
+          position: 'absolute',
+          right: size * 0.12,
+          bottom: size * 0.12,
+          width: size * 0.42,
+          height: size * 0.44,
+          borderWidth: stroke,
+          borderColor: color,
+          borderTopLeftRadius: 10,
+          borderTopRightRadius: 4,
+          borderBottomRightRadius: 2,
+        }}
+      >
+        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color, alignSelf: 'center', marginTop: 4 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Icon for Purchases / Truck Delivery
+ */
+export function IconTruckPurchase({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+  const stroke = 2;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.88, height: size * 0.58, position: 'relative' }}>
+        {/* Cargo Body */}
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: size * 0.54,
+            height: size * 0.42,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+          }}
+        />
+        {/* Cab Front */}
+        <View
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: size * 0.12,
+            width: size * 0.28,
+            height: size * 0.34,
+            borderWidth: stroke,
+            borderColor: color,
+            borderTopRightRadius: 6,
+            borderBottomRightRadius: 2,
+          }}
+        >
+          {/* Cab Window */}
+          <View style={{ width: size * 0.14, height: size * 0.12, borderWidth: stroke - 0.5, borderColor: color, margin: 1 }} />
+        </View>
+        {/* Wheels */}
+        <View style={{ position: 'absolute', bottom: -2, left: size * 0.08, width: 6, height: 6, borderRadius: 3, borderWidth: stroke, borderColor: color, backgroundColor: '#FFFFFF' }} />
+        <View style={{ position: 'absolute', bottom: -2, right: size * 0.08, width: 6, height: 6, borderRadius: 3, borderWidth: stroke, borderColor: color, backgroundColor: '#FFFFFF' }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Production Screen:
+ * Multi-tiered green factory plant with smokestacks, smoke puffs, windows,
+ * radiating concentric ripples, and sparkle accents matching reference image.
+ */
+export function ProductionHeaderIllustration({ width = 124, height = 110 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Background Concentric Circular Ripples */}
+      <View
+        style={{
+          position: 'absolute',
+          right: -10,
+          top: -10,
+          width: width * 1.15,
+          height: width * 1.15,
+          borderRadius: (width * 1.15) / 2,
+          borderWidth: 1.2,
+          borderColor: 'rgba(167, 243, 208, 0.45)',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          right: 4,
+          top: 4,
+          width: width * 0.9,
+          height: width * 0.9,
+          borderRadius: (width * 0.9) / 2,
+          borderWidth: 1,
+          borderColor: 'rgba(209, 250, 229, 0.65)',
+          backgroundColor: 'rgba(232, 248, 240, 0.45)',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          right: 18,
+          top: 18,
+          width: width * 0.65,
+          height: width * 0.65,
+          borderRadius: (width * 0.65) / 2,
+          borderWidth: 1,
+          borderColor: 'rgba(209, 250, 229, 0.8)',
+        }}
+      />
+
+      {/* Floating Sparkle Crosses */}
+      {/* Top Left Sparkle */}
+      <View style={{ position: 'absolute', top: 12, left: 16 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#079447', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#079447', borderRadius: 1 }} />
+        </View>
+      </View>
+      {/* Top Right Sparkle */}
+      <View style={{ position: 'absolute', top: 8, right: 12 }}>
+        <View style={{ width: 11, height: 11, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 10, height: 2, backgroundColor: '#079447', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 10, backgroundColor: '#079447', borderRadius: 1 }} />
+        </View>
+      </View>
+      {/* Mid Left Sparkle */}
+      <View style={{ position: 'absolute', top: 48, left: 6 }}>
+        <View style={{ width: 8, height: 8, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 7, height: 1.8, backgroundColor: '#079447', borderRadius: 0.9 }} />
+          <View style={{ position: 'absolute', width: 1.8, height: 7, backgroundColor: '#079447', borderRadius: 0.9 }} />
+        </View>
+      </View>
+
+      {/* Smoke Clouds Floating from Chimney */}
+      <View
+        style={{
+          position: 'absolute',
+          top: 18,
+          right: 36,
+          width: 8,
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: '#A7F3D0',
+          opacity: 0.8,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: 24,
+          right: 30,
+          width: 11,
+          height: 11,
+          borderRadius: 5.5,
+          backgroundColor: '#6EE7B7',
+          opacity: 0.85,
+        }}
+      />
+
+      {/* Main Multi-tiered Factory Building */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 12,
+          right: 4,
+          width: 90,
+          height: 64,
+          alignItems: 'flex-end',
+          justifyContent: 'flex-end',
+        }}
+      >
+        {/* Tall Chimney / Smokestack */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 22,
+            width: 14,
+            height: 32,
+            backgroundColor: '#0D8A58',
+            borderTopLeftRadius: 2,
+            borderTopRightRadius: 2,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Top Chimney Rim Lip */}
+          <View style={{ width: '100%', height: 4, backgroundColor: '#A7F3D0' }} />
+          <View style={{ width: '100%', height: 3, backgroundColor: '#34D399', marginTop: 4 }} />
+        </View>
+
+        {/* Medium Building Tier Left */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            left: 2,
+            width: 32,
+            height: 24,
+            backgroundColor: '#079447',
+            borderTopLeftRadius: 4,
+            borderTopRightRadius: 4,
+            padding: 3,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 2.5,
+            justifyContent: 'center',
+          }}
+        >
+          {/* 4 Small Windows */}
+          <View style={{ width: 5, height: 6, backgroundColor: '#E8F8F0', borderRadius: 1 }} />
+          <View style={{ width: 5, height: 6, backgroundColor: '#E8F8F0', borderRadius: 1 }} />
+          <View style={{ width: 5, height: 6, backgroundColor: '#E8F8F0', borderRadius: 1 }} />
+          <View style={{ width: 5, height: 6, backgroundColor: '#E8F8F0', borderRadius: 1 }} />
+        </View>
+
+        {/* Main Central Plant Block */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            right: 14,
+            width: 48,
+            height: 38,
+            backgroundColor: '#056835',
+            borderTopLeftRadius: 4,
+            borderTopRightRadius: 4,
+            padding: 4,
+            justifyContent: 'space-between',
+          }}
+        >
+          {/* Top Windows */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+            <View style={{ width: 7, height: 8, backgroundColor: '#D1FAE5', borderRadius: 1 }} />
+            <View style={{ width: 7, height: 8, backgroundColor: '#D1FAE5', borderRadius: 1 }} />
+            <View style={{ width: 7, height: 8, backgroundColor: '#D1FAE5', borderRadius: 1 }} />
+          </View>
+          {/* Bottom Windows */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+            <View style={{ width: 7, height: 8, backgroundColor: '#D1FAE5', borderRadius: 1 }} />
+            <View style={{ width: 7, height: 8, backgroundColor: '#D1FAE5', borderRadius: 1 }} />
+            <View style={{ width: 7, height: 8, backgroundColor: '#D1FAE5', borderRadius: 1 }} />
+          </View>
+        </View>
+
+        {/* Lower Right Annex Block */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 6,
+            right: 0,
+            width: 16,
+            height: 20,
+            backgroundColor: '#079447',
+            borderTopLeftRadius: 3,
+            borderTopRightRadius: 3,
+            padding: 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ width: 6, height: 7, backgroundColor: '#E8F8F0', borderRadius: 1 }} />
+        </View>
+
+        {/* Base Platform Line */}
+        <View
+          style={{
+            width: '100%',
+            height: 6,
+            backgroundColor: '#044C27',
+            borderRadius: 2,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Icon for Recent Production (Chimney / Plant + Upward Trend Line)
+ */
+export function IconProductionPlantGraph({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+  const stroke = 2;
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+      {/* Left Chimney / Column */}
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.08,
+          bottom: size * 0.12,
+          width: size * 0.22,
+          height: size * 0.68,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+        }}
+      >
+        {/* Horizontal Detail Lines */}
+        <View style={{ width: '100%', height: stroke, backgroundColor: color, marginTop: size * 0.16 }} />
+        <View style={{ width: '100%', height: stroke, backgroundColor: color, marginTop: size * 0.16 }} />
+      </View>
+
+      {/* Upward Zigzag Trend Line with Peak Dot */}
+      <View
+        style={{
+          position: 'absolute',
+          right: size * 0.08,
+          top: size * 0.20,
+          width: size * 0.52,
+          height: size * 0.40,
+        }}
+      >
+        {/* Diagonal Line Segment 1 */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 3,
+            left: 2,
+            width: size * 0.26,
+            height: stroke,
+            backgroundColor: color,
+            transform: [{ rotate: '-35deg' }],
+          }}
+        />
+        {/* Diagonal Line Segment 2 */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 4,
+            right: 4,
+            width: size * 0.28,
+            height: stroke,
+            backgroundColor: color,
+            transform: [{ rotate: '-42deg' }],
+          }}
+        />
+        {/* Dot at peak */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: color,
+          }}
+        />
+      </View>
+
+      {/* Base Factory Box */}
+      <View
+        style={{
+          position: 'absolute',
+          right: size * 0.08,
+          bottom: size * 0.12,
+          width: size * 0.46,
+          height: size * 0.32,
+          borderWidth: stroke,
+          borderColor: color,
+          borderRadius: 2,
+        }}
+      >
+        <View style={{ width: 5, height: 5, backgroundColor: color, margin: 2 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * 3D Isometric Stacked Bricks Icon (Pyramid arrangement: 1 on top, 2 on bottom)
+ */
+export function IconIsometricBricksStack({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+  const stroke = 1.8;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Top Brick */}
+      <View style={{ position: 'absolute', top: size * 0.10, alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.42,
+            height: size * 0.20,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+            transform: [{ rotate: '45deg' }, { skewX: '-18deg' }, { skewY: '-18deg' }],
+          }}
+        />
+        <View style={{ flexDirection: 'row', width: size * 0.46, height: size * 0.15, marginTop: -size * 0.06 }}>
+          <View style={{ flex: 1, borderLeftWidth: stroke, borderBottomWidth: stroke, borderRightWidth: stroke / 2, borderColor: color, borderBottomLeftRadius: 2 }} />
+          <View style={{ flex: 1, borderRightWidth: stroke, borderBottomWidth: stroke, borderLeftWidth: stroke / 2, borderColor: color, borderBottomRightRadius: 2 }} />
+        </View>
+      </View>
+
+      {/* Bottom Left Brick */}
+      <View style={{ position: 'absolute', bottom: size * 0.10, left: size * 0.06, alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.42,
+            height: size * 0.20,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+            transform: [{ rotate: '45deg' }, { skewX: '-18deg' }, { skewY: '-18deg' }],
+          }}
+        />
+        <View style={{ flexDirection: 'row', width: size * 0.46, height: size * 0.15, marginTop: -size * 0.06 }}>
+          <View style={{ flex: 1, borderLeftWidth: stroke, borderBottomWidth: stroke, borderRightWidth: stroke / 2, borderColor: color, borderBottomLeftRadius: 2 }} />
+          <View style={{ flex: 1, borderRightWidth: stroke, borderBottomWidth: stroke, borderLeftWidth: stroke / 2, borderColor: color, borderBottomRightRadius: 2 }} />
+        </View>
+      </View>
+
+      {/* Bottom Right Brick */}
+      <View style={{ position: 'absolute', bottom: size * 0.10, right: size * 0.06, alignItems: 'center' }}>
+        <View
+          style={{
+            width: size * 0.42,
+            height: size * 0.20,
+            borderWidth: stroke,
+            borderColor: color,
+            borderRadius: 2,
+            transform: [{ rotate: '45deg' }, { skewX: '-18deg' }, { skewY: '-18deg' }],
+          }}
+        />
+        <View style={{ flexDirection: 'row', width: size * 0.46, height: size * 0.15, marginTop: -size * 0.06 }}>
+          <View style={{ flex: 1, borderLeftWidth: stroke, borderBottomWidth: stroke, borderRightWidth: stroke / 2, borderColor: color, borderBottomLeftRadius: 2 }} />
+          <View style={{ flex: 1, borderRightWidth: stroke, borderBottomWidth: stroke, borderLeftWidth: stroke / 2, borderColor: color, borderBottomRightRadius: 2 }} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+
+/**
+ * Detailed Wireframe Stacked Bricks Watermark
+ */
+export function FinishedStockStackWatermark({ width = 110, height = 75 }: { width?: number; height?: number }) {
+  const c = 'rgba(7, 148, 71, 0.22)';
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        right: 8,
+        bottom: 10,
+        width,
+        height,
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+      }}
+    >
+      {/* Pyramid Stack of Isometric Bricks */}
+      {/* Top Brick */}
+      <View
+        style={{
+          width: 38,
+          height: 18,
+          borderWidth: 1.2,
+          borderColor: c,
+          borderRadius: 3,
+          marginBottom: 2,
+          transform: [{ skewX: '-15deg' }],
+        }}
+      />
+      {/* Middle Row (2 Bricks) */}
+      <View style={{ flexDirection: 'row', gap: 3, marginBottom: 2 }}>
+        <View
+          style={{
+            width: 36,
+            height: 18,
+            borderWidth: 1.2,
+            borderColor: c,
+            borderRadius: 3,
+            transform: [{ skewX: '-15deg' }],
+          }}
+        />
+        <View
+          style={{
+            width: 36,
+            height: 18,
+            borderWidth: 1.2,
+            borderColor: c,
+            borderRadius: 3,
+            transform: [{ skewX: '-15deg' }],
+          }}
+        />
+      </View>
+      {/* Bottom Row (3 Bricks) */}
+      <View style={{ flexDirection: 'row', gap: 3 }}>
+        <View
+          style={{
+            width: 32,
+            height: 18,
+            borderWidth: 1.2,
+            borderColor: c,
+            borderRadius: 3,
+            transform: [{ skewX: '-15deg' }],
+          }}
+        />
+        <View
+          style={{
+            width: 32,
+            height: 18,
+            borderWidth: 1.2,
+            borderColor: c,
+            borderRadius: 3,
+            transform: [{ skewX: '-15deg' }],
+          }}
+        />
+        <View
+          style={{
+            width: 32,
+            height: 18,
+            borderWidth: 1.2,
+            borderColor: c,
+            borderRadius: 3,
+            transform: [{ skewX: '-15deg' }],
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Detailed Wireframe Factory Skyline Watermark
+ */
+export function RecentProductionFactoryWatermark({ width = 110, height = 75 }: { width?: number; height?: number }) {
+  const c = 'rgba(7, 148, 71, 0.22)';
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        right: 8,
+        bottom: 8,
+        width,
+        height,
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        justifyContent: 'flex-end',
+        gap: 3,
+      }}
+    >
+      {/* Tall Chimney */}
+      <View
+        style={{
+          width: 16,
+          height: 52,
+          borderWidth: 1.2,
+          borderColor: c,
+          borderTopLeftRadius: 2,
+          borderTopRightRadius: 2,
+          borderBottomWidth: 0,
+        }}
+      >
+        <View style={{ width: '100%', height: 1.2, backgroundColor: c, marginTop: 6 }} />
+      </View>
+      {/* Medium Chimney */}
+      <View
+        style={{
+          width: 14,
+          height: 38,
+          borderWidth: 1.2,
+          borderColor: c,
+          borderTopLeftRadius: 2,
+          borderTopRightRadius: 2,
+          borderBottomWidth: 0,
+        }}
+      />
+      {/* Sawtooth Roof Building */}
+      <View
+        style={{
+          width: 44,
+          height: 30,
+          borderWidth: 1.2,
+          borderColor: c,
+          borderRadius: 2,
+          padding: 3,
+          flexDirection: 'row',
+          justifyContent: 'space-around',
+        }}
+      >
+        <View style={{ width: 6, height: 8, borderWidth: 1, borderColor: c }} />
+        <View style={{ width: 6, height: 8, borderWidth: 1, borderColor: c }} />
+        <View style={{ width: 6, height: 8, borderWidth: 1, borderColor: c }} />
+      </View>
+    </View>
+  );
+}
 
 
