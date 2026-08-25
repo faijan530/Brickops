@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import {
-  IconChevronRight,
   IconReceipt,
-  IconSalesInvoiceBadge,
 } from '@/design-system/components/BrickIcons';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { SkeletonBox } from '@/design-system/components/BrickSkeleton';
 import { useAppStore } from '@/core/state/app-store';
+import { useDurableOptions } from '@/core/storage/use-durable-options';
+import { managementApi, type MasterRow } from '@/modules/management/api';
 import { formatCurrencyINR, formatDate, formatNumber } from '@/core/i18n';
-import { salesApi } from './api';
+import { salesApi, type Sale } from './api';
 import { downloadAndShareInvoice } from './invoice-file';
 
 export function SaleDetailScreen() {
@@ -27,9 +27,27 @@ export function SaleDetailScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
 
+  const bricks = useDurableOptions<MasterRow[]>({
+    namespace: 'sales:bricks',
+    queryKey: ['masters', 'bricks'],
+    queryFn: managementApi.bricks,
+    empty: [],
+  });
+
   const q = useQuery({
     queryKey: ['sales', 'detail', id],
-    queryFn: () => salesApi.get(id!),
+    queryFn: async () => {
+      try {
+        return await salesApi.get(id!);
+      } catch (err) {
+        try {
+          const inv = await salesApi.invoice(id!);
+          return inv as Sale;
+        } catch {
+          throw err;
+        }
+      }
+    },
     enabled: Boolean(id),
   });
 
@@ -108,8 +126,8 @@ export function SaleDetailScreen() {
       <BrickScreenHeader
         title={sale?.invoiceNumber ?? t('sales.saleDetail', { defaultValue: 'Sale details' })}
         subtitle={
-          sale?.customer?.name
-            ? `Customer: ${sale.customer.name}`
+          (sale?.customer?.name || sale?.customerName)
+            ? `Customer: ${sale.customer?.name || sale.customerName}`
             : 'Invoice breakdown & transaction details'
         }
         showBack={true}
@@ -132,11 +150,11 @@ export function SaleDetailScreen() {
                   <View style={styles.customerBlock}>
                     <Text style={styles.customerLabel}>Customer</Text>
                     <Text style={styles.customerName} numberOfLines={1}>
-                      {sale.customer?.name ?? sale.customerId}
+                      {sale.customer?.name || sale.customerName || sale.customerId}
                     </Text>
-                    {sale.customer?.mobile ? (
+                    {(sale.customer?.mobile || sale.customerMobile) ? (
                       <Text style={styles.customerMobile}>
-                        +91 {sale.customer.mobile}
+                        +91 {sale.customer?.mobile || sale.customerMobile}
                       </Text>
                     ) : null}
                   </View>
@@ -193,28 +211,35 @@ export function SaleDetailScreen() {
               <View style={styles.sectionCard}>
                 <Text style={styles.sectionTitle}>Itemized items</Text>
                 <View style={styles.itemsList}>
-                  {sale.items?.map((item, index) => (
-                    <View
-                      key={item.id ?? `item-${index}`}
-                      style={[
-                        styles.itemRow,
-                        index > 0 && styles.itemRowBorder,
-                      ]}
-                    >
-                      <View style={styles.itemMain}>
-                        <Text style={styles.itemName}>
-                          {item.brickSize?.name ?? item.brickSizeId}
-                        </Text>
-                        <Text style={styles.itemCalculation}>
-                          {formatNumber(Number(item.quantity), locale)} units ×{' '}
-                          {formatCurrencyINR(Number(item.rate), locale)}
+                  {sale.items?.map((item, index) => {
+                    const brickSizeName =
+                      item.brickSize?.name ||
+                      item.itemName ||
+                      bricks.data.find((b) => b.id === item.brickSizeId)?.name ||
+                      item.brickSizeId ||
+                      'Brick item';
+
+                    return (
+                      <View
+                        key={item.id ?? `item-${index}`}
+                        style={[
+                          styles.itemRow,
+                          index > 0 && styles.itemRowBorder,
+                        ]}
+                      >
+                        <View style={styles.itemMain}>
+                          <Text style={styles.itemName}>{brickSizeName}</Text>
+                          <Text style={styles.itemCalculation}>
+                            {formatNumber(Number(item.quantity), locale)} units ×{' '}
+                            {formatCurrencyINR(Number(item.rate), locale)}
+                          </Text>
+                        </View>
+                        <Text style={styles.itemAmount}>
+                          {formatCurrencyINR(Number(item.amount), locale)}
                         </Text>
                       </View>
-                      <Text style={styles.itemAmount}>
-                        {formatCurrencyINR(Number(item.amount), locale)}
-                      </Text>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               </View>
             </MotionView>

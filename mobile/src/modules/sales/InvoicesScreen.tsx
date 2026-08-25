@@ -19,7 +19,7 @@ import { SkeletonBox } from '@/design-system/components/BrickSkeleton';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { useAppStore } from '@/core/state/app-store';
 import { formatCurrencyINR, formatDate } from '@/core/i18n';
-import { salesApi, type Sale } from './api';
+import { salesApi } from './api';
 
 type InvoiceFilterTab = 'ALL' | 'DUE' | 'PAID';
 
@@ -49,7 +49,10 @@ export function InvoicesScreen() {
     }
   }, [qc]);
 
-  const rawRows = invoicesQuery.data?.rows ?? [];
+  const rawRows = useMemo(
+    () => invoicesQuery.data?.rows ?? [],
+    [invoicesQuery.data?.rows]
+  );
 
   // Filtered rows
   const filteredRows = useMemo(() => {
@@ -57,7 +60,8 @@ export function InvoicesScreen() {
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       list = list.filter((item) => {
-        const customerMatch = item.customer?.name?.toLowerCase().includes(q);
+        const name = item.customerName || item.customer?.name || '';
+        const customerMatch = name.toLowerCase().includes(q);
         const invMatch = item.invoiceNumber?.toLowerCase().includes(q);
         return customerMatch || invMatch;
       });
@@ -223,7 +227,10 @@ export function InvoicesScreen() {
             <View style={styles.invoicesList}>
               {filteredRows.map((item, index) => {
                 const customerName =
-                  item.customer?.name ?? item.customerId ?? 'Customer';
+                  item.customerName ||
+                  item.customer?.name ||
+                  item.customerId ||
+                  'Customer';
                 const totalAmount = Number(item.totalAmount ?? 0);
                 const statusKind = getStatusKind(
                   item.paymentStatus,
@@ -249,7 +256,7 @@ export function InvoicesScreen() {
                     onPress={() =>
                       router.push({
                         pathname: '/sales/[id]',
-                        params: { id: item.id },
+                        params: { id: item.saleId || item.id },
                       })
                     }
                     accessibilityRole="button"
