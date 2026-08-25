@@ -80,6 +80,20 @@ export type PlatformTenantRow = {
   _count: { plants: number; users: number };
 };
 
+export type TenantLifecycleStatus = "ACTIVE" | "SUSPENDED" | "DELETION_SCHEDULED" | "PERMANENTLY_DELETED";
+
+export type TenantLifecycle = {
+  tenantId: string;
+  lifecycleStatus: TenantLifecycleStatus;
+  deletionScheduledAt?: string | null;
+  deletionEffectiveAt?: string | null;
+  deletedAt?: string | null;
+  previousLifecycleStatus?: "ACTIVE" | "SUSPENDED";
+  recoveryDays: number;
+  identifiersReleased?: boolean;
+  alreadyFinalized?: boolean;
+};
+
 export type PublicLeadStatus = "NEW" | "CONTACTED" | "QUALIFIED" | "CONVERTED" | "CLOSED";
 
 export type PlatformLeadRow = {
@@ -127,6 +141,24 @@ export const getPlatformTenant = async (tenantId: string) => {
   if (data?.subscription?.effectiveStatus) data.subscription.status = data.subscription.effectiveStatus;
   return data;
 };
+
+export const getTenantLifecycle = async (tenantId: string) =>
+  (await platformAdminClient.get<ApiResponse<TenantLifecycle>>(`/platform-admin/tenants/${tenantId}/lifecycle`)).data.data;
+
+export const suspendTenant = async (tenantId: string, reason: string) =>
+  (await platformAdminClient.post<ApiResponse<TenantLifecycle>>(`/platform-admin/tenants/${tenantId}/suspend`, { reason })).data.data;
+
+export const reactivateTenant = async (tenantId: string, reason: string) =>
+  (await platformAdminClient.post<ApiResponse<TenantLifecycle>>(`/platform-admin/tenants/${tenantId}/reactivate`, { reason })).data.data;
+
+export const scheduleTenantDeletion = async (tenantId: string, input: { reason: string; confirmBusinessName: string }) =>
+  (await platformAdminClient.post<ApiResponse<TenantLifecycle>>(`/platform-admin/tenants/${tenantId}/deletion-schedule`, input)).data.data;
+
+export const cancelTenantDeletion = async (tenantId: string, reason: string) =>
+  (await platformAdminClient.post<ApiResponse<TenantLifecycle>>(`/platform-admin/tenants/${tenantId}/deletion-cancel`, { reason })).data.data;
+
+export const finalizeTenantDeletion = async (tenantId: string, input: { reason: string; confirmBusinessName: string }) =>
+  (await platformAdminClient.post<ApiResponse<TenantLifecycle>>(`/platform-admin/tenants/${tenantId}/deletion-finalize`, input)).data.data;
 
 export const getPlatformLeads = async (params: Record<string, string | number | undefined>) =>
   (await platformAdminClient.get<ApiResponse<PlatformLeadList>>("/platform-admin/leads", { params })).data.data;
