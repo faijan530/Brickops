@@ -119,6 +119,11 @@ export class AuthService {
       throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
     }
 
+    if (user.tenant.status !== "ACTIVE" || user.tenant.deletedAt) {
+      securityLogger.failedLogin(payload.identifier, { reason: "TENANT_INACTIVE", ipAddress: payload.ipAddress });
+      throw new AppError("Business account access is disabled. Contact support.", 403, "TENANT_ACCESS_DISABLED");
+    }
+
     const refreshTokenId = randomUUID();
     const session = await this.authRepository.createSession({
       tenantId: user.tenantId,
