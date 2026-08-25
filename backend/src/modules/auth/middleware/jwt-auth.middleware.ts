@@ -40,13 +40,14 @@ export const jwtAuthMiddleware = async (req: Request, _res: Response, next: Next
         id: payload.sessionId,
         status: "ACTIVE",
         expiresAt: { gt: new Date() },
+        tenant: { status: "ACTIVE", deletedAt: null },
         user: { status: "ACTIVE", deletedAt: null }
       },
       include: { user: { include: { role: true } } }
     });
 
     if (!dbSession) {
-      securityLogger.invalidJwt({ path: req.originalUrl, method: req.method, reason: "SESSION_OR_USER_INACTIVE" });
+      securityLogger.invalidJwt({ path: req.originalUrl, method: req.method, reason: "SESSION_USER_OR_TENANT_INACTIVE" });
       return next(new AppError("Unauthorized", 401, "AUTH_UNAUTHORIZED"));
     }
 
