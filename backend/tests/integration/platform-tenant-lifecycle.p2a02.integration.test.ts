@@ -121,8 +121,11 @@ test("P2A-02A: scheduled deletion requires exact confirmation and can be cancell
   assert.equal(loginAfterCancel.status, 200, JSON.stringify(loginAfterCancel.body));
 });
 
-test("P2A-02A: permanent finalization releases email/mobile/GSTIN while retaining tenant-scoped audit tombstone", async () => {
+test("P2A-02A: permanent finalization is deadline-checked, concurrent-safe, tenant-isolated and releases identifiers", async () => {
   const admin = await createPlatformAdminSession("SUPER_ADMIN");
+  const controlTenant = await registerTenant();
+  const controlUserBefore = await prisma.user.findUniqueOrThrow({ where: { id: controlTenant.userId } });
+
   const mobile = randomMobile();
   const email = `tenant_lifecycle_${Date.now()}_${Math.floor(Math.random() * 100000)}@example.com`;
   const gstin = randomGstin();
@@ -137,6 +140,13 @@ test("P2A-02A: permanent finalization releases email/mobile/GSTIN while retainin
     .set(auth(admin.token))
     .send({ reason: "Confirmed duplicate tenant", confirmBusinessName: businessName });
   assert.equal(scheduled.status, 200, JSON.stringify(scheduled.body));
+
+  const earlyFinalize = await admin.request
+    .post(`/api/v1/platform-admin/tenants/${tenantId}/deletion-finalize`)
+    .set(auth(admin.token))
+    .send({ reason: "Must respect recovery period", confirmBusinessName: businessName });
+  assert.equal(earlyFinalize.status, 409, JSON.stringify(earlyFinalize.body));
+  assert.equal(earlyFinalize.body.error.code, "TENANT_DELETION_RECOVERY_ACTIVE");
 
   const scheduleAudit = await prisma.platformAdminAuditLog.findFirstOrThrow({
     where: { tenantId, action: "TENANT_DELETION_SCHEDULED" },
@@ -162,13 +172,15 @@ test("P2A-02A: permanent finalization releases email/mobile/GSTIN while retainin
   assert.equal(wrongConfirmation.status, 400);
   assert.equal(wrongConfirmation.body.error.code, "TENANT_DELETE_CONFIRMATION_MISMATCH");
 
-  const finalized = await admin.request
+  const finalizeRequests = [0, 1].map(() => admin.request
     .post(`/api/v1/platform-admin/tenants/${tenantId}/deletion-finalize`)
     .set(auth(admin.token))
-    .send({ reason: "Finalize duplicate tenant", confirmBusinessName: businessName });
-  assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
-  assert.equal(finalized.body.data.lifecycleStatus, "PERMANENTLY_DELETED");
-  assert.equal(finalized.body.data.identifiersReleased, true);
+    .send({ reason: "Finalize duplicate tenant", confirmBusinessName: businessName }));
+  const finalized = await Promise.all(finalizeRequests);
+  assert.deepEqual(finalized.map((result) => result.status).sort(), [200, 200], finalized.map((result) => JSON.stringify(result.body)).join("\n"));
+  assert.ok(finalized.every((result) => result.body.data.lifecycleStatus === "PERMANENTLY_DELETED"));
+  assert.equal(finalized.filter((result) => result.body.data.identifiersReleased === true).length, 1);
+  assert.equal(finalized.filter((result) => result.body.data.alreadyFinalized === true).length, 1);
 
   const deletedTenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
   assert.equal(deletedTenant.status, "INACTIVE");
@@ -184,6 +196,13 @@ test("P2A-02A: permanent finalization releases email/mobile/GSTIN while retainin
   assert.equal(deletedUser.fullName, "Deleted User");
 
   assert.equal(await prisma.platformAdminAuditLog.count({ where: { tenantId, action: "TENANT_PERMANENTLY_DELETED" } }), 1);
+
+  const controlTenantAfter = await prisma.tenant.findUniqueOrThrow({ where: { id: controlTenant.tenantId } });
+  const controlUserAfter = await prisma.user.findUniqueOrThrow({ where: { id: controlTenant.userId } });
+  assert.equal(controlTenantAfter.status, "ACTIVE");
+  assert.equal(controlTenantAfter.deletedAt, null);
+  assert.equal(controlUserAfter.mobile, controlUserBefore.mobile);
+  assert.equal(controlUserAfter.email, controlUserBefore.email);
 
   const replay = await admin.request
     .post(`/api/v1/platform-admin/tenants/${tenantId}/deletion-finalize`)
