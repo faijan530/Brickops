@@ -168,380 +168,399 @@ export function CustomerListScreen() {
     { id: 'SETTLED', label: t('customers.settled', { defaultValue: 'Settled' }) },
   ];
 
-  return (
-    <View style={s.outerContainer}>
-      <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
-        {/* 1. Branded Mint Header */}
-        <BrickScreenHeader
-          title={t('customers.title', { defaultValue: 'Customers' })}
-          subtitle="Customer accounts, receivable dues & payment receipts"
-          illustration={<PeopleHeaderIllustration width={120} height={96} />}
-          showBack={true}
-          onBack={() => router.back()}
-          delay={0}
-        />
+  // Render Header Component containing Header, Action Bar, KPI cards, Search, Filter Tabs & Directory Header
+  const renderListHeader = () => (
+    <View style={s.listHeaderWrapper}>
+      {/* 1. Branded Mint Header */}
+      <BrickScreenHeader
+        title={t('customers.title', { defaultValue: 'Customers' })}
+        subtitle="Customer accounts, receivable dues & payment receipts"
+        illustration={<PeopleHeaderIllustration width={120} height={96} />}
+        showBack={true}
+        onBack={() => router.back()}
+        delay={0}
+      />
 
-        {/* 2. Top Action Bar: Add Customer CTA + Offline Indicator */}
-        <View style={s.topActionsBar}>
-          <PressableMotion
-            scaleOnPress={0.97}
-            style={s.addCustomerBtn}
-            onPress={() => router.push('/customers/new')}
-            accessibilityRole="button"
-            accessibilityLabel="Add new customer"
-          >
-            <View style={s.addIconCircle}>
-              <IconPlus size={16} color="#FFFFFF" />
-            </View>
-            <Text style={s.addCustomerBtnText}>
-              {t('customers.add', { defaultValue: 'Add Customer' })}
+      {/* 2. Top Action Bar: Add Customer CTA + Offline Indicator */}
+      <View style={s.topActionsBar}>
+        <PressableMotion
+          scaleOnPress={0.97}
+          style={s.addCustomerBtn}
+          onPress={() => router.push('/customers/new')}
+          accessibilityRole="button"
+          accessibilityLabel="Add new customer"
+        >
+          <View style={s.addIconCircle}>
+            <IconPlus size={16} color="#FFFFFF" />
+          </View>
+          <Text style={s.addCustomerBtnText}>
+            {t('customers.add', { defaultValue: 'Add customer' })}
+          </Text>
+        </PressableMotion>
+
+        {!query.data && cached && (
+          <View style={s.offlineBadge}>
+            <Text style={s.offlineBadgeText}>
+              {t('sync.offline', { defaultValue: 'Offline Cache' })}
             </Text>
-          </PressableMotion>
+          </View>
+        )}
+      </View>
 
-          {!query.data && cached && (
-            <View style={s.offlineBadge}>
-              <Text style={s.offlineBadgeText}>
-                {t('sync.offline', { defaultValue: 'Offline Cache' })}
-              </Text>
+      {/* 3. Aggregate Financial KPI Summary */}
+      <MotionView delay={30} duration={240} translateY={4}>
+        <View style={s.kpiGrid}>
+          {/* Total Receivables (Dues) */}
+          <View style={s.kpiCard}>
+            <View style={[s.kpiIconWrapper, { backgroundColor: '#FEE2E2' }]}>
+              <IconIndianRupee size={16} color="#DC2626" />
             </View>
-          )}
-        </View>
+            <Text style={s.kpiLabel}>TOTAL RECEIVABLES</Text>
+            <Text
+              style={[s.kpiValue, { color: stats.totalDue > 0 ? '#DC2626' : '#07152F' }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
+              {formatCurrencyINR(stats.totalDue, locale)}
+            </Text>
+            <Text style={s.kpiSub}>{stats.dueCount} with dues</Text>
+          </View>
 
-        {/* 3. Aggregate Financial KPI Summary */}
-        <MotionView delay={30} duration={240} translateY={4}>
-          <View style={s.kpiGrid}>
-            {/* Total Receivables (Dues) */}
+          {/* Total Active Customers */}
+          <View style={s.kpiCard}>
+            <View style={[s.kpiIconWrapper, { backgroundColor: '#EFF6FF' }]}>
+              <IconPeopleCustomersOutline size={16} color="#2563EB" />
+            </View>
+            <Text style={s.kpiLabel}>CUSTOMERS</Text>
+            <Text style={s.kpiValue} numberOfLines={1}>
+              {formatNumber(stats.totalCustomers, locale)}
+            </Text>
+            <Text style={s.kpiSub}>Registered accounts</Text>
+          </View>
+
+          {/* Total Advance Held */}
+          {stats.totalAdvance > 0 && (
             <View style={s.kpiCard}>
-              <View style={[s.kpiIconWrapper, { backgroundColor: '#FEE2E2' }]}>
-                <IconIndianRupee size={18} color="#DC2626" />
+              <View style={[s.kpiIconWrapper, { backgroundColor: '#E8F8F0' }]}>
+                <IconWallet size={16} color="#0D8A58" />
               </View>
-              <Text style={s.kpiLabel}>Total Receivables</Text>
+              <Text style={s.kpiLabel}>ADVANCE</Text>
               <Text
-                style={[s.kpiValue, { color: stats.totalDue > 0 ? '#DC2626' : '#07152F' }]}
+                style={[s.kpiValue, { color: '#0D8A58' }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {formatCurrencyINR(stats.totalDue, locale)}
+                {formatCurrencyINR(stats.totalAdvance, locale)}
               </Text>
-              <Text style={s.kpiSub}>{stats.dueCount} with dues</Text>
-            </View>
-
-            {/* Total Active Customers */}
-            <View style={s.kpiCard}>
-              <View style={[s.kpiIconWrapper, { backgroundColor: '#EFF6FF' }]}>
-                <IconPeopleCustomersOutline size={18} color="#2563EB" />
-              </View>
-              <Text style={s.kpiLabel}>Customers</Text>
-              <Text style={s.kpiValue} numberOfLines={1}>
-                {formatNumber(stats.totalCustomers, locale)}
-              </Text>
-              <Text style={s.kpiSub}>Registered accounts</Text>
-            </View>
-
-            {/* Total Advance Held */}
-            {stats.totalAdvance > 0 && (
-              <View style={s.kpiCard}>
-                <View style={[s.kpiIconWrapper, { backgroundColor: '#E8F8F0' }]}>
-                  <IconWallet size={18} color="#0D8A58" />
-                </View>
-                <Text style={s.kpiLabel}>Advance Balance</Text>
-                <Text
-                  style={[s.kpiValue, { color: '#0D8A58' }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {formatCurrencyINR(stats.totalAdvance, locale)}
-                </Text>
-                <Text style={s.kpiSub}>Customer deposits</Text>
-              </View>
-            )}
-          </View>
-        </MotionView>
-
-        {/* 4. Search & Segmented Filter Bar */}
-        <MotionView delay={50} duration={240} translateY={4}>
-          <View style={s.searchFilterSection}>
-            <View style={s.searchContainer}>
-              <TextInput
-                style={s.searchInput}
-                placeholder="Search name, mobile, district, GSTIN…"
-                placeholderTextColor="#94A3B8"
-                value={search}
-                onChangeText={setSearch}
-                clearButtonMode="while-editing"
-              />
-              {search.length > 0 && (
-                <Pressable onPress={() => setSearch('')} style={s.clearSearchBtn}>
-                  <Text style={s.clearSearchText}>✕</Text>
-                </Pressable>
-              )}
-            </View>
-
-            {/* Segmented Filter Tabs */}
-            <View style={s.filterTabsRow}>
-              {tabs.map((tab) => {
-                const isSelected = activeTab === tab.id;
-                return (
-                  <PressableMotion
-                    key={tab.id}
-                    scaleOnPress={0.96}
-                    style={[s.filterTab, isSelected && s.filterTabSelected]}
-                    onPress={() => setActiveTab(tab.id)}
-                  >
-                    <Text
-                      style={[
-                        s.filterTabText,
-                        isSelected && s.filterTabTextSelected,
-                      ]}
-                    >
-                      {tab.label}
-                    </Text>
-                  </PressableMotion>
-                );
-              })}
-            </View>
-          </View>
-        </MotionView>
-
-        {/* 5. Directory Section Header */}
-        <View style={s.sectionHeaderRow}>
-          <Text style={s.sectionHeaderTitle}>Customer Directory</Text>
-          {query.isFetching ? (
-            <ActivityIndicator size="small" color="#0D8A58" />
-          ) : (
-            <View style={s.recordsCountPill}>
-              <Text style={s.recordsCountText}>
-                {filteredCustomers.length}{' '}
-                {filteredCustomers.length === 1 ? 'customer' : 'customers'}
-              </Text>
+              <Text style={s.kpiSub}>Deposits</Text>
             </View>
           )}
         </View>
+      </MotionView>
 
-        {/* 6. Customer List or Shimmer/Empty States */}
-        {query.isLoading && !syncData ? (
-          <ShimmerProvider>
-            <View style={s.skeletonList}>
-              {[1, 2, 3].map((k) => (
-                <View key={k} style={s.skeletonCard}>
-                  <View style={s.skeletonRowTop}>
-                    <SkeletonBox width={40} height={40} borderRadius={20} />
-                    <View style={{ flex: 1, marginLeft: 12, gap: 6 }}>
-                      <SkeletonBox width="65%" height={16} borderRadius={6} />
-                      <SkeletonBox width="45%" height={13} borderRadius={4} />
-                    </View>
-                    <SkeletonBox width={75} height={24} borderRadius={8} />
-                  </View>
-                  <View style={s.skeletonActions}>
-                    <SkeletonBox width="48%" height={34} borderRadius={8} />
-                    <SkeletonBox width="48%" height={34} borderRadius={8} />
-                  </View>
-                </View>
-              ))}
-            </View>
-          </ShimmerProvider>
-        ) : query.isError && !syncData ? (
-          <View style={s.errorCard}>
-            <View style={s.errorIconCircle}>
-              <IconShieldAlert size={28} color="#DC2626" />
-            </View>
-            <Text style={s.errorTitle}>Could not load customers</Text>
-            <Text style={s.errorDesc}>
-              {t('customers.loadFailed', {
-                defaultValue: 'Customer data could not be loaded. Check connection.',
-              })}
+      {/* 4. Search & Segmented Filter Bar */}
+      <MotionView delay={50} duration={240} translateY={4}>
+        <View style={s.searchFilterSection}>
+          <View style={s.searchContainer}>
+            <TextInput
+              style={s.searchInput}
+              placeholder="Search name, mobile, district, GSTIN…"
+              placeholderTextColor="#94A3B8"
+              value={search}
+              onChangeText={setSearch}
+              clearButtonMode="while-editing"
+            />
+            {search.length > 0 && (
+              <Pressable onPress={() => setSearch('')} style={s.clearSearchBtn}>
+                <Text style={s.clearSearchText}>✕</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {/* Segmented Filter Tabs */}
+          <View style={s.filterTabsRow}>
+            {tabs.map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <PressableMotion
+                  key={tab.id}
+                  scaleOnPress={0.96}
+                  style={[s.filterTab, isSelected && s.filterTabSelected]}
+                  onPress={() => setActiveTab(tab.id)}
+                >
+                  <Text
+                    style={[
+                      s.filterTabText,
+                      isSelected && s.filterTabTextSelected,
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </PressableMotion>
+              );
+            })}
+          </View>
+        </View>
+      </MotionView>
+
+      {/* 5. Directory Section Header */}
+      <View style={s.sectionHeaderRow}>
+        <Text style={s.sectionHeaderTitle}>Customer Directory</Text>
+        {query.isFetching ? (
+          <ActivityIndicator size="small" color="#0D8A58" />
+        ) : (
+          <View style={s.recordsCountPill}>
+            <Text style={s.recordsCountText}>
+              {filteredCustomers.length}{' '}
+              {filteredCustomers.length === 1 ? 'customer' : 'customers'}
             </Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  // Render Empty / Loading / Error State when no customers match
+  const renderEmptyComponent = () => {
+    if (query.isLoading && !syncData) {
+      return (
+        <ShimmerProvider>
+          <View style={s.skeletonList}>
+            {[1, 2, 3].map((k) => (
+              <View key={k} style={s.skeletonCard}>
+                <View style={s.skeletonRowTop}>
+                  <SkeletonBox width={44} height={44} borderRadius={22} />
+                  <View style={{ flex: 1, marginLeft: 12, gap: 6 }}>
+                    <SkeletonBox width="60%" height={16} borderRadius={6} />
+                    <SkeletonBox width="40%" height={13} borderRadius={4} />
+                  </View>
+                  <SkeletonBox width={80} height={24} borderRadius={6} />
+                </View>
+                <View style={s.skeletonActions}>
+                  <SkeletonBox width="45%" height={32} borderRadius={8} />
+                  <SkeletonBox width="30%" height={32} borderRadius={8} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </ShimmerProvider>
+      );
+    }
+
+    if (query.isError && !syncData) {
+      return (
+        <View style={s.errorCard}>
+          <View style={s.errorIconCircle}>
+            <IconShieldAlert size={28} color="#DC2626" />
+          </View>
+          <Text style={s.errorTitle}>Could not load customers</Text>
+          <Text style={s.errorDesc}>
+            {t('customers.loadFailed', {
+              defaultValue: 'Customer data could not be loaded. Check connection.',
+            })}
+          </Text>
+          <PressableMotion
+            scaleOnPress={0.96}
+            style={s.retryButton}
+            onPress={() => void query.refetch()}
+          >
+            <Text style={s.retryButtonText}>
+              {t('common.retry', { defaultValue: 'Retry' })}
+            </Text>
+          </PressableMotion>
+        </View>
+      );
+    }
+
+    return (
+      <View style={s.emptyStateCard}>
+        <View style={s.emptyIconCircle}>
+          <IconPeopleCustomersOutline size={36} color="#94A3B8" />
+        </View>
+        <Text style={s.emptyStateTitle}>No customers found</Text>
+        <Text style={s.emptyStateDesc}>
+          {search || activeTab !== 'ALL'
+            ? 'Try adjusting your search terms or active filter tab.'
+            : 'No customer accounts have been registered yet.'}
+        </Text>
+        <View style={s.emptyActionsRow}>
+          {(search || activeTab !== 'ALL') && (
             <PressableMotion
               scaleOnPress={0.96}
-              style={s.retryButton}
-              onPress={() => void query.refetch()}
+              style={s.resetFilterBtn}
+              onPress={() => {
+                setSearch('');
+                setActiveTab('ALL');
+              }}
             >
-              <Text style={s.retryButtonText}>
-                {t('common.retry', { defaultValue: 'Retry' })}
-              </Text>
+              <Text style={s.resetFilterBtnText}>Clear Filters</Text>
             </PressableMotion>
-          </View>
-        ) : filteredCustomers.length === 0 ? (
-          <View style={s.emptyStateCard}>
-            <View style={s.emptyIconCircle}>
-              <IconPeopleCustomersOutline size={36} color="#94A3B8" />
-            </View>
-            <Text style={s.emptyStateTitle}>No customers found</Text>
-            <Text style={s.emptyStateDesc}>
-              {search || activeTab !== 'ALL'
-                ? 'Try adjusting your search terms or filter tab.'
-                : 'No customer accounts have been registered yet.'}
-            </Text>
-            <View style={s.emptyActionsRow}>
-              {(search || activeTab !== 'ALL') && (
-                <PressableMotion
-                  scaleOnPress={0.96}
-                  style={s.resetFilterBtn}
-                  onPress={() => {
-                    setSearch('');
-                    setActiveTab('ALL');
-                  }}
-                >
-                  <Text style={s.resetFilterBtnText}>Clear Filters</Text>
-                </PressableMotion>
-              )}
-              <PressableMotion
-                scaleOnPress={0.96}
-                style={s.addCustomerQuickBtn}
-                onPress={() => router.push('/customers/new')}
+          )}
+          <PressableMotion
+            scaleOnPress={0.96}
+            style={s.addCustomerQuickBtn}
+            onPress={() => router.push('/customers/new')}
+          >
+            <Text style={s.addCustomerQuickBtnText}>+ Add First Customer</Text>
+          </PressableMotion>
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={s.outerContainer}>
+      <Screen scroll={false} style={s.screenSafeArea} contentStyle={s.screenContent}>
+        <FlatList
+          data={filteredCustomers}
+          keyExtractor={(x) => x.id}
+          ListHeaderComponent={renderListHeader}
+          ListEmptyComponent={renderEmptyComponent}
+          ListFooterComponent={<View style={s.listFooterSpacing} />}
+          contentContainerStyle={s.listContainer}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          windowSize={7}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              colors={['#0D8A58']}
+              tintColor="#0D8A58"
+            />
+          }
+          renderItem={({ item, index }) => {
+            const sm = summaryMap.get(item.id);
+            const due = Number(sm?.currentOutstanding ?? 0);
+            const advance = Number(sm?.availableAdvance ?? 0);
+            const initials = getInitials(item.name);
+            const avatarColor = getAvatarTone(index);
+
+            return (
+              <MotionView
+                delay={Math.min(index * 20, 180)}
+                duration={220}
+                translateY={4}
+                style={s.cardWrapper}
               >
-                <Text style={s.addCustomerQuickBtnText}>+ Add First Customer</Text>
-              </PressableMotion>
-            </View>
-          </View>
-        ) : (
-          <FlatList
-            data={filteredCustomers}
-            keyExtractor={(x) => x.id}
-            contentContainerStyle={s.listContent}
-            showsVerticalScrollIndicator={false}
-            initialNumToRender={10}
-            windowSize={7}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                colors={['#0D8A58']}
-                tintColor="#0D8A58"
-              />
-            }
-            renderItem={({ item, index }) => {
-              const sm = summaryMap.get(item.id);
-              const due = Number(sm?.currentOutstanding ?? 0);
-              const advance = Number(sm?.availableAdvance ?? 0);
-              const initials = getInitials(item.name);
-              const avatarColor = getAvatarTone(index);
-
-              return (
-                <MotionView
-                  delay={Math.min(index * 20, 180)}
-                  duration={220}
-                  translateY={4}
+                <Pressable
+                  style={s.customerCard}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/customers/[id]',
+                      params: { id: item.id },
+                    })
+                  }
                 >
-                  <Pressable
-                    style={s.customerCard}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/customers/[id]',
-                        params: { id: item.id },
-                      })
-                    }
-                  >
-                    {/* Top Row: Avatar + Details + Balance Amount */}
-                    <View style={s.cardTopRow}>
-                      <View style={[s.avatarCircle, { backgroundColor: avatarColor.bg }]}>
-                        <Text style={[s.avatarText, { color: avatarColor.color }]}>
-                          {initials}
-                        </Text>
-                      </View>
+                  {/* Top Row: Avatar + Details + Balance Amount */}
+                  <View style={s.cardTopRow}>
+                    <View style={[s.avatarCircle, { backgroundColor: avatarColor.bg }]}>
+                      <Text style={[s.avatarText, { color: avatarColor.color }]}>
+                        {initials}
+                      </Text>
+                    </View>
 
-                      <View style={s.customerInfoCol}>
-                        <Text style={s.customerName} numberOfLines={1}>
-                          {item.name}
+                    <View style={s.customerInfoCol}>
+                      <Text style={s.customerName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <View style={s.customerMetaRow}>
+                        <Text style={s.customerMetaText}>
+                          {item.mobile ? `📞 ${item.mobile}` : t('customers.noMobile', { defaultValue: 'No mobile' })}
                         </Text>
-                        <View style={s.customerMetaRow}>
-                          <Text style={s.customerMetaText}>
-                            {item.mobile ? `📞 ${item.mobile}` : t('customers.noMobile', { defaultValue: 'No mobile' })}
+                        {item.district ? (
+                          <Text style={s.customerDistrictText}>
+                            · {item.district}
                           </Text>
-                          {item.district ? (
-                            <Text style={s.customerDistrictText}>
-                              · {item.district}
-                            </Text>
-                          ) : null}
-                        </View>
+                        ) : null}
                       </View>
+                    </View>
 
-                      <View style={s.balanceCol}>
+                    <View style={s.balanceCol}>
+                      <Text
+                        style={[
+                          s.balanceAmount,
+                          due > 0
+                            ? { color: '#DC2626' }
+                            : advance > 0
+                            ? { color: '#0D8A58' }
+                            : { color: '#07152F' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {formatCurrencyINR(due > 0 ? due : advance, locale)}
+                      </Text>
+                      <View
+                        style={[
+                          s.statusPill,
+                          due > 0
+                            ? { backgroundColor: '#FEE2E2' }
+                            : advance > 0
+                            ? { backgroundColor: '#E8F8F0' }
+                            : { backgroundColor: '#F1F5F9' },
+                        ]}
+                      >
                         <Text
                           style={[
-                            s.balanceAmount,
+                            s.statusPillText,
                             due > 0
                               ? { color: '#DC2626' }
                               : advance > 0
                               ? { color: '#0D8A58' }
-                              : { color: '#07152F' },
+                              : { color: '#64748B' },
                           ]}
-                          numberOfLines={1}
                         >
-                          {formatCurrencyINR(due > 0 ? due : advance, locale)}
+                          {due > 0
+                            ? t('customers.outstanding', { defaultValue: 'OUTSTANDING' })
+                            : advance > 0
+                            ? t('customers.advance', { defaultValue: 'ADVANCE' })
+                            : t('customers.settled', { defaultValue: 'SETTLED' })}
                         </Text>
-                        <View
-                          style={[
-                            s.statusPill,
-                            due > 0
-                              ? { backgroundColor: '#FEE2E2' }
-                              : advance > 0
-                              ? { backgroundColor: '#E8F8F0' }
-                              : { backgroundColor: '#F1F5F9' },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              s.statusPillText,
-                              due > 0
-                                ? { color: '#DC2626' }
-                                : advance > 0
-                                ? { color: '#0D8A58' }
-                                : { color: '#64748B' },
-                            ]}
-                          >
-                            {due > 0
-                              ? t('customers.outstanding', { defaultValue: 'Outstanding' })
-                              : advance > 0
-                              ? t('customers.advance', { defaultValue: 'Advance' })
-                              : t('customers.settled', { defaultValue: 'Settled' })}
-                          </Text>
-                        </View>
                       </View>
                     </View>
+                  </View>
 
-                    {/* Bottom Action Strip: Quick Receive Payment + Statement */}
-                    <View style={s.cardActionsStrip}>
-                      <PressableMotion
-                        scaleOnPress={0.96}
-                        style={s.receiveMoneyBtn}
-                        onPress={() =>
-                          router.push({
-                            pathname: '/customers/[id]/payment',
-                            params: { id: item.id },
-                          })
-                        }
-                      >
-                        <IconHandRupeePayment size={14} color="#0D8A58" />
-                        <Text style={s.receiveMoneyBtnText}>
-                          {t('customers.receive', { defaultValue: 'Receive Money' })}
-                        </Text>
-                      </PressableMotion>
+                  {/* Bottom Action Strip: Quick Receive Payment + Statement */}
+                  <View style={s.cardActionsStrip}>
+                    <PressableMotion
+                      scaleOnPress={0.96}
+                      style={s.receiveMoneyBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/customers/[id]/payment',
+                          params: { id: item.id },
+                        })
+                      }
+                    >
+                      <IconHandRupeePayment size={14} color="#0D8A58" />
+                      <Text style={s.receiveMoneyBtnText}>
+                        {t('customers.receive', { defaultValue: 'Receive money' })}
+                      </Text>
+                    </PressableMotion>
 
-                      <PressableMotion
-                        scaleOnPress={0.96}
-                        style={s.statementBtn}
-                        onPress={() =>
-                          router.push({
-                            pathname: '/customers/[id]/statement',
-                            params: { id: item.id },
-                          })
-                        }
-                      >
-                        <Text style={s.statementBtnText}>
-                          {t('customers.statement', { defaultValue: 'Statement' })}
-                        </Text>
-                        <IconChevronRight size={13} color="#64748B" />
-                      </PressableMotion>
-                    </View>
-                  </Pressable>
-                </MotionView>
-              );
-            }}
-          />
-        )}
+                    <PressableMotion
+                      scaleOnPress={0.96}
+                      style={s.statementBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/customers/[id]/statement',
+                          params: { id: item.id },
+                        })
+                      }
+                    >
+                      <Text style={s.statementBtnText}>
+                        {t('customers.statement', { defaultValue: 'Statement' })}
+                      </Text>
+                      <IconChevronRight size={13} color="#64748B" />
+                    </PressableMotion>
+                  </View>
+                </Pressable>
+              </MotionView>
+            );
+          }}
+        />
       </Screen>
 
       {/* Bottom Navigation */}
@@ -577,7 +596,6 @@ function getAvatarTone(idx: number): { bg: string; color: string } {
   return AVATAR_TONES[Math.abs(idx) % AVATAR_TONES.length] ?? AVATAR_TONES[0]!;
 }
 
-
 const s = StyleSheet.create({
   outerContainer: {
     flex: 1,
@@ -589,9 +607,17 @@ const s = StyleSheet.create({
   screenContent: {
     padding: 0,
     backgroundColor: '#F8FAFC',
+    flex: 1,
+  },
+  listContainer: {
     flexGrow: 1,
-    gap: 0,
-    paddingBottom: 88,
+    paddingBottom: 96,
+  },
+  listHeaderWrapper: {
+    backgroundColor: '#F8FAFC',
+  },
+  listFooterSpacing: {
+    height: 32,
   },
 
   /* Top Action Bar */
@@ -671,8 +697,8 @@ const s = StyleSheet.create({
     elevation: 1,
   },
   kpiIconWrapper: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -680,15 +706,15 @@ const s = StyleSheet.create({
   },
   kpiLabel: {
     color: '#64748B',
-    fontSize: 10.5,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.2,
     marginBottom: 2,
   },
   kpiValue: {
     color: '#07152F',
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '900',
     letterSpacing: -0.3,
     marginBottom: 1,
@@ -726,7 +752,7 @@ const s = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13.5,
     color: '#07152F',
     paddingVertical: 0,
   },
@@ -771,7 +797,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: 8,
     maxWidth: 620,
     width: '100%',
@@ -796,13 +822,12 @@ const s = StyleSheet.create({
   },
 
   /* List & Cards */
-  listContent: {
+  cardWrapper: {
     paddingHorizontal: 14,
-    paddingBottom: 40,
+    marginBottom: 10,
     maxWidth: 620,
     width: '100%',
     alignSelf: 'center',
-    gap: 10,
   },
   customerCard: {
     backgroundColor: '#FFFFFF',
@@ -863,7 +888,7 @@ const s = StyleSheet.create({
     gap: 3,
   },
   balanceAmount: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '900',
     letterSpacing: -0.2,
   },
@@ -1059,4 +1084,3 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
 });
-

@@ -166,7 +166,7 @@ export function CustomerPaymentScreen() {
 
   return (
     <View style={s.outerContainer}>
-      <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
+      <Screen scroll={false} style={s.screenSafeArea} contentStyle={s.screenContent}>
         {/* 1. Header */}
         <BrickScreenHeader
           title={purpose === 'ADVANCE' ? 'Receive Advance' : 'Receive Payment'}
@@ -204,7 +204,7 @@ export function CustomerPaymentScreen() {
                 <View style={s.snapshotBalancesRow}>
                   <View style={s.snapshotCol}>
                     <Text style={s.snapshotLabel}>
-                      {t('customers.outstanding', { defaultValue: 'Current Outstanding' })}
+                      {t('customers.outstanding', { defaultValue: 'CURRENT OUTSTANDING' })}
                     </Text>
                     <Text
                       style={[
@@ -221,7 +221,7 @@ export function CustomerPaymentScreen() {
 
                   <View style={s.snapshotCol}>
                     <Text style={s.snapshotLabel}>
-                      {t('customers.advance', { defaultValue: 'Available Advance' })}
+                      {t('customers.advance', { defaultValue: 'AVAILABLE ADVANCE' })}
                     </Text>
                     <Text
                       style={[
@@ -241,7 +241,7 @@ export function CustomerPaymentScreen() {
             <MotionView delay={50} duration={240} translateY={4}>
               <View style={s.sectionBlock}>
                 <Text style={s.sectionTitle}>
-                  {t('customers.receiptType', { defaultValue: 'Receipt Purpose' })}
+                  {t('customers.receiptType', { defaultValue: 'RECEIPT PURPOSE' })}
                 </Text>
                 <View style={s.purposeCardsRow}>
                   <PressableMotion
@@ -309,7 +309,7 @@ export function CustomerPaymentScreen() {
             <MotionView delay={70} duration={240} translateY={4}>
               <View style={s.amountSectionCard}>
                 <Text style={s.sectionTitle}>
-                  {t('customers.amount', { defaultValue: 'Collection Amount' })}
+                  {t('customers.amount', { defaultValue: 'COLLECTION AMOUNT' })}
                 </Text>
                 <View style={s.amountInputRow}>
                   <Text style={s.rupeeSymbol}>₹</Text>
@@ -366,7 +366,7 @@ export function CustomerPaymentScreen() {
             {/* 5. Payment Method Visual Selector */}
             <MotionView delay={90} duration={240} translateY={4}>
               <View style={s.sectionBlock}>
-                <Text style={s.sectionTitle}>Payment Method</Text>
+                <Text style={s.sectionTitle}>PAYMENT METHOD</Text>
                 <View style={s.methodsGrid}>
                   {PAYMENT_METHODS.map((m) => {
                     const isSelected = method === m.id;
@@ -398,7 +398,7 @@ export function CustomerPaymentScreen() {
               <MotionView delay={110} duration={240} translateY={4}>
                 <View style={s.sectionBlock}>
                   <Text style={s.sectionTitle}>
-                    {t('customers.cashierOptional', { defaultValue: 'Assigned Cashier (Optional)' })}
+                    {t('customers.cashierOptional', { defaultValue: 'ASSIGNED CASHIER (OPTIONAL)' })}
                   </Text>
                   <View style={s.cashiersRow}>
                     {cashierOptions.map((c) => {
@@ -433,7 +433,7 @@ export function CustomerPaymentScreen() {
             <MotionView delay={130} duration={240} translateY={4}>
               <View style={s.sectionBlock}>
                 <Text style={s.sectionTitle}>
-                  {t('production.notes', { defaultValue: 'Transaction Notes & Reference' })}
+                  {t('production.notes', { defaultValue: 'TRANSACTION NOTES & REFERENCE' })}
                 </Text>
                 <View style={s.notesContainer}>
                   <TextInput
@@ -473,7 +473,7 @@ export function CustomerPaymentScreen() {
               </View>
             )}
 
-            {/* 8. Sticky Primary Action Button */}
+            {/* 8. Action Button */}
             <View style={s.actionFooter}>
               <PressableMotion
                 scaleOnPress={0.97}
@@ -511,8 +511,7 @@ const s = StyleSheet.create({
   screenContent: {
     padding: 0,
     backgroundColor: '#F8FAFC',
-    flexGrow: 1,
-    gap: 0,
+    flex: 1,
   },
   scrollView: {
     flex: 1,
@@ -580,8 +579,8 @@ const s = StyleSheet.create({
   },
   snapshotLabel: {
     color: '#64748B',
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.2,
     marginBottom: 2,
@@ -604,7 +603,7 @@ const s = StyleSheet.create({
   },
   sectionTitle: {
     color: '#334155',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.3,
@@ -798,23 +797,22 @@ const s = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    padding: 12,
   },
   notesInput: {
     fontSize: 13.5,
     color: '#07152F',
-    minHeight: 60,
+    minHeight: 56,
     textAlignVertical: 'top',
   },
 
-  /* Message Banner */
+  /* Messages */
   msgBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 12,
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     gap: 8,
   },
   msgBannerError: {
@@ -833,24 +831,24 @@ const s = StyleSheet.create({
     fontWeight: '600',
   },
   msgTextError: {
-    color: '#991B1B',
+    color: '#B91C1C',
   },
   msgTextSuccess: {
-    color: '#0D8A58',
+    color: '#065F46',
   },
 
   /* Action Footer */
   actionFooter: {
-    marginTop: 6,
-    paddingBottom: 24,
+    marginTop: 4,
+    marginBottom: 24,
   },
   saveButton: {
+    backgroundColor: '#0D8A58',
+    borderRadius: 14,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0D8A58',
-    borderRadius: 16,
-    height: 52,
     gap: 8,
     shadowColor: '#0D8A58',
     shadowOffset: { width: 0, height: 4 },
@@ -863,9 +861,8 @@ const s = StyleSheet.create({
   },
   saveButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
-    letterSpacing: -0.2,
+    letterSpacing: -0.1,
   },
 });
-

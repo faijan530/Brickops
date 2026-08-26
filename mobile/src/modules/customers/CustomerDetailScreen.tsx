@@ -73,7 +73,7 @@ export function CustomerDetailScreen() {
 
   return (
     <View style={s.outerContainer}>
-      <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
+      <Screen scroll={false} style={s.screenSafeArea} contentStyle={s.screenContent}>
         {/* 1. Header */}
         <BrickScreenHeader
           title={c?.name ?? t('customers.customer', { defaultValue: 'Customer' })}
@@ -92,7 +92,7 @@ export function CustomerDetailScreen() {
           {customer.isLoading ? (
             <ShimmerProvider>
               <View style={s.skeletonStack}>
-                <SkeletonBox width="100%" height={100} borderRadius={18} />
+                <SkeletonBox width="100%" height={120} borderRadius={18} />
                 <SkeletonBox width="100%" height={54} borderRadius={14} />
                 <SkeletonBox width="100%" height={160} borderRadius={18} />
               </View>
@@ -133,7 +133,14 @@ export function CustomerDetailScreen() {
                         {c.mobile ? `📞 ${c.mobile}` : t('customers.noMobile', { defaultValue: 'No mobile' })}
                       </Text>
                       {c.gstin ? (
-                        <Text style={s.profileGstin}>GSTIN: {c.gstin}</Text>
+                        <View style={s.gstinBadge}>
+                          <Text style={s.gstinBadgeText}>GSTIN: {c.gstin}</Text>
+                        </View>
+                      ) : null}
+                      {c.address ? (
+                        <Text style={s.profileAddress} numberOfLines={2}>
+                          📍 {c.address}
+                        </Text>
                       ) : null}
                     </View>
                   </View>
@@ -142,7 +149,7 @@ export function CustomerDetailScreen() {
                   <View style={s.balancesRow}>
                     <View style={s.balanceCol}>
                       <Text style={s.balanceLabel}>
-                        {t('customers.outstanding', { defaultValue: 'Current Outstanding' })}
+                        {t('customers.outstanding', { defaultValue: 'CURRENT OUTSTANDING' })}
                       </Text>
                       <Text
                         style={[
@@ -161,7 +168,7 @@ export function CustomerDetailScreen() {
 
                     <View style={s.balanceCol}>
                       <Text style={s.balanceLabel}>
-                        {t('customers.advance', { defaultValue: 'Available Advance' })}
+                        {t('customers.advance', { defaultValue: 'AVAILABLE ADVANCE' })}
                       </Text>
                       <Text
                         style={[
@@ -293,6 +300,11 @@ export function CustomerDetailScreen() {
                                   <Text style={s.historyMeta}>
                                     {p.paymentMethod} · {formatDate(p.paymentDate, locale)}
                                   </Text>
+                                  {p.notes ? (
+                                    <Text style={s.historyNotes} numberOfLines={2}>
+                                      💬 {p.notes}
+                                    </Text>
+                                  ) : null}
                                 </View>
                                 <View
                                   style={[
@@ -425,8 +437,7 @@ const s = StyleSheet.create({
   screenContent: {
     padding: 0,
     backgroundColor: '#F8FAFC',
-    flexGrow: 1,
-    gap: 0,
+    flex: 1,
   },
   scrollView: {
     flex: 1,
@@ -462,7 +473,7 @@ const s = StyleSheet.create({
   },
   profileTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 12,
   },
   avatarCircle: {
@@ -472,6 +483,7 @@ const s = StyleSheet.create({
     backgroundColor: '#E8F8F0',
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 2,
   },
   avatarText: {
     fontSize: 17,
@@ -480,6 +492,7 @@ const s = StyleSheet.create({
   },
   profileMetaCol: {
     flex: 1,
+    gap: 2,
   },
   profileName: {
     color: '#07152F',
@@ -493,10 +506,25 @@ const s = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '500',
   },
-  profileGstin: {
-    color: '#94A3B8',
-    fontSize: 11.5,
-    marginTop: 1,
+  gstinBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 4,
+    marginTop: 2,
+  },
+  gstinBadgeText: {
+    color: '#475569',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  profileAddress: {
+    color: '#64748B',
+    fontSize: 12,
+    marginTop: 3,
+    lineHeight: 16,
   },
 
   /* Balances Row */
@@ -515,8 +543,8 @@ const s = StyleSheet.create({
   },
   balanceLabel: {
     color: '#64748B',
-    fontSize: 10.5,
-    fontWeight: '700',
+    fontSize: 10,
+    fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.2,
     marginBottom: 3,
@@ -624,12 +652,12 @@ const s = StyleSheet.create({
   },
   historyCardTop: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
   historyAmount: {
     color: '#07152F',
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '900',
     letterSpacing: -0.2,
   },
@@ -637,6 +665,11 @@ const s = StyleSheet.create({
     color: '#64748B',
     fontSize: 11.5,
     marginTop: 2,
+  },
+  historyNotes: {
+    color: '#94A3B8',
+    fontSize: 11,
+    marginTop: 3,
   },
   statusPill: {
     paddingVertical: 2,
@@ -650,14 +683,14 @@ const s = StyleSheet.create({
   },
   reverseBtn: {
     alignSelf: 'flex-start',
-    paddingVertical: 3,
-    paddingHorizontal: 6,
-    borderRadius: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
     backgroundColor: '#FEE2E2',
   },
   reverseBtnText: {
     color: '#DC2626',
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
   },
   emptyHistoryCard: {
@@ -718,4 +751,3 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
 });
-
