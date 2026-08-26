@@ -22,7 +22,6 @@ import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader'
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
   IconCheck,
-  IconChevronRight,
   IconIndianRupee,
   IconShieldAlert,
   IconWallet,
@@ -61,27 +60,13 @@ export function LabourPaymentScreen() {
   const qc = useQueryClient();
 
   const { labours, cashiers } = useLabourOptions();
-
-  const activeLabours = useMemo(
+  const activeLabours = React.useMemo(
     () => labours.filter((x) => x.status === 'ACTIVE'),
     [labours]
   );
 
-  const [labourId, setLabourId] = useState<string>(() => {
-    if (routeLabourId && labours.some((x) => x.id === routeLabourId)) {
-      return routeLabourId;
-    }
-    return activeLabours.length > 0 ? (activeLabours[0]?.id ?? '') : (routeLabourId ?? '');
-  });
-
-  // Keep synced if routeLabourId changes
-  React.useEffect(() => {
-    if (routeLabourId) {
-      setLabourId(routeLabourId);
-    } else if (!labourId && activeLabours.length > 0 && activeLabours[0]) {
-      setLabourId(activeLabours[0].id);
-    }
-  }, [routeLabourId, activeLabours, labourId]);
+  const [selectedLabourId, setSelectedLabourId] = useState<string>('');
+  const labourId = selectedLabourId || routeLabourId || (activeLabours[0]?.id ?? '');
 
   const selectedLabour = useMemo(
     () => labours.find((x) => x.id === labourId),
@@ -278,7 +263,7 @@ export function LabourPaymentScreen() {
                         <PressableMotion
                           key={item.id}
                           scaleOnPress={0.94}
-                          onPress={() => setLabourId(item.id)}
+                          onPress={() => setSelectedLabourId(item.id)}
                           style={[
                             styles.labourerChip,
                             isSelected && styles.labourerChipActive,

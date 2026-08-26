@@ -80,6 +80,24 @@ export function IconTrendingUp({ size = 24, color = '#10B981' }: IconProps) {
 }
 
 /**
+ * Chart Bar (Analytics & Reports)
+ * 3 ascending vertical bars
+ */
+export function IconChartBar({ size = 24, color = '#10B981' }: IconProps) {
+  const barWidth = Math.max(2.5, size * 0.16);
+  const radius = barWidth / 2;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: size * 0.1, height: size * 0.74 }}>
+        <View style={{ width: barWidth, height: size * 0.36, backgroundColor: color, borderRadius: radius }} />
+        <View style={{ width: barWidth, height: size * 0.68, backgroundColor: color, borderRadius: radius }} />
+        <View style={{ width: barWidth, height: size * 0.5, backgroundColor: color, borderRadius: radius }} />
+      </View>
+    </View>
+  );
+}
+
+/**
  * 2. Wallet (Collections & Cashier Balance)
  * Modern rounded wallet with clasp
  */
