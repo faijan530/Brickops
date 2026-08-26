@@ -27,16 +27,28 @@ export function formatQuantity(value: number, unit: string, locale: SupportedLoc
   return `${formatNumber(value, locale, 3)} ${unit}`.trim();
 }
 
-export function formatDate(value: Date | string | number, locale: SupportedLocale = DEFAULT_LOCALE): string {
+export function formatDate(
+  value: Date | string | number | null | undefined,
+  locale: SupportedLocale = DEFAULT_LOCALE
+): string {
+  if (value === null || value === undefined || value === '') return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
   return new Intl.DateTimeFormat(dateLocaleWithLatinDigits(locale), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     calendar: 'gregory'
-  }).format(new Date(value));
+  }).format(d);
 }
 
-export function formatDateTime(value: Date | string | number, locale: SupportedLocale = DEFAULT_LOCALE): string {
+export function formatDateTime(
+  value: Date | string | number | null | undefined,
+  locale: SupportedLocale = DEFAULT_LOCALE
+): string {
+  if (value === null || value === undefined || value === '') return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
   return new Intl.DateTimeFormat(dateLocaleWithLatinDigits(locale), {
     day: '2-digit',
     month: 'short',
@@ -44,5 +56,5 @@ export function formatDateTime(value: Date | string | number, locale: SupportedL
     hour: '2-digit',
     minute: '2-digit',
     calendar: 'gregory'
-  }).format(new Date(value));
+  }).format(d);
 }
