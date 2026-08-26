@@ -171,7 +171,7 @@ function PeopleActionCard({
     <PressableMotion
       style={styles.moduleCard}
       scaleOnPress={0.988}
-      onPress={() => router.push(route)}
+      onPress={() => router.push(route as any)}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${description}`}
     >
