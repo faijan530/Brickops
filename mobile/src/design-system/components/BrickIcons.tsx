@@ -4174,6 +4174,500 @@ export function MoreHeaderIllustration({ width = 132, height = 105 }: { width?: 
 }
 
 /**
+ * Header Illustration for Sync Status Screen:
+ * Features a soft white backdrop glow, emerald sparkles, stylized cloud sync terminal,
+ * and a 3D emerald sync/encryption badge.
+ */
+export function SyncHeaderIllustration({ width = 132, height = 105 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.08,
+          top: height * 0.06,
+          width: width * 0.76,
+          height: width * 0.76,
+          borderRadius: (width * 0.76) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.65,
+        }}
+      />
+
+      {/* Floating Emerald Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.12, left: width * 0.04 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Emerald Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.06, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Main Cloud / Outbox Console Card */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          bottom: height * 0.06,
+          width: width * 0.64,
+          height: height * 0.82,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: '#E2E8F0',
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          elevation: 2,
+          padding: 10,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Top Mini Cloud Bar */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#07833F' }} />
+            <View style={{ width: 28, height: 5, borderRadius: 2.5, backgroundColor: '#CBD5E1' }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#34D399' }} />
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#60A5FA' }} />
+          </View>
+        </View>
+
+        {/* Row 1: Cloud Sync Wave */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F0FDF4',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+            borderWidth: 1,
+            borderColor: '#DCFCE7',
+          }}
+        >
+          <View style={{ width: '50%', height: 4, borderRadius: 2, backgroundColor: '#059669' }} />
+          <View style={{ width: 14, height: 8, borderRadius: 4, backgroundColor: '#34D399' }} />
+        </View>
+
+        {/* Row 2: Encrypted Storage Bar */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F8FAFC',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+          }}
+        >
+          <View style={{ width: '40%', height: 4, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E1' }} />
+        </View>
+      </View>
+
+      {/* Floating 3D Sync Orb Foreground Left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.08,
+          bottom: height * 0.12,
+          width: width * 0.36,
+          height: width * 0.36,
+          borderRadius: (width * 0.36) / 2,
+          backgroundColor: '#07833F',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#07833F',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.35,
+          shadowRadius: 8,
+          elevation: 4,
+          borderWidth: 2.5,
+          borderColor: '#FFFFFF',
+        }}
+      >
+        {/* Sync circular arrow */}
+        <View
+          style={{
+            width: width * 0.18,
+            height: width * 0.18,
+            borderRadius: (width * 0.18) / 2,
+            borderWidth: 2.5,
+            borderColor: '#FFFFFF',
+            borderTopColor: 'transparent',
+            transform: [{ rotate: '-45deg' }],
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            width: 4,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Active Plant Context Screen:
+ * Features a soft white backdrop glow, emerald sparkles, stylized brick kiln/plant,
+ * smokestack with puff, and a 3D emerald factory badge.
+ */
+export function PlantHeaderIllustration({ width = 132, height = 105 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.08,
+          top: height * 0.06,
+          width: width * 0.76,
+          height: width * 0.76,
+          borderRadius: (width * 0.76) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.65,
+        }}
+      />
+
+      {/* Floating Emerald Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.12, left: width * 0.04 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Emerald Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.06, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Main Plant / Kiln Card in Background */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          bottom: height * 0.06,
+          width: width * 0.64,
+          height: height * 0.82,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: '#E2E8F0',
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          elevation: 2,
+          padding: 10,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Top Mini Smokestack / Plant Roof */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#07833F' }} />
+            <View style={{ width: 26, height: 5, borderRadius: 2.5, backgroundColor: '#CBD5E1' }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#34D399' }} />
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#F97316' }} />
+          </View>
+        </View>
+
+        {/* Row 1: Kiln Active Burner Indicator */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F0FDF4',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+            borderWidth: 1,
+            borderColor: '#DCFCE7',
+          }}
+        >
+          <View style={{ width: '55%', height: 4, borderRadius: 2, backgroundColor: '#07833F' }} />
+          <View style={{ width: 12, height: 8, borderRadius: 4, backgroundColor: '#34D399' }} />
+        </View>
+
+        {/* Row 2: Brick Rows Indicator */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F8FAFC',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+          }}
+        >
+          <View style={{ width: '40%', height: 4, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E1' }} />
+        </View>
+      </View>
+
+      {/* Floating 3D Factory Orb Foreground Left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.08,
+          bottom: height * 0.12,
+          width: width * 0.36,
+          height: width * 0.36,
+          borderRadius: (width * 0.36) / 2,
+          backgroundColor: '#07833F',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#07833F',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.35,
+          shadowRadius: 8,
+          elevation: 4,
+          borderWidth: 2.5,
+          borderColor: '#FFFFFF',
+        }}
+      >
+        {/* Factory Roof Sawtooth outline */}
+        <View
+          style={{
+            width: width * 0.18,
+            height: width * 0.16,
+            position: 'relative',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {/* Main building box */}
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              width: width * 0.16,
+              height: width * 0.10,
+              borderWidth: 2,
+              borderColor: '#FFFFFF',
+              borderRadius: 2,
+            }}
+          />
+          {/* Smokestack */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: width * 0.02,
+              width: 3.5,
+              height: width * 0.08,
+              backgroundColor: '#FFFFFF',
+              borderRadius: 1,
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Header Illustration for Masters Data Management Screen:
+ * Features a soft white backdrop glow, emerald sparkles, stylized master data catalog console,
+ * multi-tier category shelves, and a 3D isometric layers stack orb.
+ */
+export function MastersHeaderIllustration({ width = 132, height = 105 }: { width?: number; height?: number }) {
+  return (
+    <View style={{ width, height, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+      {/* Soft White Circular Backdrop Glow */}
+      <View
+        style={{
+          position: 'absolute',
+          right: width * 0.08,
+          top: height * 0.06,
+          width: width * 0.76,
+          height: width * 0.76,
+          borderRadius: (width * 0.76) / 2,
+          backgroundColor: '#FFFFFF',
+          opacity: 0.65,
+        }}
+      />
+
+      {/* Floating Emerald Sparkle Top-Left */}
+      <View style={{ position: 'absolute', top: height * 0.12, left: width * 0.04 }}>
+        <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 9, height: 2, backgroundColor: '#34D399', borderRadius: 1 }} />
+          <View style={{ position: 'absolute', width: 2, height: 9, backgroundColor: '#34D399', borderRadius: 1 }} />
+        </View>
+      </View>
+
+      {/* Floating Emerald Sparkle Top-Right */}
+      <View style={{ position: 'absolute', top: height * 0.06, right: width * 0.02 }}>
+        <View style={{ width: 12, height: 12, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', width: 11, height: 2.5, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+          <View style={{ position: 'absolute', width: 2.5, height: 11, backgroundColor: '#10B981', borderRadius: 1.25 }} />
+        </View>
+      </View>
+
+      {/* Main Catalog / Masters Console Card in Background */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.22,
+          bottom: height * 0.06,
+          width: width * 0.64,
+          height: height * 0.82,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 16,
+          borderWidth: 1.5,
+          borderColor: '#E2E8F0',
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          elevation: 2,
+          padding: 10,
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Top Mini Category Pills */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#1473E6' }} />
+            <View style={{ width: 28, height: 5, borderRadius: 2.5, backgroundColor: '#CBD5E1' }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#7C3AED' }} />
+            <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#F97316' }} />
+          </View>
+        </View>
+
+        {/* Row 1: Active Master Category Pill */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#EFF6FF',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+            borderWidth: 1,
+            borderColor: '#DBEAFE',
+          }}
+        >
+          <View style={{ width: '50%', height: 4, borderRadius: 2, backgroundColor: '#1473E6' }} />
+          <View style={{ width: 14, height: 8, borderRadius: 4, backgroundColor: '#60A5FA' }} />
+        </View>
+
+        {/* Row 2: Secondary Master Data Row */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#F8FAFC',
+            borderRadius: 8,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+          }}
+        >
+          <View style={{ width: '40%', height: 4, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E1' }} />
+        </View>
+      </View>
+
+      {/* Floating 3D Layers Stack Orb Foreground Left */}
+      <View
+        style={{
+          position: 'absolute',
+          left: width * 0.08,
+          bottom: height * 0.12,
+          width: width * 0.36,
+          height: width * 0.36,
+          borderRadius: (width * 0.36) / 2,
+          backgroundColor: '#1473E6',
+          alignItems: 'center',
+          justifyContent: 'center',
+          shadowColor: '#1473E6',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.35,
+          shadowRadius: 8,
+          elevation: 4,
+          borderWidth: 2.5,
+          borderColor: '#FFFFFF',
+        }}
+      >
+        {/* Three stacked discs */}
+        <View style={{ width: width * 0.20, height: width * 0.20, alignItems: 'center', justifyContent: 'center' }}>
+          {/* Top disc */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 2,
+              width: width * 0.18,
+              height: width * 0.07,
+              borderRadius: width * 0.035,
+              borderWidth: 1.8,
+              borderColor: '#FFFFFF',
+              backgroundColor: '#3B82F6',
+            }}
+          />
+          {/* Middle disc */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 8,
+              width: width * 0.18,
+              height: width * 0.07,
+              borderRadius: width * 0.035,
+              borderWidth: 1.8,
+              borderColor: '#FFFFFF',
+              backgroundColor: '#2563EB',
+            }}
+          />
+          {/* Bottom disc */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 14,
+              width: width * 0.18,
+              height: width * 0.07,
+              borderRadius: width * 0.035,
+              borderWidth: 1.8,
+              borderColor: '#FFFFFF',
+              backgroundColor: '#1D4ED8',
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
  * Indian Rupee Symbol (Green)
  * Clean vector Rupee currency symbol for Financial reports
  */
