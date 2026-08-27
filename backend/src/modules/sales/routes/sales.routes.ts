@@ -23,7 +23,9 @@ router.get("/", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"
 router.get("/export/pdf", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(exportSalesPdfSchema), asyncHandler(controller.exportPdf));
 
 // Keep named material routes before /:id so "materials" is never parsed as a sale UUID.
-router.get("/materials/options", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(listSaleMaterialsSchema), asyncHandler(controller.materialOptions));
+// Material options expose authoritative WAC/inventory valuation and are therefore limited
+// to Owner/Manager, the same roles allowed to post a direct material sale.
+router.get("/materials/options", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(listSaleMaterialsSchema), asyncHandler(controller.materialOptions));
 router.patch("/materials/:materialId/config", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(updateSaleMaterialConfigSchema), asyncHandler(controller.updateMaterialConfig));
 router.patch("/materials/:materialId/valuation-baseline", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(setSaleMaterialValuationSchema), asyncHandler(controller.setMaterialValuationBaseline));
 
