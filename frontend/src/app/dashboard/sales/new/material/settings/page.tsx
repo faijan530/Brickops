@@ -15,9 +15,9 @@ import {
   Save,
   Check,
   X,
-  Building2
+  Building2,
+  ArrowLeft
 } from "lucide-react";
-import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
 import { salesApi, type SaleMaterialOption } from "@/modules/sales/api";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -43,14 +43,23 @@ export default function MaterialSaleSettingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Top Header & Breadcrumbs */}
-      <div className="space-y-1">
-        <PageBackLink href="/dashboard/sales/new/material" label="Back to Material Sale" />
-        <div className="pt-2">
+      {/* Top Header & Navigation */}
+      <div className="space-y-3">
+        <div>
+          <Link
+            href="/dashboard/sales/new/material"
+            className="group inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-800 shadow-2xs transition-all hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 hover:shadow-xs"
+          >
+            <ArrowLeft className="h-4 w-4 text-slate-600 transition-transform group-hover:-translate-x-1 group-hover:text-slate-900" />
+            <span>Back to Material Sale</span>
+          </Link>
+        </div>
+
+        <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Material Sale Settings & Valuation
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-xs sm:text-sm text-slate-500">
             Configure sellability, set default customer rates, and confirm inventory cost baselines.
           </p>
         </div>
