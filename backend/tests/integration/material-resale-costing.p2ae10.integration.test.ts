@@ -80,7 +80,7 @@ test("P2A-E10: purchases build moving WAC; material sale snapshots COGS; cancell
     useAdvance: false,
     items: [{ itemType: "MATERIAL", materialId: ctx.material.id, quantity: 1, rate: 450 }]
   });
-  assert.equal(gstBlocked.status, 409, JSON.stringify(gstBlocked.body));
+  assert.equal(gstBlocked.status, 400, JSON.stringify(gstBlocked.body));
   assert.equal(gstBlocked.body.error.code, "MATERIAL_GST_REQUIRES_ITEM_TAX_ENGINE");
 
   const sale = await ctx.request.post("/api/v1/sales").set(auth(ctx.token)).send({
