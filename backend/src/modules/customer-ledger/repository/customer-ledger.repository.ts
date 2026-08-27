@@ -177,11 +177,7 @@ export class CustomerLedgerRepository {
         row.referenceType === "SALE"
           ? row.referenceId ?? this.linkedSaleIdFromNotes(row.notes)
           : this.linkedSaleIdFromNotes(row.notes),
-      actor: "actor" in row
-        ? row.actor
-        : row.createdByUser
-        ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null }
-        : null
+      actor: row.actor
     }));
 
     return { rows: normalizedRows, total, page, pageSize };
