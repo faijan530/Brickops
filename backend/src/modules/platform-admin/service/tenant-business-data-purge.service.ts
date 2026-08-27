@@ -40,6 +40,13 @@ export class TenantBusinessDataPurgeService {
   async purgeTenantBusinessDataTx(tx: Prisma.TransactionClient, tenantId: string, mode: TenantBusinessDataPurgeMode): Promise<TenantBusinessDataManifest> {
     const manifest: Record<string, number> = {}; let total = 0;
 
+    // The caller quiesces the tenant before entering this transaction. These table locks
+    // additionally wait for already-in-flight writers to finish and prevent a late business
+    // insert from racing after its table has been purged. Lock order is deterministic.
+    for (const table of BUSINESS_TABLE_DELETE_ORDER) {
+      await tx.$executeRawUnsafe(`LOCK TABLE ${quotedTable(table)} IN SHARE ROW EXCLUSIVE MODE`);
+    }
+
     // Sessions are identity/security records and are preserved, but activePlantId has a Plant FK.
     // Detach it before the business Plant rows are removed. Callers revoke active sessions.
     await tx.session.updateMany({ where: { tenantId }, data: { activePlantId: null } });
