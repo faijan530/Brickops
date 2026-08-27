@@ -335,7 +335,7 @@ function MaterialSettingsCard({
 
       {/* Internal Inventory Valuation Details */}
       <div className="mt-4 rounded-xl border border-slate-200/90 bg-slate-50/70 p-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <StatPill
             label="Current Average Cost"
             value={row.averageUnitCost ? `₹${Number(row.averageUnitCost).toFixed(4)} / ${row.unitCode}` : "Uncalculated"}
@@ -347,7 +347,7 @@ function MaterialSettingsCard({
           />
           <StatPill
             label="Valuation Method"
-            value={row.costMethod ?? "Legacy Uncalculated"}
+            value={formatCostMethod(row.costMethod)}
           />
           <StatPill
             label="COGS Trust Status"
@@ -424,6 +424,14 @@ function MaterialSettingsCard({
   );
 }
 
+function formatCostMethod(method?: string | null) {
+  if (!method) return "Legacy Uncalculated";
+  if (method === "MOVING_AVERAGE") return "Moving Average";
+  if (method === "MOVING_AVERAGE_RECONSTRUCTED") return "Moving Average (Reconstructed)";
+  if (method === "HISTORICAL_SNAPSHOT") return "Historical Snapshot";
+  return method.replace(/_/g, " ");
+}
+
 function StatPill({
   label,
   value,
@@ -436,17 +444,17 @@ function StatPill({
   status?: "good" | "warn";
 }) {
   return (
-    <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 shadow-2xs">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">{label}</div>
+    <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</div>
       <div
-        className={`mt-0.5 text-xs sm:text-sm font-bold truncate ${
+        className={`mt-1 text-xs sm:text-sm font-bold leading-tight break-words ${
           status === "good"
             ? "text-emerald-700"
             : status === "warn"
             ? "text-amber-700"
             : highlight
             ? "text-slate-900"
-            : "text-slate-700"
+            : "text-slate-800"
         }`}
       >
         {value}
