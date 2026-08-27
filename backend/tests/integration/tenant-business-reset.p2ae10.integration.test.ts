@@ -109,5 +109,5 @@ test("P2A-E10: reset requires exact tenant name and RESET keyword, and Support A
     confirmationText: "reset",
     idempotencyKey: randomUUID()
   });
-  assert.equal(wrongKeyword.status, 400);
+  assert.equal(wrongKeyword.status, 422);
 });
