@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
-import { TenantBusinessDataPurgeService, type TenantBusinessDataManifest } from "./tenant-business-data-purge.service";
+import { TenantBusinessDataPurgeService } from "./tenant-business-data-purge.service";
 
 type ResetMeta = {
   actorId: string;
@@ -105,10 +105,7 @@ export class TenantBusinessResetService {
   }
 
   private serializeJob(job: ResetJobRow) {
-    return {
-      ...job,
-      rowCountManifest: job.rowCountManifest ?? null
-    };
+    return { ...job, rowCountManifest: job.rowCountManifest ?? null };
   }
 
   async reset(input: {
@@ -140,24 +137,66 @@ export class TenantBusinessResetService {
 
     const previewManifest = await this.purge.preview(input.tenantId);
     const jobId = randomUUID();
-    await prisma.$executeRaw(Prisma.sql`
-      INSERT INTO "TenantDataResetJob" (
-        "id", "tenantId", "scope", "status", "reason", "requestedByPlatformAdminId", "idempotencyKey", "rowCountManifest", "requestedAt"
-      ) VALUES (
-        ${jobId}::uuid,
-        ${input.tenantId}::uuid,
-        'FULL_BUSINESS_RESET',
-        'PREVIEWED',
-        ${input.reason},
-        ${meta.actorId}::uuid,
-        ${input.idempotencyKey},
-        ${JSON.stringify(previewManifest)}::jsonb,
-        NOW()
-      )
-    `);
+    const originalStatus = tenant.status;
+    let quiesced = false;
 
     try {
+      // Phase 1 is committed before the destructive purge. This makes tenant INACTIVE and
+      // revokes sessions so new operational requests fail while the purge is running.
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`tenant-business-reset:${input.tenantId}`}, 0))`;
+        const lockedRows = await tx.$queryRaw<LockedTenant[]>(Prisma.sql`
+          SELECT "id", "businessName", "status"::text AS "status", "deletedAt"
+          FROM "Tenant"
+          WHERE "id" = ${input.tenantId}::uuid
+          FOR UPDATE
+        `);
+        const lockedTenant = lockedRows[0];
+        if (!lockedTenant) throw new AppError("Tenant not found", 404, "PLATFORM_TENANT_NOT_FOUND");
+        if (lockedTenant.deletedAt) throw new AppError("Deleted tenant cannot be reset", 409, "TENANT_ALREADY_DELETED");
+        if (lockedTenant.businessName !== input.confirmBusinessName) {
+          throw new AppError("Tenant name changed before reset confirmation", 409, "TENANT_RESET_STALE_CONFIRMATION");
+        }
+
+        const activeJobs = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+          SELECT "id" FROM "TenantDataResetJob"
+          WHERE "tenantId" = ${input.tenantId}::uuid AND "status" IN ('PREVIEWED', 'RUNNING')
+          ORDER BY "requestedAt" ASC
+          LIMIT 1
+        `);
+        if (activeJobs.length > 0) {
+          throw new AppError("Another business-data reset is already in progress for this tenant", 409, "TENANT_RESET_ALREADY_RUNNING");
+        }
+
+        await tx.$executeRaw(Prisma.sql`
+          INSERT INTO "TenantDataResetJob" (
+            "id", "tenantId", "scope", "status", "reason", "requestedByPlatformAdminId", "idempotencyKey", "rowCountManifest", "requestedAt", "startedAt"
+          ) VALUES (
+            ${jobId}::uuid,
+            ${input.tenantId}::uuid,
+            'FULL_BUSINESS_RESET',
+            'RUNNING',
+            ${input.reason},
+            ${meta.actorId}::uuid,
+            ${input.idempotencyKey},
+            ${JSON.stringify(previewManifest)}::jsonb,
+            NOW(), NOW()
+          )
+        `);
+
+        const now = new Date();
+        await tx.tenant.update({ where: { id: input.tenantId }, data: { status: "INACTIVE" } });
+        await tx.session.updateMany({
+          where: { tenantId: input.tenantId, status: "ACTIVE" },
+          data: { status: "REVOKED", revokedAt: now }
+        });
+      });
+      quiesced = true;
+
+      // Phase 2 waits out already-in-flight table writers, removes business rows atomically,
+      // resets onboarding, restores the previous tenant platform status, and records audit.
       const completed = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`tenant-business-reset:${input.tenantId}`}, 0))`;
         const locked = await tx.$queryRaw<LockedTenant[]>(Prisma.sql`
           SELECT "id", "businessName", "status"::text AS "status", "deletedAt"
           FROM "Tenant"
@@ -171,23 +210,15 @@ export class TenantBusinessResetService {
           throw new AppError("Tenant name changed before reset confirmation", 409, "TENANT_RESET_STALE_CONFIRMATION");
         }
 
-        const now = new Date();
-        await tx.$executeRaw(Prisma.sql`
-          UPDATE "TenantDataResetJob"
-          SET "status" = 'RUNNING', "startedAt" = ${now}
-          WHERE "id" = ${jobId}::uuid AND "status" = 'PREVIEWED'
+        const jobRows = await tx.$queryRaw<Array<{ status: string }>>(Prisma.sql`
+          SELECT "status" FROM "TenantDataResetJob" WHERE "id" = ${jobId}::uuid FOR UPDATE
         `);
-
-        await tx.tenant.update({ where: { id: input.tenantId }, data: { status: "INACTIVE" } });
-        await tx.session.updateMany({
-          where: { tenantId: input.tenantId, status: "ACTIVE" },
-          data: { status: "REVOKED", revokedAt: now }
-        });
+        if (jobRows[0]?.status !== "RUNNING") {
+          throw new AppError("Reset job is not in RUNNING state", 409, "TENANT_RESET_JOB_STATE_INVALID");
+        }
 
         const actualManifest = await this.purge.purgeTenantBusinessDataTx(tx, input.tenantId, "RESET_KEEP_IDENTITY");
-
-        // The tenant/account remains the same. Restore its platform status after the atomic purge.
-        await tx.tenant.update({ where: { id: input.tenantId }, data: { status: lockedTenant.status } });
+        await tx.tenant.update({ where: { id: input.tenantId }, data: { status: originalStatus } });
 
         await tx.$executeRaw(Prisma.sql`
           UPDATE "TenantDataResetJob"
@@ -208,7 +239,7 @@ export class TenantBusinessResetService {
             oldValue: {
               businessName: lockedTenant.businessName,
               businessRowsBefore: previewManifest.total,
-              tenantStatus: lockedTenant.status
+              tenantStatus: originalStatus
             },
             newValue: {
               scope: "FULL_BUSINESS_RESET",
@@ -218,7 +249,8 @@ export class TenantBusinessResetService {
               usersPreserved: true,
               subscriptionPreserved: true,
               trialEligibilityPreserved: true,
-              onboardingResetToPlantSetup: true
+              onboardingResetToPlantSetup: true,
+              sessionsRevoked: true
             } as never,
             reason: input.reason,
             correlationId: meta.correlationId,
@@ -238,6 +270,14 @@ export class TenantBusinessResetService {
       return { ...this.serializeJob(job), rowCountManifest: completed };
     } catch (error) {
       const errorCode = error instanceof AppError ? error.code : "TENANT_RESET_INTERNAL_ERROR";
+
+      if (quiesced) {
+        await prisma.tenant.updateMany({
+          where: { id: input.tenantId, deletedAt: null },
+          data: { status: originalStatus }
+        }).catch(() => undefined);
+      }
+
       await prisma.$executeRaw(Prisma.sql`
         UPDATE "TenantDataResetJob"
         SET "status" = 'FAILED', "failedAt" = NOW(), "errorCode" = ${errorCode}
@@ -251,7 +291,7 @@ export class TenantBusinessResetService {
           action: "TENANT_BUSINESS_DATA_RESET_FAILED",
           entityType: "tenant",
           entityId: input.tenantId,
-          newValue: { jobId, errorCode } as never,
+          newValue: { jobId, errorCode, tenantStatusRestored: quiesced } as never,
           reason: input.reason,
           correlationId: meta.correlationId,
           ipAddress: meta.ipAddress,
