@@ -21,28 +21,26 @@ export const listPlatformTenantsSchema = z.object({
   })
 });
 
-export const platformTenantDetailSchema = z.object({
-  body: empty,
-  params: tenantIdParams,
-  query: empty
-});
-
-export const platformTenantLifecycleSchema = z.object({
-  body: empty,
-  params: tenantIdParams,
-  query: empty
-});
+export const platformTenantDetailSchema = z.object({ body: empty, params: tenantIdParams, query: empty });
+export const platformTenantLifecycleSchema = z.object({ body: empty, params: tenantIdParams, query: empty });
+export const platformTenantBusinessResetPreviewSchema = z.object({ body: empty, params: tenantIdParams, query: empty });
 
 export const platformTenantLifecycleReasonSchema = z.object({
-  body: z.object({ reason: lifecycleReason }),
-  params: tenantIdParams,
-  query: empty
+  body: z.object({ reason: lifecycleReason }), params: tenantIdParams, query: empty
 });
 
 export const platformTenantDeletionSchema = z.object({
+  body: z.object({ reason: lifecycleReason, confirmBusinessName: z.string().trim().min(1).max(250) }),
+  params: tenantIdParams,
+  query: empty
+});
+
+export const platformTenantBusinessResetSchema = z.object({
   body: z.object({
     reason: lifecycleReason,
-    confirmBusinessName: z.string().trim().min(1).max(250)
+    confirmBusinessName: z.string().trim().min(1).max(250),
+    confirmationText: z.literal("RESET"),
+    idempotencyKey: z.string().uuid()
   }),
   params: tenantIdParams,
   query: empty
@@ -60,16 +58,12 @@ export const listPlatformLeadsSchema = z.object({
     dateFrom: isoDate.optional(),
     dateTo: isoDate.optional()
   }).refine((value) => !value.dateFrom || !value.dateTo || value.dateFrom <= value.dateTo, {
-    message: "From date cannot be after To date",
-    path: ["dateFrom"]
+    message: "From date cannot be after To date", path: ["dateFrom"]
   })
 });
 
 export const updatePlatformLeadStatusSchema = z.object({
-  body: z.object({
-    status: publicLeadStatus,
-    reason: z.string().trim().min(3).max(500).optional()
-  }),
+  body: z.object({ status: publicLeadStatus, reason: z.string().trim().min(3).max(500).optional() }),
   params: z.object({ leadId: z.string().uuid() }),
   query: empty
 });

@@ -10,7 +10,6 @@ export class ProductionController {
     const page = parseInt(req.query.page as string) || 1;
     const pageSize = parseInt(req.query.pageSize as string) || 50;
     const plantId = typeof req.query.plantId === "string" ? req.query.plantId : undefined;
-
     const items = await this.service.list(req.auth!.tenantId, req.auth!.userId, page, pageSize, plantId);
     successResponse(res, "Productions fetched", items);
   };
@@ -21,12 +20,11 @@ export class ProductionController {
   };
 
   create = async (req: Request, res: Response) => {
-    const input = req.body;
     const result = await this.service.create({
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
       ipAddress: req.ip,
-      ...input
+      ...req.body
     });
     successResponse(res, result.reused ? "Production already synced" : "Production created", result.production, result.reused ? 200 : StatusCodes.CREATED);
   };
@@ -34,6 +32,7 @@ export class ProductionController {
   previewCost = async (req: Request, res: Response) => {
     const result = await this.service.previewCost({
       tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
       ...req.body
     });
     successResponse(res, "Production cost preview fetched", result);

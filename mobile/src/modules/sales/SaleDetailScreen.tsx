@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -7,9 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
-import {
-  IconReceipt,
-} from '@/design-system/components/BrickIcons';
+import { IconReceipt } from '@/design-system/components/BrickIcons';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { SkeletonBox } from '@/design-system/components/BrickSkeleton';
 import { useAppStore } from '@/core/state/app-store';
@@ -27,507 +25,77 @@ export function SaleDetailScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
 
-  const bricks = useDurableOptions<MasterRow[]>({
-    namespace: 'sales:bricks',
-    queryKey: ['masters', 'bricks'],
-    queryFn: managementApi.bricks,
-    empty: [],
-  });
-
+  const bricks = useDurableOptions<MasterRow[]>({ namespace: 'sales:bricks', queryKey: ['masters', 'bricks'], queryFn: managementApi.bricks, empty: [] });
   const q = useQuery({
     queryKey: ['sales', 'detail', id],
     queryFn: async () => {
-      try {
-        return await salesApi.get(id!);
-      } catch (err) {
-        try {
-          const inv = await salesApi.invoice(id!);
-          return inv as Sale;
-        } catch {
-          throw err;
-        }
-      }
+      try { return await salesApi.get(id!); }
+      catch (err) { try { return await salesApi.invoice(id!) as Sale; } catch { throw err; } }
     },
-    enabled: Boolean(id),
+    enabled: Boolean(id)
   });
-
   const sale = q.data;
+  const isMaterialSale = useMemo(() => Boolean(sale?.items?.some((item) => item.itemType === 'MATERIAL' || item.materialId)), [sale?.items]);
 
   const share = async () => {
     if (!sale) return;
     setSharing(true);
-    try {
-      await downloadAndShareInvoice(sale.id, sale.invoiceNumber);
-      setMsg(t('sales.shared', { defaultValue: 'Invoice ready to share.' }));
-    } catch {
-      setMsg(t('sales.shareFailed', { defaultValue: 'Invoice PDF could not be downloaded/shared.' }));
-    } finally {
-      setSharing(false);
-    }
+    try { await downloadAndShareInvoice(sale.id, sale.invoiceNumber); setMsg(t('sales.shared', { defaultValue: 'Invoice ready to share.' })); }
+    catch { setMsg(t('sales.shareFailed', { defaultValue: 'Invoice PDF could not be downloaded/shared.' })); }
+    finally { setSharing(false); }
   };
 
   const cancelConfirmed = async () => {
     if (!sale) return;
-    try {
-      await salesApi.cancel(sale.id, Crypto.randomUUID());
-      await qc.invalidateQueries();
-      setMsg(t('sales.cancelled', { defaultValue: 'Sale cancelled.' }));
-    } catch {
-      setMsg(t('sales.cancelFailed', { defaultValue: 'Sale could not be cancelled.' }));
-    }
+    try { await salesApi.cancel(sale.id, Crypto.randomUUID()); await qc.invalidateQueries(); setMsg(t('sales.cancelled', { defaultValue: 'Sale cancelled.' })); }
+    catch { setMsg(t('sales.cancelFailed', { defaultValue: 'Sale could not be cancelled. Reverse active payments/advance settlements first if applicable.' })); }
   };
 
   const confirmCancel = () => {
     if (!sale) return;
     Alert.alert(
       t('sales.cancelSale', { defaultValue: 'Cancel / reverse sale' }),
-      t('sales.cancelConfirm', {
-        defaultValue:
-          'This reverses the sale and its server-managed stock and financial effects. Continue only if this sale must be cancelled.',
-      }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: t('sales.cancelSale', { defaultValue: 'Cancel sale' }),
-          style: 'destructive',
-          onPress: () => void cancelConfirmed(),
-        },
-      ]
+      'This reverses the sale and its server-managed inventory and financial effects. Continue only if this sale must be cancelled.',
+      [{ text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' }, { text: 'Cancel sale', style: 'destructive', onPress: () => void cancelConfirmed() }]
     );
   };
 
-  const getStatusKind = (
-    paymentStatus?: string,
-    salesStatus?: string
-  ): 'success' | 'warning' | 'info' | 'danger' | 'neutral' => {
-    if (salesStatus === 'CANCELLED') return 'danger';
-    const s = paymentStatus?.toUpperCase();
-    if (s === 'PAID') return 'success';
-    if (s === 'DUE') return 'warning';
-    if (s === 'PARTIAL') return 'info';
-    return 'neutral';
-  };
+  const statusLabel = sale?.salesStatus === 'CANCELLED' ? 'CANCELLED' : sale?.paymentStatus?.toUpperCase() || 'DUE';
+  const statusKind: 'success'|'warning'|'info'|'danger'|'neutral' = sale?.salesStatus === 'CANCELLED' ? 'danger' : statusLabel === 'PAID' ? 'success' : statusLabel === 'PARTIAL' ? 'info' : statusLabel === 'DUE' ? 'warning' : 'neutral';
 
-  const statusKind = sale
-    ? getStatusKind(sale.paymentStatus, sale.salesStatus)
-    : 'neutral';
-  const statusLabel =
-    sale?.salesStatus === 'CANCELLED'
-      ? 'CANCELLED'
-      : sale?.paymentStatus?.toUpperCase() || 'DUE';
+  return <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>
+    <BrickScreenHeader title={sale?.invoiceNumber ?? 'Sale details'} subtitle={(sale?.customer?.name || sale?.customerName) ? `Customer: ${sale.customer?.name || sale.customerName}` : 'Invoice breakdown & transaction details'} showBack={true} delay={0} />
+    <View style={styles.body}>
+      {q.isLoading ? <><SkeletonBox height={140} borderRadius={16} /><SkeletonBox height={120} borderRadius={16} /></> : null}
+      {q.isError ? <View style={styles.error}><Text style={styles.errorText}>Unable to load this sale.</Text></View> : null}
+      {sale ? <>
+        <MotionView delay={20} duration={240} translateY={6}><View style={styles.card}>
+          <View style={styles.rowBetween}><View style={styles.flex}><Text style={styles.eyebrow}>Customer</Text><Text style={styles.customer}>{sale.customer?.name || sale.customerName || sale.customerId}</Text>{(sale.customer?.mobile || sale.customerMobile) ? <Text style={styles.muted}>+91 {sale.customer?.mobile || sale.customerMobile}</Text> : null}</View><View style={styles.badges}><StatusBadge tone={statusKind} label={statusLabel} /><Text style={styles.typeBadge}>{isMaterialSale ? 'MATERIAL SALE' : 'BRICK SALE'} · {sale.invoiceType}</Text></View></View>
+          <View style={styles.divider} /><View style={styles.rowBetween}><Metric label="Total amount" value={formatCurrencyINR(Number(sale.totalAmount), locale)} /><Metric label="Due amount" value={formatCurrencyINR(Number(sale.dueAmount), locale)} danger={Number(sale.dueAmount) > 0} /></View>
+          <Text style={styles.date}>Date: {formatDate(sale.salesDate, locale)}</Text>
+        </View></MotionView>
 
-  return (
-    <Screen
-      style={styles.screenSafeArea}
-      contentStyle={styles.screenContent}
-      scroll={true}
-    >
-      {/* Curved Mint Header */}
-      <BrickScreenHeader
-        title={sale?.invoiceNumber ?? t('sales.saleDetail', { defaultValue: 'Sale details' })}
-        subtitle={
-          (sale?.customer?.name || sale?.customerName)
-            ? `Customer: ${sale.customer?.name || sale.customerName}`
-            : 'Invoice breakdown & transaction details'
-        }
-        showBack={true}
-        delay={0}
-      />
+        <MotionView delay={40} duration={260} translateY={8}><View style={styles.card}><Text style={styles.sectionTitle}>Items</Text>
+          {(sale.items ?? []).map((item, index) => {
+            const material = item.itemType === 'MATERIAL' || Boolean(item.materialId);
+            const name = item.itemNameSnapshot || item.itemName || item.brickSize?.name || bricks.data.find((b) => b.id === item.brickSizeId)?.name || (material ? 'Purchased material' : 'Brick item');
+            const unit = material ? (item.unitCodeSnapshot || item.unitCode || 'unit') : 'bricks';
+            return <View key={item.id ?? `item-${index}`} style={[styles.item, index > 0 && styles.itemBorder]}><View style={styles.flex}><Text style={styles.itemName}>{name}</Text><Text style={styles.muted}>{formatNumber(Number(item.quantity), locale)} {unit} × {formatCurrencyINR(Number(item.rate), locale)}</Text>{material && item.costTrustedSnapshot && item.costAmountSnapshot != null ? <Text style={styles.cost}>COGS snapshot: {formatCurrencyINR(Number(item.costAmountSnapshot), locale)}</Text> : null}</View><Text style={styles.itemAmount}>{formatCurrencyINR(Number(item.amount), locale)}</Text></View>;
+          })}
+        </View></MotionView>
 
-      {/* Main Content Body */}
-      <View style={styles.bodyContainer}>
-        {q.isLoading ? (
-          <View style={styles.loadingContainer}>
-            <SkeletonBox height={140} borderRadius={16} />
-            <SkeletonBox height={120} borderRadius={16} />
-          </View>
-        ) : sale ? (
-          <>
-            {/* 1. Hero Invoice Summary Card */}
-            <MotionView delay={20} duration={240} translateY={6}>
-              <View style={styles.heroCard}>
-                <View style={styles.heroTopRow}>
-                  <View style={styles.customerBlock}>
-                    <Text style={styles.customerLabel}>Customer</Text>
-                    <Text style={styles.customerName} numberOfLines={1}>
-                      {sale.customer?.name || sale.customerName || sale.customerId}
-                    </Text>
-                    {(sale.customer?.mobile || sale.customerMobile) ? (
-                      <Text style={styles.customerMobile}>
-                        +91 {sale.customer?.mobile || sale.customerMobile}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View style={styles.badgeWrapper}>
-                    <StatusBadge tone={statusKind} label={statusLabel} />
-                    <View style={styles.typeTag}>
-                      <Text style={styles.typeTagText}>{sale.invoiceType}</Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Divider */}
-                <View style={styles.heroDivider} />
-
-                {/* Total & Due Financial Breakdown */}
-                <View style={styles.heroFinancialRow}>
-                  <View style={styles.financialCol}>
-                    <Text style={styles.financialLabel}>Total amount</Text>
-                    <Text style={styles.totalAmountText}>
-                      {formatCurrencyINR(Number(sale.totalAmount), locale)}
-                    </Text>
-                  </View>
-                  <View style={styles.financialCol}>
-                    <Text style={styles.financialLabel}>
-                      {t('sales.due', { defaultValue: 'Due amount' })}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.dueAmountText,
-                        {
-                          color:
-                            Number(sale.dueAmount) > 0 ? '#EA580C' : '#059669',
-                        },
-                      ]}
-                    >
-                      {formatCurrencyINR(Number(sale.dueAmount), locale)}
-                    </Text>
-                  </View>
-                </View>
-
-                {sale.salesDate ? (
-                  <View style={styles.dateRow}>
-                    <Text style={styles.dateLabel}>Date:</Text>
-                    <Text style={styles.dateValue}>
-                      {formatDate(sale.salesDate, locale)}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </MotionView>
-
-            {/* 2. Items Breakdown Card */}
-            <MotionView delay={40} duration={260} translateY={8}>
-              <View style={styles.sectionCard}>
-                <Text style={styles.sectionTitle}>Itemized items</Text>
-                <View style={styles.itemsList}>
-                  {sale.items?.map((item, index) => {
-                    const brickSizeName =
-                      item.brickSize?.name ||
-                      item.itemName ||
-                      bricks.data.find((b) => b.id === item.brickSizeId)?.name ||
-                      item.brickSizeId ||
-                      'Brick item';
-
-                    return (
-                      <View
-                        key={item.id ?? `item-${index}`}
-                        style={[
-                          styles.itemRow,
-                          index > 0 && styles.itemRowBorder,
-                        ]}
-                      >
-                        <View style={styles.itemMain}>
-                          <Text style={styles.itemName}>{brickSizeName}</Text>
-                          <Text style={styles.itemCalculation}>
-                            {formatNumber(Number(item.quantity), locale)} units ×{' '}
-                            {formatCurrencyINR(Number(item.rate), locale)}
-                          </Text>
-                        </View>
-                        <Text style={styles.itemAmount}>
-                          {formatCurrencyINR(Number(item.amount), locale)}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            </MotionView>
-
-            {/* Feedback Message */}
-            {msg ? (
-              <MotionView delay={10} duration={200}>
-                <View style={styles.msgBanner}>
-                  <Text style={styles.msgText}>{msg}</Text>
-                </View>
-              </MotionView>
-            ) : null}
-
-            {/* 3. Action Buttons */}
-            <MotionView delay={60} duration={280} translateY={10}>
-              <View style={styles.actionsContainer}>
-                {/* Share Invoice PDF Button */}
-                <PressableMotion
-                  scaleOnPress={0.98}
-                  style={styles.shareBtn}
-                  onPress={() => void share()}
-                  disabled={sharing}
-                >
-                  <IconReceipt size={20} color="#FFFFFF" />
-                  <Text style={styles.shareBtnText}>
-                    {sharing
-                      ? 'Generating PDF...'
-                      : t('sales.shareInvoice', { defaultValue: 'Share invoice PDF' })}
-                  </Text>
-                </PressableMotion>
-
-                {/* Cancel / Reverse Sale Button */}
-                {sale.salesStatus !== 'CANCELLED' ? (
-                  <PressableMotion
-                    scaleOnPress={0.98}
-                    style={styles.cancelBtn}
-                    onPress={confirmCancel}
-                  >
-                    <Text style={styles.cancelBtnText}>
-                      {t('sales.cancelSale', { defaultValue: 'Cancel / reverse sale' })}
-                    </Text>
-                  </PressableMotion>
-                ) : null}
-              </View>
-            </MotionView>
-          </>
-        ) : null}
-      </View>
-    </Screen>
-  );
+        {msg ? <View style={styles.message}><Text style={styles.messageText}>{msg}</Text></View> : null}
+        <MotionView delay={60} duration={280} translateY={10}><View style={styles.actions}><PressableMotion scaleOnPress={0.98} style={styles.share} onPress={() => void share()} disabled={sharing}><IconReceipt size={20} color="#FFFFFF" /><Text style={styles.shareText}>{sharing ? 'Generating PDF...' : 'Share invoice PDF'}</Text></PressableMotion>{sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}</View></MotionView>
+      </> : null}
+    </View>
+  </Screen>;
 }
 
+function Metric({ label, value, danger }: { label: string; value: string; danger?: boolean }) { return <View style={styles.metric}><Text style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, danger && styles.danger]}>{value}</Text></View>; }
+
 const styles = StyleSheet.create({
-  screenSafeArea: {
-    backgroundColor: '#C8EAD9',
-  },
-  screenContent: {
-    padding: 0,
-    backgroundColor: '#F8F9FA',
-    flexGrow: 1,
-    gap: 0,
-  },
-  bodyContainer: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 36,
-    gap: 14,
-  },
-
-  /* Hero Card */
-  heroCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  customerBlock: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  customerLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#64748B',
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    marginBottom: 2,
-  },
-  customerName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  customerMobile: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    color: '#64748B',
-    marginTop: 2,
-  },
-  badgeWrapper: {
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  typeTag: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  typeTagText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  heroDivider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginVertical: 14,
-  },
-  heroFinancialRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  financialCol: {
-    flex: 1,
-  },
-  financialLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#64748B',
-    marginBottom: 2,
-  },
-  totalAmountText: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  dueAmountText: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  dateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F8FAFC',
-  },
-  dateLabel: {
-    fontSize: 12,
-    color: '#94A3B8',
-    fontWeight: '500',
-  },
-  dateValue: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '600',
-  },
-
-  /* Section Card */
-  sectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 12,
-    letterSpacing: -0.2,
-  },
-  itemsList: {
-    gap: 10,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  itemRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    paddingTop: 10,
-  },
-  itemMain: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  itemName: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  itemCalculation: {
-    fontSize: 12.5,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  itemAmount: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-
-  /* Actions Container */
-  actionsContainer: {
-    gap: 10,
-    marginTop: 4,
-  },
-  shareBtn: {
-    backgroundColor: '#079447',
-    height: 48,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    shadowColor: '#079447',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  shareBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  cancelBtn: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#FECDD3',
-    height: 46,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#E11D48',
-  },
-
-  /* Message Banner */
-  msgBanner: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-  },
-  msgText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1D4ED8',
-    textAlign: 'center',
-  },
-
-  /* Loading */
-  loadingContainer: {
-    gap: 12,
-  },
+  safe:{backgroundColor:'#C8EAD9'}, content:{padding:0,backgroundColor:'#F8F9FA',flexGrow:1}, body:{paddingHorizontal:18,paddingTop:16,paddingBottom:36,gap:14},
+  card:{backgroundColor:'#FFF',borderRadius:16,borderWidth:1,borderColor:'#ECEEF2',padding:16,gap:10}, rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start',gap:12}, flex:{flex:1}, badges:{alignItems:'flex-end',gap:6}, eyebrow:{fontSize:11,fontWeight:'600',color:'#64748B',textTransform:'uppercase'}, customer:{fontSize:18,fontWeight:'800',color:'#0F172A'}, muted:{fontSize:12.5,color:'#64748B'}, typeBadge:{fontSize:10,fontWeight:'700',color:'#475569',backgroundColor:'#F1F5F9',paddingHorizontal:7,paddingVertical:3,borderRadius:6,overflow:'hidden'}, divider:{height:1,backgroundColor:'#F1F5F9'}, metric:{flex:1}, metricLabel:{fontSize:12,color:'#64748B'}, metricValue:{fontSize:19,fontWeight:'800',color:'#0F172A'}, danger:{color:'#EA580C'}, date:{fontSize:12,color:'#64748B'},
+  sectionTitle:{fontSize:15,fontWeight:'700',color:'#0F172A'}, item:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:5}, itemBorder:{borderTopWidth:1,borderTopColor:'#F1F5F9',paddingTop:11}, itemName:{fontSize:14.5,fontWeight:'700',color:'#0F172A'}, itemAmount:{fontSize:15,fontWeight:'700',color:'#0F172A'}, cost:{fontSize:11,color:'#475569',marginTop:2},
+  actions:{gap:10}, share:{backgroundColor:'#079447',height:48,borderRadius:14,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}, shareText:{fontSize:15,fontWeight:'700',color:'#FFF'}, cancel:{backgroundColor:'#FFF',borderWidth:1,borderColor:'#FECDD3',height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, cancelText:{fontSize:14,fontWeight:'700',color:'#E11D48'}, message:{backgroundColor:'#EFF6FF',borderRadius:10,padding:11,borderWidth:1,borderColor:'#BFDBFE'}, messageText:{fontSize:13,fontWeight:'600',color:'#1D4ED8',textAlign:'center'}, error:{backgroundColor:'#FEF2F2',borderColor:'#FCA5A5',borderWidth:1,borderRadius:12,padding:12}, errorText:{color:'#B91C1C'}
 });

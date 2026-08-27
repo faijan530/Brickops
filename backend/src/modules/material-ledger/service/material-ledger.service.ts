@@ -1,6 +1,6 @@
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
-import { MaterialLedgerRepository } from "../repository/material-ledger.repository";
+import { MaterialLedgerRepository, type MaterialLedgerTypeFilter } from "../repository/material-ledger.repository";
 
 export class MaterialLedgerService {
   private readonly repo = new MaterialLedgerRepository();
@@ -15,7 +15,15 @@ export class MaterialLedgerService {
     }
   }
 
-  async list(input: { tenantId: string; userId: string; plantId?: string; materialId?: string; ledgerType?: "PURCHASE_IN" | "PRODUCTION_OUT" | "ADJUSTMENT" | "DAMAGE"; page?: number; pageSize?: number }) {
+  async list(input: {
+    tenantId: string;
+    userId: string;
+    plantId?: string;
+    materialId?: string;
+    ledgerType?: MaterialLedgerTypeFilter;
+    page?: number;
+    pageSize?: number;
+  }) {
     const userPlants = await this.listUserPlants(input.tenantId, input.userId);
     if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
     const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;

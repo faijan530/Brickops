@@ -88,6 +88,8 @@ export function StaffFormScreen({ mode = 'create' }: StaffFormScreenProps) {
   useEffect(() => {
     if (isEdit && staffDetailQuery.data) {
       const s = staffDetailQuery.data;
+      // Form hydration from fetched server state is intentional here.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFullName(s.fullName || '');
       setMobile(s.mobile || '');
       setEmail(s.email || '');
@@ -103,6 +105,8 @@ export function StaffFormScreen({ mode = 'create' }: StaffFormScreenProps) {
       if (rolesQuery.data && rolesQuery.data.length > 0 && !roleId) {
         const firstRole = rolesQuery.data[0];
         if (firstRole?.id) {
+          // Async role data supplies the initial create-form default.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
           setRoleId(firstRole.id);
         }
       }

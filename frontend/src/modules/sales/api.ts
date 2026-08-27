@@ -45,6 +45,25 @@ export interface FinishedStockAvailabilityRow {
   updatedAt: string | null;
 }
 
+export interface SaleMaterialOption {
+  materialId: string;
+  name: string;
+  unitId: string;
+  unitName: string;
+  unitCode: string;
+  isSellable: boolean;
+  defaultSaleRate: string | null;
+  salesDescription: string | null;
+  hsnCode: string | null;
+  defaultGstRate: string | null;
+  currentQuantity: string;
+  averageUnitCost: string | null;
+  inventoryValue: string | null;
+  costMethod: string | null;
+  isTrusted: boolean | null;
+  costStatus: "TRUSTED" | "NEEDS_CONFIRMATION" | "UNKNOWN";
+}
+
 export interface InvoiceListParams {
   plantId?: string;
   customerName?: string;
@@ -73,10 +92,7 @@ export const salesApi = {
     const response = await apiClient.get("/sales/export/pdf", { params, responseType: "blob" });
     const disposition = String(response.headers["content-disposition"] ?? "");
     const match = disposition.match(/filename="([^"]+)"/i);
-    return {
-      blob: response.data as Blob,
-      fileName: match?.[1] ?? "brickops-sales-report.pdf"
-    };
+    return { blob: response.data as Blob, fileName: match?.[1] ?? "brickops-sales-report.pdf" };
   },
   getSale: async (saleId: string) => (await apiClient.get<ApiResponse<any>>(`/sales/${saleId}`)).data.data,
   cancelSale: async (saleId: string, payload: { idempotencyKey: string }) => (await apiClient.post<ApiResponse<any>>(`/sales/${saleId}/cancel`, payload)).data.data,
@@ -93,5 +109,20 @@ export const salesApi = {
       await apiClient.get<ApiResponse<FinishedStockAvailabilityRow[]>>("/finished-stock/availability", {
         params: { plantId, brickSizeIds: brickSizeIds.join(",") }
       })
-    ).data.data
+    ).data.data,
+  getSaleMaterials: async (plantId: string, includeNonSellable = false) =>
+    (
+      await apiClient.get<ApiResponse<SaleMaterialOption[]>>("/sales/materials/options", {
+        params: { plantId, includeNonSellable: includeNonSellable ? "true" : "false" }
+      })
+    ).data.data,
+  updateSaleMaterialConfig: async (materialId: string, payload: {
+    isSellable: boolean;
+    defaultSaleRate?: number | null;
+    salesDescription?: string | null;
+    hsnCode?: string | null;
+    defaultGstRate?: number | null;
+  }) => (await apiClient.patch<ApiResponse<any>>(`/sales/materials/${materialId}/config`, payload)).data.data,
+  setSaleMaterialValuationBaseline: async (materialId: string, payload: { plantId: string; unitCost: number; reason: string }) =>
+    (await apiClient.patch<ApiResponse<any>>(`/sales/materials/${materialId}/valuation-baseline`, payload)).data.data
 };

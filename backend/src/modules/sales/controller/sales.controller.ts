@@ -36,9 +36,42 @@ export class SalesController {
       items: req.body.items,
       ipAddress: req.ip,
       paymentMethod: req.body.paymentMethod,
-      cashierId: req.body.cashierId
+      cashierId: req.body.cashierId,
+      useAdvance: req.body.useAdvance
     });
     successResponse(res, result.reused ? "Sale already synced" : "Sale created", result.sale, result.reused ? StatusCodes.OK : StatusCodes.CREATED);
+  };
+
+  materialOptions = async (req: Request, res: Response): Promise<void> => {
+    const rows = await this.service.listMaterialOptions({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      plantId: String(req.query.plantId),
+      includeNonSellable: req.query.includeNonSellable === "true"
+    });
+    successResponse(res, "Sale material options fetched", rows);
+  };
+
+  updateMaterialConfig = async (req: Request, res: Response): Promise<void> => {
+    const row = await this.service.updateMaterialConfig({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      materialId: String(req.params.materialId),
+      ...req.body
+    });
+    successResponse(res, "Material sale settings updated", row);
+  };
+
+  setMaterialValuationBaseline = async (req: Request, res: Response): Promise<void> => {
+    const row = await this.service.setMaterialValuationBaseline({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      materialId: String(req.params.materialId),
+      plantId: req.body.plantId,
+      unitCost: req.body.unitCost,
+      reason: req.body.reason
+    });
+    successResponse(res, "Material valuation baseline updated", row);
   };
 
   list = async (req: Request, res: Response): Promise<void> => {

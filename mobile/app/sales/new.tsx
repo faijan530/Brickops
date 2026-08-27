@@ -1,1 +1,5 @@
-import { SaleFormScreen } from '@/modules/sales/SaleFormScreen';export default function Route(){return <SaleFormScreen/>}
+import { SaleTypeChooserScreen } from '@/modules/sales/SaleTypeChooserScreen';
+
+export default function Route() {
+  return <SaleTypeChooserScreen />;
+}

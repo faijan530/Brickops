@@ -22,7 +22,6 @@ export class ProductionService {
   async findById(tenantId: string, userId: string, id: string) {
     const row = await this.repo.findById(tenantId, id);
     if (!row) throw new AppError("Production not found", 404, "PRODUCTION_NOT_FOUND");
-
     const userPlants = await this.repo.listUserPlants(tenantId, userId);
     this.ensurePlantAccess(userPlants, row.plantId);
     return row;
@@ -61,11 +60,9 @@ export class ProductionService {
     if (duplicateMaterialIds.length > 0) {
       throw new AppError("Duplicate material rows are not allowed", 400, "PRODUCTION_DUPLICATE_MATERIAL");
     }
-
     if (input.materialConsumptions.some((row) => row.quantityConsumed <= 0)) {
       throw new AppError("Consumed quantity must be greater than zero", 400, "PRODUCTION_INVALID_CONSUMPTION_QTY");
     }
-
     if (input.materialConsumptions.some((row) => !row.unitId)) {
       throw new AppError("Unit is required for each material consumption entry", 400, "PRODUCTION_UNIT_REQUIRED");
     }
@@ -80,9 +77,9 @@ export class ProductionService {
       prisma.plant.findFirst({ where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null } }),
       prisma.brickSize.findFirst({ where: { tenantId: input.tenantId, id: input.brickSizeId, status: "ACTIVE", deletedAt: null } })
     ]);
-
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     if (!brickSize) throw new AppError("Brick size not found", 404, "BRICK_SIZE_NOT_FOUND");
+
     if (input.recipeId) {
       const recipe = await prisma.productionRecipe.findFirst({
         where: { tenantId: input.tenantId, id: input.recipeId, brickSizeId: input.brickSizeId, isActive: true, deletedAt: null },
@@ -112,12 +109,8 @@ export class ProductionService {
     const materialById = new Map(materials.map((m) => [m.id, m]));
     for (const row of input.materialConsumptions) {
       const material = materialById.get(row.materialId);
-      if (!material) {
-        throw new AppError(`Material not found or inactive: ${row.materialId}`, 404, "MATERIAL_NOT_FOUND");
-      }
-      if (material.unitId !== row.unitId) {
-        throw new AppError("Invalid unit for selected material", 400, "PRODUCTION_UNIT_MISMATCH");
-      }
+      if (!material) throw new AppError(`Material not found or inactive: ${row.materialId}`, 404, "MATERIAL_NOT_FOUND");
+      if (material.unitId !== row.unitId) throw new AppError("Invalid unit for selected material", 400, "PRODUCTION_UNIT_MISMATCH");
     }
 
     const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
@@ -138,7 +131,7 @@ export class ProductionService {
         idempotencyKey: input.idempotencyKey,
         createdBy: input.userId,
         ipAddress: input.ipAddress,
-        materialConsumptions: input.materialConsumptions.map(mc => ({
+        materialConsumptions: input.materialConsumptions.map((mc) => ({
           ...(typeof mc.calculatedQuantity === "number" && mc.calculatedQuantity !== mc.quantityConsumed
             ? { overrideActorId: input.userId, overrideTimestamp: new Date() }
             : mc.isOverridden
@@ -148,14 +141,14 @@ export class ProductionService {
           unitId: mc.unitId,
           quantityConsumed: new Prisma.Decimal(mc.quantityConsumed),
           calculatedQuantity: typeof mc.calculatedQuantity === "number" ? new Prisma.Decimal(mc.calculatedQuantity) : undefined,
-          isOverridden: typeof mc.isOverridden === "boolean" ? mc.isOverridden : (typeof mc.calculatedQuantity === "number" ? mc.calculatedQuantity !== mc.quantityConsumed : false),
+          isOverridden: typeof mc.isOverridden === "boolean"
+            ? mc.isOverridden
+            : (typeof mc.calculatedQuantity === "number" ? mc.calculatedQuantity !== mc.quantityConsumed : false),
           overrideReason: mc.overrideReason?.trim() || undefined
         }))
       });
     } catch (error: any) {
-      if (error instanceof AppError) {
-        throw error;
-      }
+      if (error instanceof AppError) throw error;
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new AppError("Duplicate material rows are not allowed", 400, "PRODUCTION_DUPLICATE_MATERIAL");
       }
@@ -168,6 +161,8 @@ export class ProductionService {
 
   async previewCost(input: {
     tenantId: string;
+    userId: string;
+    plantId: string;
     materialConsumptions: Array<{
       materialId: string;
       quantityConsumed: number;
@@ -180,8 +175,16 @@ export class ProductionService {
     if (!input.materialConsumptions.length) {
       throw new AppError("At least one material consumption entry is required", 400, "PRODUCTION_CONSUMPTION_REQUIRED");
     }
+    const [plant, userPlants] = await Promise.all([
+      prisma.plant.findFirst({ where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null } }),
+      this.repo.listUserPlants(input.tenantId, input.userId)
+    ]);
+    if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
+    this.ensurePlantAccess(userPlants, input.plantId);
+
     return this.repo.previewCost({
       tenantId: input.tenantId,
+      plantId: input.plantId,
       quantityProduced: new Prisma.Decimal(input.quantityProduced),
       materialConsumptions: input.materialConsumptions.map((mc) => ({
         materialId: mc.materialId,

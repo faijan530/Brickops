@@ -28,3 +28,6 @@ import "./material-stock-rate.integration.test";
 import "./cashier.integration.test";
 import "./staff.integration.test";
 import "./vendor-cashier.integration.test";
+import "./material-resale-costing.p2ae10.integration.test";
+import "./material-resale.p2ae10.integration.test";
+import "./tenant-business-reset.p2ae10.integration.test";
