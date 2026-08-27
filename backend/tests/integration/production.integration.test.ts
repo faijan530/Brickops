@@ -4,7 +4,7 @@ import { prisma } from "../../src/core/prisma/client";
 import { registerTenant } from "../helpers/vendor-test.utils";
 import { hashPassword } from "../../src/modules/auth/utils/password";
 
-async function setupProductionContext(tenantId: string, userId: string) {
+async function setupProductionContext(tenantId: string, userId: string, initialStockQuantity = 100) {
   const plant = await prisma.plant.create({
     data: { tenantId, name: `Prod Plant ${Date.now()}-${Math.random()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" }
   });
@@ -29,7 +29,7 @@ async function setupProductionContext(tenantId: string, userId: string) {
       plantId: plant.id,
       materialId: material.id,
       unitId: unit.id,
-      currentQuantity: 100
+      currentQuantity: initialStockQuantity
     }
   });
 
@@ -428,7 +428,7 @@ test("integration: auto-consumption calculation and override persist with immuta
 
 test("integration: immutable cost snapshot does not change after new material rates and recipe update", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, unit, material, brick } = await setupProductionContext(tenantId, userId);
+  const { plant, unit, material, brick } = await setupProductionContext(tenantId, userId, 0);
 
   await createCostedMaterialPurchase({
     request,
@@ -754,7 +754,7 @@ test("integration: recipe RBAC allows supervisor read but denies create/update",
 
 test("integration: cost preview uses final overridden quantities deterministically", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, material } = await setupProductionContext(tenantId, userId);
+  const { plant, material } = await setupProductionContext(tenantId, userId, 0);
 
   await createCostedMaterialPurchase({
     request,
