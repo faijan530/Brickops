@@ -102,7 +102,11 @@ export function TenantLifecycleDialog({ tenant, onClose, onChanged }: Props) {
               {lifecycle.lifecycleStatus === "DELETION_SCHEDULED" ? (
                 <div className="mt-3 text-sm leading-6 text-slate-600">
                   <p>Tenant access is blocked and identifiers remain reserved during recovery.</p>
-                  <p className="font-semibold text-slate-800">Permanent deletion available: {formatDateTime(lifecycle.deletionEffectiveAt)}</p>
+                  <p className="font-semibold text-slate-800">
+                    {deletionDeadlinePassed
+                      ? "Permanent deletion is ready to finalize."
+                      : `Permanent deletion available: ${formatDateTime(lifecycle.deletionEffectiveAt)}`}
+                  </p>
                 </div>
               ) : null}
             </div>
@@ -122,7 +126,7 @@ export function TenantLifecycleDialog({ tenant, onClose, onChanged }: Props) {
                 <button type="button" disabled={pending || !reasonReady} onClick={() => void run("reactivate")} className="inline-flex h-11 items-center rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white disabled:opacity-50"><RotateCcw className="mr-2 h-4 w-4" />Reactivate tenant</button>
               ) : null}
 
-              {status === "DELETION_SCHEDULED" ? (
+              {status === "DELETION_SCHEDULED" && !deletionDeadlinePassed ? (
                 <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
                   <p className="text-sm font-semibold text-blue-950">Recovery window</p>
                   <p className="mt-1 text-sm leading-6 text-blue-800">Cancelling restores the tenant to its previous safe platform state. No business or financial history is removed.</p>
@@ -132,7 +136,7 @@ export function TenantLifecycleDialog({ tenant, onClose, onChanged }: Props) {
 
               {status !== "DELETION_SCHEDULED" ? (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-                  <div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 flex-none text-red-700" /><div><p className="font-semibold text-red-950">Schedule permanent deletion</p><p className="mt-1 text-sm leading-6 text-red-800">Access is blocked immediately. A {lifecycle.recoveryDays}-day recovery window starts. Email, mobile and GSTIN stay reserved until finalization.</p></div></div>
+                  <div className="flex gap-3"><AlertTriangle className="mt-0.5 h-5 w-5 flex-none text-red-700" /><div><p className="font-semibold text-red-950">Schedule permanent deletion</p><p className="mt-1 text-sm leading-6 text-red-800">Access is blocked immediately. {lifecycle.recoveryDays > 0 ? `A ${lifecycle.recoveryDays}-day recovery window starts.` : "No recovery delay configured (immediate deletion eligible)."} Email, mobile and GSTIN stay reserved until finalization.</p></div></div>
                   <label className="mt-3 block text-xs font-semibold text-red-900">Type the exact tenant name to confirm<input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder={tenant.businessName} className="mt-1 h-10 w-full rounded-xl border border-red-300 bg-white px-3 text-sm text-slate-900" /></label>
                   <button type="button" disabled={pending || !reasonReady || !confirmationReady} onClick={() => void run("schedule")} className="mt-3 inline-flex h-10 items-center rounded-xl bg-red-700 px-3 text-sm font-semibold text-white disabled:opacity-50"><Trash2 className="mr-2 h-4 w-4" />Schedule permanent deletion</button>
                 </div>
@@ -140,7 +144,7 @@ export function TenantLifecycleDialog({ tenant, onClose, onChanged }: Props) {
 
               {status === "DELETION_SCHEDULED" && deletionDeadlinePassed ? (
                 <div className="rounded-xl border-2 border-red-300 bg-red-50 p-4">
-                  <p className="font-bold text-red-950">Recovery window expired</p>
+                  <p className="font-bold text-red-950">{lifecycle.recoveryDays === 0 ? "Ready for immediate finalization" : "Recovery window expired"}</p>
                   <p className="mt-1 text-sm leading-6 text-red-800">Finalization permanently disables this tenant record and anonymizes/releases reusable owner email, mobile and GSTIN. Financial and audit history is retained.</p>
                   <label className="mt-3 block text-xs font-semibold text-red-900">Type the exact tenant name again<input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder={tenant.businessName} className="mt-1 h-10 w-full rounded-xl border border-red-300 bg-white px-3 text-sm text-slate-900" /></label>
                   <button type="button" disabled={pending || !reasonReady || !confirmationReady} onClick={() => void run("finalize")} className="mt-3 inline-flex h-10 items-center rounded-xl bg-red-800 px-3 text-sm font-semibold text-white disabled:opacity-50"><Trash2 className="mr-2 h-4 w-4" />Finalize permanent deletion</button>

@@ -50,6 +50,7 @@ const envSchema = z.object({
   PLATFORM_ADMIN_JWT_REFRESH_EXPIRES_IN: z.string().default("12h"),
   PLATFORM_ADMIN_MFA_ENCRYPTION_KEY: z.string().min(32).optional(),
   PLATFORM_ADMIN_REQUIRE_MFA: booleanFromEnv("false"),
+  TENANT_DELETION_RECOVERY_DAYS: z.coerce.number().int().min(0).max(90).default(7),
 
   SUBSCRIPTION_ENFORCEMENT_ENABLED: booleanFromEnv("true"),
   SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).max(90).default(7),
