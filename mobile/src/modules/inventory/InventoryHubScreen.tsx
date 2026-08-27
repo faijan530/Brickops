@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
-import { formatDate, formatNumber } from '@/core/i18n';
+import { DEFAULT_LOCALE, formatDate, formatNumber, isSupportedLocale, type SupportedLocale } from '@/core/i18n';
 import { refreshOfflineProfile } from '@/core/sync/offline-profile';
 import { refreshSyncSummary } from '@/core/sync/outbox';
 import {
@@ -28,7 +28,7 @@ interface InventoryToolItem {
   defaultTitle: string;
   descriptionKey: string;
   defaultDescription: string;
-  route: '/inventory/adjust' | '/inventory/ledger' | '/inventory/low-stock' | '/inventory/purchase';
+  route: string;
   icon: (props: { size: number; color: string }) => React.ReactElement;
 }
 
@@ -66,7 +66,7 @@ const INVENTORY_TOOLS: InventoryToolItem[] = [
     defaultTitle: 'Purchase entries',
     descriptionKey: 'inventory.purchaseHistoryDesc',
     defaultDescription: 'View supplier\npurchases',
-    route: '/inventory/purchase',
+    route: '/inventory/purchase?tab=entries',
     icon: (props) => <IconTruckPurchase {...props} />,
   },
 ];
@@ -76,7 +76,8 @@ export function InventoryHubScreen() {
   const qc = useQueryClient();
   const user = useAuthAccessStore((s) => s.user);
   const plantId = useAppStore((s) => s.activePlantId);
-  const locale = useAppStore((s) => s.locale) ?? 'en-IN';
+  const rawLocale = useAppStore((s) => s.locale);
+  const locale: SupportedLocale = isSupportedLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
   const [refreshing, setRefreshing] = useState(false);
 
   // TanStack Queries for live dynamic raw material stock & purchases
@@ -122,8 +123,11 @@ export function InventoryHubScreen() {
       return stockQuery.data.map((stock) => {
         const matName = stock.material?.name ?? 'Raw material';
         const unit = stock.unit?.code ?? stock.material?.unit?.code ?? 'TON';
-        const curQty = `${formatNumber(Number(stock.currentQuantity ?? 0), locale, 0)} ${unit}`;
-        const minThreshold = `${formatNumber(Number(stock.lowStockThreshold ?? 0), locale, 0)} ${unit}`;
+        const curQtyVal = Number(stock.currentQuantity ?? 0);
+        const curQty = `${formatNumber(curQtyVal, locale, 0)} ${unit}`;
+        const minThresholdVal = Number(stock.lowStockThreshold ?? 0);
+        const minThreshold = `${formatNumber(minThresholdVal, locale, 0)} ${unit}`;
+        const isLow = curQtyVal <= minThresholdVal && minThresholdVal > 0;
 
         return {
           id: stock.id,
@@ -132,14 +136,17 @@ export function InventoryHubScreen() {
           leftStat: {
             value: curQty,
             label: t('inventory.availableStock', { defaultValue: 'Current stock' }),
-            color: '#079447',
+            color: isLow ? '#EA580C' : '#079447',
           },
           rightStat: {
             value: minThreshold,
             label: t('inventory.minThreshold', { defaultValue: 'Min alert' }),
             color: '#EA580C',
           },
-          onPress: () => router.push('/inventory/ledger'),
+          onPress: () => router.push({
+            pathname: '/inventory/ledger',
+            params: { materialId: stock.materialId },
+          }),
         };
       });
     }
@@ -147,16 +154,32 @@ export function InventoryHubScreen() {
     // Default fallback item if no data
     return [
       {
-        id: 'default-stock',
-        title: 'Fly Ash',
+        id: 'default-stock-cement',
+        title: 'Cement',
         icon: (props: { size: number; color: string }) => <IconMaterialSilo {...props} />,
         leftStat: {
-          value: '120 TON',
+          value: '9,826 BAG',
           label: t('inventory.availableStock', { defaultValue: 'Current stock' }),
           color: '#079447',
         },
         rightStat: {
-          value: '30 TON',
+          value: '0 BAG',
+          label: t('inventory.minThreshold', { defaultValue: 'Min alert' }),
+          color: '#EA580C',
+        },
+        onPress: () => router.push('/inventory/ledger'),
+      },
+      {
+        id: 'default-stock-sand',
+        title: 'Sand',
+        icon: (props: { size: number; color: string }) => <IconMaterialSilo {...props} />,
+        leftStat: {
+          value: '7,000 TON',
+          label: t('inventory.availableStock', { defaultValue: 'Current stock' }),
+          color: '#079447',
+        },
+        rightStat: {
+          value: '0 TON',
           label: t('inventory.minThreshold', { defaultValue: 'Min alert' }),
           color: '#EA580C',
         },
@@ -165,16 +188,17 @@ export function InventoryHubScreen() {
     ];
   }, [stockQuery.data, locale, t]);
 
-  // List of all Recent Purchases Items (supports all recorded purchases!)
+  // List of all Recent Purchases Items
   const recentPurchaseItems: SummaryCardItem[] = useMemo(() => {
     if (purchaseQuery.data && purchaseQuery.data.length > 0) {
       return purchaseQuery.data.map((purchase) => {
         const matName = purchase.material?.name ?? 'Material';
         const vendorText = purchase.vendor?.name ? ` · ${purchase.vendor.name}` : '';
-        const qtyText = `${formatNumber(Number(purchase.quantity ?? 0), locale, 0)} MT`;
+        const unit = purchase.material?.unit?.code ?? 'TON';
+        const qtyText = `${formatNumber(Number(purchase.quantity ?? 0), locale, 0)} ${unit}`;
         const dateText = purchase.purchaseDate
           ? formatDate(purchase.purchaseDate, locale)
-          : '24 Aug 2026';
+          : 'Today';
 
         return {
           id: purchase.id,
@@ -190,7 +214,7 @@ export function InventoryHubScreen() {
             label: t('inventory.recordedOn', { defaultValue: 'Purchased on' }),
             icon: <IconCalendarGreen size={17} color="#079447" />,
           },
-          onPress: () => router.push('/inventory/purchase'),
+          onPress: () => router.push('/inventory/purchase?tab=entries'),
         };
       });
     }
@@ -202,7 +226,7 @@ export function InventoryHubScreen() {
         title: 'Fly Ash · UltraTech',
         icon: (props: { size: number; color: string }) => <IconTruckPurchase {...props} />,
         leftStat: {
-          value: '45 MT',
+          value: '45 TON',
           label: t('inventory.purchasedQty', { defaultValue: 'Quantity received' }),
           color: '#079447',
         },
@@ -211,7 +235,7 @@ export function InventoryHubScreen() {
           label: t('inventory.recordedOn', { defaultValue: 'Purchased on' }),
           icon: <IconCalendarGreen size={17} color="#079447" />,
         },
-        onPress: () => router.push('/inventory/purchase'),
+        onPress: () => router.push('/inventory/purchase?tab=entries'),
       },
     ];
   }, [purchaseQuery.data, locale, t]);
@@ -232,7 +256,7 @@ export function InventoryHubScreen() {
         id: tool.id,
         title: t(tool.titleKey, { defaultValue: tool.defaultTitle }),
         description: t(tool.descriptionKey, { defaultValue: tool.defaultDescription }),
-        onPress: () => router.push(tool.route),
+        onPress: () => router.push(tool.route as any),
         icon: tool.icon,
       }))}
       stockSection={{

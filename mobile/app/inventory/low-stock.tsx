@@ -1,1 +1,5 @@
-import { SimpleInventoryListScreen } from '@/modules/inventory/SimpleInventoryListScreen';export default function Route(){return <SimpleInventoryListScreen kind="low"/>}
+import { LowStockScreen } from '@/modules/inventory/LowStockScreen';
+
+export default function LowStockRoute() {
+  return <LowStockScreen />;
+}

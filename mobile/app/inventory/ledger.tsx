@@ -1,1 +1,5 @@
-import { SimpleInventoryListScreen } from '@/modules/inventory/SimpleInventoryListScreen';export default function Route(){return <SimpleInventoryListScreen kind="ledger"/>}
+import { MaterialLedgerScreen } from '@/modules/inventory/MaterialLedgerScreen';
+
+export default function LedgerRoute() {
+  return <MaterialLedgerScreen />;
+}
