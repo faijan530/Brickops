@@ -5,24 +5,30 @@ function formatMoney(amount: number) {
 }
 
 interface SettlementSummaryCardProps {
-  totalAmount: number;
+  totalAmount?: number;
+  grandTotal?: number;
   advanceApplied: number;
-  paidOrReceivedNow: number;
+  paidOrReceivedNow?: number;
+  receivedNow?: number;
   remainingDue: number;
   mode?: "PURCHASE" | "SALE";
 }
 
 export function SettlementSummaryCard({
   totalAmount,
+  grandTotal,
   advanceApplied,
   paidOrReceivedNow,
+  receivedNow,
   remainingDue,
   mode = "PURCHASE"
 }: SettlementSummaryCardProps) {
+  const normalizedTotal = totalAmount ?? grandTotal ?? 0;
+  const normalizedNow = paidOrReceivedNow ?? receivedNow ?? 0;
   const isPurchase = mode === "PURCHASE";
   const nowLabel = isPurchase ? "Paid Now" : "Received Now";
   const dueLabel = isPurchase ? "Due" : "Customer Due";
-  const advanceLabel = isPurchase ? "Advance Used" : "Advance Used";
+  const advanceLabel = "Advance Used";
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
@@ -36,7 +42,7 @@ export function SettlementSummaryCard({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
         <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5">
           <span className="text-slate-500 font-medium block">Total Amount</span>
-          <span className="text-sm font-bold text-slate-900 font-mono">{formatMoney(totalAmount)}</span>
+          <span className="text-sm font-bold text-slate-900 font-mono">{formatMoney(normalizedTotal)}</span>
         </div>
 
         <div className={`p-2.5 rounded-xl border space-y-0.5 ${advanceApplied > 0 ? "bg-amber-50/80 border-amber-200 text-amber-900" : "bg-white border-slate-200 text-slate-500"}`}>
@@ -46,7 +52,7 @@ export function SettlementSummaryCard({
 
         <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5">
           <span className="text-slate-500 font-medium block">{nowLabel}</span>
-          <span className="text-sm font-bold text-emerald-700 font-mono">{formatMoney(paidOrReceivedNow)}</span>
+          <span className="text-sm font-bold text-emerald-700 font-mono">{formatMoney(normalizedNow)}</span>
         </div>
 
         <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5">
