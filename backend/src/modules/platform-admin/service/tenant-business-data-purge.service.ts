@@ -75,10 +75,7 @@ const BUSINESS_TABLE_DELETE_ORDER = [
 export type TenantBusinessDataTable = (typeof BUSINESS_TABLE_DELETE_ORDER)[number];
 export type TenantBusinessDataManifest = Record<string, number> & { total: number };
 
-type DbClient = Prisma.TransactionClient | typeof prisma;
-
 function quotedTable(table: TenantBusinessDataTable): string {
-  // table is sourced only from the static manifest above; never from user input.
   return `public."${table}"`;
 }
 
