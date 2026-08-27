@@ -66,6 +66,7 @@ export type Sale={
 export type SaleList={rows:Sale[];total:number;page:number;pageSize:number;summary:{salesRecords:number;totalBilling:string|number;totalReceived:string|number;totalDue:string|number}};
 export type CustomerOption={id:string;name:string;mobile?:string;gstin?:string|null};
 export type CashierOption={id:string;isActive:boolean;user:{fullName:string}};
+export type CustomerSummary={customerId:string;currentOutstanding:string;availableAdvance?:string|null;totalSales?:string;totalReceived?:string};
 
 function q(p:Record<string,string|number|boolean|undefined>){const s=new URLSearchParams();Object.entries(p).forEach(([k,v])=>{if(v!==undefined)s.set(k,String(v))});return s.toString()?`?${s}`:''}
 
@@ -78,6 +79,7 @@ export const salesApi={
   invoices:(plantId?:string)=>apiRequest<SaleList>(`/invoices${q({plantId,page:1,pageSize:100})}`),
   ledger:(saleId:string)=>apiRequest<SaleList>(`/sales-ledger/${saleId}?page=1&pageSize=100`),
   customers:()=>apiRequest<CustomerOption[]>('/customers'),
+  customerSummary:(customerId:string)=>apiRequest<CustomerSummary|null>(`/customer-summary/${customerId}`),
   cashiers:(plantId?:string)=>apiRequest<CashierOption[]>(`/cashiers${q({plantId})}`),
   materialOptions:(plantId:string,includeNonSellable=false)=>apiRequest<SaleMaterialOption[]>(`/sales/materials/options${q({plantId,includeNonSellable})}`),
   updateMaterialConfig:(materialId:string,p:{isSellable:boolean;defaultSaleRate?:number|null;salesDescription?:string|null;hsnCode?:string|null;defaultGstRate?:number|null})=>
