@@ -88,7 +88,11 @@ export function MaterialSaleFormScreen() {
 
   const selectedMaterial = materials.data?.find((row) => row.materialId === d.materialId);
   useEffect(() => {
-    if (selectedMaterial?.defaultSaleRate && !d.rate) patch({ rate: selectedMaterial.defaultSaleRate });
+    if (selectedMaterial?.defaultSaleRate && !d.rate) {
+      // Async material options intentionally hydrate the default rate for restored drafts.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      patch({ rate: selectedMaterial.defaultSaleRate });
+    }
   }, [selectedMaterial?.materialId]);
 
   const filteredCustomers = useMemo(() => {
