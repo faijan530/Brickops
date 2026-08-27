@@ -12,6 +12,36 @@ export class CustomerLedgerRepository {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
   }
 
+  private mapSaleDto(sale: any) {
+    if (!sale) return null;
+    return {
+      id: sale.id,
+      invoiceNumber: sale.invoiceNumber ?? null,
+      salesDate: sale.salesDate,
+      subtotalAmount: sale.subtotalAmount.toString(),
+      transportCharge: sale.transportCharge ? sale.transportCharge.toString() : "0",
+      taxableAmount: sale.taxableAmount ? sale.taxableAmount.toString() : "0",
+      gstAmount: sale.gstAmount ? sale.gstAmount.toString() : "0",
+      totalAmount: sale.totalAmount.toString(),
+      paidAmount: sale.paidAmount ? sale.paidAmount.toString() : "0",
+      dueAmount: sale.dueAmount ? sale.dueAmount.toString() : "0",
+      salesStatus: sale.salesStatus,
+      paymentStatus: sale.paymentStatus,
+      transportNotes: sale.transportNotes ?? null,
+      notes: sale.notes ?? null,
+      plant: sale.plant ? { id: sale.plant.id, name: sale.plant.name } : null,
+      items: (sale.items ?? []).map((item: any) => ({
+        id: item.id,
+        brickSizeId: item.brickSizeId,
+        brickName: item.brickSize?.name ?? "Brick",
+        brickCode: item.brickSize?.sizeLabel ?? "",
+        quantity: item.quantity.toString(),
+        rate: item.rate.toString(),
+        amount: item.amount.toString()
+      }))
+    };
+  }
+
   async listByCustomer(
     tenantId: string,
     customerId: string,
@@ -68,40 +98,75 @@ export class CustomerLedgerRepository {
 
     const paymentReferenceIds = rows.filter((row) => row.referenceType === "PAYMENT" && row.referenceId).map((row) => row.referenceId as string);
 
-    const paymentMeta = paymentReferenceIds.length
-      ? await prisma.customerPayment.findMany({
-          where: { tenantId, id: { in: paymentReferenceIds } },
-        select: {
-          id: true,
-          paymentMethod: true,
-          paymentDate: true,
-          notes: true,
-          status: true,
-          reversedAt: true,
-          reversalReason: true,
-          receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } }
-        }
-      })
-      : [];
+    const saleReferenceIds = rows
+      .map((row) => (row.referenceType === "SALE" && row.referenceId && this.isUuid(row.referenceId) ? row.referenceId : this.linkedSaleIdFromNotes(row.notes)))
+      .filter((id): id is string => Boolean(id && this.isUuid(id)));
+
+    const [paymentMeta, saleMeta] = await Promise.all([
+      paymentReferenceIds.length
+        ? prisma.customerPayment.findMany({
+            where: { tenantId, id: { in: paymentReferenceIds } },
+            select: {
+              id: true,
+              paymentMethod: true,
+              paymentDate: true,
+              notes: true,
+              status: true,
+              reversedAt: true,
+              reversalReason: true,
+              receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } }
+            }
+          })
+        : [],
+      saleReferenceIds.length
+        ? prisma.sale.findMany({
+            where: { tenantId, id: { in: Array.from(new Set(saleReferenceIds)) } },
+            include: {
+              items: {
+                include: {
+                  brickSize: { select: { id: true, name: true, sizeLabel: true } }
+                }
+              },
+              plant: { select: { id: true, name: true } }
+            }
+          })
+        : []
+    ]);
 
     const paymentMap = new Map(paymentMeta.map((row) => [row.id, row]));
+    const saleMap = new Map(saleMeta.map((row) => [row.id, this.mapSaleDto(row)]));
+
     const enrichedRows = rows.map((row) => {
-      if (row.referenceType !== "PAYMENT" || !row.referenceId) return row;
-      const payment = paymentMap.get(row.referenceId);
-      if (!payment) return row;
+      const saleId = (row.referenceType === "SALE" && row.referenceId && this.isUuid(row.referenceId)) ? row.referenceId : this.linkedSaleIdFromNotes(row.notes);
+      const saleDto = saleId ? saleMap.get(saleId) ?? null : null;
+
+      if (row.referenceType === "PAYMENT" && row.referenceId) {
+        const payment = paymentMap.get(row.referenceId);
+        if (payment) {
+          return {
+            ...row,
+            paymentMethod: payment.paymentMethod,
+            paymentDate: payment.paymentDate,
+            paymentStatus: payment.status,
+            reversedAt: payment.reversedAt,
+            reversalReason: payment.reversalReason,
+            notes: payment.notes ?? row.notes,
+            sale: saleDto,
+            actor: row.createdByUser
+              ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null }
+              : null,
+            receivedByUser: payment.receivedByUser
+              ? { id: payment.receivedByUser.id, fullName: payment.receivedByUser.fullName, role: payment.receivedByUser.role?.name }
+              : null
+          };
+        }
+      }
+
       return {
         ...row,
-        paymentMethod: payment.paymentMethod,
-        paymentDate: payment.paymentDate,
-        paymentStatus: payment.status,
-        reversedAt: payment.reversedAt,
-        reversalReason: payment.reversalReason,
-        notes: payment.notes ?? row.notes,
+        sale: saleDto,
         actor: row.createdByUser
           ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null }
-          : null,
-        receivedByUser: payment.receivedByUser
-          ? { id: payment.receivedByUser.id, fullName: payment.receivedByUser.fullName, role: payment.receivedByUser.role?.name }
           : null
       };
     });
@@ -134,9 +199,25 @@ export class CustomerLedgerRepository {
         where: { tenantId, id: row.referenceId },
         include: { receivedByUser: { select: { id: true, fullName: true, role: { select: { name: true } } } } }
       });
+      const saleId = this.linkedSaleIdFromNotes(payment?.notes ?? row.notes);
+      const sale = saleId
+        ? await prisma.sale.findFirst({
+            where: { tenantId, id: saleId },
+            include: {
+              items: {
+                include: {
+                  brickSize: { select: { id: true, name: true, sizeLabel: true } }
+                }
+              },
+              plant: { select: { id: true, name: true } }
+            }
+          })
+        : null;
+
       return {
         ...row,
-        linkedSaleId: this.linkedSaleIdFromNotes(payment?.notes ?? row.notes),
+        linkedSaleId: saleId,
+        sale: this.mapSaleDto(sale),
         paymentMethod: payment?.paymentMethod,
         paymentDate: payment?.paymentDate,
         paymentStatus: payment?.status,
@@ -149,9 +230,25 @@ export class CustomerLedgerRepository {
       };
     }
 
+    const saleId = row.referenceType === "SALE" && row.referenceId && this.isUuid(row.referenceId) ? row.referenceId : this.linkedSaleIdFromNotes(row.notes);
+    const sale = saleId
+      ? await prisma.sale.findFirst({
+          where: { tenantId, id: saleId },
+          include: {
+            items: {
+              include: {
+                brickSize: { select: { id: true, name: true, sizeLabel: true } }
+              }
+            },
+            plant: { select: { id: true, name: true } }
+          }
+        })
+      : null;
+
     return {
       ...row,
-      linkedSaleId: row.referenceType === "SALE" ? row.referenceId ?? this.linkedSaleIdFromNotes(row.notes) : this.linkedSaleIdFromNotes(row.notes),
+      linkedSaleId: saleId,
+      sale: this.mapSaleDto(sale),
       actor: row.createdByUser ? { id: row.createdByUser.id, fullName: row.createdByUser.fullName, role: row.createdByUser.role?.name ?? null } : null
     };
   }

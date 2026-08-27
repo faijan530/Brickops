@@ -28,13 +28,15 @@ export interface CustomerSaleQueueItem {
   error?: string | null;
 }
 
+import type { CustomerLedgerDto, CustomerPaymentDto } from "./api";
+
 interface CustomerStoreState {
   queue: CustomerPaymentQueueItem[];
   saleQueue: CustomerSaleQueueItem[];
   scopeKey: string | null;
   customerLookup: Array<{ id: string; name: string; mobile?: string | null; gstin?: string | null; district?: string | null; status?: "ACTIVE" | "INACTIVE"; outstanding?: string | null; lastPaymentDate?: string | null }>;
   recentCustomerIds: string[];
-  ledgerByCustomer: Record<string, Array<{ id: string; entryType: "SALE" | "PAYMENT" | "ADJUSTMENT"; debit: string; credit: string; balanceAfter: string; referenceType?: "SALE" | "ADJUSTMENT" | "PAYMENT"; referenceId?: string | null; linkedSaleId?: string | null; actor?: { id: string; fullName: string; role?: string | null } | null; notes?: string | null; createdAt: string }>>;
+  ledgerByCustomer: Record<string, CustomerLedgerDto[]>;
   paymentHistoryByCustomer: Record<string, Array<{ id: string; amount: string; paymentMethod: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE"; paymentDate: string; notes?: string | null; createdAt: string }>>;
   outstandingDashboardCache: {
     totalSales: string;
