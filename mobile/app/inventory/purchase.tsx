@@ -1,1 +1,5 @@
-import { PurchaseScreen } from '@/modules/inventory/PurchaseScreen';export default function Route(){return <PurchaseScreen/>}
+import { PurchaseScreen } from '@/modules/inventory/PurchaseScreen';
+
+export default function PurchaseRoute() {
+  return <PurchaseScreen />;
+}

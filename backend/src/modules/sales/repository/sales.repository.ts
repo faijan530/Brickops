@@ -197,7 +197,15 @@ export class SalesRepository {
   }
 
   async findById(tenantId: string, id: string) {
-    const sale = await prisma.sale.findFirst({ where: { tenantId, id }, include: { items: true, customer: true, plant: true, ledgers: { orderBy: { createdAt: "asc" } } } });
+    const sale = await prisma.sale.findFirst({
+      where: { tenantId, id },
+      include: {
+        items: { include: { brickSize: { select: { name: true } } } },
+        customer: true,
+        plant: true,
+        ledgers: { orderBy: { createdAt: "asc" } }
+      }
+    });
     if (!sale) return null;
 
     const payment = await prisma.customerPayment.findFirst({

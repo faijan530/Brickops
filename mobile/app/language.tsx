@@ -7,14 +7,20 @@ export default function LanguageScreen() {
   const locale = useAppStore((state) => state.locale) ?? DEFAULT_LOCALE;
   const setLocale = useAppStore((state) => state.setLocale);
 
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/more');
+  };
+
   return (
     <LanguageSelectionScreen
       initialLocale={locale}
       mode="change"
+      onBack={handleBack}
       onComplete={(nextLocale) => {
         setLocale(nextLocale);
         if (router.canGoBack()) router.back();
-        else router.replace('/(tabs)');
+        else router.replace('/(tabs)/more');
       }}
     />
   );

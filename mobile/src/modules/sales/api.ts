@@ -1,7 +1,34 @@
 import { apiRequest } from '@/core/api/client';
 export type PaymentMethod='CASH'|'UPI'|'BANK_TRANSFER'|'CHEQUE';export type InvoiceType='GST'|'NON_GST';
 export type SaleItemInput={brickSizeId:string;quantity:number;rate:number};export type SalePayload={plantId:string;customerId:string;salesDate:string;notes?:string;transportNotes?:string;idempotencyKey:string;invoiceType:InvoiceType;receivedAmount?:number;transportCharge?:number;items:SaleItemInput[];paymentMethod?:PaymentMethod;cashierId?:string;useAdvance?:boolean};
-export type Sale={id:string;plantId:string;customerId:string;invoiceNumber:string;invoiceType:InvoiceType;salesDate:string;totalAmount:string;paidAmount:string;dueAmount:string;salesStatus:string;paymentStatus:string;customer?:{id:string;name:string;mobile?:string};plant?:{id:string;name:string};items?:{id:string;brickSizeId:string;quantity:string;rate:string;amount:string;brickSize?:{name:string}}[]};
+export type Sale={
+  id:string;
+  saleId?:string;
+  plantId:string;
+  customerId:string;
+  invoiceNumber:string;
+  invoiceType:InvoiceType;
+  salesDate:string;
+  totalAmount:string|number;
+  paidAmount?:string|number;
+  dueAmount:string|number;
+  salesStatus?:string;
+  paymentStatus?:string;
+  customerName?:string;
+  customerMobile?:string;
+  customerGstin?:string|null;
+  customer?:{id?:string;name:string;mobile?:string};
+  plant?:{id?:string;name:string};
+  items?:{
+    id?:string;
+    brickSizeId?:string;
+    quantity:string|number;
+    rate:string|number;
+    amount:string|number;
+    itemName?:string;
+    brickSize?:{name:string};
+  }[];
+};
 export type SaleList={rows:Sale[];total:number;page:number;pageSize:number;summary:{salesRecords:number;totalBilling:string|number;totalReceived:string|number;totalDue:string|number}};
 export type CustomerOption={id:string;name:string;mobile?:string;gstin?:string|null};export type CashierOption={id:string;isActive:boolean;user:{fullName:string}};
 function q(p:Record<string,string|number|undefined>){const s=new URLSearchParams();Object.entries(p).forEach(([k,v])=>{if(v!==undefined)s.set(k,String(v))});return s.toString()?`?${s}`:''}
