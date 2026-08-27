@@ -1,0 +1,100 @@
+name: P2A-E10 Verification
+
+on:
+  push:
+    branches:
+      - feature/p2ae-10-material-resale-costing-reset
+  workflow_dispatch:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: brickops_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d brickops_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/brickops_test?schema=public
+      CORS_ORIGIN: http://localhost:3000
+      JWT_ACCESS_SECRET: p2ae10-test-access-secret-1234567890
+      JWT_REFRESH_SECRET: p2ae10-test-refresh-secret-1234567890
+      PLATFORM_ADMIN_JWT_ACCESS_SECRET: p2ae10-platform-access-secret-12345678901234567890
+      PLATFORM_ADMIN_JWT_REFRESH_SECRET: p2ae10-platform-refresh-secret-12345678901234567890
+      PLATFORM_ADMIN_MFA_ENCRYPTION_KEY: p2ae10-platform-mfa-encryption-key-12345678901234567890
+      PLATFORM_ADMIN_REQUIRE_MFA: "false"
+      SUBSCRIPTION_ENFORCEMENT_ENABLED: "true"
+      BILLING_PROVIDER: stub
+      BILLING_GST_RATE_BPS: "0"
+      BILLING_SELLER_LEGAL_NAME: JASIQ Labs Private Limited
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Prisma validate
+        run: npx prisma validate
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+      - name: TypeScript gate
+        run: npm run lint
+      - name: Backend build
+        run: npm run build
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Integration regression
+        run: npm run test:integration
+      - name: E2E regression
+        run: npm run test:e2e
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Frontend tests
+        run: npm test
+      - name: Frontend production build
+        run: npm run build
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Mobile verification
+        run: npm run verify
