@@ -28,11 +28,6 @@ type MaterialLedgerRow = {
   unitName: string;
   unitCode: string;
   createdByName: string;
-  unitCostSnapshot: Prisma.Decimal | null;
-  valueDelta: Prisma.Decimal | null;
-  balanceValueAfter: Prisma.Decimal | null;
-  costMethod: string | null;
-  costTrusted: boolean | null;
 };
 
 export class MaterialLedgerRepository {
@@ -61,9 +56,10 @@ export class MaterialLedgerRepository {
       ? Prisma.sql`AND l."ledgerType"::text = ${input.ledgerType}`
       : Prisma.empty;
 
-    // Cast enum columns to text so the API remains forward-compatible with additive
-    // PostgreSQL enum values introduced by E10 even before a generated Prisma client
-    // is refreshed. Value-ledger columns are joined by the authoritative source ledger id.
+    // Cast enum columns to text so the operational API remains compatible with the
+    // additive E10 PostgreSQL enum values even before those values are modelled by
+    // Prisma. Cost/value fields remain private to Owner/Manager material-commerce
+    // endpoints and financial reports, so generic inventory users do not receive COGS.
     const rows = await prisma.$queryRaw<MaterialLedgerRow[]>(Prisma.sql`
       SELECT
         l."id", l."tenantId", l."plantId", l."materialId",
@@ -73,14 +69,12 @@ export class MaterialLedgerRepository {
         p."name" AS "plantName",
         m."name" AS "materialName",
         u."id" AS "unitId", u."name" AS "unitName", u."code" AS "unitCode",
-        usr."fullName" AS "createdByName",
-        v."unitCostSnapshot", v."valueDelta", v."balanceValueAfter", v."costMethod", v."isTrusted" AS "costTrusted"
+        usr."fullName" AS "createdByName"
       FROM "MaterialStockLedger" l
       JOIN "Plant" p ON p."id" = l."plantId" AND p."tenantId" = l."tenantId"
       JOIN "MaterialType" m ON m."id" = l."materialId" AND m."tenantId" = l."tenantId"
       JOIN "Unit" u ON u."id" = m."unitId" AND u."tenantId" = l."tenantId"
       JOIN "User" usr ON usr."id" = l."createdBy" AND usr."tenantId" = l."tenantId"
-      LEFT JOIN "InventoryValueLedger" v ON v."sourceMaterialLedgerId" = l."id"
       WHERE l."tenantId" = ${input.tenantId}::uuid
         ${plantFilter}
         ${materialFilter}
@@ -103,11 +97,6 @@ export class MaterialLedgerRepository {
       notes: row.notes,
       createdBy: row.createdBy,
       createdAt: row.createdAt,
-      unitCostSnapshot: row.unitCostSnapshot,
-      valueDelta: row.valueDelta,
-      balanceValueAfter: row.balanceValueAfter,
-      costMethod: row.costMethod,
-      costTrusted: row.costTrusted,
       plant: { id: row.plantId, name: row.plantName },
       material: {
         id: row.materialId,
