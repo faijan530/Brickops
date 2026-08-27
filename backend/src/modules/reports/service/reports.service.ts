@@ -127,12 +127,17 @@ export class ReportsService {
   async inventory(input: CommonReportInput) {
     this.validateRoleAccess(input.roleName, "inventory");
     const scope = await this.resolveScope(input);
-    const [rawMaterials, finishedGoods, materialCommerce] = await Promise.all([
+    const [rawMaterials, finishedGoods] = await Promise.all([
       this.repo.inventoryRaw({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds }),
-      this.repo.inventoryFinished({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds }),
-      this.materialCommerceRepo.summary(scope)
+      this.repo.inventoryFinished({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds })
     ]);
     await this.logGenerated(input.tenantId, input.userId, "inventory", input.ipAddress);
+
+    // Supervisor inventory access remains operational/quantity-only. Owner/Manager may
+    // additionally receive the authoritative monetary valuation summary.
+    if (input.roleName === "Supervisor") return { rawMaterials, finishedGoods };
+
+    const materialCommerce = await this.materialCommerceRepo.summary(scope);
     return {
       rawMaterials,
       finishedGoods,
