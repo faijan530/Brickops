@@ -220,3 +220,49 @@ test("P2A-02A: permanent finalization is deadline-checked, concurrent-safe, tena
   assert.equal(second.response.status, 201, JSON.stringify(second.response.body));
   assert.notEqual(second.response.body.data.tenant.id, tenantId);
 });
+
+test("P2A-02A: zero recovery days allows immediate scheduling and finalization", async () => {
+  const originalDays = process.env.TENANT_DELETION_RECOVERY_DAYS;
+  process.env.TENANT_DELETION_RECOVERY_DAYS = "0";
+
+  try {
+    const admin = await createPlatformAdminSession("SUPER_ADMIN");
+    const businessName = `Immediate Delete ${Date.now()}`;
+    const registered = await registerWithIdentifiers({
+      businessName,
+      mobile: randomMobile(),
+      email: `immediate_${Date.now()}@example.com`,
+      gstin: randomGstin()
+    });
+    assert.equal(registered.response.status, 201, JSON.stringify(registered.response.body));
+    const tenantId = registered.response.body.data.tenant.id as string;
+
+    const scheduled = await admin.request
+      .post(`/api/v1/platform-admin/tenants/${tenantId}/deletion-schedule`)
+      .set(auth(admin.token))
+      .send({ reason: "Immediate delete test", confirmBusinessName: businessName });
+    assert.equal(scheduled.status, 200, JSON.stringify(scheduled.body));
+    assert.equal(scheduled.body.data.lifecycleStatus, "DELETION_SCHEDULED");
+    assert.equal(scheduled.body.data.recoveryDays, 0);
+
+    // With 0 recovery days, finalization succeeds immediately without manual timestamp adjustments
+    const finalized = await admin.request
+      .post(`/api/v1/platform-admin/tenants/${tenantId}/deletion-finalize`)
+      .set(auth(admin.token))
+      .send({ reason: "Immediate delete confirmation", confirmBusinessName: businessName });
+    assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
+    assert.equal(finalized.body.data.lifecycleStatus, "PERMANENTLY_DELETED");
+    assert.equal(finalized.body.data.identifiersReleased, true);
+
+    const deleted = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    assert.ok(deleted.deletedAt);
+    assert.equal(deleted.status, "INACTIVE");
+  } finally {
+    if (originalDays !== undefined) {
+      process.env.TENANT_DELETION_RECOVERY_DAYS = originalDays;
+    } else {
+      delete process.env.TENANT_DELETION_RECOVERY_DAYS;
+    }
+  }
+});
+

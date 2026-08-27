@@ -1,9 +1,9 @@
 import { Prisma } from "@prisma/client";
+import { config } from "../../../core/config";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DELETION_RECOVERY_DAYS = 7;
 const DELETION_ACTIONS = [
   "TENANT_DELETION_SCHEDULED",
   "TENANT_DELETION_CANCELLED",
@@ -43,6 +43,14 @@ function auditValue(value: Prisma.JsonValue | null): LifecycleAuditValue {
 }
 
 export class TenantLifecycleService {
+  private get recoveryDays(): number {
+    if (process.env.TENANT_DELETION_RECOVERY_DAYS !== undefined) {
+      const parsed = Number.parseInt(process.env.TENANT_DELETION_RECOVERY_DAYS, 10);
+      if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 90) return parsed;
+    }
+    return config.TENANT_DELETION_RECOVERY_DAYS;
+  }
+
   private async tenantOrThrow(tenantId: string) {
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -128,7 +136,7 @@ export class TenantLifecycleService {
         deletedAt: tenant.deletedAt,
         deletionScheduledAt: null,
         deletionEffectiveAt: null,
-        recoveryDays: DELETION_RECOVERY_DAYS
+        recoveryDays: this.recoveryDays
       };
     }
 
@@ -141,7 +149,7 @@ export class TenantLifecycleService {
         deletionScheduledAt: value.deletionScheduledAt ?? latestDeletion.createdAt.toISOString(),
         deletionEffectiveAt: value.deletionEffectiveAt ?? null,
         previousLifecycleStatus: value.previousLifecycleStatus ?? "SUSPENDED",
-        recoveryDays: DELETION_RECOVERY_DAYS
+        recoveryDays: this.recoveryDays
       };
     }
 
@@ -150,7 +158,7 @@ export class TenantLifecycleService {
       lifecycleStatus: tenant.status === "ACTIVE" ? "ACTIVE" as const : "SUSPENDED" as const,
       deletionScheduledAt: null,
       deletionEffectiveAt: null,
-      recoveryDays: DELETION_RECOVERY_DAYS
+      recoveryDays: this.recoveryDays
     };
   }
 
@@ -240,7 +248,7 @@ export class TenantLifecycleService {
     await this.assertDeletionBillingSafe(tenantId);
 
     const now = new Date();
-    const deletionEffectiveAt = new Date(now.getTime() + DELETION_RECOVERY_DAYS * DAY_MS);
+    const deletionEffectiveAt = new Date(now.getTime() + this.recoveryDays * DAY_MS);
     const previousLifecycleStatus: "ACTIVE" | "SUSPENDED" = tenant.status === "ACTIVE" ? "ACTIVE" : "SUSPENDED";
 
     await prisma.$transaction(async (tx) => {
@@ -354,7 +362,7 @@ export class TenantLifecycleService {
         lifecycleStatus: "PERMANENTLY_DELETED" as const,
         deletedAt: tenant.deletedAt,
         alreadyFinalized: true,
-        recoveryDays: DELETION_RECOVERY_DAYS
+        recoveryDays: this.recoveryDays
       };
     }
 
@@ -473,7 +481,7 @@ export class TenantLifecycleService {
         lifecycleStatus: "PERMANENTLY_DELETED" as const,
         deletedAt: transactionResult.deletedAt,
         alreadyFinalized: true,
-        recoveryDays: DELETION_RECOVERY_DAYS
+        recoveryDays: this.recoveryDays
       };
     }
 
@@ -482,7 +490,7 @@ export class TenantLifecycleService {
       lifecycleStatus: "PERMANENTLY_DELETED" as const,
       deletedAt: transactionResult.deletedAt,
       identifiersReleased: true,
-      recoveryDays: DELETION_RECOVERY_DAYS
+      recoveryDays: this.recoveryDays
     };
   }
 }
