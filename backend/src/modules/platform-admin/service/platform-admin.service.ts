@@ -206,6 +206,7 @@ export class PlatformAdminService {
   async listTenants(input: { page?: number; pageSize?: number; search?: string; status?: "ACTIVE" | "INACTIVE"; subscriptionStatus?: SubscriptionStatus; planId?: string }) {
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 25;
+    const searchFilter = input.search?.trim();
     const subscriptionWhere: Prisma.TenantSubscriptionWhereInput | undefined = input.subscriptionStatus || input.planId
       ? {
           ...(input.subscriptionStatus ? effectiveStatusWhere(input.subscriptionStatus) : {}),
@@ -215,7 +216,27 @@ export class PlatformAdminService {
     const where: Prisma.TenantWhereInput = {
       deletedAt: null,
       ...(input.status ? { status: input.status } : {}),
-      ...(input.search ? { businessName: { contains: input.search, mode: "insensitive" } } : {}),
+      ...(searchFilter
+        ? {
+            OR: [
+              { businessName: { contains: searchFilter, mode: "insensitive" } },
+              { gstin: { contains: searchFilter, mode: "insensitive" } },
+              { plants: { some: { name: { contains: searchFilter, mode: "insensitive" }, deletedAt: null } } },
+              {
+                users: {
+                  some: {
+                    deletedAt: null,
+                    OR: [
+                      { fullName: { contains: searchFilter, mode: "insensitive" } },
+                      { mobile: { contains: searchFilter, mode: "insensitive" } },
+                      { email: { contains: searchFilter, mode: "insensitive" } }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        : {}),
       ...(subscriptionWhere ? { subscription: { is: subscriptionWhere } } : {})
     };
     const [rows, total] = await Promise.all([
@@ -239,6 +260,7 @@ export class PlatformAdminService {
             }
           },
           _count: { select: { plants: true, users: true } },
+          plants: { where: { deletedAt: null }, select: { name: true }, take: 3 },
           users: { where: { role: { name: "Owner" }, deletedAt: null }, select: { fullName: true, email: true, mobile: true }, take: 1 }
         },
         orderBy: { createdAt: "desc" },
@@ -248,8 +270,9 @@ export class PlatformAdminService {
       prisma.tenant.count({ where })
     ]);
     return {
-      rows: rows.map(({ users, ...row }) => ({
+      rows: rows.map(({ users, plants, ...row }) => ({
         ...row,
+        plants: plants?.map((p) => p.name) ?? [],
         owner: users[0] ?? null,
         subscription: row.subscription
           ? { ...row.subscription, effectiveStatus: resolveEffectiveSubscriptionStatus(row.subscription) }

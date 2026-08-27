@@ -69,6 +69,7 @@ export type PlatformTenantRow = {
   gstin?: string | null;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
+  plants?: string[];
   owner: { fullName: string; email?: string | null; mobile: string } | null;
   subscription: {
     status: string;
