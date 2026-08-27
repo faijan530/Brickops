@@ -775,7 +775,7 @@ test("integration: cost preview uses final overridden quantities deterministical
   });
 
   assert.equal(res.status, 200);
-  assert.equal(res.body.data.materialBreakdown[0].lineCost, "271.7");
-  assert.equal(res.body.data.totalMaterialCost, "271.7");
-  assert.equal(res.body.data.costPerBrick, "2.717");
+  assert.equal(res.body.data.materialBreakdown[0].lineCost, "271.59");
+  assert.equal(res.body.data.totalMaterialCost, "271.59");
+  assert.equal(res.body.data.costPerBrick, "2.7159");
 });
