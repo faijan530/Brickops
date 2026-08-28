@@ -15,25 +15,75 @@ import { HomeSkeleton } from '@/design-system/components/BrickSkeleton';
 import { ExpandableMotionView, MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import { colors } from '@/design-system/tokens';
 import {
+  Boxes,
+  ChevronRight,
+  Factory,
+  IndianRupee,
+  PackagePlus,
+  Receipt,
+  ShoppingCart,
+} from 'lucide-react-native';
+import {
   BusinessPulseIllustration,
   IconBrickOpsLogo,
   IconCalendar,
   IconCheckBadge,
   IconChevronRight,
-  IconFactory,
   IconFileChart,
   IconFilter,
-  IconTag,
   IconTargetArrow,
   IconTrendLine,
-  IconUser,
-  IconWallet,
 } from '@/design-system/components/BrickIcons';
 import { dashboardApi, type DashboardOverview, type DashboardPeriod } from './api';
 import { buildDashboardCards, isValidCustomPeriod, orderDashboardCards } from './model';
 import { KpiCard } from './KpiCard';
 
 const periods: DashboardPeriod[] = ['TODAY', 'MTD', 'YTD', 'CUSTOM'];
+
+const QUICK_ACTIONS = [
+  {
+    id: 'record-production',
+    labelKey: 'dashboard.recordProduction',
+    defaultLabel: 'Record production',
+    route: '/production/new',
+    Icon: Factory,
+  },
+  {
+    id: 'new-sale',
+    labelKey: 'dashboard.newSale',
+    defaultLabel: 'New sale',
+    route: '/sales/new',
+    Icon: ShoppingCart,
+  },
+  {
+    id: 'record-purchase',
+    labelKey: 'dashboard.recordPurchase',
+    defaultLabel: 'Record purchase',
+    route: '/inventory/purchase',
+    Icon: PackagePlus,
+  },
+  {
+    id: 'customer-payment',
+    labelKey: 'dashboard.customerPayment',
+    defaultLabel: 'Customer payment',
+    route: '/customers',
+    Icon: IndianRupee,
+  },
+  {
+    id: 'add-expense',
+    labelKey: 'dashboard.addExpense',
+    defaultLabel: 'Add expense',
+    route: '/expenses/new',
+    Icon: Receipt,
+  },
+  {
+    id: 'adjust-stock',
+    labelKey: 'dashboard.adjustStock',
+    defaultLabel: 'Adjust stock',
+    route: '/inventory/adjust',
+    Icon: Boxes,
+  },
+] as const;
 
 export function DashboardHomeScreen() {
   const { t } = useTranslation();
@@ -424,71 +474,29 @@ export function DashboardHomeScreen() {
         {/* Quick Actions 2-Column Grid */}
         <MotionView delay={160} duration={260} translateY={8}>
           <View style={styles.quickSection}>
-            <Text style={styles.sectionTitle}>{t('dashboard.quickActions')}</Text>
+            <Text style={styles.sectionTitle}>{t('dashboard.quickActions', { defaultValue: 'Quick actions' })}</Text>
             <View style={styles.quickGrid}>
-              <PressableMotion
-                style={styles.quickCard}
-                scaleOnPress={0.985}
-                onPress={() => router.push('/(tabs)/operations')}
-              >
-                <View style={styles.quickIconTile}>
-                  <IconFactory size={20} color="#0D8A58" />
-                </View>
-                <Text style={styles.quickLabel} numberOfLines={2}>
-                  {t('dashboard.recordProduction')}
-                </Text>
-                <View style={styles.circularChevronSm}>
-                  <IconChevronRight size={12} color="#0D8A58" />
-                </View>
-              </PressableMotion>
-
-              <PressableMotion
-                style={styles.quickCard}
-                scaleOnPress={0.985}
-                onPress={() => router.push('/(tabs)/operations')}
-              >
-                <View style={styles.quickIconTile}>
-                  <IconTag size={20} color="#0D8A58" />
-                </View>
-                <Text style={styles.quickLabel} numberOfLines={2}>
-                  {t('dashboard.newSale')}
-                </Text>
-                <View style={styles.circularChevronSm}>
-                  <IconChevronRight size={12} color="#0D8A58" />
-                </View>
-              </PressableMotion>
-
-              <PressableMotion
-                style={styles.quickCard}
-                scaleOnPress={0.985}
-                onPress={() => router.push('/(tabs)/accounts')}
-              >
-                <View style={styles.quickIconTile}>
-                  <IconUser size={20} color="#0D8A58" />
-                </View>
-                <Text style={styles.quickLabel} numberOfLines={2}>
-                  {t('dashboard.customerPayment')}
-                </Text>
-                <View style={styles.circularChevronSm}>
-                  <IconChevronRight size={12} color="#0D8A58" />
-                </View>
-              </PressableMotion>
-
-              <PressableMotion
-                style={styles.quickCard}
-                scaleOnPress={0.985}
-                onPress={() => router.push('/(tabs)/accounts')}
-              >
-                <View style={styles.quickIconTile}>
-                  <IconWallet size={20} color="#0D8A58" />
-                </View>
-                <Text style={styles.quickLabel} numberOfLines={2}>
-                  {t('dashboard.addExpense')}
-                </Text>
-                <View style={styles.circularChevronSm}>
-                  <IconChevronRight size={12} color="#0D8A58" />
-                </View>
-              </PressableMotion>
+              {QUICK_ACTIONS.map((action) => {
+                const IconComponent = action.Icon;
+                return (
+                  <PressableMotion
+                    key={action.id}
+                    style={styles.quickCard}
+                    scaleOnPress={0.985}
+                    onPress={() => router.push(action.route as any)}
+                  >
+                    <View style={styles.quickIconTile}>
+                      <IconComponent size={19} color="#0D8A58" strokeWidth={2.2} />
+                    </View>
+                    <Text style={styles.quickLabel} numberOfLines={2}>
+                      {t(action.labelKey, { defaultValue: action.defaultLabel })}
+                    </Text>
+                    <View style={styles.circularChevronSm}>
+                      <ChevronRight size={13} color="#0D8A58" strokeWidth={2.5} />
+                    </View>
+                  </PressableMotion>
+                );
+              })}
             </View>
           </View>
         </MotionView>

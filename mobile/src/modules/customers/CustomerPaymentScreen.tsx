@@ -137,6 +137,7 @@ export function CustomerPaymentScreen() {
         await customersApi.pay(payload);
         await Promise.allSettled([
           qc.invalidateQueries({ queryKey: ['customers'] }),
+          qc.invalidateQueries({ queryKey: ['dashboard'] }),
           qc.invalidateQueries({ queryKey: ['reports'] }),
         ]);
         setMsg({

@@ -138,6 +138,7 @@ export function VendorPaymentScreen() {
         await vendorsApi.pay(payload);
         await Promise.allSettled([
           qc.invalidateQueries({ queryKey: ['vendors'] }),
+          qc.invalidateQueries({ queryKey: ['dashboard'] }),
           qc.invalidateQueries({ queryKey: ['reports'] }),
         ]);
         setMsg({

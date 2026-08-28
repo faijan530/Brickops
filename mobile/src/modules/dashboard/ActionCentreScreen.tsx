@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '@/core/state/app-store';
@@ -10,7 +10,7 @@ import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion'
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickBrandFooter } from '@/design-system/components/BrickBrandFooter';
 import { BrickBottomNav } from '@/design-system/components/BrickBottomNav';
-import { formatCurrencyINR, formatNumber } from '@/core/i18n';
+import { formatCurrencyINR, formatDate, formatNumber } from '@/core/i18n';
 import {
   ActionCentreIllustration,
   IconCalendar,
@@ -26,12 +26,29 @@ import {
   IconUsers,
 } from '@/design-system/components/BrickIcons';
 import { dashboardApi } from './api';
+import { customersApi } from '../customers/api';
+import { vendorsApi } from '../vendors/api';
+import { classifyDateStatus, resolveActionCenterDestination } from './action-navigation';
 
 type FilterType = 'ALL' | 'OVERDUE' | 'TODAY' | 'UPCOMING';
 
 interface ActionItem {
   id: string;
-  category: 'customerDue' | 'vendorPayable' | 'labourOutstanding' | 'lowStock' | 'alert';
+  category:
+    | 'customerDue'
+    | 'vendorPayable'
+    | 'labourOutstanding'
+    | 'lowStock'
+    | 'alert'
+    | 'recentSales'
+    | 'recentPurchases'
+    | 'recentCollections'
+    | 'recentVendorPayments';
+  entityId?: string;
+  customerId?: string;
+  vendorId?: string;
+  labourId?: string;
+  saleId?: string;
   title: string;
   actionType: string;
   amountText: string;
@@ -39,7 +56,6 @@ interface ActionItem {
   dateText: string;
   statusLabel: string;
   statusType: 'overdue' | 'today' | 'upcoming' | 'critical';
-  route: string;
 }
 
 const ACTION_FILTERS: {
@@ -66,6 +82,16 @@ function getCategoryTheme(category: ActionItem['category']) {
       return { icon: '#EA580C', bg: '#FFF4EC' };
     case 'alert':
       return { icon: '#E11D48', bg: '#FFF1F2' };
+    case 'recentSales':
+      return { icon: '#0D8A58', bg: '#E8F8F0' };
+    case 'recentPurchases':
+      return { icon: '#EA580C', bg: '#FFF4EC' };
+    case 'recentCollections':
+      return { icon: '#0D8A58', bg: '#E8F8F0' };
+    case 'recentVendorPayments':
+      return { icon: '#2563EB', bg: '#EFF6FF' };
+    default:
+      return { icon: '#64748B', bg: '#F1F5F9' };
   }
 }
 
@@ -95,11 +121,31 @@ export function ActionCentreScreen() {
     queryFn: () => dashboardApi.actionItems({ ...(plantId ? { plantId } : {}), period: 'TODAY' }),
   });
 
+  const vendorSyncQuery = useQuery({
+    queryKey: ['vendors', 'sync'],
+    queryFn: () => vendorsApi.sync(),
+  });
+
+  const customerSyncQuery = useQuery({
+    queryKey: ['customers', 'sync'],
+    queryFn: () => customersApi.sync(),
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      void query.refetch();
+      void vendorSyncQuery.refetch();
+      void customerSyncQuery.refetch();
+    }, [query, vendorSyncQuery, customerSyncQuery])
+  );
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       await Promise.allSettled([
         query.refetch(),
+        vendorSyncQuery.refetch(),
+        customerSyncQuery.refetch(),
         qc.invalidateQueries({ queryKey: ['dashboard', 'actions'] }),
       ]);
     } catch {
@@ -107,7 +153,7 @@ export function ActionCentreScreen() {
     } finally {
       setTimeout(() => setRefreshing(false), 450);
     }
-  }, [query, qc]);
+  }, [query, vendorSyncQuery, customerSyncQuery, qc]);
 
   const rawData = query.data;
 
@@ -116,51 +162,90 @@ export function ActionCentreScreen() {
     if (!rawData) return [];
     const items: ActionItem[] = [];
 
-    // 1. Customer Dues
+    // 1. Customer Dues (only positive authoritative outstanding balances)
     rawData.customerDue.forEach((c) => {
+      const custSummary = customerSyncQuery.data?.summaries?.find((s) => s.customerId === c.customer.id);
+      const effectiveAmount = custSummary ? Math.min(c.amount, Number(custSummary.currentOutstanding)) : c.amount;
+      if (effectiveAmount <= 0) return; // Exclude settled dues (e.g. Ajmal)
+
+      const { statusType } = classifyDateStatus(c.dueDate);
+      const dateText = c.dueDate ? formatDate(c.dueDate, locale) : t('dashboard.asOfToday', { defaultValue: 'Pending' });
+      const statusLabel =
+        statusType === 'overdue'
+          ? t('dashboard.overdue', { defaultValue: 'Overdue' })
+          : statusType === 'today'
+          ? t('dashboard.dueToday', { defaultValue: 'Due today' })
+          : t('dashboard.upcoming', { defaultValue: 'Upcoming' });
+
       items.push({
         id: `c-${c.customer.id}`,
         category: 'customerDue',
+        entityId: c.customer.id,
+        customerId: c.customer.id,
         title: c.customer.name,
         actionType: t('dashboard.customerDue', { defaultValue: 'Customer due' }),
-        amountText: formatCurrencyINR(c.amount, locale),
+        amountText: formatCurrencyINR(effectiveAmount, locale),
         amountLabel: t('dashboard.dueAmount', { defaultValue: 'Due amount' }),
-        dateText: '15 May 2024',
-        statusLabel: t('dashboard.overdue', { defaultValue: 'Overdue' }),
-        statusType: 'overdue',
-        route: '/(tabs)/accounts',
+        dateText,
+        statusLabel,
+        statusType,
       });
     });
 
-    // 2. Vendor Payables
+    // 2. Vendor Payables (only positive authoritative outstanding balances)
     rawData.vendorPayable.forEach((v) => {
+      const vendSummary = vendorSyncQuery.data?.summaries?.find((s) => s.vendorId === v.vendor.id);
+      const effectiveAmount = vendSummary ? Math.min(v.amount, Number(vendSummary.currentOutstanding)) : v.amount;
+      if (effectiveAmount <= 0) return; // Exclude settled payables (e.g. MD IRFAN)
+
+      const { statusType } = classifyDateStatus(v.dueDate);
+      const dateText = v.dueDate ? formatDate(v.dueDate, locale) : t('dashboard.asOfToday', { defaultValue: 'Pending' });
+      const statusLabel =
+        statusType === 'overdue'
+          ? t('dashboard.overdue', { defaultValue: 'Overdue' })
+          : statusType === 'today'
+          ? t('dashboard.dueToday', { defaultValue: 'Due today' })
+          : t('dashboard.upcoming', { defaultValue: 'Upcoming' });
+
       items.push({
         id: `v-${v.vendor.id}`,
         category: 'vendorPayable',
+        entityId: v.vendor.id,
+        vendorId: v.vendor.id,
         title: v.vendor.name,
         actionType: t('dashboard.vendorPayable', { defaultValue: 'Vendor payable' }),
-        amountText: formatCurrencyINR(v.amount, locale),
+        amountText: formatCurrencyINR(effectiveAmount, locale),
         amountLabel: t('dashboard.dueAmount', { defaultValue: 'Due amount' }),
-        dateText: '18 May 2024',
-        statusLabel: t('dashboard.overdue', { defaultValue: 'Overdue' }),
-        statusType: 'overdue',
-        route: '/(tabs)/accounts',
+        dateText,
+        statusLabel,
+        statusType,
       });
     });
 
-    // 3. Labour Outstanding
+    // 3. Labour Outstanding (only positive outstanding balances)
     rawData.labourOutstanding.forEach((l) => {
+      if (l.currentOutstanding <= 0) return;
+      const { statusType } = classifyDateStatus(l.dueDate ?? l.updatedAt);
+      const dateText = l.dueDate ? formatDate(l.dueDate, locale) : 'Today';
+      const statusLabel =
+        statusType === 'overdue'
+          ? t('dashboard.overdue', { defaultValue: 'Overdue' })
+          : statusType === 'today'
+          ? t('dashboard.dueToday', { defaultValue: 'Due today' })
+          : t('dashboard.upcoming', { defaultValue: 'Upcoming' });
+
       items.push({
         id: `l-${l.labour.id}-${l.plant.id}`,
         category: 'labourOutstanding',
+        entityId: l.labour.id,
+        labourId: l.labour.id,
         title: l.labour.name,
         actionType: t('dashboard.labourOutstanding', { defaultValue: 'Labour outstanding' }),
         amountText: formatCurrencyINR(l.currentOutstanding, locale),
         amountLabel: t('dashboard.outstanding', { defaultValue: 'Outstanding' }),
-        dateText: 'Today',
-        statusLabel: t('dashboard.dueToday', { defaultValue: 'Due today' }),
-        statusType: 'today',
-        route: '/(tabs)/people',
+        dateText,
+        statusLabel,
+        statusType,
       });
     });
 
@@ -169,6 +254,7 @@ export function ActionCentreScreen() {
       items.push({
         id: `s-${s.id}`,
         category: 'lowStock',
+        entityId: s.id,
         title: s.material.name,
         actionType: t('dashboard.lowStock', { defaultValue: 'Low raw material' }),
         amountText: `${formatNumber(s.currentQuantity, locale)} ${s.unit.code}`,
@@ -176,7 +262,6 @@ export function ActionCentreScreen() {
         dateText: 'Immediate',
         statusLabel: t('dashboard.reorder', { defaultValue: 'Reorder' }),
         statusType: 'critical',
-        route: '/(tabs)/operations',
       });
     });
 
@@ -185,6 +270,7 @@ export function ActionCentreScreen() {
       items.push({
         id: `a-${a.id}`,
         category: 'alert',
+        entityId: a.id,
         title: a.message,
         actionType: t('dashboard.attention', { defaultValue: 'System alert' }),
         amountText: a.severity,
@@ -192,12 +278,11 @@ export function ActionCentreScreen() {
         dateText: 'Active',
         statusLabel: a.severity === 'CRITICAL' ? 'Critical' : 'Attention',
         statusType: 'critical',
-        route: '/(tabs)/operations',
       });
     });
 
     return items;
-  }, [rawData, locale, t]);
+  }, [rawData, customerSyncQuery.data?.summaries, vendorSyncQuery.data?.summaries, locale, t]);
 
   // Filter items based on active tab
   const filteredItems = useMemo(() => {
@@ -209,6 +294,20 @@ export function ActionCentreScreen() {
   }, [allItems, activeFilter]);
 
   const itemCountText = `${filteredItems.length} ${filteredItems.length === 1 ? 'item' : 'items'}`;
+
+  const handleItemPress = useCallback((item: ActionItem) => {
+    const destination = resolveActionCenterDestination({
+      category: item.category,
+      entityId: item.entityId,
+      customerId: item.customerId,
+      vendorId: item.vendorId,
+      labourId: item.labourId,
+      saleId: item.saleId,
+    });
+    if (destination) {
+      router.push(destination.pathname as any);
+    }
+  }, []);
 
   if (!rawData && query.isLoading) {
     return (
@@ -315,7 +414,7 @@ export function ActionCentreScreen() {
                       key={item.id}
                       style={styles.actionCard}
                       scaleOnPress={0.985}
-                      onPress={() => router.push(item.route as any)}
+                      onPress={() => handleItemPress(item)}
                     >
                       <View style={styles.cardTopRow}>
                         <View style={styles.cardTopLeft}>
@@ -325,6 +424,10 @@ export function ActionCentreScreen() {
                             {item.category === 'labourOutstanding' && <IconUsers size={24} color={catTheme.icon} />}
                             {item.category === 'lowStock' && <IconFactory size={24} color={catTheme.icon} />}
                             {item.category === 'alert' && <IconTarget size={24} color={catTheme.icon} />}
+                            {item.category === 'recentSales' && <IconCustomerEntity size={24} color={catTheme.icon} />}
+                            {item.category === 'recentPurchases' && <IconFactory size={24} color={catTheme.icon} />}
+                            {item.category === 'recentCollections' && <IconCustomerEntity size={24} color={catTheme.icon} />}
+                            {item.category === 'recentVendorPayments' && <IconStore size={24} color={catTheme.icon} />}
                           </View>
                           <View style={styles.entityTitleCol}>
                             <Text style={styles.entityName} numberOfLines={1}>{item.title}</Text>
