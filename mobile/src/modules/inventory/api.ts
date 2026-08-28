@@ -110,7 +110,7 @@ export interface CashierOption {
   id: string;
   plantId: string;
   isActive: boolean;
-  user: { id?: string; fullName: string };
+  user: { id?: string; fullName: string; mobile?: string; phone?: string };
   currentBalance: string;
 }
 

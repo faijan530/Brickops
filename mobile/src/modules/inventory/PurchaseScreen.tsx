@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -32,6 +33,7 @@ import {
   Search,
   Smartphone,
   Truck,
+  Users,
   X,
 } from 'lucide-react-native';
 import { useAuthAccessStore } from '@/core/auth/access-state';
@@ -93,11 +95,36 @@ interface PurchaseDraft {
 
 type TabType = 'form' | 'entries';
 
-const PAYMENT_METHODS: { id: PaymentMethod; label: string; iconType: 'cash' | 'upi' | 'bank' | 'cheque' }[] = [
-  { id: 'CASH', label: 'Cash', iconType: 'cash' },
-  { id: 'UPI', label: 'UPI / QR', iconType: 'upi' },
-  { id: 'BANK_TRANSFER', label: 'Bank Transfer', iconType: 'bank' },
-  { id: 'CHEQUE', label: 'Cheque', iconType: 'cheque' },
+const PAYMENT_METHODS: {
+  id: PaymentMethod;
+  label: string;
+  sub: string;
+  iconType: 'cash' | 'upi' | 'bank' | 'cheque';
+}[] = [
+  {
+    id: 'CASH',
+    label: 'Cash Payment',
+    sub: 'Physical cash paid from plant cash desk',
+    iconType: 'cash',
+  },
+  {
+    id: 'UPI',
+    label: 'UPI / QR',
+    sub: 'Instant transfer via UPI handle / QR code',
+    iconType: 'upi',
+  },
+  {
+    id: 'BANK_TRANSFER',
+    label: 'Bank Transfer',
+    sub: 'Direct bank transfer / NEFT / IMPS',
+    iconType: 'bank',
+  },
+  {
+    id: 'CHEQUE',
+    label: 'Cheque Payment',
+    sub: 'Bank payee cheque or clearance voucher',
+    iconType: 'cheque',
+  },
 ];
 
 function formatRateForInput(val: number): string {
@@ -207,6 +234,9 @@ export function PurchaseScreen() {
   const [showMaterialModal, setShowMaterialModal] = useState(false);
   const [materialSearch, setMaterialSearch] = useState('');
   const [showPaymentStatusModal, setShowPaymentStatusModal] = useState(false);
+  const [showPaymentMethodModal, setShowPaymentMethodModal] = useState(false);
+  const [showCashierModal, setShowCashierModal] = useState(false);
+  const [cashierSearch, setCashierSearch] = useState('');
 
   // Quick Add Vendor Modal State
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
@@ -300,6 +330,41 @@ export function PurchaseScreen() {
   const selectedVendor = useMemo(() => {
     return vendors.data.find((v) => v.id === form.vendorId);
   }, [vendors.data, form.vendorId]);
+
+  const activeCashiers = useMemo(() => {
+    return cashiers.data.filter((c) => c.isActive);
+  }, [cashiers.data]);
+
+  const selectedCashier = useMemo(() => {
+    return activeCashiers.find((c) => c.id === form.cashierId);
+  }, [activeCashiers, form.cashierId]);
+
+  const selectedPaymentMethod = useMemo(() => {
+    return PAYMENT_METHODS.find((m) => m.id === form.paymentMethod) ?? PAYMENT_METHODS[0]!;
+  }, [form.paymentMethod]);
+
+  const filteredCashiers = useMemo(() => {
+    if (!cashierSearch.trim()) return activeCashiers;
+    const q = cashierSearch.trim().toLowerCase();
+    return activeCashiers.filter(
+      (c) =>
+        (c.user?.fullName && c.user.fullName.toLowerCase().includes(q)) ||
+        (c.user?.mobile && c.user.mobile.includes(q))
+    );
+  }, [activeCashiers, cashierSearch]);
+
+  // Default cashier fallback if not set
+  useEffect(() => {
+    if (!form.cashierId && activeCashiers.length > 0) {
+      const match =
+        activeCashiers.find(
+          (c) => c.user?.fullName?.toLowerCase() === user?.fullName?.toLowerCase()
+        ) ?? activeCashiers[0];
+      if (match) {
+        setForm((prev) => (prev.cashierId ? prev : { ...prev, cashierId: match.id }));
+      }
+    }
+  }, [activeCashiers, form.cashierId, user]);
 
   const unitCode = selectedMaterial?.unit?.code ?? 'TON';
 
@@ -708,7 +773,7 @@ export function PurchaseScreen() {
   }, [rawPurchases, searchEntries, statusFilter]);
 
   return (
-    <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+    <Screen scroll={false} style={styles.screenSafeArea} contentStyle={styles.screenContent}>
       {/* 1. Mint Header */}
       <BrickScreenHeader
         title={
@@ -1335,121 +1400,123 @@ export function PurchaseScreen() {
                 {/* Payment Method & Cashier selector whenever cash is paid */}
                 {effectiveSettlement.paidNow > 0 ? (
                   <>
+                    {/* Payment Method Dropdown Trigger */}
                     <View style={styles.inputGroup}>
                       <Text style={styles.fieldLabel}>
                         {t('inventory.paymentMethod', { defaultValue: 'Payment method' })} *
                       </Text>
-                      <View style={styles.paymentMethodRow}>
-                        {PAYMENT_METHODS.map((m) => {
-                          const isSelected = form.paymentMethod === m.id;
-                          return (
-                            <PressableMotion
-                              key={m.id}
-                              scaleOnPress={0.96}
-                              style={[
-                                styles.paymentMethodChip,
-                                isSelected && styles.paymentMethodChipActive,
-                              ]}
-                              onPress={() => patch({ paymentMethod: m.id })}
-                            >
-                              {m.iconType === 'cash' && (
-                                <Banknote
-                                  size={14}
-                                  color={isSelected ? '#FFFFFF' : '#334155'}
-                                  strokeWidth={2}
-                                />
-                              )}
-                              {m.iconType === 'upi' && (
-                                <Smartphone
-                                  size={14}
-                                  color={isSelected ? '#FFFFFF' : '#334155'}
-                                  strokeWidth={2}
-                                />
-                              )}
-                              {m.iconType === 'bank' && (
-                                <Landmark
-                                  size={14}
-                                  color={isSelected ? '#FFFFFF' : '#334155'}
-                                  strokeWidth={2}
-                                />
-                              )}
-                              {m.iconType === 'cheque' && (
-                                <Receipt
-                                  size={14}
-                                  color={isSelected ? '#FFFFFF' : '#334155'}
-                                  strokeWidth={2}
-                                />
-                              )}
-                              <Text
-                                style={[
-                                  styles.paymentMethodText,
-                                  isSelected && styles.paymentMethodTextActive,
-                                ]}
-                              >
-                                {m.label}
-                              </Text>
-                            </PressableMotion>
-                          );
-                        })}
-                      </View>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        style={styles.dropdownTriggerCard}
+                        onPress={() => setShowPaymentMethodModal(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Select payment method dropdown"
+                      >
+                        <View style={styles.dropdownTriggerLeft}>
+                          <View style={[styles.dropdownIconTile, styles.dropdownIconTileActive]}>
+                            {selectedPaymentMethod.iconType === 'cash' && (
+                              <Banknote size={18} color="#0D8A58" strokeWidth={2.2} />
+                            )}
+                            {selectedPaymentMethod.iconType === 'upi' && (
+                              <Smartphone size={18} color="#0D8A58" strokeWidth={2.2} />
+                            )}
+                            {selectedPaymentMethod.iconType === 'bank' && (
+                              <Landmark size={18} color="#0D8A58" strokeWidth={2.2} />
+                            )}
+                            {selectedPaymentMethod.iconType === 'cheque' && (
+                              <Receipt size={18} color="#0D8A58" strokeWidth={2.2} />
+                            )}
+                          </View>
+                          <View style={styles.dropdownTextCol}>
+                            <Text style={styles.dropdownSelectedTitle}>
+                              {selectedPaymentMethod.label}
+                            </Text>
+                            <Text style={styles.dropdownSelectedSub} numberOfLines={1}>
+                              {selectedPaymentMethod.sub}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.dropdownChevronPill}>
+                          <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                        </View>
+                      </TouchableOpacity>
                     </View>
 
+                    {/* Disbursing Cashier Dropdown Trigger */}
                     <View style={styles.inputGroup}>
-                      <Text style={styles.fieldLabel}>
-                        {t('inventory.cashier', { defaultValue: 'Assigned cashier' })} *
-                      </Text>
-                      <View style={styles.cashierRow}>
-                        {cashiers.data
-                          .filter((c) => c.isActive)
-                          .map((c) => {
-                            const isSelected = form.cashierId === c.id;
-                            return (
-                              <PressableMotion
-                                key={c.id}
-                                scaleOnPress={0.96}
-                                style={[
-                                  styles.cashierCard,
-                                  isSelected && styles.cashierCardActive,
-                                ]}
-                                onPress={() => patch({ cashierId: c.id })}
-                              >
-                                <View
-                                  style={[
-                                    styles.cashierAvatar,
-                                    isSelected && styles.cashierAvatarActive,
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.cashierAvatarText,
-                                      isSelected && styles.cashierAvatarTextActive,
-                                    ]}
-                                  >
-                                    {getInitials(c.user?.fullName)}
-                                  </Text>
-                                </View>
-                                <View>
-                                  <Text
-                                    style={[
-                                      styles.cashierName,
-                                      isSelected && styles.cashierNameActive,
-                                    ]}
-                                  >
-                                    {c.user?.fullName || 'Cashier'}
-                                  </Text>
-                                  <Text
-                                    style={[
-                                      styles.cashierBalance,
-                                      isSelected && styles.cashierBalanceActive,
-                                    ]}
-                                  >
-                                    ₹{Number(c.currentBalance || 0).toLocaleString()} bal
-                                  </Text>
-                                </View>
-                              </PressableMotion>
-                            );
-                          })}
+                      <View style={styles.fieldLabelRow}>
+                        <Text style={styles.fieldLabel}>
+                          {t('inventory.cashier', { defaultValue: 'Assigned Cashier' })} *
+                        </Text>
+                        <View style={styles.mandatoryBadge}>
+                          <Text style={styles.mandatoryBadgeText}>Mandatory</Text>
+                        </View>
                       </View>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        style={[
+                          styles.dropdownTriggerCard,
+                          !selectedCashier && styles.dropdownTriggerCardEmpty,
+                        ]}
+                        onPress={() => {
+                          setCashierSearch('');
+                          setShowCashierModal(true);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Select disbursing cashier dropdown"
+                      >
+                        <View style={styles.dropdownTriggerLeft}>
+                          <View
+                            style={[
+                              styles.dropdownAvatarWrap,
+                              selectedCashier
+                                ? styles.dropdownAvatarWrapSelected
+                                : styles.dropdownAvatarWrapEmpty,
+                            ]}
+                          >
+                            {selectedCashier ? (
+                              <Text style={styles.dropdownAvatarText}>
+                                {getInitials(selectedCashier.user?.fullName)}
+                              </Text>
+                            ) : (
+                              <Users size={18} color="#64748B" />
+                            )}
+                          </View>
+                          <View style={styles.dropdownTextCol}>
+                            <Text
+                              style={[
+                                styles.dropdownSelectedTitle,
+                                !selectedCashier && styles.dropdownPlaceholderTitle,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {selectedCashier
+                                ? selectedCashier.user?.fullName || 'Cashier'
+                                : t('inventory.selectCashierPlaceholder', {
+                                    defaultValue: 'Choose disbursing cashier...',
+                                  })}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.dropdownSelectedSub,
+                                !selectedCashier && styles.dropdownPlaceholderSub,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {selectedCashier
+                                ? `₹${Number(selectedCashier.currentBalance || 0).toLocaleString()} bal · ${
+                                    selectedCashier.user?.mobile || 'Plant cash desk'
+                                  }`
+                                : t('inventory.selectCashierSub', {
+                                    defaultValue: 'Tap to pick plant cashier account',
+                                  })}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.dropdownChevronPill}>
+                          <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                        </View>
+                      </TouchableOpacity>
                     </View>
                   </>
                 ) : null}
@@ -2219,6 +2286,247 @@ export function PurchaseScreen() {
         </Pressable>
       </Modal>
 
+      {/* 4. Payment Method Bottom Sheet Modal (slides up from bottom) */}
+      <Modal
+        visible={showPaymentMethodModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaymentMethodModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentMethodModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Banknote size={18} color="#0D8A58" />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.selectPaymentMethod', { defaultValue: 'Payment Method' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    Choose how disbursement is made to vendor
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowPaymentMethodModal(false)}
+                hitSlop={8}
+              >
+                <X size={16} color="#64748B" />
+              </Pressable>
+            </View>
+
+            <View style={styles.sheetListScroll}>
+              {PAYMENT_METHODS.map((m) => {
+                const isSelected = form.paymentMethod === m.id;
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    activeOpacity={0.7}
+                    style={[
+                      styles.sheetOptionCard,
+                      isSelected && styles.sheetOptionCardSelected,
+                    ]}
+                    onPress={() => {
+                      patch({ paymentMethod: m.id });
+                      setShowPaymentMethodModal(false);
+                    }}
+                  >
+                    <View style={styles.sheetOptionLeft}>
+                      <View
+                        style={[
+                          styles.dropdownIconTile,
+                          isSelected && styles.dropdownIconTileActive,
+                        ]}
+                      >
+                        {m.iconType === 'cash' && (
+                          <Banknote size={18} color="#0D8A58" strokeWidth={2.2} />
+                        )}
+                        {m.iconType === 'upi' && (
+                          <Smartphone size={18} color="#0D8A58" strokeWidth={2.2} />
+                        )}
+                        {m.iconType === 'bank' && (
+                          <Landmark size={18} color="#0D8A58" strokeWidth={2.2} />
+                        )}
+                        {m.iconType === 'cheque' && (
+                          <Receipt size={18} color="#0D8A58" strokeWidth={2.2} />
+                        )}
+                      </View>
+                      <View style={styles.sheetOptionTextCol}>
+                        <Text
+                          style={[
+                            styles.sheetOptionTitle,
+                            isSelected && styles.sheetOptionTitleSelected,
+                          ]}
+                        >
+                          {m.label}
+                        </Text>
+                        <Text style={styles.sheetOptionSub}>{m.sub}</Text>
+                      </View>
+                    </View>
+                    {isSelected ? (
+                      <View style={styles.sheetCheckPill}>
+                        <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 5. Cashier Selection Bottom Sheet Modal (slides up from bottom) */}
+      <Modal
+        visible={showCashierModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCashierModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCashierModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Users size={18} color="#0D8A58" />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.selectCashier', { defaultValue: 'Select Disbursing Cashier' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    {activeCashiers.length} active plant cash accounts
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowCashierModal(false)}
+                hitSlop={8}
+              >
+                <X size={16} color="#64748B" />
+              </Pressable>
+            </View>
+
+            {/* Search Input Box */}
+            <View style={styles.sheetSearchBox}>
+              <Search size={15} color="#94A3B8" strokeWidth={2.2} />
+              <TextInput
+                style={styles.sheetSearchInput}
+                placeholder="Search cashier by name, mobile..."
+                placeholderTextColor="#94A3B8"
+                value={cashierSearch}
+                onChangeText={setCashierSearch}
+                autoCorrect={false}
+              />
+              {cashierSearch ? (
+                <Pressable onPress={() => setCashierSearch('')} hitSlop={6}>
+                  <X size={14} color="#94A3B8" />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
+              {filteredCashiers.length > 0 ? (
+                filteredCashiers.map((c) => {
+                  const isSelected = form.cashierId === c.id;
+                  const bal = Number(c.currentBalance || 0);
+                  return (
+                    <TouchableOpacity
+                      key={c.id}
+                      activeOpacity={0.7}
+                      style={[
+                        styles.sheetOptionCard,
+                        isSelected && styles.sheetOptionCardSelected,
+                      ]}
+                      onPress={() => {
+                        patch({ cashierId: c.id });
+                        setShowCashierModal(false);
+                      }}
+                    >
+                      <View style={styles.sheetOptionLeft}>
+                        <View
+                          style={[
+                            styles.sheetOptionAvatar,
+                            isSelected && styles.sheetOptionAvatarSelected,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.sheetOptionAvatarText,
+                              isSelected && styles.sheetOptionAvatarTextSelected,
+                            ]}
+                          >
+                            {getInitials(c.user?.fullName)}
+                          </Text>
+                        </View>
+                        <View style={styles.sheetOptionTextCol}>
+                          <Text
+                            style={[
+                              styles.sheetOptionTitle,
+                              isSelected && styles.sheetOptionTitleSelected,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {c.user?.fullName || 'Cashier'}
+                          </Text>
+                          <Text style={styles.sheetOptionSub} numberOfLines={1}>
+                            {c.user?.mobile ? `📱 ${c.user.mobile} · ` : ''}
+                            {formatCurrencyINR(bal, locale)} balance
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.sheetCashierRight}>
+                        <View
+                          style={[
+                            styles.balancePill,
+                            isSelected && styles.balancePillSelected,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.balancePillText,
+                              isSelected && styles.balancePillTextSelected,
+                            ]}
+                          >
+                            {formatCurrencyINR(bal, locale)}
+                          </Text>
+                        </View>
+                        {isSelected ? (
+                          <View style={styles.sheetCheckPill}>
+                            <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                          </View>
+                        ) : null}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              ) : (
+                <View style={styles.sheetEmptyBox}>
+                  <Text style={styles.sheetEmptyText}>
+                    {`No active cashiers found matching "${cashierSearch}"`}
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Quick Add Vendor Modal */}
       <Modal
         visible={showAddVendorModal}
@@ -2798,6 +3106,44 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     marginTop: 1,
   },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  mandatoryBadge: {
+    backgroundColor: '#FEF2F2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  mandatoryBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#DC2626',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  dropdownAvatarWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownAvatarWrapSelected: {
+    backgroundColor: '#DCFCE7',
+  },
+  dropdownAvatarWrapEmpty: {
+    backgroundColor: '#F1F5F9',
+  },
+  dropdownAvatarText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#047857',
+  },
   dropdownChevronPill: {
     width: 26,
     height: 26,
@@ -2807,6 +3153,31 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  sheetCashierRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  balancePill: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  balancePillSelected: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
+  },
+  balancePillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  balancePillTextSelected: {
+    color: '#047857',
   },
   vendorAdvancePill: {
     backgroundColor: '#FEF3C7',
