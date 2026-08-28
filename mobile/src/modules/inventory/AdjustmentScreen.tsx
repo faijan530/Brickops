@@ -15,18 +15,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   Check,
-  CheckCircle2,
   FileText,
   Layers,
   MinusCircle,
-  Package,
   PlusCircle,
   Scale,
-  ShieldAlert,
-  Sparkles,
 } from 'lucide-react-native';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
