@@ -10,21 +10,28 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
+  Banknote,
+  Building2,
   CalendarDays,
-  Check,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
   Factory,
+  FileCheck2,
   FileText,
   Plus,
+  QrCode,
+  Receipt,
+  Search,
   StickyNote,
+  UserCheck,
   X,
 } from 'lucide-react-native';
 import { useAuthAccessStore } from '@/core/auth/access-state';
@@ -57,19 +64,38 @@ import {
   type PaymentMethod,
 } from './api';
 import { managementApi, type PlantOption } from '@/modules/management/api';
-import {
-  getCategoryVisual,
-  PAYMENT_METHOD_OPTIONS,
-} from './model';
-import {
-  CategoryLucideIcon,
-  PaymentMethodLucideIcon,
-} from './ExpenseIcons';
+import { getCategoryVisual } from './model';
+import { CategoryLucideIcon } from './ExpenseIcons';
 
-const NONE = '__NONE__';
 type Source = 'OTHER' | 'CASHIER';
 
 const QUICK_AMOUNTS = [100, 500, 1000, 2000, 5000];
+
+const METHOD_DETAILS: Record<
+  PaymentMethod,
+  { label: string; sub: string; IconComp: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }> }
+> = {
+  CASH: {
+    label: 'Cash Payment',
+    sub: 'Physical cash disbursement from plant counter / cashier',
+    IconComp: Banknote,
+  },
+  UPI: {
+    label: 'UPI / QR Code',
+    sub: 'Instant settlement via PhonePe, GPay, Paytm, or BHIM',
+    IconComp: QrCode,
+  },
+  BANK_TRANSFER: {
+    label: 'Bank Transfer / NEFT / RTGS',
+    sub: 'Direct vendor/staff bank account transfer',
+    IconComp: Building2,
+  },
+  CHEQUE: {
+    label: 'Cheque / Demand Draft',
+    sub: 'Bank paper cheque voucher issuance',
+    IconComp: FileCheck2,
+  },
+};
 
 function getTodayDateString(): string {
   const d = new Date();
@@ -98,6 +124,12 @@ export function ExpenseFormScreen() {
   const [expenseDate, setExpenseDate] = useState<string>(getTodayDateString());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showPlantModal, setShowPlantModal] = useState(false);
+
+  // Dropdown Modals
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [categorySearch, setCategorySearch] = useState('');
+  const [showMethodModal, setShowMethodModal] = useState(false);
+  const [showCashierModal, setShowCashierModal] = useState(false);
 
   // Available plants query
   const plantsQuery = useQuery({
@@ -239,14 +271,26 @@ export function ExpenseFormScreen() {
     () => categories.find((c) => c.id === activeCategoryId),
     [categories, activeCategoryId]
   );
+  const selectedCategoryVisual = useMemo(
+    () => getCategoryVisual(selectedCategory?.name),
+    [selectedCategory]
+  );
+
   const selectedCashier = useMemo(
     () => cashierRows.find((c) => c.id === cashier),
     [cashierRows, cashier]
   );
-  const selectedMethodOption = useMemo(
-    () => PAYMENT_METHOD_OPTIONS.find((pm) => pm.id === method),
+
+  const selectedMethodObj = useMemo(
+    () => METHOD_DETAILS[method] ?? METHOD_DETAILS.CASH,
     [method]
   );
+
+  const filteredCategories = useMemo(() => {
+    if (!categorySearch.trim()) return categories;
+    const q = categorySearch.toLowerCase().trim();
+    return categories.filter((c) => c.name.toLowerCase().includes(q));
+  }, [categories, categorySearch]);
 
   const parsedAmount = Number(amount) || 0;
   const isFormValid =
@@ -325,6 +369,14 @@ export function ExpenseFormScreen() {
     }
   };
 
+  const getInitials = (name?: string) => {
+    if (!name) return 'CS';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1 && parts[0]) return parts[0].slice(0, 2).toUpperCase();
+    if (parts[0] && parts[1]) return ((parts[0][0] ?? '') + (parts[1][0] ?? '')).toUpperCase();
+    return parts[0]?.slice(0, 2).toUpperCase() || 'CS';
+  };
+
   const todayStr = useMemo(() => getTodayDateString(), []);
 
   return (
@@ -376,7 +428,7 @@ export function ExpenseFormScreen() {
               </MotionView>
             ) : null}
 
-            {/* SECTION 1: Expense Details (Plant, Date, Category, + Add Category) */}
+            {/* SECTION 1: Expense Scope & Details */}
             <MotionView delay={30} duration={240} translateY={4}>
               <View style={s.sectionCard}>
                 <Text style={s.sectionTitle}>
@@ -443,7 +495,7 @@ export function ExpenseFormScreen() {
                       <Text style={s.requiredAsterisk}>*</Text>
                     </Text>
                     <Text style={s.fieldHelp}>
-                      Choose the expense category
+                      Select from preset or custom operational categories
                     </Text>
                   </View>
                   <PressableMotion
@@ -458,63 +510,62 @@ export function ExpenseFormScreen() {
                   </PressableMotion>
                 </View>
 
-                {/* 2-Column Category Grid */}
-                <View style={s.categoryGrid}>
-                  {categories.map((c) => {
-                    const isSelected = activeCategoryId === c.id;
-                    const visual = getCategoryVisual(c.name);
-
-                    return (
-                      <PressableMotion
-                        key={c.id}
-                        scaleOnPress={0.96}
-                        style={[
-                          s.categoryCard,
-                          isSelected && s.categoryCardSelected,
-                        ]}
-                        onPress={() => setSelectedCategoryId(c.id)}
-                      >
-                        <View
-                          style={[
-                            s.categoryCardIconBox,
-                            { backgroundColor: isSelected ? '#DCFCE7' : visual.bgColor },
-                          ]}
-                        >
-                          <CategoryLucideIcon
-                            iconName={visual.iconName}
-                            size={16}
-                            color={isSelected ? '#0D8A58' : visual.textColor}
-                            strokeWidth={2}
-                          />
-                        </View>
-                        <Text
-                          style={[
-                            s.categoryCardText,
-                            isSelected && s.categoryCardTextSelected,
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {c.name}
-                        </Text>
-                        {isSelected ? (
-                          <View style={s.categorySelectedBadge}>
-                            <Check size={11} color="#FFFFFF" strokeWidth={3} />
-                          </View>
-                        ) : null}
-                      </PressableMotion>
-                    );
-                  })}
-                </View>
+                {/* Category Dropdown Trigger Card */}
+                <PressableMotion
+                  scaleOnPress={0.98}
+                  style={s.dropdownTriggerCard}
+                  onPress={() => {
+                    setCategorySearch('');
+                    setShowCategoryModal(true);
+                  }}
+                >
+                  <View style={s.dropdownTriggerLeft}>
+                    <View
+                      style={[
+                        s.categoryTriggerIconBox,
+                        { backgroundColor: selectedCategoryVisual.bgColor },
+                      ]}
+                    >
+                      <CategoryLucideIcon
+                        iconName={selectedCategoryVisual.iconName}
+                        size={18}
+                        color={selectedCategoryVisual.textColor}
+                        strokeWidth={2.2}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.dropdownTriggerTitle}>
+                        {selectedCategory?.name ?? 'Select Expense Category…'}
+                      </Text>
+                      <Text style={s.dropdownTriggerSub} numberOfLines={1}>
+                        {selectedCategory ? 'Tap to change category' : 'Required for ledger classification'}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={s.dropdownChevronPill}>
+                    <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
+                  </View>
+                </PressableMotion>
               </View>
             </MotionView>
 
             {/* SECTION 2: Amount Entry */}
             <MotionView delay={50} duration={240} translateY={4}>
               <View style={s.sectionCard}>
-                <Text style={s.sectionTitle}>
-                  {t('expenses.amount', { defaultValue: 'Amount' })}{' '}
-                  <Text style={s.requiredAsterisk}>*</Text>
-                </Text>
+                <View style={s.cardHeaderRow}>
+                  <Text style={s.sectionTitle}>
+                    {t('expenses.amount', { defaultValue: 'Amount' })}{' '}
+                    <Text style={s.requiredAsterisk}>*</Text>
+                  </Text>
+                  {parsedAmount > 0 && (
+                    <TouchableOpacity
+                      onPress={() => setAmount('')}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text style={s.clearBtnText}>Clear</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
                 <Text style={s.sectionSubtitle}>
                   Enter the transaction voucher value
                 </Text>
@@ -558,7 +609,7 @@ export function ExpenseFormScreen() {
               </View>
             </MotionView>
 
-            {/* SECTION 3: Payment Section (Source, Cashier, Method) */}
+            {/* SECTION 3: Payment Section (Source, Cashier, Method Dropdown) */}
             <MotionView delay={70} duration={240} translateY={4}>
               <View style={s.sectionCard}>
                 <Text style={s.sectionTitle}>
@@ -598,75 +649,71 @@ export function ExpenseFormScreen() {
                   </View>
                 </View>
 
-                {/* Cashier Selector (if Cashier source chosen) */}
+                {/* Cashier Dropdown Selector (if Cashier source chosen) */}
                 {source === 'CASHIER' ? (
                   <View style={s.cashierSelectorWrapper}>
-                    <Text style={s.inputLabel}>
-                      {t('expenses.selectCashier', { defaultValue: 'Select Handling Cashier' })}{' '}
-                      <Text style={s.requiredAsterisk}>*</Text>
-                    </Text>
-                    <OptionChips
-                      label=""
-                      options={[
-                        { id: NONE, label: t('expenses.selectCashier', { defaultValue: 'Choose Cashier…' }) },
-                        ...cashierRows
-                          .filter((x) => x.isActive)
-                          .map((x) => ({ id: x.id, label: x.user.fullName })),
-                      ]}
-                      value={cashier || NONE}
-                      onChange={(v) => setCashier(v === NONE ? '' : v)}
-                    />
+                    <View style={s.cardHeaderRow}>
+                      <Text style={s.inputLabel}>
+                        {t('expenses.selectCashier', { defaultValue: 'Handling Cashier' })}{' '}
+                        <Text style={s.requiredAsterisk}>*</Text>
+                      </Text>
+                      <Text style={s.requiredBadge}>REQUIRED</Text>
+                    </View>
+
+                    <PressableMotion
+                      scaleOnPress={0.98}
+                      style={s.dropdownTriggerCard}
+                      onPress={() => setShowCashierModal(true)}
+                    >
+                      <View style={s.dropdownTriggerLeft}>
+                        <View style={s.cashierAvatarCircle}>
+                          <Text style={s.cashierAvatarText}>
+                            {getInitials(selectedCashier?.user.fullName)}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.dropdownTriggerTitle}>
+                            {selectedCashier?.user.fullName ?? 'Choose Cashier…'}
+                          </Text>
+                          <Text style={s.dropdownTriggerSub} numberOfLines={1}>
+                            Designated Plant Cashier
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={s.dropdownChevronPill}>
+                        <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
+                      </View>
+                    </PressableMotion>
                   </View>
                 ) : null}
 
-                {/* Payment Method 2-Column Grid */}
+                {/* Payment Method Dropdown Trigger */}
                 <View style={s.paymentMethodBlock}>
                   <Text style={s.inputLabel}>
-                    {t('inventory.paymentMethod', { defaultValue: 'Payment method' })}
+                    {t('inventory.paymentMethod', { defaultValue: 'Payment method' })}{' '}
+                    <Text style={s.requiredAsterisk}>*</Text>
                   </Text>
-                  <View style={s.paymentMethodGrid}>
-                    {PAYMENT_METHOD_OPTIONS.map((pm) => {
-                      const isSelected = method === pm.id;
-                      return (
-                        <PressableMotion
-                          key={pm.id}
-                          scaleOnPress={0.96}
-                          style={[
-                            s.methodCard,
-                            isSelected && s.methodCardSelected,
-                          ]}
-                          onPress={() => setMethod(pm.id)}
-                        >
-                          <View
-                            style={[
-                              s.methodIconTile,
-                              isSelected && s.methodIconTileSelected,
-                            ]}
-                          >
-                            <PaymentMethodLucideIcon
-                              iconName={pm.iconName}
-                              size={17}
-                              color={isSelected ? '#0D8A58' : '#64748B'}
-                              strokeWidth={2}
-                            />
-                          </View>
-                          <Text
-                            style={[
-                              s.methodLabel,
-                              isSelected && s.methodLabelSelected,
-                            ]}
-                          >
-                            {pm.label}
-                          </Text>
-                          {isSelected ? (
-                            <View style={s.methodCheckBadge}>
-                              <Check size={10} color="#FFFFFF" strokeWidth={3} />
-                            </View>
-                          ) : null}
-                        </PressableMotion>
-                      );
-                    })}
-                  </View>
+
+                  <PressableMotion
+                    scaleOnPress={0.98}
+                    style={s.dropdownTriggerCard}
+                    onPress={() => setShowMethodModal(true)}
+                  >
+                    <View style={s.dropdownTriggerLeft}>
+                      <View style={s.methodIconBadge}>
+                        <selectedMethodObj.IconComp size={18} color="#0D8A58" strokeWidth={2.2} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.dropdownTriggerTitle}>{selectedMethodObj.label}</Text>
+                        <Text style={s.dropdownTriggerSub} numberOfLines={1}>
+                          {selectedMethodObj.sub}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={s.dropdownChevronPill}>
+                      <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </PressableMotion>
                 </View>
               </View>
             </MotionView>
@@ -766,7 +813,7 @@ export function ExpenseFormScreen() {
                   />
                   <PreviewDetailRow
                     label={t('inventory.paymentMethod', { defaultValue: 'Payment method' })}
-                    value={selectedMethodOption?.label ?? method}
+                    value={selectedMethodObj.label}
                   />
                   {paymentNotes.trim() ? (
                     <PreviewDetailRow
@@ -809,6 +856,329 @@ export function ExpenseFormScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Screen>
+
+      {/* 1. Category Selector Modal (Bottom Sheet) */}
+      {showCategoryModal ? (
+        <Modal
+          visible={showCategoryModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowCategoryModal(false)}
+          statusBarTranslucent
+        >
+          <Pressable style={s.modalBackdrop} onPress={() => setShowCategoryModal(false)}>
+            <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
+              <View style={s.sheetHandleBar} />
+
+              <View style={s.sheetHeader}>
+                <View style={s.sheetHeaderTitleRow}>
+                  <View style={s.sheetHeaderIconTile}>
+                    <Receipt size={18} color="#0D8A58" strokeWidth={2.2} />
+                  </View>
+                  <View>
+                    <Text style={s.sheetTitle}>Select Expense Category</Text>
+                    <Text style={s.sheetSub}>Choose an operational category</Text>
+                  </View>
+                </View>
+                <Pressable
+                  style={s.modalCloseBtn}
+                  onPress={() => setShowCategoryModal(false)}
+                  hitSlop={8}
+                >
+                  <X size={18} color="#64748B" />
+                </Pressable>
+              </View>
+
+              {/* Search Bar */}
+              <View style={s.sheetSearchWrapper}>
+                <Search size={16} color="#64748B" />
+                <TextInput
+                  style={s.sheetSearchInput}
+                  placeholder="Search category…"
+                  placeholderTextColor="#94A3B8"
+                  value={categorySearch}
+                  onChangeText={setCategorySearch}
+                  autoCapitalize="none"
+                />
+                {categorySearch.length > 0 && (
+                  <Pressable onPress={() => setCategorySearch('')} hitSlop={6}>
+                    <X size={14} color="#64748B" />
+                  </Pressable>
+                )}
+              </View>
+
+              {/* Quick Add Button */}
+              <PressableMotion
+                scaleOnPress={0.97}
+                style={s.sheetQuickAddBtn}
+                onPress={() => {
+                  setShowCategoryModal(false);
+                  setTimeout(() => setShowAddCategoryModal(true), 200);
+                }}
+              >
+                <Plus size={15} color="#0D8A58" strokeWidth={2.5} />
+                <Text style={s.sheetQuickAddBtnText}>Add New Category</Text>
+              </PressableMotion>
+
+              {/* Scrollable Categories List */}
+              <ScrollView
+                style={s.sheetList}
+                contentContainerStyle={s.sheetListContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {filteredCategories.map((c) => {
+                  const isSelected = activeCategoryId === c.id;
+                  const visual = getCategoryVisual(c.name);
+
+                  return (
+                    <PressableMotion
+                      key={c.id}
+                      scaleOnPress={0.98}
+                      style={[
+                        s.categoryOptionCard,
+                        isSelected && s.categoryOptionCardSelected,
+                      ]}
+                      onPress={() => {
+                        setSelectedCategoryId(c.id);
+                        setShowCategoryModal(false);
+                      }}
+                    >
+                      <View
+                        style={[
+                          s.categoryOptionIconTile,
+                          { backgroundColor: isSelected ? '#DCFCE7' : visual.bgColor },
+                        ]}
+                      >
+                        <CategoryLucideIcon
+                          iconName={visual.iconName}
+                          size={18}
+                          color={isSelected ? '#0D8A58' : visual.textColor}
+                          strokeWidth={2}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            s.categoryOptionTitle,
+                            isSelected && s.categoryOptionTitleSelected,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {c.name}
+                        </Text>
+                      </View>
+                      {isSelected ? (
+                        <View style={s.optionCheckBadge}>
+                          <IconCheck size={12} color="#FFFFFF" />
+                        </View>
+                      ) : (
+                        <View style={s.optionRadioUnselected} />
+                      )}
+                    </PressableMotion>
+                  );
+                })}
+
+                {filteredCategories.length === 0 && (
+                  <View style={s.emptySearchBox}>
+                    <Text style={s.emptySearchText}>No categories found</Text>
+                  </View>
+                )}
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      ) : null}
+
+      {/* 2. Payment Method Modal (Bottom Sheet) */}
+      {showMethodModal ? (
+        <Modal
+          visible={showMethodModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowMethodModal(false)}
+          statusBarTranslucent
+        >
+          <Pressable style={s.modalBackdrop} onPress={() => setShowMethodModal(false)}>
+            <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
+              <View style={s.sheetHandleBar} />
+
+              <View style={s.sheetHeader}>
+                <View style={s.sheetHeaderTitleRow}>
+                  <View style={s.sheetHeaderIconTile}>
+                    <Banknote size={18} color="#0D8A58" strokeWidth={2.2} />
+                  </View>
+                  <View>
+                    <Text style={s.sheetTitle}>Select Payment Method</Text>
+                    <Text style={s.sheetSub}>Choose financial settlement mode</Text>
+                  </View>
+                </View>
+                <Pressable
+                  style={s.modalCloseBtn}
+                  onPress={() => setShowMethodModal(false)}
+                  hitSlop={8}
+                >
+                  <X size={18} color="#64748B" />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                style={s.sheetList}
+                contentContainerStyle={s.sheetListContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {(['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE'] as PaymentMethod[]).map((pmKey) => {
+                  const opt = METHOD_DETAILS[pmKey];
+                  const isSelected = method === pmKey;
+                  const IconComp = opt.IconComp;
+
+                  return (
+                    <PressableMotion
+                      key={pmKey}
+                      scaleOnPress={0.98}
+                      style={[
+                        s.methodOptionCard,
+                        isSelected && s.methodOptionCardSelected,
+                      ]}
+                      onPress={() => {
+                        setMethod(pmKey);
+                        setShowMethodModal(false);
+                      }}
+                    >
+                      <View
+                        style={[
+                          s.methodOptionIconTile,
+                          isSelected && s.methodOptionIconTileSelected,
+                        ]}
+                      >
+                        <IconComp
+                          size={20}
+                          color={isSelected ? '#0D8A58' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            s.methodOptionTitle,
+                            isSelected && s.methodOptionTitleSelected,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        <Text style={s.methodOptionSub} numberOfLines={2}>
+                          {opt.sub}
+                        </Text>
+                      </View>
+                      {isSelected ? (
+                        <View style={s.optionCheckBadge}>
+                          <IconCheck size={12} color="#FFFFFF" />
+                        </View>
+                      ) : (
+                        <View style={s.optionRadioUnselected} />
+                      )}
+                    </PressableMotion>
+                  );
+                })}
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      ) : null}
+
+      {/* 3. Cashier Modal (Bottom Sheet) */}
+      {showCashierModal ? (
+        <Modal
+          visible={showCashierModal}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowCashierModal(false)}
+          statusBarTranslucent
+        >
+          <Pressable style={s.modalBackdrop} onPress={() => setShowCashierModal(false)}>
+            <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
+              <View style={s.sheetHandleBar} />
+
+              <View style={s.sheetHeader}>
+                <View style={s.sheetHeaderTitleRow}>
+                  <View style={s.sheetHeaderIconTile}>
+                    <UserCheck size={18} color="#0D8A58" strokeWidth={2.2} />
+                  </View>
+                  <View>
+                    <Text style={s.sheetTitle}>Select Handling Cashier</Text>
+                    <Text style={s.sheetSub}>Plant cashier ledger to debit</Text>
+                  </View>
+                </View>
+                <Pressable
+                  style={s.modalCloseBtn}
+                  onPress={() => setShowCashierModal(false)}
+                  hitSlop={8}
+                >
+                  <X size={18} color="#64748B" />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                style={s.sheetList}
+                contentContainerStyle={s.sheetListContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {cashierRows
+                  .filter((x) => x.isActive)
+                  .map((c) => {
+                    const isSelected = cashier === c.id;
+
+                    return (
+                      <PressableMotion
+                        key={c.id}
+                        scaleOnPress={0.98}
+                        style={[
+                          s.cashierOptionCard,
+                          isSelected && s.cashierOptionCardSelected,
+                        ]}
+                        onPress={() => {
+                          setCashier(c.id);
+                          setShowCashierModal(false);
+                        }}
+                      >
+                        <View style={s.cashierAvatarCircle}>
+                          <Text style={s.cashierAvatarText}>
+                            {getInitials(c.user.fullName)}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={[
+                              s.cashierOptionTitle,
+                              isSelected && s.cashierOptionTitleSelected,
+                            ]}
+                          >
+                            {c.user.fullName}
+                          </Text>
+                          <Text style={s.cashierOptionSub} numberOfLines={1}>
+                            Active Plant Cashier
+                          </Text>
+                        </View>
+                        {isSelected ? (
+                          <View style={s.optionCheckBadge}>
+                            <IconCheck size={12} color="#FFFFFF" />
+                          </View>
+                        ) : (
+                          <View style={s.optionRadioUnselected} />
+                        )}
+                      </PressableMotion>
+                    );
+                  })}
+
+                {cashierRows.filter((x) => x.isActive).length === 0 && (
+                  <View style={s.emptySearchBox}>
+                    <Text style={s.emptySearchText}>No active cashiers found</Text>
+                  </View>
+                )}
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      ) : null}
 
       {/* Date Picker Modal */}
       <BrickDatePickerModal
@@ -1055,11 +1425,16 @@ const s = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
   },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 3,
+  },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
-    marginBottom: 3,
     letterSpacing: -0.2,
   },
   sectionSubtitle: {
@@ -1070,6 +1445,20 @@ const s = StyleSheet.create({
   requiredAsterisk: {
     color: '#DC2626',
     fontWeight: '700',
+  },
+  requiredBadge: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#DC2626',
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  clearBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
   },
   fieldLabel: {
     fontSize: 13,
@@ -1158,54 +1547,72 @@ const s = StyleSheet.create({
     color: '#0D8A58',
   },
 
-  // 2-Column Category Grid
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryCard: {
-    position: 'relative',
-    width: '48.5%',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    paddingVertical: 10,
-    paddingHorizontal: 10,
+  // Dropdown Trigger Cards
+  dropdownTriggerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    gap: 10,
   },
-  categoryCardSelected: {
-    borderColor: '#0D8A58',
-    backgroundColor: '#F0FDF4',
+  dropdownTriggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
   },
-  categoryCardIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+  categoryTriggerIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryCardText: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#334155',
+  methodIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
   },
-  categoryCardTextSelected: {
-    color: '#0D8A58',
-    fontWeight: '700',
+  cashierAvatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  categorySelectedBadge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 16,
-    height: 16,
+  cashierAvatarText: {
+    color: '#15803D',
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  dropdownTriggerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  dropdownTriggerSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  dropdownChevronPill: {
+    width: 28,
+    height: 28,
     borderRadius: 8,
-    backgroundColor: '#0D8A58',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1294,59 +1701,6 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
   },
-  paymentMethodGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  methodCard: {
-    position: 'relative',
-    width: '48.5%',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  methodCardSelected: {
-    borderColor: '#0D8A58',
-    backgroundColor: '#F0FDF4',
-  },
-  methodIconTile: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  methodIconTileSelected: {
-    backgroundColor: '#DCFCE7',
-  },
-  methodLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  methodLabelSelected: {
-    color: '#0D8A58',
-    fontWeight: '700',
-  },
-  methodCheckBadge: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
-    backgroundColor: '#0D8A58',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   // Additional Details Inputs
   inputFieldGroup: {
@@ -1398,7 +1752,7 @@ const s = StyleSheet.create({
     marginBottom: 12,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F0FDF4',
   },
   previewHeaderLeft: {
     flexDirection: 'row',
@@ -1408,32 +1762,28 @@ const s = StyleSheet.create({
   previewTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.1,
+    color: '#0D8A58',
   },
   previewBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#DCFCE7',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
   },
   previewBadgeText: {
     fontSize: 10.5,
-    fontWeight: '700',
-    color: '#0D8A58',
-    textTransform: 'uppercase',
+    fontWeight: '800',
+    color: '#15803D',
   },
   previewHeroBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#F0FDF4',
     borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 12,
     marginBottom: 12,
-    alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#DCFCE7',
   },
   previewHeroLabel: {
     fontSize: 11,
@@ -1441,41 +1791,40 @@ const s = StyleSheet.create({
     color: '#0D8A58',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
+    marginBottom: 2,
   },
   previewHeroAmount: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '900',
-    color: '#065F46',
-    marginTop: 2,
+    color: '#07152F',
+    letterSpacing: -0.5,
   },
   previewRowsList: {
     gap: 8,
   },
   previewRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 2,
+    alignItems: 'center',
   },
   previewRowLabel: {
     fontSize: 12,
-    fontWeight: '600',
     color: '#64748B',
+    fontWeight: '600',
   },
   previewRowValue: {
-    flex: 1,
-    textAlign: 'right',
     fontSize: 12.5,
-    fontWeight: '700',
     color: '#0F172A',
+    fontWeight: '700',
+    textAlign: 'right',
+    maxWidth: '60%',
   },
 
   // Submit CTA
   submitBtn: {
     backgroundColor: '#0D8A58',
+    borderRadius: 16,
     height: 52,
-    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#0D8A58',
@@ -1486,48 +1835,269 @@ const s = StyleSheet.create({
   },
   submitBtnDisabled: {
     opacity: 0.5,
-    backgroundColor: '#94A3B8',
-    shadowOpacity: 0,
-    elevation: 0,
   },
   submitBtnText: {
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
   bottomSpacer: {
-    height: 32,
+    height: 24,
   },
 
-  // Modals
+  // Modal Sheet Components
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    backgroundColor: 'rgba(7, 21, 47, 0.6)',
+    justifyContent: 'flex-end',
+  },
+  sheetCard: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 36,
+    maxHeight: '80%',
+  },
+  sheetHandleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  sheetHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  sheetHeaderIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 380,
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#07152F',
+    letterSpacing: -0.2,
+  },
+  sheetSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  sheetSearchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+    gap: 8,
+    marginBottom: 10,
+  },
+  sheetSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#07152F',
+  },
+
+  sheetQuickAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  sheetQuickAddBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0D8A58',
+  },
+
+  sheetList: {
+    maxHeight: 380,
+  },
+  sheetListContent: {
+    gap: 8,
+    paddingBottom: 16,
+  },
+
+  // Category Option Card
+  categoryOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 10,
+    gap: 12,
+  },
+  categoryOptionCardSelected: {
+    borderColor: '#0D8A58',
+    backgroundColor: '#F0FDF4',
+  },
+  categoryOptionIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryOptionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#07152F',
+  },
+  categoryOptionTitleSelected: {
+    color: '#0D8A58',
+  },
+
+  // Method Option Card
+  methodOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    gap: 12,
+  },
+  methodOptionCardSelected: {
+    borderColor: '#0D8A58',
+    backgroundColor: '#F0FDF4',
+  },
+  methodOptionIconTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  methodOptionIconTileSelected: {
+    backgroundColor: '#DCFCE7',
+  },
+  methodOptionTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#07152F',
+  },
+  methodOptionTitleSelected: {
+    color: '#0D8A58',
+  },
+  methodOptionSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+  },
+
+  // Cashier Option Card
+  cashierOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    gap: 12,
+  },
+  cashierOptionCardSelected: {
+    borderColor: '#0D8A58',
+    backgroundColor: '#F0FDF4',
+  },
+  cashierOptionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#07152F',
+  },
+  cashierOptionTitleSelected: {
+    color: '#0D8A58',
+  },
+  cashierOptionSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+  },
+
+  optionCheckBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#0D8A58',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionRadioUnselected: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+  },
+  emptySearchBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 24,
+  },
+  emptySearchText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+
+  // General Dialog Modals (Plant, Add Category)
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    marginHorizontal: 20,
+    alignSelf: 'center',
+    width: '90%',
+    maxWidth: 400,
+    shadowColor: '#07152F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    marginBottom: 16,
   },
   modalHeaderTitleRow: {
     flexDirection: 'row',
@@ -1537,7 +2107,7 @@ const s = StyleSheet.create({
   modalHeaderIconTile: {
     width: 32,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 8,
     backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1546,30 +2116,20 @@ const s = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
-    letterSpacing: -0.2,
-  },
-  modalCloseBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   plantOptionsList: {
-    maxHeight: 260,
+    maxHeight: 240,
   },
   plantOptionCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
     marginBottom: 8,
-    backgroundColor: '#F8FAFC',
   },
   plantOptionCardSelected: {
     borderColor: '#0D8A58',
@@ -1594,19 +2154,18 @@ const s = StyleSheet.create({
     borderColor: '#CBD5E1',
   },
 
-  // Add Category Modal Body & Footer
   categoryModalErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
     backgroundColor: '#FEE2E2',
-    padding: 8,
+    padding: 10,
     borderRadius: 8,
-    marginBottom: 10,
+    marginBottom: 12,
+    gap: 6,
   },
   categoryModalErrorText: {
-    color: '#991B1B',
     fontSize: 12,
+    color: '#991B1B',
     fontWeight: '600',
     flex: 1,
   },
@@ -1614,23 +2173,21 @@ const s = StyleSheet.create({
     marginBottom: 16,
   },
   modalFieldLabel: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#334155',
     marginBottom: 6,
   },
   modalFooter: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: 10,
     justifyContent: 'flex-end',
-    gap: 8,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
   },
   modalCancelBtn: {
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
   },
   modalCancelBtnText: {
     fontSize: 13,
@@ -1638,16 +2195,14 @@ const s = StyleSheet.create({
     color: '#64748B',
   },
   modalSaveBtn: {
-    backgroundColor: '#0D8A58',
-    borderRadius: 10,
     paddingHorizontal: 16,
-    paddingVertical: 9,
-    minWidth: 110,
-    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#0D8A58',
   },
   modalSaveBtnText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#FFFFFF',
   },
 });

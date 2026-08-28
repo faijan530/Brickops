@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,6 +18,7 @@ import { managementApi } from '@/modules/management/api';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickBrandFooter } from '@/design-system/components/BrickBrandFooter';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import {
   AccountsHeaderIllustration,
@@ -89,6 +89,7 @@ export function CashHandoverScreen() {
   const [remarks, setRemarks] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const receiverOptions = (staffQuery.data?.rows ?? []).filter(
     (u) => u.id !== sender?.userId
@@ -156,25 +157,8 @@ export function CashHandoverScreen() {
       setMsg(t('cashier.handoverValidation', { defaultValue: 'Select a recipient and enter a valid amount.' }));
       return;
     }
-
-    Alert.alert(
-      t('cashier.handover', { defaultValue: 'Confirm Cash Handover' }),
-      `${t('cashier.handoverConfirmText', {
-        defaultValue: 'Transfer',
-      })} ${formatCurrencyINR(requested, locale)} ${t('cashier.handoverToText', {
-        defaultValue: 'to',
-      })} ${selectedReceiver?.fullName ?? 'recipient'}?\n\n${t('cashier.handoverConfirmNote', {
-        defaultValue: 'This posts a real cash transfer in the server ledger.',
-      })}`,
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: t('cashier.handoverConfirmBtn', { defaultValue: 'Yes, Handover Cash' }),
-          style: 'default',
-          onPress: () => void executeHandover(),
-        },
-      ]
-    );
+    setMsg(null);
+    setShowConfirmModal(true);
   };
 
   return (
@@ -464,6 +448,55 @@ export function CashHandoverScreen() {
           <BrickBrandFooter delay={80} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* 3. Reusable Cash Handover Confirm Modal */}
+      <BrickConfirmModal
+        visible={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={async () => {
+          setShowConfirmModal(false);
+          await executeHandover();
+        }}
+        variant="cash"
+        title={t('cashier.handover', { defaultValue: 'Cash Handover' })}
+        subtitle={t('cashier.confirmSubtitle', { defaultValue: 'Authorize real cash transfer' })}
+        message={`${t('cashier.handoverConfirmText', { defaultValue: 'Transfer' })} ${formatCurrencyINR(
+          Number(amount) || 0,
+          locale
+        )} ${t('cashier.handoverToText', { defaultValue: 'to' })} ${selectedReceiver?.fullName ?? 'recipient'}?`}
+        highlightLabel={t('cashier.handoverAmountLabel', { defaultValue: 'Transfer Amount' })}
+        highlightAmount={formatCurrencyINR(Number(amount) || 0, locale)}
+        highlightBadge={selectedReceiver?.fullName ? `To: ${selectedReceiver.fullName}` : undefined}
+        highlightRows={[
+          {
+            label: t('cashier.handoverFrom', { defaultValue: 'From Cashier' }),
+            value: sender?.user?.fullName ?? 'Current Cashier',
+          },
+          {
+            label: t('cashier.receivedBy', { defaultValue: 'Recipient Staff' }),
+            value: selectedReceiver?.fullName ?? 'Selected Recipient',
+          },
+          {
+            label: t('cashier.availableBalance', { defaultValue: 'Available Cash' }),
+            value: formatCurrencyINR(availableBalance, locale),
+          },
+          ...(remarks.trim()
+            ? [
+                {
+                  label: t('production.notes', { defaultValue: 'Remarks' }),
+                  value: remarks.trim(),
+                },
+              ]
+            : []),
+        ]}
+        noticeText={t('cashier.handoverConfirmNote', {
+          defaultValue: 'This posts a real cash transfer in the server ledger.',
+        })}
+        noticeType="security"
+        confirmText={t('cashier.handoverConfirmBtn', { defaultValue: 'Yes, Handover Cash' })}
+        cancelText={t('common.cancel', { defaultValue: 'Cancel' })}
+        loading={busy}
+      />
     </Screen>
   );
 }

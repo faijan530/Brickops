@@ -25,7 +25,7 @@ interface AccountActionItem {
   id: string;
   labelKey: string;
   defaultLabel: string;
-  route: '/customers' | '/vendors' | '/cashiers' | '/expenses' | '/labour/payments';
+  route: '/customers' | '/vendors' | '/cashiers' | '/expenses' | '/expenses/new' | '/labour/payments';
   icon: (props: { size: number; color: string }) => React.ReactElement;
   iconColor: string;
   iconBgColor: string;
@@ -63,7 +63,7 @@ const ACCOUNT_ACTIONS: AccountActionItem[] = [
     id: 'record-expense',
     labelKey: 'expenses.record',
     defaultLabel: 'Record expense',
-    route: '/expenses',
+    route: '/expenses/new',
     icon: IconExpensesReceipt,
     iconColor: '#EA580C',
     iconBgColor: '#FFF4EC',
@@ -156,7 +156,7 @@ export function AccountsScreen() {
 
 interface AccountActionCardProps {
   label: string;
-  route: '/customers' | '/vendors' | '/cashiers' | '/expenses' | '/labour/payments';
+  route: '/customers' | '/vendors' | '/cashiers' | '/expenses' | '/expenses/new' | '/labour/payments';
   icon: (props: { size: number; color: string }) => React.ReactElement;
   iconColor: string;
   iconBgColor: string;

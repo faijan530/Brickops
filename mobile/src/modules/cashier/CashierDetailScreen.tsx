@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -17,6 +16,7 @@ import { formatCurrencyINR, formatDate, type SupportedLocale } from '@/core/i18n
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickBrandFooter } from '@/design-system/components/BrickBrandFooter';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import {
   ShimmerProvider,
   SkeletonBox,
@@ -146,6 +146,8 @@ export function CashierDetailScreen() {
   const [showReversed, setShowReversed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   // Queries
   const summaryQuery = useQuery({
@@ -182,43 +184,30 @@ export function CashierDetailScreen() {
     }
   }, [qc, id]);
 
-  const toggleStatus = async () => {
+  const toggleStatus = () => {
+    if (!cashier) return;
+    setStatusError(null);
+    setShowStatusModal(true);
+  };
+
+  const handleExecuteStatusToggle = async () => {
     if (!cashier) return;
     const newStatus = !cashier.isActive;
-    const actionLabel = newStatus
-      ? t('cashier.activate', { defaultValue: 'Activate cashier' })
-      : t('cashier.deactivate', { defaultValue: 'Deactivate cashier' });
-
-    Alert.alert(
-      actionLabel,
-      newStatus
-        ? t('cashier.activateConfirm', { defaultValue: 'Are you sure you want to activate this cashier account?' })
-        : t('cashier.deactivateConfirm', { defaultValue: 'Are you sure you want to deactivate this cashier account?' }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: actionLabel,
-          style: newStatus ? 'default' : 'destructive',
-          onPress: async () => {
-            setToggling(true);
-            try {
-              await cashierApi.update(cashier.id, newStatus);
-              await Promise.allSettled([
-                qc.invalidateQueries({ queryKey: ['cashiers'] }),
-                qc.invalidateQueries({ queryKey: ['cashier-summary', id] }),
-              ]);
-            } catch {
-              Alert.alert(
-                t('common.error', { defaultValue: 'Error' }),
-                t('cashier.statusUpdateFailed', { defaultValue: 'Failed to update cashier status.' })
-              );
-            } finally {
-              setToggling(false);
-            }
-          },
-        },
-      ]
-    );
+    setToggling(true);
+    try {
+      await cashierApi.update(cashier.id, newStatus);
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: ['cashiers'] }),
+        qc.invalidateQueries({ queryKey: ['cashier-summary', id] }),
+      ]);
+      setShowStatusModal(false);
+    } catch {
+      setStatusError(
+        t('cashier.statusUpdateFailed', { defaultValue: 'Failed to update cashier status.' })
+      );
+    } finally {
+      setToggling(false);
+    }
   };
 
   // Filter ledger rows
@@ -597,6 +586,61 @@ export function CashierDetailScreen() {
           ListFooterComponent={<BrickBrandFooter delay={100} />}
         />
       </View>
+
+      {/* Reusable Confirm Status Modal */}
+      <BrickConfirmModal
+        visible={showStatusModal}
+        onClose={() => setShowStatusModal(false)}
+        onConfirm={handleExecuteStatusToggle}
+        variant={cashier?.isActive ? 'danger' : 'success'}
+        title={
+          cashier?.isActive
+            ? t('cashier.deactivate', { defaultValue: 'Deactivate Cashier' })
+            : t('cashier.activate', { defaultValue: 'Activate Cashier' })
+        }
+        subtitle={t('cashier.statusSubtitle', { defaultValue: 'Cashier Account Status' })}
+        message={
+          cashier?.isActive
+            ? t('cashier.deactivateConfirm', {
+                defaultValue: 'Are you sure you want to deactivate this cashier account?',
+              })
+            : t('cashier.activateConfirm', {
+                defaultValue: 'Are you sure you want to activate this cashier account?',
+              })
+        }
+        highlightLabel="CASHIER ACCOUNT"
+        highlightAmount={formatCurrencyINR(Number(summaryQuery.data?.currentBalance ?? 0), locale)}
+        highlightBadge={cashier?.isActive ? 'Status: Active' : 'Status: Inactive'}
+        highlightRows={[
+          {
+            label: t('cashier.user', { defaultValue: 'Staff Member' }),
+            value: cashier?.user?.fullName ?? 'Cashier Staff',
+          },
+          {
+            label: t('management.plant', { defaultValue: 'Plant' }),
+            value: cashier?.plant?.name ?? 'Assigned Plant',
+          },
+        ]}
+        noticeText={
+          statusError
+            ? statusError
+            : cashier?.isActive
+            ? t('cashier.deactivateNotice', {
+                defaultValue: 'Deactivating will prevent this cashier from recording new vouchers or receiving funds.',
+              })
+            : t('cashier.activateNotice', {
+                defaultValue: 'Activating will allow this cashier to manage cash and handle plant vouchers.',
+              })
+        }
+        noticeType={statusError || cashier?.isActive ? 'warning' : 'info'}
+        confirmText={
+          cashier?.isActive
+            ? t('cashier.deactivate', { defaultValue: 'Deactivate' })
+            : t('cashier.activate', { defaultValue: 'Activate' })
+        }
+        cancelText={t('common.cancel', { defaultValue: 'Cancel' })}
+        loading={toggling}
+      />
     </Screen>
   );
 }
