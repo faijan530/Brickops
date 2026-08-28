@@ -1,16 +1,35 @@
 import { SalesStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { SalesRepository } from "../repository/sales.repository";
+import { MaterialSaleRepository } from "../repository/material-sale.repository";
 import { buildSalesReportPdf } from "./sales-report-pdf";
 import { buildSalesReportDateRangeLabel, buildSalesReportFileName, formatSalesReportDate, formatSalesReportDateTime } from "./sales-report-format";
 
+type BrickSaleItem = { itemType?: "FINISHED_GOOD"; brickSizeId: string; materialId?: never; quantity: number; rate: number };
+type MaterialSaleItem = { itemType: "MATERIAL"; materialId: string; brickSizeId?: never; quantity: number; rate: number };
+type SaleCreateItem = BrickSaleItem | MaterialSaleItem;
+
 export class SalesService {
   private readonly repo = new SalesRepository();
+  private readonly materialRepo = new MaterialSaleRepository();
 
   private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
     if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
       throw new AppError("You are not authorized to access sales for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
     }
+  }
+
+  private isMaterialItem(item: SaleCreateItem): item is MaterialSaleItem {
+    return item.itemType === "MATERIAL" || "materialId" in item;
+  }
+
+  private async enrichMaterialItems<T extends { id: string; items?: any[] }>(tenantId: string, rows: T[]): Promise<T[]> {
+    if (!rows.length) return rows;
+    const map = await this.materialRepo.findMaterialItemsForSaleIds(tenantId, rows.map((row) => row.id));
+    return rows.map((row) => {
+      const materialItems = map.get(row.id);
+      return materialItems?.length ? ({ ...row, items: materialItems } as T) : row;
+    });
   }
 
   async create(input: {
@@ -25,7 +44,7 @@ export class SalesService {
     invoiceType?: "GST" | "NON_GST";
     receivedAmount?: number;
     transportCharge?: number;
-    items: Array<{ brickSizeId: string; quantity: number; rate: number }>;
+    items: SaleCreateItem[];
     ipAddress?: string;
     paymentMethod?: "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
     cashierId?: string;
@@ -34,17 +53,48 @@ export class SalesService {
     if (!input.items.length) throw new AppError("At least one sale item is required", 400, "SALE_ITEMS_REQUIRED");
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "SALE_IDEMPOTENCY_REQUIRED");
 
-    const [customer, plant, userPlants, bricks] = await Promise.all([
+    const materialItems = input.items.filter((row) => this.isMaterialItem(row));
+    const brickItems = input.items.filter((row) => !this.isMaterialItem(row)) as BrickSaleItem[];
+    if (materialItems.length > 0 && brickItems.length > 0) {
+      throw new AppError(
+        "Finished bricks and purchased materials must be posted as separate sales in this release.",
+        400,
+        "SALE_MIXED_ITEM_TYPES_NOT_SUPPORTED"
+      );
+    }
+
+    const [customer, plant, userPlants] = await Promise.all([
       this.repo.findCustomer(input.tenantId, input.customerId),
       this.repo.findPlant(input.tenantId, input.plantId),
-      this.repo.listUserPlants(input.tenantId, input.userId),
-      this.repo.findActiveBricks(input.tenantId, input.items.map((row) => row.brickSizeId))
+      this.repo.listUserPlants(input.tenantId, input.userId)
     ]);
-
     if (!customer) throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
     this.ensurePlantAccess(userPlants, input.plantId);
-    if (bricks.length !== new Set(input.items.map((x) => x.brickSizeId)).size) {
+
+    if (materialItems.length > 0) {
+      return this.materialRepo.create({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        plantId: input.plantId,
+        customerId: input.customerId,
+        salesDate: new Date(input.salesDate),
+        notes: input.notes,
+        transportNotes: input.transportNotes,
+        idempotencyKey: input.idempotencyKey,
+        invoiceType: input.invoiceType ?? "NON_GST",
+        receivedAmount: input.receivedAmount ?? 0,
+        transportCharge: input.transportCharge ?? 0,
+        items: materialItems.map((row) => ({ materialId: row.materialId, quantity: row.quantity, rate: row.rate })),
+        ipAddress: input.ipAddress,
+        paymentMethod: input.paymentMethod,
+        cashierId: input.cashierId,
+        useAdvance: input.useAdvance
+      });
+    }
+
+    const bricks = await this.repo.findActiveBricks(input.tenantId, brickItems.map((row) => row.brickSizeId));
+    if (bricks.length !== new Set(brickItems.map((x) => x.brickSizeId)).size) {
       throw new AppError("One or more brick sizes are invalid", 400, "SALE_BRICK_INVALID");
     }
 
@@ -61,7 +111,7 @@ export class SalesService {
         invoiceType: input.invoiceType ?? "GST",
         receivedAmount: input.receivedAmount ?? 0,
         transportCharge: input.transportCharge ?? 0,
-        items: input.items,
+        items: brickItems,
         ipAddress: input.ipAddress,
         paymentMethod: input.paymentMethod,
         cashierId: input.cashierId,
@@ -81,6 +131,46 @@ export class SalesService {
     }
   }
 
+  async listMaterialOptions(input: { tenantId: string; userId: string; plantId: string; includeNonSellable?: boolean }) {
+    const [plant, userPlants] = await Promise.all([
+      this.repo.findPlant(input.tenantId, input.plantId),
+      this.repo.listUserPlants(input.tenantId, input.userId)
+    ]);
+    if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
+    this.ensurePlantAccess(userPlants, input.plantId);
+    return this.materialRepo.listMaterialOptions(input);
+  }
+
+  async updateMaterialConfig(input: {
+    tenantId: string;
+    userId: string;
+    materialId: string;
+    isSellable: boolean;
+    defaultSaleRate?: number | null;
+    salesDescription?: string | null;
+    hsnCode?: string | null;
+    defaultGstRate?: number | null;
+  }) {
+    return this.materialRepo.updateMaterialConfig(input);
+  }
+
+  async setMaterialValuationBaseline(input: {
+    tenantId: string;
+    userId: string;
+    plantId: string;
+    materialId: string;
+    unitCost: number;
+    reason: string;
+  }) {
+    const [plant, userPlants] = await Promise.all([
+      this.repo.findPlant(input.tenantId, input.plantId),
+      this.repo.listUserPlants(input.tenantId, input.userId)
+    ]);
+    if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
+    this.ensurePlantAccess(userPlants, input.plantId);
+    return this.materialRepo.setValuationBaseline(input);
+  }
+
   async list(input: {
     tenantId: string;
     userId: string;
@@ -98,7 +188,9 @@ export class SalesService {
     const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
     if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
     const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
-    return this.repo.list({ ...input, plantIds: scopedPlantIds });
+    const result = await this.repo.list({ ...input, plantIds: scopedPlantIds });
+    const rows = await this.enrichMaterialItems(input.tenantId, result.rows);
+    return { ...result, rows };
   }
 
   async exportPdf(input: {
@@ -122,14 +214,18 @@ export class SalesService {
       throw new AppError("No sales records found for the selected filters.", 404, "SALES_REPORT_EMPTY");
     }
 
-    const rows = report.rows.map((row, index) => ({
+    const enrichedRows = await this.enrichMaterialItems(input.tenantId, report.rows);
+    const rows = enrichedRows.map((row, index) => ({
       index: index + 1,
       salesDate: formatSalesReportDate(row.salesDate.toISOString()),
       invoiceNumber: row.invoiceNumber ?? "-",
       customerName: row.customer?.name ?? "-",
       customerMobile: row.customer?.mobile ?? "-",
-      brickSize: row.items.map((item) => item.brickSize?.name).filter(Boolean).join(", ") || "-",
-      quantity: row.items.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0),
+      brickSize: row.items
+        .map((item: any) => item.brickSize?.name ?? item.itemName ?? item.itemNameSnapshot)
+        .filter(Boolean)
+        .join(", ") || "-",
+      quantity: row.items.reduce((sum: number, item: any) => sum + Number(item.quantity ?? 0), 0),
       totalAmount: Number(row.totalAmount ?? 0),
       paidAmount: Number(row.totalAmount ?? 0) - Number(row.dueAmount ?? 0),
       cashReceivedAmount: Number(row.paidAmount ?? 0),
@@ -151,10 +247,7 @@ export class SalesService {
       }
     });
 
-    return {
-      pdf,
-      fileName: buildSalesReportFileName(input)
-    };
+    return { pdf, fileName: buildSalesReportFileName(input) };
   }
 
   async getById(tenantId: string, userId: string, id: string) {
@@ -162,7 +255,8 @@ export class SalesService {
     if (!sale) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
     const userPlants = await this.repo.listUserPlants(tenantId, userId);
     this.ensurePlantAccess(userPlants, sale.plantId);
-    return sale;
+    const [enriched] = await this.enrichMaterialItems(tenantId, [sale]);
+    return enriched;
   }
 
   async cancel(input: { tenantId: string; userId: string; saleId: string; idempotencyKey: string; ipAddress?: string }) {
@@ -170,6 +264,12 @@ export class SalesService {
     if (!sale) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
     const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
     this.ensurePlantAccess(userPlants, sale.plantId);
+
+    if (await this.materialRepo.isMaterialSale(input.tenantId, input.saleId)) {
+      const updated = await this.materialRepo.cancel(input);
+      if (!updated) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
+      return updated;
+    }
 
     try {
       const updated = await this.repo.cancel(input);

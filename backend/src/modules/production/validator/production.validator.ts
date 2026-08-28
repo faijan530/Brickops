@@ -27,9 +27,7 @@ export const createProductionSchema = z.object({
   query: z.object({})
 }).superRefine((input, ctx) => {
   const productionAt = new Date(input.body.productionDate);
-  if (Number.isNaN(productionAt.getTime())) {
-    return;
-  }
+  if (Number.isNaN(productionAt.getTime())) return;
 
   if (productionAt.getTime() > Date.now()) {
     ctx.addIssue({
@@ -55,18 +53,15 @@ export const createProductionSchema = z.object({
 
 export const productionCostPreviewSchema = z.object({
   body: z.object({
+    plantId: z.string().uuid(),
     quantityProduced: z.coerce.number().positive(),
-    materialConsumptions: z
-      .array(
-        z.object({
-          materialId: z.string().uuid(),
-          quantityConsumed: z.coerce.number().positive(),
-          calculatedQuantity: z.coerce.number().positive().optional(),
-          isOverridden: z.boolean().optional(),
-          overrideReason: z.string().trim().max(300).optional()
-        })
-      )
-      .min(1)
+    materialConsumptions: z.array(z.object({
+      materialId: z.string().uuid(),
+      quantityConsumed: z.coerce.number().positive(),
+      calculatedQuantity: z.coerce.number().positive().optional(),
+      isOverridden: z.boolean().optional(),
+      overrideReason: z.string().trim().max(300).optional()
+    })).min(1)
   }),
   params: z.object({}),
   query: z.object({})

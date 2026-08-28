@@ -34,12 +34,41 @@ export interface CustomerSummaryDto {
   updatedAt: string;
 }
 
+export interface CustomerLedgerSaleItemDto {
+  id: string;
+  brickSizeId?: string;
+  brickName: string;
+  brickCode?: string;
+  quantity: string | number;
+  rate: string | number;
+  amount: string | number;
+}
+
+export interface CustomerLedgerSaleDto {
+  id: string;
+  invoiceNumber?: string | null;
+  salesDate?: string;
+  subtotalAmount: string | number;
+  transportCharge: string | number;
+  taxableAmount?: string | number;
+  gstAmount?: string | number;
+  totalAmount: string | number;
+  paidAmount?: string | number;
+  dueAmount?: string | number;
+  salesStatus?: string;
+  paymentStatus?: string;
+  transportNotes?: string | null;
+  notes?: string | null;
+  plant?: { id: string; name: string } | null;
+  items: CustomerLedgerSaleItemDto[];
+}
+
 export interface CustomerLedgerDto {
   id: string;
   customerId: string;
   referenceId?: string | null;
-  referenceType?: "SALE" | "ADJUSTMENT" | "PAYMENT";
-  entryType: "SALE" | "PAYMENT" | "ADJUSTMENT";
+  referenceType?: "SALE" | "ADJUSTMENT" | "PAYMENT" | "ADVANCE_SETTLEMENT";
+  entryType: "SALE" | "PAYMENT" | "ADJUSTMENT" | "ADVANCE_APPLIED";
   debit: string;
   credit: string;
   balanceAfter: string;
@@ -49,6 +78,7 @@ export interface CustomerLedgerDto {
   reversedAt?: string | null;
   reversalReason?: string | null;
   linkedSaleId?: string | null;
+  sale?: CustomerLedgerSaleDto | null;
   actor?: { id: string; fullName: string; role?: string | null } | null;
   receivedByUser?: { id: string; fullName: string; role?: string | null } | null;
   notes?: string | null;
@@ -159,6 +189,7 @@ export const getCustomerLedger = async (customerId: string, params?: {
   search?: string;
 }) =>
   (await apiClient.get<ApiResponse<{ rows: CustomerLedgerDto[]; total: number; page: number; pageSize: number }>>(`/customer-ledger/${customerId}`, { params })).data.data;
+
 export const getCustomerLedgerDetail = async (customerId: string, ledgerId: string) =>
   (await apiClient.get<ApiResponse<CustomerLedgerDto>>(`/customer-ledger/${customerId}/${ledgerId}`)).data.data;
 

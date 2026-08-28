@@ -1,6 +1,7 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { AuditRepository } from "../../audit/repository/audit.repository";
+import { MaterialCommerceReportRepository } from "../repository/material-commerce-report.repository";
 import { ReportsExtensionRepository } from "../repository/reports-extension.repository";
 import { ReportsRepository } from "../repository/reports.repository";
 
@@ -32,6 +33,7 @@ type FlowReportInput = PagedReportInput & { dateFrom: string; dateTo: string };
 export class ReportsService {
   private readonly repo = new ReportsRepository();
   private readonly extensionRepo = new ReportsExtensionRepository();
+  private readonly materialCommerceRepo = new MaterialCommerceReportRepository();
   private readonly auditRepository = new AuditRepository();
 
   private async resolveScope(input: CommonReportInput) {
@@ -130,7 +132,23 @@ export class ReportsService {
       this.repo.inventoryFinished({ tenantId: input.tenantId, plantId: input.plantId, plantIds: scope.plantIds })
     ]);
     await this.logGenerated(input.tenantId, input.userId, "inventory", input.ipAddress);
-    return { rawMaterials, finishedGoods };
+
+    // Supervisor inventory access remains operational/quantity-only. Owner/Manager may
+    // additionally receive the authoritative monetary valuation summary.
+    if (input.roleName === "Supervisor") return { rawMaterials, finishedGoods };
+
+    const materialCommerce = await this.materialCommerceRepo.summary(scope);
+    return {
+      rawMaterials,
+      finishedGoods,
+      rawMaterialValuation: {
+        currentInventoryValue: materialCommerce.currentRawMaterialInventoryValue,
+        trustedInventoryValue: materialCommerce.trustedRawMaterialInventoryValue,
+        valuationCount: materialCommerce.inventoryValuationCount,
+        trustedValuationCount: materialCommerce.trustedInventoryValuationCount,
+        status: materialCommerce.rawMaterialInventoryValueStatus
+      }
+    };
   }
 
   async sales(input: FlowReportInput) {
@@ -149,9 +167,25 @@ export class ReportsService {
   async financial(input: CommonReportInput) {
     this.validateRoleAccess(input.roleName, "financial");
     const scope = await this.resolveScope(input);
-    const data = await this.extensionRepo.financialSummary(scope);
+    const [base, materialCommerce] = await Promise.all([
+      this.extensionRepo.financialSummary(scope),
+      this.materialCommerceRepo.summary(scope)
+    ]);
     await this.logGenerated(input.tenantId, input.userId, "financial", input.ipAddress);
-    return data;
+    return {
+      ...base,
+      materialCommerce: {
+        materialResaleRevenue: materialCommerce.materialResaleRevenue,
+        trustedMaterialCogs: materialCommerce.trustedMaterialCogs,
+        materialResaleGrossMargin: materialCommerce.materialResaleGrossMargin,
+        materialSaleLineCount: materialCommerce.materialSaleLineCount,
+        trustedMaterialSaleLineCount: materialCommerce.trustedMaterialSaleLineCount,
+        costStatus: materialCommerce.materialResaleCostStatus,
+        currentRawMaterialInventoryValue: materialCommerce.currentRawMaterialInventoryValue,
+        trustedRawMaterialInventoryValue: materialCommerce.trustedRawMaterialInventoryValue,
+        inventoryValueStatus: materialCommerce.rawMaterialInventoryValueStatus
+      }
+    };
   }
 
   async expenses(input: FlowReportInput) {

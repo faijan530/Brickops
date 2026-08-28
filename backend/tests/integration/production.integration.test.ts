@@ -4,7 +4,7 @@ import { prisma } from "../../src/core/prisma/client";
 import { registerTenant } from "../helpers/vendor-test.utils";
 import { hashPassword } from "../../src/modules/auth/utils/password";
 
-async function setupProductionContext(tenantId: string, userId: string) {
+async function setupProductionContext(tenantId: string, userId: string, initialStockQuantity = 100) {
   const plant = await prisma.plant.create({
     data: { tenantId, name: `Prod Plant ${Date.now()}-${Math.random()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" }
   });
@@ -29,7 +29,7 @@ async function setupProductionContext(tenantId: string, userId: string) {
       plantId: plant.id,
       materialId: material.id,
       unitId: unit.id,
-      currentQuantity: 100
+      currentQuantity: initialStockQuantity
     }
   });
 
@@ -52,6 +52,36 @@ async function createUserTokenByRole(input: { request: any; tenantId: string; ro
   const login = await input.request.post("/api/v1/auth/login").send({ identifier: mobile, password });
   assert.equal(login.status, 200);
   return { token: login.body.data.accessToken as string, userId: user.id };
+}
+
+async function createCostedMaterialPurchase(input: {
+  request: any;
+  token: string;
+  tenantId: string;
+  plantId: string;
+  materialId: string;
+  vendorName: string;
+  quantity?: number;
+  rate: number;
+}) {
+  const vendor = await prisma.vendor.create({
+    data: { tenantId: input.tenantId, name: input.vendorName, status: "ACTIVE" }
+  });
+  const purchase = await input.request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${input.token}`).send({
+    plantId: input.plantId,
+    vendorId: vendor.id,
+    materialId: input.materialId,
+    quantity: input.quantity ?? 100,
+    rate: input.rate,
+    transportCost: 0,
+    paymentStatus: "DUE",
+    paidAmount: 0,
+    purchaseDate: new Date().toISOString(),
+    idempotencyKey: `prod-cost-purchase-${Date.now()}-${Math.random()}`,
+    useAdvance: false
+  });
+  assert.equal(purchase.status, 201, JSON.stringify(purchase.body));
+  return purchase;
 }
 
 test("integration: production creation updates finished stock, material stock, and ledgers consistently", async () => {
@@ -398,26 +428,16 @@ test("integration: auto-consumption calculation and override persist with immuta
 
 test("integration: immutable cost snapshot does not change after new material rates and recipe update", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, unit, material, brick } = await setupProductionContext(tenantId, userId);
+  const { plant, unit, material, brick } = await setupProductionContext(tenantId, userId, 0);
 
-  await prisma.materialPurchase.create({
-    data: {
-      tenantId,
-      plantId: plant.id,
-      vendorId: (await prisma.vendor.create({ data: { tenantId, name: `Vendor-${Date.now()}`, status: "ACTIVE" } })).id,
-      materialId: material.id,
-      unitId: unit.id,
-      quantity: 100,
-      rate: 10,
-      materialAmount: 1000,
-      totalAmount: 1000,
-      paymentStatus: "PAID",
-      paidAmount: 1000,
-      dueAmount: 0,
-      paymentMethod: "CASH",
-      purchaseDate: new Date(),
-      createdBy: userId
-    }
+  await createCostedMaterialPurchase({
+    request,
+    token,
+    tenantId,
+    plantId: plant.id,
+    materialId: material.id,
+    vendorName: `Vendor-${Date.now()}`,
+    rate: 10
   });
 
   const recipe = await request.post("/api/v1/production-recipes").set("Authorization", `Bearer ${token}`).send({
@@ -443,24 +463,14 @@ test("integration: immutable cost snapshot does not change after new material ra
   const before = await prisma.productionCostSnapshot.findUniqueOrThrow({ where: { productionId: create.body.data.id } });
   assert.equal(String(before.totalMaterialCost), "200");
 
-  await prisma.materialPurchase.create({
-    data: {
-      tenantId,
-      plantId: plant.id,
-      vendorId: (await prisma.vendor.create({ data: { tenantId, name: `Vendor2-${Date.now()}`, status: "ACTIVE" } })).id,
-      materialId: material.id,
-      unitId: unit.id,
-      quantity: 100,
-      rate: 20,
-      materialAmount: 2000,
-      totalAmount: 2000,
-      paymentStatus: "PAID",
-      paidAmount: 2000,
-      dueAmount: 0,
-      paymentMethod: "CASH",
-      purchaseDate: new Date(),
-      createdBy: userId
-    }
+  await createCostedMaterialPurchase({
+    request,
+    token,
+    tenantId,
+    plantId: plant.id,
+    materialId: material.id,
+    vendorName: `Vendor2-${Date.now()}`,
+    rate: 20
   });
 
   const updateRecipe = await request.patch(`/api/v1/production-recipes/${recipe.body.data.id}`).set("Authorization", `Bearer ${token}`).send({
@@ -744,29 +754,20 @@ test("integration: recipe RBAC allows supervisor read but denies create/update",
 
 test("integration: cost preview uses final overridden quantities deterministically", async () => {
   const { request, token, tenantId, userId } = await registerTenant();
-  const { plant, unit, material } = await setupProductionContext(tenantId, userId);
-  const vendor = await prisma.vendor.create({ data: { tenantId, name: `Prev-Vendor-${Date.now()}`, status: "ACTIVE" } });
-  await prisma.materialPurchase.create({
-    data: {
-      tenantId,
-      plantId: plant.id,
-      vendorId: vendor.id,
-      materialId: material.id,
-      unitId: unit.id,
-      quantity: 100,
-      rate: 12.345,
-      materialAmount: 1234.5,
-      totalAmount: 1234.5,
-      paymentStatus: "PAID",
-      paidAmount: 1234.5,
-      dueAmount: 0,
-      paymentMethod: "CASH",
-      purchaseDate: new Date(),
-      createdBy: userId
-    }
+  const { plant, material } = await setupProductionContext(tenantId, userId, 0);
+
+  await createCostedMaterialPurchase({
+    request,
+    token,
+    tenantId,
+    plantId: plant.id,
+    materialId: material.id,
+    vendorName: `Prev-Vendor-${Date.now()}`,
+    rate: 12.345
   });
 
   const res = await request.post("/api/v1/productions/cost-preview").set("Authorization", `Bearer ${token}`).send({
+    plantId: plant.id,
     quantityProduced: 100,
     materialConsumptions: [
       { materialId: material.id, quantityConsumed: 22, calculatedQuantity: 20, isOverridden: true, overrideReason: "Moisture adjustment" }
@@ -774,7 +775,7 @@ test("integration: cost preview uses final overridden quantities deterministical
   });
 
   assert.equal(res.status, 200);
-  assert.equal(res.body.data.materialBreakdown[0].lineCost, "271.7");
-  assert.equal(res.body.data.totalMaterialCost, "271.7");
-  assert.equal(res.body.data.costPerBrick, "2.717");
+  assert.equal(res.body.data.materialBreakdown[0].lineCost, "271.59");
+  assert.equal(res.body.data.totalMaterialCost, "271.59");
+  assert.equal(res.body.data.costPerBrick, "2.7159");
 });
