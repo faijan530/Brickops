@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -24,6 +25,7 @@ import {
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import {
   AccountsHeaderIllustration,
+  IconCheck,
   IconClock,
   IconIndianRupee,
   IconReceivePayment,
@@ -31,6 +33,8 @@ import {
   IconWallet,
 } from '@/design-system/components/BrickIcons';
 import { cashierApi, type CashierLedger } from './api';
+
+const PAGE_SIZE = 15;
 
 type TypeFilter =
   | 'ALL'
@@ -239,6 +243,61 @@ export function CashierDetailScreen() {
     });
   }, [ledgerQuery.data?.rows, showReversed, typeFilter, search]);
 
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const visibleRows = useMemo(
+    () => filteredRows.slice(0, visibleCount),
+    [filteredRows, visibleCount]
+  );
+  const hasMore = visibleCount < filteredRows.length;
+
+  const handleLoadMore = useCallback(() => {
+    if (loadingMore || !hasMore || ledgerQuery.isLoading) return;
+    setLoadingMore(true);
+    setTimeout(() => {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredRows.length));
+      setLoadingMore(false);
+    }, 350);
+  }, [loadingMore, hasMore, ledgerQuery.isLoading, filteredRows.length]);
+
+  const renderFooter = useCallback(() => {
+    if (ledgerQuery.isLoading) return null;
+
+    if (loadingMore || (hasMore && filteredRows.length > PAGE_SIZE)) {
+      return (
+        <View style={styles.loadingFooter}>
+          <ActivityIndicator size="small" color="#0D8A58" />
+          <Text style={styles.loadingFooterText}>
+            {t('common.loadingMore', {
+              defaultValue: `Loading more transactions (${visibleRows.length}/${filteredRows.length})…`,
+            })}
+          </Text>
+        </View>
+      );
+    }
+
+    if (filteredRows.length > 0) {
+      return (
+        <>
+          <View style={styles.endOfListContainer}>
+            <View style={styles.endOfListCheckCircle}>
+              <IconCheck size={12} color="#0D8A58" />
+            </View>
+            <Text style={styles.endOfListText}>
+              {t('cashier.allLoaded', {
+                defaultValue: `All ${filteredRows.length} transactions loaded`,
+              })}
+            </Text>
+          </View>
+          <BrickBrandFooter delay={100} />
+        </>
+      );
+    }
+
+    return <BrickBrandFooter delay={100} />;
+  }, [ledgerQuery.isLoading, loadingMore, hasMore, filteredRows.length, visibleRows.length, t]);
+
   const summary = summaryQuery.data ?? {
     openingBalance: cashier?.openingBalance ?? '0',
     totalCredit: cashier?.totalCredit ?? '0',
@@ -279,10 +338,15 @@ export function CashierDetailScreen() {
       {/* 2. Main Body */}
       <View style={styles.bodyContainer}>
         <FlatList
-          data={filteredRows}
+          data={visibleRows}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.3}
+          initialNumToRender={PAGE_SIZE}
+          maxToRenderPerBatch={PAGE_SIZE}
+          windowSize={5}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -479,15 +543,20 @@ export function CashierDetailScreen() {
               <View style={styles.ledgerHeaderSection}>
                 <View style={styles.ledgerTitleRow}>
                   <Text style={styles.ledgerSectionTitle}>
-                    {t('cashier.ledger', { defaultValue: 'Cashier Ledger' })}
+                    {t('cashier.ledger', { defaultValue: 'Cashier ledger' })}
                   </Text>
+
+                  {/* Show / Hide Reversed Vouchers Toggle */}
                   <PressableMotion
                     style={[
                       styles.reversedToggleBtn,
                       showReversed && styles.reversedToggleBtnActive,
                     ]}
                     scaleOnPress={0.96}
-                    onPress={() => setShowReversed(!showReversed)}
+                    onPress={() => {
+                      setShowReversed(!showReversed);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
                   >
                     <IconClock size={13} color={showReversed ? '#7C3AED' : '#64748B'} />
                     <Text
@@ -513,7 +582,10 @@ export function CashierDetailScreen() {
                     })}
                     placeholderTextColor="#94A3B8"
                     value={search}
-                    onChangeText={setSearch}
+                    onChangeText={(text) => {
+                      setSearch(text);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
                     autoCorrect={false}
                     clearButtonMode="while-editing"
                   />
@@ -540,7 +612,10 @@ export function CashierDetailScreen() {
                           isSelected && styles.filterPillSelected,
                         ]}
                         scaleOnPress={0.96}
-                        onPress={() => setTypeFilter(filterItem.key)}
+                        onPress={() => {
+                          setTypeFilter(filterItem.key);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
                       >
                         <Text
                           style={[
@@ -583,7 +658,7 @@ export function CashierDetailScreen() {
           renderItem={({ item, index }) => (
             <LedgerRowItem item={item} locale={locale} index={index} t={t} />
           )}
-          ListFooterComponent={<BrickBrandFooter delay={100} />}
+          ListFooterComponent={renderFooter}
         />
       </View>
 
@@ -1207,5 +1282,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     textAlign: 'center',
+  },
+  loadingFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 18,
+  },
+  loadingFooterText: {
+    fontSize: 12,
+    color: '#0D8A58',
+    fontWeight: '700',
+  },
+  endOfListContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 16,
+  },
+  endOfListCheckCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#E8F8F0',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  endOfListText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
   },
 });
