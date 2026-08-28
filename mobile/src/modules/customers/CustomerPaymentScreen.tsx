@@ -16,24 +16,17 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Screen } from '@/design-system/components/Screen';
-import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
-import { MotionView, PressableMotion } from '@/design-system/motion';
-import {
-  IconCheck,
-  IconHandRupeePayment,
-  IconShieldAlert,
-  SalesHeaderIllustration,
-} from '@/design-system/components/BrickIcons';
 import {
   Banknote,
   Building2,
   Check,
   ChevronDown,
   FileCheck2,
+  Info,
   QrCode,
   Receipt,
   UserCheck,
+  Users,
   Wallet,
   X,
 } from 'lucide-react-native';
@@ -42,6 +35,17 @@ import { useAppStore } from '@/core/state/app-store';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatCurrencyINR, type SupportedLocale } from '@/core/i18n';
+import { Screen } from '@/design-system/components/Screen';
+import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
+import { BrickBrandFooter } from '@/design-system/components/BrickBrandFooter';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
+import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
+import {
+  IconCheck,
+  IconHandRupeePayment,
+  IconShieldAlert,
+  SalesHeaderIllustration,
+} from '@/design-system/components/BrickIcons';
 import {
   customersApi,
   type CashierOption,
@@ -84,6 +88,14 @@ const PAYMENT_METHOD_OPTIONS: {
   },
 ];
 
+const QUICK_TAGS = [
+  'Invoice settlement',
+  'Advance token',
+  'UPI QR collection',
+  'Site cash receipt',
+  'Final balance clearance',
+];
+
 export function CustomerPaymentScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -124,6 +136,12 @@ export function CustomerPaymentScreen() {
   const [notes, setNotes] = useState('');
   const [msg, setMsg] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [successModalVisible, setSuccessModalVisible] = useState(false);
+  const [successData, setSuccessData] = useState<{
+    collectedAmount: number;
+    customerName: string;
+    cashierName: string;
+  } | null>(null);
 
   // Modal pickers
   const [methodModalVisible, setMethodModalVisible] = useState(false);
@@ -211,13 +229,6 @@ export function CustomerPaymentScreen() {
           payload,
           aggregateKey: `customer:${id}`,
         });
-        setMsg({
-          text: t('sync.savedOnPhone', {
-            defaultValue: 'Saved locally on phone. Will sync automatically.',
-          }),
-          type: 'success',
-        });
-        setTimeout(() => router.back(), 500);
       } else {
         await customersApi.pay(payload);
         await Promise.allSettled([
@@ -226,14 +237,14 @@ export function CustomerPaymentScreen() {
           qc.invalidateQueries({ queryKey: ['reports'] }),
           qc.invalidateQueries({ queryKey: ['customer-summary', id] }),
         ]);
-        setMsg({
-          text: t('sync.savedToBrickOps', { defaultValue: 'Receipt saved successfully.' }),
-          type: 'success',
-        });
-        setTimeout(() => router.back(), 350);
       }
-      setAmount('');
-      setNotes('');
+
+      setSuccessData({
+        collectedAmount: Number(amount),
+        customerName: cust.data?.name || 'Customer',
+        cashierName: selectedCashierObj?.user.fullName || 'Cashier',
+      });
+      setSuccessModalVisible(true);
     } catch {
       setMsg({
         text: t('customers.paymentFailed', {
@@ -246,12 +257,15 @@ export function CustomerPaymentScreen() {
     }
   };
 
+  const isFormValid =
+    Boolean(id) && isValidCustomerPayment(enteredAmount) && Boolean(effectiveCashierId);
+
   const customerName = cust.data?.name || 'Customer';
   const customerMobile = cust.data?.mobile;
 
   return (
     <View style={s.outerContainer}>
-      <Screen scroll={true} style={s.screenSafeArea} contentStyle={s.screenContent}>
+      <Screen scroll={false} style={s.screenSafeArea} contentStyle={s.screenContent}>
         {/* 1. Header */}
         <BrickScreenHeader
           title={purpose === 'ADVANCE' ? 'Receive Advance' : 'Receive Payment'}
@@ -266,11 +280,59 @@ export function CustomerPaymentScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={s.keyboardView}
         >
-          <View style={s.bodyContainer}>
-            {/* 2. Customer Ledger Snapshot Card */}
+          <ScrollView
+            style={s.scrollView}
+            contentContainerStyle={s.bodyContainer}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Feedback Message Alert */}
+            {msg && (
+              <View
+                style={[
+                  s.msgBanner,
+                  msg.type === 'error' ? s.msgBannerError : s.msgBannerSuccess,
+                ]}
+              >
+                {msg.type === 'error' ? (
+                  <IconShieldAlert size={16} color="#DC2626" />
+                ) : (
+                  <IconCheck size={16} color="#0D8A58" />
+                )}
+                <Text
+                  style={[
+                    s.msgBannerText,
+                    msg.type === 'error' ? s.msgTextError : s.msgTextSuccess,
+                  ]}
+                >
+                  {msg.text}
+                </Text>
+              </View>
+            )}
+
+            {/* ========================================================================= */}
+            {/* CARD 1: 1. Customer & Receipt Context */}
+            {/* ========================================================================= */}
             <MotionView delay={30} duration={240} translateY={4}>
-              <View style={s.customerSnapshotCard}>
-                <View style={s.snapshotHeaderRow}>
+              <View style={s.groupedCard}>
+                <View style={s.groupedCardHeader}>
+                  <View style={s.groupedCardIconWrap}>
+                    <Users size={16} color="#0D8A58" strokeWidth={2.2} />
+                  </View>
+                  <View style={s.groupedCardHeaderMeta}>
+                    <Text style={s.groupedCardTitle}>
+                      {t('customers.contextTitle', { defaultValue: '1. Customer & Receipt Context' })}
+                    </Text>
+                    <Text style={s.groupedCardSub}>
+                      {t('customers.contextSub', {
+                        defaultValue: 'Customer ledger balances & collection purpose',
+                      })}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Customer Snapshot Row */}
+                <View style={s.customerSnapshotRow}>
                   <View style={s.customerAvatarCircle}>
                     <Text style={s.customerAvatarText}>{getInitials(customerName)}</Text>
                   </View>
@@ -299,6 +361,7 @@ export function CustomerPaymentScreen() {
                   </View>
                 </View>
 
+                {/* Balances Display */}
                 <View style={s.snapshotBalancesRow}>
                   <View style={s.snapshotCol}>
                     <Text style={s.snapshotLabel}>
@@ -332,303 +395,389 @@ export function CustomerPaymentScreen() {
                     </Text>
                   </View>
                 </View>
-              </View>
-            </MotionView>
 
-            {/* 3. Receipt Purpose Selector */}
-            <MotionView delay={50} duration={240} translateY={4}>
-              <View style={s.sectionCard}>
-                <Text style={s.sectionTitle}>
-                  {t('customers.receiptType', { defaultValue: 'RECEIPT PURPOSE' })}
-                </Text>
-                <View style={s.purposeCardsRow}>
-                  <PressableMotion
-                    scaleOnPress={0.97}
-                    style={[
-                      s.purposeCard,
-                      purpose === 'AUTO' && s.purposeCardSelected,
-                    ]}
-                    onPress={() => setPurpose('AUTO')}
-                  >
-                    <View style={s.purposeCardTop}>
-                      <View
-                        style={[
-                          s.purposeIconBadge,
-                          purpose === 'AUTO' && s.purposeIconBadgeSelected,
-                        ]}
-                      >
-                        <Receipt
-                          size={18}
-                          color={purpose === 'AUTO' ? '#0D8A58' : '#64748B'}
-                          strokeWidth={2.2}
-                        />
-                      </View>
-                      {purpose === 'AUTO' && (
-                        <View style={s.selectedCheckBadge}>
-                          <IconCheck size={11} color="#FFFFFF" />
-                        </View>
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        s.purposeCardTitle,
-                        purpose === 'AUTO' && s.purposeCardTitleSelected,
-                      ]}
-                    >
-                      Against Dues
-                    </Text>
-                    <Text style={s.purposeCardDesc}>
-                      Settles oldest invoices first; excess becomes advance
-                    </Text>
-                  </PressableMotion>
+                {/* Inner Divider */}
+                <View style={s.cardInnerDivider} />
 
-                  <PressableMotion
-                    scaleOnPress={0.97}
-                    style={[
-                      s.purposeCard,
-                      purpose === 'ADVANCE' && s.purposeCardSelected,
-                    ]}
-                    onPress={() => setPurpose('ADVANCE')}
-                  >
-                    <View style={s.purposeCardTop}>
-                      <View
-                        style={[
-                          s.purposeIconBadge,
-                          purpose === 'ADVANCE' && s.purposeIconBadgeSelected,
-                        ]}
-                      >
-                        <Wallet
-                          size={18}
-                          color={purpose === 'ADVANCE' ? '#0D8A58' : '#64748B'}
-                          strokeWidth={2.2}
-                        />
-                      </View>
-                      {purpose === 'ADVANCE' && (
-                        <View style={s.selectedCheckBadge}>
-                          <IconCheck size={11} color="#FFFFFF" />
-                        </View>
-                      )}
-                    </View>
-                    <Text
-                      style={[
-                        s.purposeCardTitle,
-                        purpose === 'ADVANCE' && s.purposeCardTitleSelected,
-                      ]}
-                    >
-                      Direct Advance
-                    </Text>
-                    <Text style={s.purposeCardDesc}>
-                      Kept as customer advance; does not touch dues
-                    </Text>
-                  </PressableMotion>
-                </View>
-              </View>
-            </MotionView>
-
-            {/* 4. Collection Amount Card */}
-            <MotionView delay={70} duration={240} translateY={4}>
-              <View style={s.sectionCard}>
-                <View style={s.cardHeaderRow}>
-                  <Text style={s.sectionTitle}>
-                    {t('customers.amount', { defaultValue: 'COLLECTION AMOUNT *' })}
+                {/* Receipt Purpose Selector */}
+                <View style={s.fieldSection}>
+                  <Text style={s.fieldLabel}>
+                    {t('customers.receiptType', { defaultValue: 'RECEIPT PURPOSE *' })}
                   </Text>
-                  {enteredAmount > 0 && (
+                  <View style={s.purposeCardsRow}>
                     <TouchableOpacity
-                      onPress={() => setAmount('')}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.7}
+                      style={[
+                        s.purposeCard,
+                        purpose === 'AUTO' && s.purposeCardSelected,
+                      ]}
+                      onPress={() => setPurpose('AUTO')}
                     >
-                      <Text style={s.clearBtnText}>Clear</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                <View style={s.amountInputRow}>
-                  <Text style={s.rupeeSymbol}>₹</Text>
-                  <TextInput
-                    style={s.amountInput}
-                    placeholder="0.00"
-                    placeholderTextColor="#94A3B8"
-                    value={amount}
-                    onChangeText={setAmount}
-                    keyboardType="decimal-pad"
-                    autoFocus={false}
-                  />
-                </View>
-
-                {/* Quick Fill Shortcuts */}
-                <View style={s.quickAmountsRow}>
-                  {dueAmount > 0 && (
-                    <PressableMotion
-                      scaleOnPress={0.96}
-                      style={s.fullDueChip}
-                      onPress={() => setAmount(String(dueAmount))}
-                    >
-                      <Text style={s.fullDueChipText}>
-                        Full Due ({formatCurrencyINR(dueAmount, locale)})
-                      </Text>
-                    </PressableMotion>
-                  )}
-                  {[5000, 10000, 25000, 50000].map((val) => (
-                    <PressableMotion
-                      key={val}
-                      scaleOnPress={0.96}
-                      style={s.quickAmountChip}
-                      onPress={() => {
-                        const cur = Number(amount) || 0;
-                        setAmount(String(cur + val));
-                      }}
-                    >
-                      <Text style={s.quickAmountChipText}>
-                        +₹{formatCurrencyINR(val, locale).replace('₹', '')}
-                      </Text>
-                    </PressableMotion>
-                  ))}
-                </View>
-
-                {/* Live Settlement Projection */}
-                {enteredAmount > 0 && (
-                  <View style={s.settlementProjectionBox}>
-                    {purpose === 'AUTO' ? (
-                      enteredAmount <= dueAmount ? (
-                        <View style={s.projectionRow}>
-                          <Text style={s.projectionLabel}>Remaining Customer Due:</Text>
-                          <Text style={s.projectionValueDue}>
-                            {formatCurrencyINR(dueAmount - enteredAmount, locale)}
-                          </Text>
+                      <View style={s.purposeCardTop}>
+                        <View
+                          style={[
+                            s.purposeIconBadge,
+                            purpose === 'AUTO' && s.purposeIconBadgeSelected,
+                          ]}
+                        >
+                          <Receipt
+                            size={18}
+                            color={purpose === 'AUTO' ? '#0D8A58' : '#64748B'}
+                            strokeWidth={2.2}
+                          />
                         </View>
-                      ) : (
-                        <View style={s.projectionRow}>
-                          <Text style={s.projectionLabel}>Dues Cleared + Advance Surplus:</Text>
-                          <Text style={s.projectionValueAdvance}>
-                            +{formatCurrencyINR(enteredAmount - dueAmount, locale)} advance
-                          </Text>
-                        </View>
-                      )
-                    ) : (
-                      <View style={s.projectionRow}>
-                        <Text style={s.projectionLabel}>New Advance Balance:</Text>
-                        <Text style={s.projectionValueAdvance}>
-                          {formatCurrencyINR(advanceAmount + enteredAmount, locale)}
-                        </Text>
+                        {purpose === 'AUTO' && (
+                          <View style={s.selectedCheckBadge}>
+                            <IconCheck size={11} color="#FFFFFF" />
+                          </View>
+                        )}
                       </View>
+                      <Text
+                        style={[
+                          s.purposeCardTitle,
+                          purpose === 'AUTO' && s.purposeCardTitleSelected,
+                        ]}
+                      >
+                        Against Dues
+                      </Text>
+                      <Text style={s.purposeCardDesc}>
+                        Settles oldest invoices first; excess becomes advance
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      style={[
+                        s.purposeCard,
+                        purpose === 'ADVANCE' && s.purposeCardSelected,
+                      ]}
+                      onPress={() => setPurpose('ADVANCE')}
+                    >
+                      <View style={s.purposeCardTop}>
+                        <View
+                          style={[
+                            s.purposeIconBadge,
+                            purpose === 'ADVANCE' && s.purposeIconBadgeSelected,
+                          ]}
+                        >
+                          <Wallet
+                            size={18}
+                            color={purpose === 'ADVANCE' ? '#0D8A58' : '#64748B'}
+                            strokeWidth={2.2}
+                          />
+                        </View>
+                        {purpose === 'ADVANCE' && (
+                          <View style={s.selectedCheckBadge}>
+                            <IconCheck size={11} color="#FFFFFF" />
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        style={[
+                          s.purposeCardTitle,
+                          purpose === 'ADVANCE' && s.purposeCardTitleSelected,
+                        ]}
+                      >
+                        Direct Advance
+                      </Text>
+                      <Text style={s.purposeCardDesc}>
+                        Kept as customer advance; does not touch dues
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            </MotionView>
+
+            {/* ========================================================================= */}
+            {/* CARD 2: 2. Receipt Details & Settlement */}
+            {/* ========================================================================= */}
+            <MotionView delay={50} duration={240} translateY={4}>
+              <View style={s.groupedCard}>
+                <View style={s.groupedCardHeader}>
+                  <View style={[s.groupedCardIconWrap, { backgroundColor: '#E0F2FE' }]}>
+                    <Banknote size={16} color="#0284C7" strokeWidth={2.2} />
+                  </View>
+                  <View style={s.groupedCardHeaderMeta}>
+                    <Text style={s.groupedCardTitle}>
+                      {t('customers.detailsTitle', { defaultValue: '2. Receipt Details & Settlement' })}
+                    </Text>
+                    <Text style={s.groupedCardSub}>
+                      {t('customers.detailsSub', {
+                        defaultValue: 'Received amount, collection mode & cashier desk',
+                      })}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Amount Input */}
+                <View style={s.fieldSection}>
+                  <View style={s.fieldLabelRow}>
+                    <Text style={s.fieldLabel}>
+                      {t('customers.amount', { defaultValue: 'RECEIVED AMOUNT *' })}
+                    </Text>
+                    {enteredAmount > 0 && (
+                      <TouchableOpacity
+                        onPress={() => setAmount('')}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text style={s.clearBtnText}>Clear</Text>
+                      </TouchableOpacity>
                     )}
                   </View>
-                )}
-              </View>
-            </MotionView>
 
-            {/* 5. Payment Method Dropdown Picker */}
-            <MotionView delay={90} duration={240} translateY={4}>
-              <View style={s.sectionCard}>
-                <Text style={s.sectionTitle}>PAYMENT METHOD *</Text>
-                <PressableMotion
-                  scaleOnPress={0.98}
-                  style={s.dropdownTriggerCard}
-                  onPress={() => setMethodModalVisible(true)}
-                >
-                  <View style={s.dropdownTriggerLeft}>
-                    <View style={s.dropdownIconBadge}>
-                      <selectedMethodObj.IconComponent size={20} color="#0D8A58" strokeWidth={2.2} />
+                  <View style={s.amountInputRow}>
+                    <View style={s.rupeeSymbolBox}>
+                      <Text style={s.rupeeSymbol}>₹</Text>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.dropdownTriggerTitle}>{selectedMethodObj.label}</Text>
-                      <Text style={s.dropdownTriggerSub} numberOfLines={1}>
-                        {selectedMethodObj.sub}
-                      </Text>
-                    </View>
+                    <TextInput
+                      style={s.amountInput}
+                      placeholder="0.00"
+                      placeholderTextColor="#94A3B8"
+                      value={amount}
+                      onChangeText={setAmount}
+                      keyboardType="decimal-pad"
+                      autoFocus={false}
+                    />
                   </View>
-                  <View style={s.dropdownChevronPill}>
-                    <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
-                  </View>
-                </PressableMotion>
-              </View>
-            </MotionView>
 
-            {/* 6. Assigned Cashier Dropdown Picker (MANDATORY) */}
-            <MotionView delay={110} duration={240} translateY={4}>
-              <View style={s.sectionCard}>
-                <View style={s.cardHeaderRow}>
-                  <Text style={s.sectionTitle}>ASSIGNED CASHIER / COLLECTOR *</Text>
-                  <Text style={s.requiredBadge}>REQUIRED</Text>
+                  {/* Quick Fill Shortcuts */}
+                  <View style={s.quickAmountsRow}>
+                    {dueAmount > 0 && (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        style={s.fullDueChip}
+                        onPress={() => setAmount(String(dueAmount))}
+                      >
+                        <Text style={s.fullDueChipText}>
+                          Full Due ({formatCurrencyINR(dueAmount, locale)})
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {[5000, 10000, 25000, 50000].map((val) => (
+                      <TouchableOpacity
+                        key={val}
+                        activeOpacity={0.7}
+                        style={s.quickAmountChip}
+                        onPress={() => {
+                          const cur = Number(amount) || 0;
+                          setAmount(String(cur + val));
+                        }}
+                      >
+                        <Text style={s.quickAmountChipText}>
+                          +₹{formatCurrencyINR(val, locale).replace('₹', '')}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Live Settlement Projection */}
+                  {enteredAmount > 0 && (
+                    <View style={s.settlementProjectionBox}>
+                      {purpose === 'AUTO' ? (
+                        enteredAmount <= dueAmount ? (
+                          <View style={s.projectionRow}>
+                            <Text style={s.projectionLabel}>Remaining Customer Balance:</Text>
+                            <Text style={s.projectionValueDue}>
+                              {formatCurrencyINR(dueAmount - enteredAmount, locale)}
+                            </Text>
+                          </View>
+                        ) : (
+                          <View style={s.projectionRow}>
+                            <Text style={s.projectionLabel}>Dues Cleared + Advance Surplus:</Text>
+                            <Text style={s.projectionValueAdvance}>
+                              +{formatCurrencyINR(enteredAmount - dueAmount, locale)} advance
+                            </Text>
+                          </View>
+                        )
+                      ) : (
+                        <View style={s.projectionRow}>
+                          <Text style={s.projectionLabel}>New Advance Balance:</Text>
+                          <Text style={s.projectionValueAdvance}>
+                            {formatCurrencyINR(advanceAmount + enteredAmount, locale)}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
                 </View>
-                <PressableMotion
-                  scaleOnPress={0.98}
-                  style={s.dropdownTriggerCard}
-                  onPress={() => setCashierModalVisible(true)}
-                >
-                  <View style={s.dropdownTriggerLeft}>
-                    <View style={s.cashierAvatarCircle}>
-                      <Text style={s.cashierAvatarText}>
-                        {getInitials(selectedCashierObj?.user.fullName)}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.dropdownTriggerTitle}>
-                        {selectedCashierObj?.user.fullName || 'Select Receiving Cashier'}
-                      </Text>
-                      <Text style={s.dropdownTriggerSub} numberOfLines={1}>
-                        Authorized Plant Staff / Cashier
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={s.dropdownChevronPill}>
-                    <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
-                  </View>
-                </PressableMotion>
-              </View>
-            </MotionView>
 
-            {/* 7. Notes / Remarks Input */}
-            <MotionView delay={130} duration={240} translateY={4}>
-              <View style={s.sectionCard}>
-                <Text style={s.sectionTitle}>
-                  {t('production.notes', { defaultValue: 'TRANSACTION NOTES & REFERENCE' })}
-                </Text>
-                <View style={s.notesContainer}>
-                  <TextInput
-                    style={s.notesInput}
-                    placeholder="Enter cheque number, UPI ref/UTR, or remarks…"
-                    placeholderTextColor="#94A3B8"
-                    value={notes}
-                    onChangeText={setNotes}
-                    multiline
-                    numberOfLines={3}
-                  />
+                {/* Inner Divider */}
+                <View style={s.cardInnerDivider} />
+
+                {/* Payment Method Dropdown Trigger */}
+                <View style={s.fieldSection}>
+                  <Text style={s.fieldLabel}>PAYMENT METHOD *</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    style={s.dropdownTriggerCard}
+                    onPress={() => setMethodModalVisible(true)}
+                  >
+                    <View style={s.dropdownTriggerLeft}>
+                      <View style={s.dropdownIconBadge}>
+                        <selectedMethodObj.IconComponent size={20} color="#0D8A58" strokeWidth={2.2} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.dropdownTriggerTitle}>{selectedMethodObj.label}</Text>
+                        <Text style={s.dropdownTriggerSub} numberOfLines={1}>
+                          {selectedMethodObj.sub}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={s.dropdownChevronPill}>
+                      <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Handling Cashier Dropdown Trigger */}
+                <View style={s.fieldSection}>
+                  <View style={s.fieldLabelRow}>
+                    <Text style={s.fieldLabel}>RECEIVING CASHIER / COLLECTOR *</Text>
+                    <Text style={s.requiredBadge}>REQUIRED</Text>
+                  </View>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    style={s.dropdownTriggerCard}
+                    onPress={() => setCashierModalVisible(true)}
+                  >
+                    <View style={s.dropdownTriggerLeft}>
+                      <View style={s.cashierAvatarCircle}>
+                        <Text style={s.cashierAvatarText}>
+                          {getInitials(selectedCashierObj?.user.fullName)}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.dropdownTriggerTitle}>
+                          {selectedCashierObj?.user.fullName || 'Select Receiving Cashier'}
+                        </Text>
+                        <Text style={s.dropdownTriggerSub} numberOfLines={1}>
+                          Authorized Plant Staff / Cashier
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={s.dropdownChevronPill}>
+                      <ChevronDown size={16} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Inner Divider */}
+                <View style={s.cardInnerDivider} />
+
+                {/* Notes / Reference Input */}
+                <View style={s.fieldSection}>
+                  <Text style={s.fieldLabel}>
+                    {t('production.notes', { defaultValue: 'RECEIPT NOTES & REFERENCE' })}
+                  </Text>
+                  <View style={s.notesContainer}>
+                    <TextInput
+                      style={s.notesInput}
+                      placeholder="Bank reference, cheque no., or internal voucher note…"
+                      placeholderTextColor="#94A3B8"
+                      value={notes}
+                      onChangeText={setNotes}
+                      multiline
+                      numberOfLines={2}
+                    />
+                  </View>
+
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={s.quickTagsScroll}
+                  >
+                    {QUICK_TAGS.map((tag) => (
+                      <TouchableOpacity
+                        key={tag}
+                        activeOpacity={0.7}
+                        style={[
+                          s.quickTagChip,
+                          notes.includes(tag) && s.quickTagChipActive,
+                        ]}
+                        onPress={() => {
+                          if (!notes.trim()) {
+                            setNotes(tag);
+                          } else if (!notes.includes(tag)) {
+                            setNotes(`${notes.trim()} - ${tag}`);
+                          }
+                        }}
+                      >
+                        <Text
+                          style={[
+                            s.quickTagText,
+                            notes.includes(tag) && s.quickTagTextActive,
+                          ]}
+                        >
+                          {tag}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 </View>
               </View>
             </MotionView>
 
-            {/* Feedback Message Alert */}
-            {msg && (
-              <View
-                style={[
-                  s.msgBanner,
-                  msg.type === 'error' ? s.msgBannerError : s.msgBannerSuccess,
-                ]}
-              >
-                {msg.type === 'error' ? (
-                  <IconShieldAlert size={16} color="#DC2626" />
-                ) : (
-                  <IconCheck size={16} color="#0D8A58" />
-                )}
-                <Text
-                  style={[
-                    s.msgBannerText,
-                    msg.type === 'error' ? s.msgTextError : s.msgTextSuccess,
-                  ]}
-                >
-                  {msg.text}
-                </Text>
-              </View>
-            )}
+            {/* ========================================================================= */}
+            {/* CARD 3: 3. Receipt Impact Preview */}
+            {/* ========================================================================= */}
+            <MotionView delay={70} duration={240} translateY={4}>
+              <View style={s.groupedCard}>
+                <View style={s.groupedCardHeader}>
+                  <View style={[s.groupedCardIconWrap, { backgroundColor: '#F0FDF4' }]}>
+                    <Info size={16} color="#0D8A58" strokeWidth={2.2} />
+                  </View>
+                  <View style={s.groupedCardHeaderMeta}>
+                    <Text style={s.groupedCardTitle}>
+                      {t('customers.previewTitle', { defaultValue: '3. Receipt Preview & Impact' })}
+                    </Text>
+                    <Text style={s.groupedCardSub}>
+                      {t('customers.previewSub', {
+                        defaultValue: 'Summary before posting to customer ledger',
+                      })}
+                    </Text>
+                  </View>
+                </View>
 
-            {/* 8. Action Footer */}
+                <View style={s.previewTable}>
+                  <View style={s.previewRow}>
+                    <Text style={s.previewLabel}>Customer</Text>
+                    <Text style={s.previewValue}>{customerName}</Text>
+                  </View>
+                  <View style={s.previewRow}>
+                    <Text style={s.previewLabel}>Receiving Cashier</Text>
+                    <Text style={s.previewValue}>
+                      {selectedCashierObj?.user.fullName ?? 'Not Selected'}
+                    </Text>
+                  </View>
+                  <View style={s.previewRow}>
+                    <Text style={s.previewLabel}>Payment Mode</Text>
+                    <Text style={s.previewValue}>{selectedMethodObj.label}</Text>
+                  </View>
+                  <View style={s.previewRow}>
+                    <Text style={s.previewLabel}>Purpose</Text>
+                    <Text style={s.previewValue}>
+                      {purpose === 'AUTO' ? 'Against Dues' : 'Direct Advance'}
+                    </Text>
+                  </View>
+                  <View style={s.previewDivider} />
+                  <View style={s.previewRow}>
+                    <Text style={s.previewTotalLabel}>Received Amount</Text>
+                    <Text style={s.previewTotalValue}>
+                      {formatCurrencyINR(enteredAmount, locale)}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </MotionView>
+
+            {/* Action Footer */}
             <View style={s.actionFooter}>
-              <PressableMotion
-                scaleOnPress={0.97}
-                style={[s.saveButton, busy && s.saveButtonDisabled]}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={[s.saveButton, (!isFormValid || busy) && s.saveButtonDisabled]}
                 onPress={() => void submit()}
-                disabled={busy}
+                disabled={!isFormValid || busy}
               >
                 {busy ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -636,13 +785,15 @@ export function CustomerPaymentScreen() {
                   <>
                     <IconHandRupeePayment size={20} color="#FFFFFF" />
                     <Text style={s.saveButtonText}>
-                      {t('customers.saveReceipt', { defaultValue: 'Confirm & Save Receipt' })}
+                      {t('customers.savePayment', { defaultValue: 'Save customer receipt' })}
                     </Text>
                   </>
                 )}
-              </PressableMotion>
+              </TouchableOpacity>
             </View>
-          </View>
+
+            <BrickBrandFooter delay={80} />
+          </ScrollView>
         </KeyboardAvoidingView>
       </Screen>
 
@@ -656,14 +807,13 @@ export function CustomerPaymentScreen() {
         onRequestClose={() => setMethodModalVisible(false)}
         statusBarTranslucent
       >
-        <Pressable
-          style={s.sheetBackdrop}
-          onPress={() => setMethodModalVisible(false)}
-        >
-          <Pressable
-            style={s.sheetContainer}
-            onPress={(e) => e.stopPropagation()}
-          >
+        <View style={s.sheetBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setMethodModalVisible(false)}
+          />
+          <View style={s.sheetContainer}>
             <View style={s.sheetHandle} />
 
             <View style={s.sheetHeaderRow}>
@@ -676,13 +826,13 @@ export function CustomerPaymentScreen() {
                   <Text style={s.sheetSub}>Mode of cash or electronic receipt</Text>
                 </View>
               </View>
-              <Pressable
+              <TouchableOpacity
                 onPress={() => setMethodModalVisible(false)}
                 style={s.sheetCloseBtn}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <X size={18} color="#64748B" />
-              </Pressable>
+              </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -694,9 +844,9 @@ export function CustomerPaymentScreen() {
                 const isSelected = method === opt.id;
                 const IconComp = opt.IconComponent;
                 return (
-                  <PressableMotion
+                  <TouchableOpacity
                     key={opt.id}
-                    scaleOnPress={0.98}
+                    activeOpacity={0.7}
                     style={[s.sheetItem, isSelected && s.sheetItemSelected]}
                     onPress={() => {
                       setMethod(opt.id);
@@ -721,12 +871,12 @@ export function CustomerPaymentScreen() {
                         <Check size={14} color="#0D8A58" strokeWidth={2.6} />
                       </View>
                     )}
-                  </PressableMotion>
+                  </TouchableOpacity>
                 );
               })}
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* ========================================================
@@ -739,14 +889,13 @@ export function CustomerPaymentScreen() {
         onRequestClose={() => setCashierModalVisible(false)}
         statusBarTranslucent
       >
-        <Pressable
-          style={s.sheetBackdrop}
-          onPress={() => setCashierModalVisible(false)}
-        >
-          <Pressable
-            style={s.sheetContainer}
-            onPress={(e) => e.stopPropagation()}
-          >
+        <View style={s.sheetBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setCashierModalVisible(false)}
+          />
+          <View style={s.sheetContainer}>
             <View style={s.sheetHandle} />
 
             <View style={s.sheetHeaderRow}>
@@ -761,13 +910,13 @@ export function CustomerPaymentScreen() {
                   </Text>
                 </View>
               </View>
-              <Pressable
+              <TouchableOpacity
                 onPress={() => setCashierModalVisible(false)}
                 style={s.sheetCloseBtn}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <X size={18} color="#64748B" />
-              </Pressable>
+              </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -778,9 +927,9 @@ export function CustomerPaymentScreen() {
               {activeCashiers.map((c) => {
                 const isSelected = effectiveCashierId === c.id;
                 return (
-                  <PressableMotion
+                  <TouchableOpacity
                     key={c.id}
-                    scaleOnPress={0.98}
+                    activeOpacity={0.7}
                     style={[s.sheetItem, isSelected && s.sheetItemSelected]}
                     onPress={() => {
                       setCashier(c.id);
@@ -801,13 +950,50 @@ export function CustomerPaymentScreen() {
                         <Check size={14} color="#0D8A58" strokeWidth={2.6} />
                       </View>
                     )}
-                  </PressableMotion>
+                  </TouchableOpacity>
                 );
               })}
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
+
+      {/* ========================================================
+          SUCCESS CELEBRATION MODAL
+         ======================================================== */}
+      <BrickConfirmModal
+        visible={successModalVisible}
+        onClose={() => {
+          setSuccessModalVisible(false);
+          router.back();
+        }}
+        onConfirm={() => {
+          setSuccessModalVisible(false);
+          router.back();
+        }}
+        variant="success"
+        title={t('customers.receiptSuccessTitle', { defaultValue: 'Customer Receipt Recorded' })}
+        subtitle={t('customers.receiptSuccessSubtitle', {
+          defaultValue: 'Customer ledger updated successfully',
+        })}
+        message={t('customers.receiptSuccessMessage', {
+          defaultValue: 'The collection has been successfully credited and customer balance adjusted.',
+        })}
+        highlightLabel={t('customers.collectedAmountLabel', { defaultValue: 'Collected Amount' })}
+        highlightAmount={formatCurrencyINR(successData?.collectedAmount ?? 0, locale)}
+        highlightRows={[
+          {
+            label: t('customers.customer', { defaultValue: 'Customer' }),
+            value: successData?.customerName ?? 'Customer',
+          },
+          {
+            label: t('customers.receivedBy', { defaultValue: 'Collected By' }),
+            value: successData?.cashierName ?? 'Cashier',
+          },
+        ]}
+        confirmText={t('common.done', { defaultValue: 'Done' })}
+        cancelable={false}
+      />
     </View>
   );
 }
@@ -829,6 +1015,10 @@ const s = StyleSheet.create({
   keyboardView: {
     flex: 1,
   },
+  scrollView: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
   bodyContainer: {
     paddingHorizontal: 16,
     paddingTop: 14,
@@ -839,23 +1029,62 @@ const s = StyleSheet.create({
     alignSelf: 'center',
   },
 
-  /* Customer Snapshot Card */
-  customerSnapshotCard: {
+  // Grouped Card Layout
+  groupedCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 16,
+    gap: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 10,
+    shadowRadius: 8,
     elevation: 2,
-    gap: 12,
   },
-  snapshotHeaderRow: {
+  groupedCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+  },
+  groupedCardIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#E8F8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupedCardHeaderMeta: {
+    flex: 1,
+  },
+  groupedCardTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  groupedCardSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  cardInnerDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: -4,
+  },
+
+  // Customer Snapshot Row
+  customerSnapshotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    padding: 12,
     gap: 12,
   },
   customerAvatarCircle: {
@@ -875,7 +1104,7 @@ const s = StyleSheet.create({
   },
   snapshotCustomerName: {
     color: '#07152F',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     letterSpacing: -0.2,
   },
@@ -907,6 +1136,8 @@ const s = StyleSheet.create({
   statusPillTextSettled: {
     color: '#15803D',
   },
+
+  // Balances Row
   snapshotBalancesRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -940,30 +1171,21 @@ const s = StyleSheet.create({
     marginHorizontal: 12,
   },
 
-  /* Section Card */
-  sectionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 16,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 1.5,
-    gap: 12,
+  // Field Section
+  fieldSection: {
+    gap: 7,
   },
-  cardHeaderRow: {
+  fieldLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitle: {
-    color: '#07152F',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.2,
+  fieldLabel: {
+    color: '#475569',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
   },
   requiredBadge: {
     fontSize: 9.5,
@@ -981,7 +1203,7 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Purpose Cards */
+  // Purpose Cards
   purposeCardsRow: {
     flexDirection: 'row',
     gap: 10,
@@ -989,11 +1211,11 @@ const s = StyleSheet.create({
   purposeCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    padding: 14,
-    minHeight: 120,
+    padding: 12,
+    minHeight: 110,
     justifyContent: 'space-between',
   },
   purposeCardSelected: {
@@ -1004,12 +1226,12 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   purposeIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1030,72 +1252,80 @@ const s = StyleSheet.create({
   },
   purposeCardTitle: {
     color: '#07152F',
-    fontSize: 14,
-    fontWeight: '900',
-    marginBottom: 4,
+    fontSize: 13.5,
+    fontWeight: '800',
+    marginBottom: 2,
   },
   purposeCardTitleSelected: {
     color: '#0D8A58',
   },
   purposeCardDesc: {
     color: '#64748B',
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 10.5,
+    lineHeight: 14,
   },
 
-  /* Amount Input */
+  // Amount Input Row
   amountInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#0D8A58',
-    paddingHorizontal: 16,
-    height: 60,
+    borderColor: '#CBD5E1',
+    overflow: 'hidden',
+  },
+  rupeeSymbolBox: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#F1F5F9',
+    borderRightWidth: 1,
+    borderRightColor: '#E2E8F0',
   },
   rupeeSymbol: {
-    fontSize: 26,
+    fontSize: 18,
     fontWeight: '900',
     color: '#0D8A58',
-    marginRight: 8,
   },
   amountInput: {
     flex: 1,
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: '900',
     color: '#07152F',
-    letterSpacing: -0.5,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    letterSpacing: -0.3,
   },
   quickAmountsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    marginTop: 2,
   },
   fullDueChip: {
     backgroundColor: '#E8F8F0',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#A7F3D0',
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   fullDueChipText: {
     color: '#0D8A58',
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
   },
   quickAmountChip: {
     backgroundColor: '#F1F5F9',
-    borderRadius: 10,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   quickAmountChipText: {
     color: '#334155',
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   settlementProjectionBox: {
@@ -1103,206 +1333,262 @@ const s = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    padding: 10,
+    marginTop: 4,
   },
   projectionRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   projectionLabel: {
+    fontSize: 11.5,
     color: '#64748B',
-    fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   projectionValueDue: {
+    fontSize: 12.5,
+    fontWeight: '800',
     color: '#DC2626',
-    fontSize: 13,
-    fontWeight: '900',
   },
   projectionValueAdvance: {
+    fontSize: 12.5,
+    fontWeight: '800',
     color: '#0D8A58',
-    fontSize: 13,
-    fontWeight: '900',
   },
 
-  /* Dropdown Trigger Card */
+  // Dropdown Trigger Cards
   dropdownTriggerCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#F8FAFC',
-    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
   dropdownTriggerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     flex: 1,
-    marginRight: 10,
   },
   dropdownIconBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#E8F8F0',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   dropdownTriggerTitle: {
     color: '#07152F',
-    fontSize: 14.5,
-    fontWeight: '900',
+    fontSize: 13.5,
+    fontWeight: '800',
   },
   dropdownTriggerSub: {
     color: '#64748B',
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 2,
+    fontSize: 11,
+    marginTop: 1,
   },
   dropdownChevronPill: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 6,
   },
-
-  /* Cashier Avatar */
   cashierAvatarCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: '#E0E7FF',
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#E8F8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cashierAvatarText: {
-    color: '#4338CA',
-    fontSize: 15,
+    color: '#0D8A58',
+    fontSize: 13,
     fontWeight: '900',
   },
 
-  /* Notes */
+  // Notes Container
   notesContainer: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    padding: 10,
+  },
+  notesInput: {
+    color: '#07152F',
+    fontSize: 13,
+    lineHeight: 18,
+    minHeight: 52,
+    textAlignVertical: 'top',
+  },
+  quickTagsScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  quickTagChip: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  quickTagChipActive: {
+    backgroundColor: '#E8F8F0',
+    borderColor: '#A7F3D0',
+  },
+  quickTagText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  quickTagTextActive: {
+    color: '#0D8A58',
+  },
+
+  // Preview Table
+  previewTable: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 12,
+    gap: 8,
   },
-  notesInput: {
-    fontSize: 13.5,
-    color: '#07152F',
-    minHeight: 60,
-    textAlignVertical: 'top',
+  previewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  previewLabel: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  previewValue: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  previewDivider: {
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 2,
+  },
+  previewTotalLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  previewTotalValue: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#0D8A58',
   },
 
-  /* Messages */
+  // Message Banners
   msgBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
     gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   msgBannerError: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
+    backgroundColor: '#FEF2F2',
     borderColor: '#FECACA',
   },
   msgBannerSuccess: {
-    backgroundColor: '#E8F8F0',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
+    backgroundColor: '#F0FDF4',
+    borderColor: '#DCFCE7',
   },
   msgBannerText: {
-    flex: 1,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
+    flex: 1,
   },
   msgTextError: {
-    color: '#B91C1C',
+    color: '#991B1B',
   },
   msgTextSuccess: {
-    color: '#065F46',
+    color: '#15803D',
   },
 
-  /* Action Footer */
+  // Action Footer
   actionFooter: {
-    marginTop: 4,
-    marginBottom: 20,
+    paddingTop: 4,
   },
   saveButton: {
-    backgroundColor: '#0D8A58',
-    borderRadius: 16,
-    paddingVertical: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
+    backgroundColor: '#0D8A58',
+    borderRadius: 16,
+    paddingVertical: 15,
     shadowColor: '#0D8A58',
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
-    shadowRadius: 12,
+    shadowRadius: 10,
     elevation: 4,
   },
   saveButtonDisabled: {
-    opacity: 0.6,
+    backgroundColor: '#94A3B8',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   saveButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '900',
-    letterSpacing: -0.2,
+    letterSpacing: 0.2,
   },
 
-  /* Bottom Sheet Modals */
+  // Sheet Modal Styles
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: 'rgba(7, 21, 47, 0.45)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    paddingHorizontal: 20,
     maxHeight: '75%',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 24,
+    shadowColor: '#07152F',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 16,
   },
   sheetHandle: {
-    width: 44,
-    height: 5,
-    borderRadius: 3,
+    width: 38,
+    height: 4,
     backgroundColor: '#CBD5E1',
+    borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   sheetHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 14,
+    marginBottom: 14,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
@@ -1312,86 +1598,79 @@ const s = StyleSheet.create({
     gap: 12,
   },
   sheetIconBadge: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: 12,
     backgroundColor: '#E8F8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sheetTitle: {
-    color: '#07152F',
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '900',
-    letterSpacing: -0.2,
+    color: '#07152F',
   },
   sheetSub: {
+    fontSize: 11.5,
     color: '#64748B',
-    fontSize: 12,
+    fontWeight: '500',
     marginTop: 1,
   },
   sheetCloseBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   sheetList: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    maxHeight: 320,
   },
   sheetItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 10,
     gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    marginBottom: 6,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: '#F8FAFC',
   },
   sheetItemSelected: {
-    borderColor: '#0D8A58',
     backgroundColor: '#F0FDF4',
+    borderColor: '#0D8A58',
   },
   sheetItemIconBadge: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   sheetItemIconBadgeSelected: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#A7F3D0',
+    backgroundColor: '#E8F8F0',
   },
   sheetItemTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
     color: '#07152F',
-    fontSize: 14.5,
-    fontWeight: '900',
   },
   sheetItemTitleSelected: {
     color: '#0D8A58',
   },
   sheetItemSub: {
+    fontSize: 11,
     color: '#64748B',
-    fontSize: 11.5,
-    lineHeight: 15,
   },
   sheetCheckBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
     backgroundColor: '#DCFCE7',
-    borderWidth: 1,
-    borderColor: '#86EFAC',
     alignItems: 'center',
     justifyContent: 'center',
   },
