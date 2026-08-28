@@ -27,15 +27,21 @@ export interface SummaryCardStat {
 export interface SummaryCardItem {
   id?: string | undefined;
   icon?: ((props: { size: number; color: string }) => React.ReactElement) | undefined;
+  iconColor?: string | undefined;
+  iconBg?: string | undefined;
+  iconBorder?: string | undefined;
   title: string;
   subtitle?: string | undefined;
   tag?: string | undefined;
+  tagColor?: string | undefined;
+  tagBg?: string | undefined;
+  tagBorder?: string | undefined;
   healthRatio?: {
     goodPercent: number;
     damagedPercent: number;
-    goodLabel?: string;
-    damagedLabel?: string;
-  };
+    goodLabel?: string | undefined;
+    damagedLabel?: string | undefined;
+  } | undefined;
   leftStat: SummaryCardStat;
   rightStat: SummaryCardStat | { dateText: string; label: string; icon?: React.ReactNode };
   onPress?: (() => void) | undefined;
@@ -155,10 +161,10 @@ export function BrickModuleHubLayout({
                   {/* Top Row: Icon Tile + Subtle Chevron Circle */}
                   <View style={styles.toolCardTopRow}>
                     <View style={[styles.toolIconTile, { backgroundColor: tileBg, borderColor: tileBorder }]}>
-                      <ToolIcon size={24} color={accentColor} />
+                      <ToolIcon size={17} color={accentColor} />
                     </View>
                     <View style={styles.toolActionPill}>
-                      <IconChevronRight size={13} color={accentColor} />
+                      <IconChevronRight size={10} color={accentColor} />
                     </View>
                   </View>
 
@@ -254,8 +260,14 @@ function renderSummarySection(section: SummarySectionConfig) {
                 {/* Header of the Card: Icon + Title/Subtitle + Tag */}
                 <View style={styles.summaryCardHeader}>
                   {IconRenderer ? (
-                    <View style={styles.summaryIconTile}>
-                      {IconRenderer({ size: 28, color: '#059669' })}
+                    <View
+                      style={[
+                        styles.summaryIconTile,
+                        item.iconBg ? { backgroundColor: item.iconBg } : undefined,
+                        item.iconBorder ? { borderColor: item.iconBorder } : undefined,
+                      ]}
+                    >
+                      {IconRenderer({ size: 18, color: item.iconColor ?? '#059669' })}
                     </View>
                   ) : null}
 
@@ -270,15 +282,31 @@ function renderSummarySection(section: SummarySectionConfig) {
                     ) : null}
                   </View>
 
-                  {item.tag ? (
-                    <View style={styles.summaryTagBadge}>
-                      <Text style={styles.summaryTagText}>{item.tag}</Text>
-                    </View>
-                  ) : item.onPress ? (
-                    <View style={styles.cardChevronWrapper}>
-                      <IconChevronRight size={15} color="#94A3B8" />
-                    </View>
-                  ) : null}
+                  <View style={styles.cardHeaderRightRow}>
+                    {item.tag ? (
+                      <View
+                        style={[
+                          styles.summaryTagBadge,
+                          item.tagBg ? { backgroundColor: item.tagBg } : undefined,
+                          item.tagBorder ? { borderColor: item.tagBorder, borderWidth: 1 } : undefined,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.summaryTagText,
+                            item.tagColor ? { color: item.tagColor } : undefined,
+                          ]}
+                        >
+                          {item.tag}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {item.onPress ? (
+                      <View style={styles.cardChevronWrapper}>
+                        <IconChevronRight size={12} color="#94A3B8" />
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
 
                 {/* Key Metrics Row */}
@@ -382,76 +410,76 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   bodyContainer: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 24,
     flexGrow: 1,
   },
 
   /* Primary Action Button */
   recordButton: {
     backgroundColor: '#059669',
-    height: 52,
-    borderRadius: 16,
+    height: 42,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#047857',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
-    gap: 10,
+    paddingHorizontal: 16,
+    gap: 8,
     shadowColor: '#059669',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 3,
-    marginBottom: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 2,
+    marginBottom: 0,
   },
   recordPlusCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+    shadowOpacity: 0.08,
+    shadowRadius: 1.5,
     elevation: 1,
   },
   plusIconH: {
     position: 'absolute',
-    width: 12,
-    height: 2.4,
-    borderRadius: 1.2,
+    width: 9,
+    height: 1.8,
+    borderRadius: 0.9,
     backgroundColor: '#059669',
   },
   plusIconV: {
     position: 'absolute',
-    width: 2.4,
-    height: 12,
-    borderRadius: 1.2,
+    width: 1.8,
+    height: 9,
+    borderRadius: 0.9,
     backgroundColor: '#059669',
   },
   recordButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
 
   /* Headings */
   sectionWrapper: {
-    marginTop: 22,
+    marginTop: 12,
   },
   sectionHeaderSpacing: {
-    marginTop: 20,
-    marginBottom: 14,
+    marginTop: 11,
+    marginBottom: 6,
   },
   sectionHeaderBlock: {
-    marginBottom: 12,
+    marginBottom: 6,
   },
   sectionHeadingRow: {
     flexDirection: 'row',
@@ -461,10 +489,10 @@ const styles = StyleSheet.create({
   headingTitleWithBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   sectionHeading: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.3,
@@ -475,59 +503,59 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#D1FAE5',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    gap: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    gap: 4,
   },
   liveIndicatorDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
     backgroundColor: '#10B981',
   },
   headingBadgeText: {
-    fontSize: 11.5,
+    fontSize: 10,
     fontWeight: '700',
     color: '#059669',
   },
   sectionActionBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingVertical: 2,
+    paddingHorizontal: 4,
   },
   sectionActionText: {
-    fontSize: 13.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#059669',
   },
   sectionSubtitle: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '400',
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   /* 2x2 Tools Grid */
   toolsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 8,
   },
   toolCard: {
-    width: '48.1%',
+    width: '48.6%',
     flexGrow: 1,
-    minHeight: 144,
+    minHeight: 80,
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 13,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 15,
+    padding: 10,
     justifyContent: 'space-between',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1.5,
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 1,
   },
   toolCardTopRow: {
     flexDirection: 'row',
@@ -535,17 +563,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   toolIconTile: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   toolActionPill: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#F1F5F9',
@@ -553,86 +581,91 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toolTextContainer: {
-    marginTop: 12,
+    marginTop: 5,
   },
   toolTitle: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
-    marginBottom: 3,
+    marginBottom: 1,
   },
   toolDescription: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '400',
     color: '#64748B',
-    lineHeight: 16.5,
+    lineHeight: 13.5,
   },
 
   /* Summary Cards Stack */
   cardsStack: {
-    gap: 12,
+    gap: 7,
   },
   summaryCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 18,
-    paddingVertical: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 5,
+    elevation: 1,
   },
   summaryCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
   },
   summaryIconTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#D1FAE5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 9,
   },
   summaryTitleCol: {
     flex: 1,
     justifyContent: 'center',
   },
   summaryBrickName: {
-    fontSize: 16.5,
+    fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
   summaryBrickSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
+  },
+  cardHeaderRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   summaryTagBadge: {
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   summaryTagText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
     color: '#475569',
   },
   cardChevronWrapper: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#EDF2F7',
@@ -643,52 +676,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#F1F5F9',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6.5,
   },
   statColumn: {
     flex: 1,
     justifyContent: 'center',
   },
   statNumber: {
-    fontSize: 24,
+    fontSize: 15.5,
     fontWeight: '800',
-    letterSpacing: -0.3,
-    lineHeight: 28,
+    letterSpacing: -0.2,
+    lineHeight: 19,
   },
   statLabel: {
-    fontSize: 12.5,
+    fontSize: 10.5,
     fontWeight: '500',
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
   statDivider: {
     width: 1,
-    height: 32,
+    height: 20,
     backgroundColor: '#E2E8F0',
-    marginHorizontal: 14,
+    marginHorizontal: 8,
   },
   dateHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 4,
   },
   recordedDateText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.1,
   },
   healthBarContainer: {
-    marginTop: 14,
-    gap: 6,
+    marginTop: 6,
+    gap: 3,
   },
   healthBarTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: '#F1F5F9',
     flexDirection: 'row',
     overflow: 'hidden',
@@ -696,12 +729,12 @@ const styles = StyleSheet.create({
   healthBarGood: {
     height: '100%',
     backgroundColor: '#10B981',
-    borderRadius: 3,
+    borderRadius: 2,
   },
   healthBarDamaged: {
     height: '100%',
     backgroundColor: '#F59E0B',
-    borderRadius: 3,
+    borderRadius: 2,
   },
   healthLabelsRow: {
     flexDirection: 'row',
@@ -709,26 +742,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   healthGoodText: {
-    fontSize: 11.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#059669',
   },
   healthDamageText: {
-    fontSize: 11.5,
+    fontSize: 10,
     fontWeight: '600',
     color: '#D97706',
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 24,
+    padding: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyCardText: {
-    fontSize: 13.5,
+    fontSize: 12,
     color: '#94A3B8',
     fontWeight: '500',
   },

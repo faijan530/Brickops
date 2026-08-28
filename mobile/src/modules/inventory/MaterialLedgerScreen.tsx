@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,15 +12,25 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Calendar,
+  Check,
+  ClipboardList,
+  Layers,
+  MinusCircle,
+  Scale,
+  Search,
+  Truck,
+  User,
+  X,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
-import { MotionView, PressableMotion } from '@/design-system/motion';
+import { MotionView } from '@/design-system/motion';
 import {
-  IconCalendarGreen,
   IconClipboardCheck,
-  IconMaterialSilo,
-  IconScaleAdjust,
-  IconTruckPurchase,
   InventoryHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
@@ -26,6 +38,8 @@ import { DEFAULT_LOCALE, formatDate, formatNumber, isSupportedLocale, type Suppo
 import { inventoryApi, type MaterialLedgerEntry } from './api';
 
 type MovementFilterType = 'ALL' | 'PURCHASE' | 'PRODUCTION' | 'ADJUSTMENT' | 'DAMAGE';
+
+const PAGE_SIZE = 10;
 
 export function MaterialLedgerScreen() {
   const { t } = useTranslation();
@@ -39,6 +53,22 @@ export function MaterialLedgerScreen() {
   );
   const [movementFilter, setMovementFilter] = useState<MovementFilterType>('ALL');
   const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const handleSearchChange = (text: string) => {
+    setSearch(text);
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const handleMaterialChange = (matId: string) => {
+    setSelectedMaterialId(matId);
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const handleMovementFilterChange = (filter: MovementFilterType) => {
+    setMovementFilter(filter);
+    setVisibleCount(PAGE_SIZE);
+  };
 
   // Fetch ledger entries
   const ledgerQuery = useQuery({
@@ -137,23 +167,66 @@ export function MaterialLedgerScreen() {
     });
   }, [rawEntries, selectedMaterialId, movementFilter, search]);
 
+  // Virtualized sliced entries for infinite scroll
+  const visibleEntries = useMemo(() => {
+    return filteredEntries.slice(0, visibleCount);
+  }, [filteredEntries, visibleCount]);
+
+  const hasMore = visibleCount < filteredEntries.length;
+
+  const handleLoadMore = () => {
+    if (hasMore) {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredEntries.length));
+    }
+  };
+
   const getLedgerVisuals = (type: string, qty: number) => {
     switch (type) {
       case 'PURCHASE_IN':
         return {
           label: 'Purchase Received',
           isPositive: true,
-          badgeBg: '#E8F8F0',
-          badgeColor: '#0D8A58',
-          icon: <IconTruckPurchase size={20} color="#0D8A58" />,
+          badgeBg: '#DCFCE7',
+          badgeColor: '#047857',
+          badgeBorder: '#BBF7D0',
+          icon: <Truck size={17} color="#047857" strokeWidth={2.2} />,
         };
       case 'PRODUCTION_CONSUMPTION':
         return {
           label: 'Production Consumed',
           isPositive: false,
           badgeBg: '#EFF6FF',
-          badgeColor: '#2563EB',
-          icon: <IconMaterialSilo size={20} color="#2563EB" />,
+          badgeColor: '#1D4ED8',
+          badgeBorder: '#BFDBFE',
+          icon: <Layers size={17} color="#1D4ED8" strokeWidth={2.2} />,
+        };
+      case 'MATERIAL_SALE_OUT':
+      case 'SALE_OUT':
+        return {
+          label: 'Direct Material Sale',
+          isPositive: false,
+          badgeBg: '#FFF7ED',
+          badgeColor: '#C2410C',
+          badgeBorder: '#FFEDD5',
+          icon: <ArrowDownRight size={17} color="#C2410C" strokeWidth={2.2} />,
+        };
+      case 'TRANSFER_IN':
+        return {
+          label: 'Transfer Inward',
+          isPositive: true,
+          badgeBg: '#F0FDF4',
+          badgeColor: '#047857',
+          badgeBorder: '#BBF7D0',
+          icon: <ArrowUpRight size={17} color="#047857" strokeWidth={2.2} />,
+        };
+      case 'TRANSFER_OUT':
+        return {
+          label: 'Transfer Outward',
+          isPositive: false,
+          badgeBg: '#FFF7ED',
+          badgeColor: '#C2410C',
+          badgeBorder: '#FFEDD5',
+          icon: <ArrowDownRight size={17} color="#C2410C" strokeWidth={2.2} />,
         };
       case 'DAMAGE_SCRAP':
       case 'DAMAGE_OUT':
@@ -161,39 +234,360 @@ export function MaterialLedgerScreen() {
           label: 'Scrap / Wastage',
           isPositive: false,
           badgeBg: '#FEF2F2',
-          badgeColor: '#DC2626',
-          icon: <IconMaterialSilo size={20} color="#DC2626" />,
+          badgeColor: '#B91C1C',
+          badgeBorder: '#FECACA',
+          icon: <MinusCircle size={17} color="#B91C1C" strokeWidth={2.2} />,
         };
       case 'ADJUSTMENT_IN':
         return {
           label: 'Stock Adjusted (+)',
           isPositive: true,
-          badgeBg: '#FAF5FF',
-          badgeColor: '#7C3AED',
-          icon: <IconScaleAdjust size={20} color="#7C3AED" />,
+          badgeBg: '#F5F3FF',
+          badgeColor: '#6D28D9',
+          badgeBorder: '#DDD6FE',
+          icon: <Scale size={17} color="#6D28D9" strokeWidth={2.2} />,
         };
       case 'ADJUSTMENT_OUT':
         return {
           label: 'Stock Adjusted (-)',
           isPositive: false,
-          badgeBg: '#FFF4EC',
-          badgeColor: '#EA580C',
-          icon: <IconScaleAdjust size={20} color="#EA580C" />,
+          badgeBg: '#FFF7ED',
+          badgeColor: '#C2410C',
+          badgeBorder: '#FFEDD5',
+          icon: <Scale size={17} color="#C2410C" strokeWidth={2.2} />,
         };
-      default:
+      default: {
+        const isPos = qty >= 0 && !type.includes('OUT') && !type.includes('CONSUMPTION');
         return {
-          label: type.replace('_', ' '),
-          isPositive: qty >= 0,
-          badgeBg: qty >= 0 ? '#E8F8F0' : '#FFF4EC',
-          badgeColor: qty >= 0 ? '#0D8A58' : '#EA580C',
-          icon: <IconClipboardCheck size={20} color="#64748B" />,
+          label: type.replace(/_/g, ' '),
+          isPositive: isPos,
+          badgeBg: isPos ? '#DCFCE7' : '#FFF7ED',
+          badgeColor: isPos ? '#047857' : '#C2410C',
+          badgeBorder: isPos ? '#BBF7D0' : '#FFEDD5',
+          icon: <ClipboardList size={17} color="#64748B" strokeWidth={2.2} />,
         };
+      }
     }
   };
 
+  const renderLedgerItem = ({ item, index }: { item: MaterialLedgerEntry; index: number }) => {
+    const qtyNum = Number(item.quantity || 0);
+    const visuals = getLedgerVisuals(item.ledgerType, qtyNum);
+    const matName = item.material?.name ?? 'Raw Material';
+    const unit = item.material?.unit?.code ?? 'TON';
+    const dateFormatted = item.createdAt
+      ? formatDate(item.createdAt, locale)
+      : 'Recent';
+    const qtyDisplay = Math.abs(qtyNum);
+
+    return (
+      <MotionView delay={Math.min(index * 20, 100)} duration={200} translateY={3}>
+        <View style={styles.ledgerCard}>
+          {/* Top Row: Icon + Material & Type Badge */}
+          <View style={styles.cardHeader}>
+            <View style={styles.cardHeaderLeft}>
+              <View style={[styles.iconTile, { backgroundColor: visuals.badgeBg }]}>
+                {visuals.icon}
+              </View>
+              <View style={styles.cardTitleCol}>
+                <Text style={styles.materialName} numberOfLines={1}>
+                  {matName}
+                </Text>
+                <View
+                  style={[
+                    styles.typeBadge,
+                    {
+                      backgroundColor: visuals.badgeBg,
+                      borderColor: visuals.badgeBorder,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.typeBadgeText, { color: visuals.badgeColor }]}>
+                    {visuals.label}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Quantity Change Delta */}
+            <View style={styles.qtyContainer}>
+              <Text
+                style={[
+                  styles.qtyValue,
+                  visuals.isPositive ? styles.qtyPositive : styles.qtyNegative,
+                ]}
+              >
+                {visuals.isPositive ? '+' : '-'}
+                {formatNumber(qtyDisplay, locale, 0)} {unit}
+              </Text>
+            </View>
+          </View>
+
+          {/* Divider */}
+          <View style={styles.cardDivider} />
+
+          {/* Middle Row: Balance Progression & Notes */}
+          <View style={styles.cardMetaRow}>
+            <View style={styles.balanceCol}>
+              <Text style={styles.metaLabel}>Balance after</Text>
+              <Text style={styles.balanceValue}>
+                {formatNumber(Number(item.balanceAfter || 0), locale, 0)} {unit}
+              </Text>
+            </View>
+
+            {item.notes ? (
+              <View style={styles.notesCol}>
+                <Text style={styles.metaLabel}>Reason / Remarks</Text>
+                <View style={styles.notesBubble}>
+                  <Text style={styles.notesValue} numberOfLines={2}>
+                    {item.notes}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Bottom Footer: Operator & Date */}
+          <View style={styles.cardFooter}>
+            <View style={styles.dateRow}>
+              <Calendar size={13} color="#0D8A58" strokeWidth={2.2} />
+              <Text style={styles.dateText}>{dateFormatted}</Text>
+            </View>
+
+            {item.createdByUser?.fullName ? (
+              <View style={styles.operatorRow}>
+                <User size={12} color="#94A3B8" />
+                <Text style={styles.operatorText} numberOfLines={1}>
+                  {item.createdByUser.fullName}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </MotionView>
+    );
+  };
+
+  const renderHeader = () => (
+    <View style={styles.listHeaderContainer}>
+      {/* Top KPI Summary Cards */}
+      <View style={styles.kpiRow}>
+        <View style={[styles.kpiCard, styles.kpiCardInward]}>
+          <View style={styles.kpiHeaderRow}>
+            <Text style={styles.kpiLabel}>Total Inward</Text>
+            <View style={styles.kpiIconTileInward}>
+              <ArrowUpRight size={14} color="#047857" strokeWidth={2.5} />
+            </View>
+          </View>
+          <Text style={[styles.kpiValue, styles.kpiValueInward]}>
+            +{formatNumber(stats.totalIn, locale, 0)}{' '}
+            <Text style={styles.kpiUnit}>Units</Text>
+          </Text>
+        </View>
+
+        <View style={[styles.kpiCard, styles.kpiCardOutward]}>
+          <View style={styles.kpiHeaderRow}>
+            <Text style={styles.kpiLabel}>Total Outward</Text>
+            <View style={styles.kpiIconTileOutward}>
+              <ArrowDownRight size={14} color="#C2410C" strokeWidth={2.5} />
+            </View>
+          </View>
+          <Text style={[styles.kpiValue, styles.kpiValueOutward]}>
+            -{formatNumber(stats.totalOut, locale, 0)}{' '}
+            <Text style={styles.kpiUnit}>Units</Text>
+          </Text>
+        </View>
+      </View>
+
+      {/* Search Input Bar */}
+      <View style={styles.searchWrapper}>
+        <View style={styles.searchIconBox}>
+          <Search size={16} color="#0D8A58" strokeWidth={2.2} />
+        </View>
+        <TextInput
+          style={styles.searchInput}
+          placeholder={t('inventory.searchLedger', {
+            defaultValue: 'Search by material, reason, operator…',
+          })}
+          placeholderTextColor="#94A3B8"
+          value={search}
+          onChangeText={handleSearchChange}
+          autoCapitalize="none"
+        />
+        {search.length > 0 ? (
+          <Pressable
+            style={styles.searchClearBtn}
+            onPress={() => handleSearchChange('')}
+            hitSlop={8}
+          >
+            <X size={15} color="#64748B" />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* Material Filter Horizontal Carousel */}
+      {distinctMaterials.length > 0 ? (
+        <View style={styles.filterGroup}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.filterRow}
+          >
+            <Pressable
+              style={[
+                styles.filterPill,
+                selectedMaterialId === 'ALL' && styles.filterPillActive,
+              ]}
+              onPress={() => handleMaterialChange('ALL')}
+            >
+              <Text
+                style={[
+                  styles.filterPillText,
+                  selectedMaterialId === 'ALL' && styles.filterPillTextActive,
+                ]}
+              >
+                All Materials
+              </Text>
+            </Pressable>
+
+            {distinctMaterials.map((mat) => {
+              const isActive = selectedMaterialId === mat.id;
+              return (
+                <Pressable
+                  key={mat.id}
+                  style={[styles.filterPill, isActive && styles.filterPillActive]}
+                  onPress={() => handleMaterialChange(mat.id)}
+                >
+                  <Text
+                    style={[
+                      styles.filterPillText,
+                      isActive && styles.filterPillTextActive,
+                    ]}
+                  >
+                    {mat.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {/* Movement Type Filter Horizontal Carousel */}
+      <View style={styles.filterGroup}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.filterRow}
+        >
+          {(
+            [
+              { id: 'ALL', label: 'All Movements' },
+              { id: 'PURCHASE', label: 'Purchases In' },
+              { id: 'PRODUCTION', label: 'Production Consumed' },
+              { id: 'ADJUSTMENT', label: 'Adjustments' },
+              { id: 'DAMAGE', label: 'Scrap / Loss' },
+            ] as { id: MovementFilterType; label: string }[]
+          ).map((f) => {
+            const isActive = movementFilter === f.id;
+            return (
+              <Pressable
+                key={f.id}
+                style={[
+                  styles.filterPill,
+                  isActive && styles.filterPillActive,
+                ]}
+                onPress={() => handleMovementFilterChange(f.id)}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    isActive && styles.filterPillTextActive,
+                  ]}
+                >
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Results Count Header */}
+      <View style={styles.resultsCountRow}>
+        <Text style={styles.resultsCountText}>
+          Showing{' '}
+          <Text style={styles.resultsCountBold}>{visibleEntries.length}</Text> of{' '}
+          <Text style={styles.resultsCountBold}>{filteredEntries.length}</Text> movements
+        </Text>
+        {hasMore ? (
+          <View style={styles.pagedBadge}>
+            <Text style={styles.pagedBadgeText}>10 per page</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  const renderFooter = () => {
+    if (ledgerQuery.isLoading) {
+      return (
+        <View style={styles.loadingFooter}>
+          <ActivityIndicator color="#0D8A58" size="small" />
+          <Text style={styles.loadingFooterText}>Loading ledger audit trail…</Text>
+        </View>
+      );
+    }
+
+    if (hasMore) {
+      return (
+        <View style={styles.loadMoreContainer}>
+          <ActivityIndicator color="#0D8A58" size="small" />
+          <Text style={styles.loadMoreText}>
+            Loading more movements ({visibleEntries.length}/{filteredEntries.length})…
+          </Text>
+        </View>
+      );
+    }
+
+    if (filteredEntries.length > 0) {
+      return (
+        <View style={styles.endOfListContainer}>
+          <View style={styles.endOfListCheckCircle}>
+            <Check size={12} color="#047857" strokeWidth={3} />
+          </View>
+          <Text style={styles.endOfListText}>
+            All {filteredEntries.length} movements loaded
+          </Text>
+        </View>
+      );
+    }
+
+    return null;
+  };
+
+  const renderEmpty = () => {
+    if (ledgerQuery.isLoading) return null;
+    return (
+      <View style={styles.emptyCard}>
+        <View style={styles.emptyIconCircle}>
+          <IconClipboardCheck size={36} color="#0D8A58" />
+        </View>
+        <Text style={styles.emptyTitle}>No ledger transactions found</Text>
+        <Text style={styles.emptySubtitle}>
+          {search || selectedMaterialId !== 'ALL' || movementFilter !== 'ALL'
+            ? 'Try clearing your search keyword or switching movement filters.'
+            : 'Material movements will automatically populate as purchases, production consumption, and adjustments are logged.'}
+        </Text>
+      </View>
+    );
+  };
+
   return (
-    <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
-      {/* 1. Header */}
+    <Screen scroll={false} style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+      {/* 1. Mint Brand Header */}
       <BrickScreenHeader
         title={t('inventory.ledger', { defaultValue: 'Material ledger' })}
         subtitle={t('inventory.ledgerSubtitle', {
@@ -202,230 +596,23 @@ export function MaterialLedgerScreen() {
         illustration={<InventoryHeaderIllustration width={108} height={96} />}
         showBack={true}
         onBack={() => router.back()}
+        delay={0}
       />
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+      {/* 2. FlatList for Progressive Infinite Scroll */}
+      <FlatList
+        data={visibleEntries}
+        keyExtractor={(item) => item.id}
+        renderItem={renderLedgerItem}
+        ListHeaderComponent={renderHeader}
+        ListFooterComponent={renderFooter}
+        ListEmptyComponent={renderEmpty}
+        contentContainerStyle={styles.flatListContent}
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.3}
         keyboardShouldPersistTaps="handled"
-      >
-        {/* Top KPI Cards */}
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Total Inward</Text>
-            <Text style={[styles.kpiValue, { color: '#0D8A58' }]}>
-              +{formatNumber(stats.totalIn, locale, 0)} Units
-            </Text>
-          </View>
-
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Total Consumed / Out</Text>
-            <Text style={[styles.kpiValue, { color: '#EA580C' }]}>
-              -{formatNumber(stats.totalOut, locale, 0)} Units
-            </Text>
-          </View>
-        </View>
-
-        {/* Search Bar */}
-        <View style={styles.searchContainer}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder={t('inventory.searchLedger', {
-              defaultValue: 'Search by material, invoice, reason...',
-            })}
-            placeholderTextColor="#94A3B8"
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-
-        {/* Material Filter Horizontal Chips */}
-        {distinctMaterials.length > 0 ? (
-          <View style={styles.filterSection}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-              <PressableMotion
-                scaleOnPress={0.96}
-                style={[
-                  styles.materialPill,
-                  selectedMaterialId === 'ALL' && styles.materialPillActive,
-                ]}
-                onPress={() => setSelectedMaterialId('ALL')}
-              >
-                <Text
-                  style={[
-                    styles.materialPillText,
-                    selectedMaterialId === 'ALL' && styles.materialPillTextActive,
-                  ]}
-                >
-                  All Materials
-                </Text>
-              </PressableMotion>
-
-              {distinctMaterials.map((mat) => (
-                <PressableMotion
-                  key={mat.id}
-                  scaleOnPress={0.96}
-                  style={[
-                    styles.materialPill,
-                    selectedMaterialId === mat.id && styles.materialPillActive,
-                  ]}
-                  onPress={() => setSelectedMaterialId(mat.id)}
-                >
-                  <Text
-                    style={[
-                      styles.materialPillText,
-                      selectedMaterialId === mat.id && styles.materialPillTextActive,
-                    ]}
-                  >
-                    {mat.name}
-                  </Text>
-                </PressableMotion>
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-
-        {/* Movement Type Filter Horizontal Chips */}
-        <View style={styles.filterSection}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {(
-              [
-                { id: 'ALL', label: 'All Movements' },
-                { id: 'PURCHASE', label: 'Purchases In' },
-                { id: 'PRODUCTION', label: 'Production Consumed' },
-                { id: 'ADJUSTMENT', label: 'Adjustments' },
-                { id: 'DAMAGE', label: 'Scrap / Loss' },
-              ] as { id: MovementFilterType; label: string }[]
-            ).map((f) => (
-              <PressableMotion
-                key={f.id}
-                scaleOnPress={0.96}
-                style={[
-                  styles.movementPill,
-                  movementFilter === f.id && styles.movementPillActive,
-                ]}
-                onPress={() => setMovementFilter(f.id)}
-              >
-                <Text
-                  style={[
-                    styles.movementPillText,
-                    movementFilter === f.id && styles.movementPillTextActive,
-                  ]}
-                >
-                  {f.label}
-                </Text>
-              </PressableMotion>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Ledger Entries List */}
-        {ledgerQuery.isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator color="#0D8A58" size="large" />
-          </View>
-        ) : filteredEntries.length > 0 ? (
-          <View style={styles.entriesList}>
-            {filteredEntries.map((item) => {
-              const qtyNum = Number(item.quantity || 0);
-              const visuals = getLedgerVisuals(item.ledgerType, qtyNum);
-              const matName = item.material?.name ?? 'Raw Material';
-              const unit = item.material?.unit?.code ?? 'TON';
-              const dateFormatted = item.createdAt
-                ? formatDate(item.createdAt, locale)
-                : 'Recent';
-
-              return (
-                <View key={item.id} style={styles.ledgerCard}>
-                  {/* Top Row: Icon + Material & Type Badge */}
-                  <View style={styles.cardHeader}>
-                    <View style={styles.cardHeaderLeft}>
-                      <View style={styles.iconTile}>{visuals.icon}</View>
-                      <View>
-                        <Text style={styles.materialName}>{matName}</Text>
-                        <View
-                          style={[
-                            styles.typeBadge,
-                            { backgroundColor: visuals.badgeBg },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.typeBadgeText,
-                              { color: visuals.badgeColor },
-                            ]}
-                          >
-                            {visuals.label}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Quantity Change */}
-                    <View style={styles.qtyContainer}>
-                      <Text
-                        style={[
-                          styles.qtyValue,
-                          visuals.isPositive ? styles.qtyPositive : styles.qtyNegative,
-                        ]}
-                      >
-                        {visuals.isPositive ? '+' : ''}
-                        {formatNumber(qtyNum, locale, 0)} {unit}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Divider */}
-                  <View style={styles.cardDivider} />
-
-                  {/* Middle Row: Balance Progression & Notes */}
-                  <View style={styles.cardMetaRow}>
-                    <View style={styles.balanceCol}>
-                      <Text style={styles.metaLabel}>Balance after</Text>
-                      <Text style={styles.balanceValue}>
-                        {formatNumber(Number(item.balanceAfter || 0), locale, 0)} {unit}
-                      </Text>
-                    </View>
-
-                    {item.notes ? (
-                      <View style={styles.notesCol}>
-                        <Text style={styles.metaLabel}>Reason / Remarks</Text>
-                        <Text style={styles.notesValue} numberOfLines={2}>
-                          {item.notes}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  {/* Bottom Footer: Operator & Date */}
-                  <View style={styles.cardFooter}>
-                    <View style={styles.dateRow}>
-                      <IconCalendarGreen size={13} color="#0D8A58" />
-                      <Text style={styles.dateText}>{dateFormatted}</Text>
-                    </View>
-
-                    {item.createdByUser?.fullName ? (
-                      <Text style={styles.operatorText}>
-                        By: {item.createdByUser.fullName}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ) : (
-          <View style={styles.emptyContainer}>
-            <IconClipboardCheck size={44} color="#94A3B8" />
-            <Text style={styles.emptyTitle}>No ledger transactions found</Text>
-            <Text style={styles.emptySubtitle}>
-              {search || selectedMaterialId !== 'ALL' || movementFilter !== 'ALL'
-                ? 'Try adjusting your filters or search term.'
-                : 'Material movements will appear here automatically as purchases, production, and adjustments are logged.'}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+        showsVerticalScrollIndicator={false}
+      />
     </Screen>
   );
 }
@@ -436,129 +623,197 @@ const styles = StyleSheet.create({
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#F8F9FA',
-    flexGrow: 1,
-  },
-  scrollView: {
+    backgroundColor: '#F8FAFC',
     flex: 1,
   },
-  scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 40,
-    gap: 14,
+  flatListContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 36,
+  },
+  listHeaderContainer: {
+    gap: 10,
+    marginBottom: 12,
   },
 
   /* KPI Cards */
   kpiRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   kpiCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 5,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
     elevation: 1,
   },
+  kpiCardInward: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  kpiCardOutward: {
+    backgroundColor: '#FFF7ED',
+    borderColor: '#FFEDD5',
+  },
+  kpiHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
   kpiLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: -0.1,
+  },
+  kpiIconTileInward: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kpiIconTileOutward: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: '#FFEDD5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kpiValue: {
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  kpiValueInward: {
+    color: '#047857',
+  },
+  kpiValueOutward: {
+    color: '#C2410C',
+  },
+  kpiUnit: {
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
-    marginBottom: 4,
-  },
-  kpiValue: {
-    fontSize: 18,
-    fontWeight: '800',
   },
 
   /* Search */
-  searchContainer: {
-    width: '100%',
+  searchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    height: 46,
+    gap: 8,
+  },
+  searchIconBox: {
+    width: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchInput: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 14,
+    flex: 1,
+    fontSize: 13.5,
     color: '#0F172A',
+    paddingVertical: 0,
+  },
+  searchClearBtn: {
+    padding: 4,
   },
 
-  /* Filters */
-  filterSection: {
-    marginHorizontal: -18,
-    paddingHorizontal: 18,
+  /* Filter Carousels */
+  filterGroup: {
+    marginHorizontal: -16,
   },
   filterRow: {
     flexDirection: 'row',
     gap: 8,
-    paddingRight: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 2,
   },
-  materialPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 6,
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 20,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
   },
-  materialPillActive: {
+  filterPillActive: {
     backgroundColor: '#0D8A58',
     borderColor: '#0D8A58',
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  materialPillText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  materialPillTextActive: {
-    color: '#FFFFFF',
-  },
-  movementPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  movementPillActive: {
-    backgroundColor: '#07152F',
-    borderColor: '#07152F',
-  },
-  movementPillText: {
+  filterPillText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#475569',
   },
-  movementPillTextActive: {
+  filterPillTextActive: {
     color: '#FFFFFF',
+    fontWeight: '800',
+  },
+
+  /* Results count bar */
+  resultsCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    marginTop: 2,
+  },
+  resultsCountText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  resultsCountBold: {
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  pagedBadge: {
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  pagedBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#475569',
   },
 
   /* Ledger Entries */
-  entriesList: {
-    gap: 12,
-  },
   ledgerCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 16,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    marginBottom: 10,
+    gap: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
-    shadowRadius: 5,
+    shadowRadius: 3,
     elevation: 1,
   },
   cardHeader: {
@@ -573,42 +828,48 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconTile: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cardTitleCol: {
+    flex: 1,
+    gap: 3,
+  },
   materialName: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    color: '#07152F',
-    marginBottom: 2,
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.1,
   },
   typeBadge: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 1,
   },
   typeBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.1,
   },
   qtyContainer: {
     alignItems: 'flex-end',
+    marginLeft: 8,
   },
   qtyValue: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
     letterSpacing: -0.2,
   },
   qtyPositive: {
-    color: '#0D8A58',
+    color: '#047857',
   },
   qtyNegative: {
-    color: '#EA580C',
+    color: '#C2410C',
   },
   cardDivider: {
     height: 1,
@@ -617,73 +878,142 @@ const styles = StyleSheet.create({
   cardMetaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 16,
+    alignItems: 'flex-start',
+    gap: 12,
   },
   balanceCol: {
-    flex: 1,
+    minWidth: 100,
   },
   notesCol: {
-    flex: 1.5,
+    flex: 1,
   },
   metaLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#94A3B8',
-    fontWeight: '500',
+    fontWeight: '600',
     marginBottom: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.2,
   },
   balanceValue: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
     color: '#0F172A',
   },
+  notesBubble: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   notesValue: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     color: '#475569',
-    lineHeight: 16,
+    lineHeight: 15,
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 2,
+    borderTopWidth: 1,
+    borderTopColor: '#F8FAFC',
   },
   dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   dateText: {
+    fontSize: 11.5,
+    color: '#047857',
+    fontWeight: '700',
+  },
+  operatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  operatorText: {
+    fontSize: 11.5,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+
+  /* Footer & Loaders */
+  loadingFooter: {
+    paddingVertical: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  loadingFooterText: {
     fontSize: 12,
     color: '#64748B',
     fontWeight: '500',
   },
-  operatorText: {
-    fontSize: 11.5,
-    color: '#94A3B8',
-  },
-  loadingContainer: {
-    padding: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 32,
+  loadMoreContainer: {
+    paddingVertical: 16,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  emptyTitle: {
-    fontSize: 16,
+  loadMoreText: {
+    fontSize: 12,
+    color: '#047857',
     fontWeight: '700',
-    color: '#07152F',
-    marginTop: 6,
+  },
+  endOfListContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 18,
+  },
+  endOfListCheckCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  endOfListText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+
+  /* Empty State */
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    padding: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#0F172A',
   },
   emptySubtitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#64748B',
     textAlign: 'center',
     lineHeight: 18,

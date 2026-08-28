@@ -13,11 +13,28 @@ import {
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  Banknote,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  CreditCard,
+  FileText,
+  Layers,
+  Package,
+  Plus,
+  QrCode,
+  Search,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import {
-  IconCheckCircleGreen,
   IconClock,
   IconReceipt,
   IconShieldCheck,
@@ -128,7 +145,15 @@ export function SaleFormScreen() {
     transportNotes: '',
   });
 
+  // Dropdown Bottom Sheet Modals
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [activeBrickModalItemId, setActiveBrickModalItemId] = useState<string | null>(null);
+  const [brickSearch, setBrickSearch] = useState('');
+  const [showPaymentStatusModal, setShowPaymentStatusModal] = useState(false);
+  const [showPaymentMethodModal, setShowPaymentMethodModal] = useState(false);
+  const [showCashierModal, setShowCashierModal] = useState(false);
+
   const [msg, setMsg] = useState<{ text: string; type: 'info' | 'error' | 'success' } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -162,6 +187,38 @@ export function SaleFormScreen() {
     if (parts[0] && parts[1]) return ((parts[0][0] ?? '') + (parts[1][0] ?? '')).toUpperCase();
     return parts[0]?.slice(0, 2).toUpperCase() || 'CU';
   };
+
+  const selectedCustomer = useMemo(
+    () => customers.data.find((c) => c.id === d.customerId),
+    [customers.data, d.customerId]
+  );
+
+  const selectedCashier = useMemo(
+    () => cashiers.data.find((c) => c.id === d.cashierId),
+    [cashiers.data, d.cashierId]
+  );
+
+  const filteredCustomers = useMemo(() => {
+    if (!customerSearch.trim()) return customers.data;
+    const q = customerSearch.trim().toLowerCase();
+    return customers.data.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.mobile && c.mobile.includes(q)) ||
+        (c.gstin && c.gstin.toLowerCase().includes(q))
+    );
+  }, [customers.data, customerSearch]);
+
+  const filteredBricks = useMemo(() => {
+    if (!brickSearch.trim()) return bricks.data;
+    const q = brickSearch.trim().toLowerCase();
+    return bricks.data.filter(
+      (b) =>
+        b.name.toLowerCase().includes(q) ||
+        (b.code && b.code.toLowerCase().includes(q)) ||
+        (b.sizeLabel && b.sizeLabel.toLowerCase().includes(q))
+    );
+  }, [bricks.data, brickSearch]);
 
   const handleCreateCustomer = async () => {
     if (!newCustomerName.trim()) {
@@ -250,30 +307,10 @@ export function SaleFormScreen() {
   const receivedAmount = Number(d.received || 0);
   const dueAmount = Math.max(0, afterAdvance - receivedAmount);
 
-  const selectedCustomer = useMemo(
-    () => customers.data.find((c) => c.id === d.customerId),
-    [customers.data, d.customerId]
-  );
-
-  const selectedCashier = useMemo(
-    () => cashiers.data.find((c) => c.id === d.cashierId),
-    [cashiers.data, d.cashierId]
-  );
-
   const validItems = useMemo(
     () => d.items.filter((i) => Boolean(i.brickSizeId && Number(i.quantity) > 0)),
     [d.items]
   );
-
-  const filteredCustomers = useMemo(() => {
-    if (!customerSearch.trim()) return customers.data;
-    const q = customerSearch.trim().toLowerCase();
-    return customers.data.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.mobile && c.mobile.includes(q))
-    );
-  }, [customers.data, customerSearch]);
 
   const repeat = async () => {
     if (!user) return;
@@ -491,7 +528,10 @@ export function SaleFormScreen() {
                 </PressableMotion>
                 {selectedCustomer ? (
                   <Pressable
-                    onPress={() => patch({ customerId: '' })}
+                    onPress={() => {
+                      setCustomerSearch('');
+                      setShowCustomerModal(true);
+                    }}
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Text style={styles.changeActionText}>Change</Text>
@@ -500,86 +540,69 @@ export function SaleFormScreen() {
               </View>
             </View>
 
-            {selectedCustomer ? (
-              <View style={styles.selectedCustomerCard}>
-                <View style={styles.customerAvatar}>
-                  <Text style={styles.customerAvatarText}>
-                    {getInitials(selectedCustomer.name)}
-                  </Text>
-                </View>
-                <View style={styles.customerDetails}>
-                  <Text style={styles.customerName}>{selectedCustomer.name}</Text>
-                  {selectedCustomer.mobile ? (
-                    <Text style={styles.customerPhone}>+91 {selectedCustomer.mobile}</Text>
-                  ) : null}
-                  {selectedCustomer.gstin ? (
-                    <Text style={styles.customerGstin}>GSTIN: {selectedCustomer.gstin}</Text>
-                  ) : null}
-                </View>
-                <IconCheckCircleGreen size={20} />
-              </View>
-            ) : (
-              <View style={styles.customerPickerContainer}>
-                {/* Search Customer Input */}
-                <View style={styles.customerSearchBox}>
-                  <TextInput
-                    style={styles.customerSearchInput}
-                    placeholder="Search customer by name or phone..."
-                    placeholderTextColor="#94A3B8"
-                    value={customerSearch}
-                    onChangeText={setCustomerSearch}
-                  />
-                </View>
+            {/* Customer Dropdown Trigger */}
+            <PressableMotion
+              scaleOnPress={0.98}
+              style={[
+                styles.dropdownTriggerCard,
+                selectedCustomer ? styles.dropdownTriggerCardActive : styles.dropdownTriggerCardEmpty,
+              ]}
+              onPress={() => {
+                setCustomerSearch('');
+                setShowCustomerModal(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Select customer dropdown"
+            >
+              <View style={styles.dropdownTriggerLeft}>
+                {selectedCustomer ? (
+                  <View style={styles.customerAvatar}>
+                    <Text style={styles.customerAvatarText}>
+                      {getInitials(selectedCustomer.name)}
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.dropdownIconTile}>
+                    <Users size={18} color="#0D8A58" strokeWidth={2.2} />
+                  </View>
+                )}
 
-                {/* Customer Horizontal Scroll */}
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.customerScrollContent}
-                >
-                  {filteredCustomers.map((c) => (
-                    <PressableMotion
-                      key={c.id}
-                      scaleOnPress={0.95}
-                      style={styles.customerChip}
-                      onPress={() => {
-                        patch({ customerId: c.id });
-                        setCustomerSearch('');
-                      }}
-                    >
-                      <View style={styles.chipAvatar}>
-                        <Text style={styles.chipAvatarText}>{getInitials(c.name)}</Text>
-                      </View>
-                      <View>
-                        <Text style={styles.chipName} numberOfLines={1}>
-                          {c.name}
+                <View style={styles.dropdownTextCol}>
+                  {selectedCustomer ? (
+                    <>
+                      <View style={styles.dropdownTitleRow}>
+                        <Text style={styles.dropdownSelectedTitle} numberOfLines={1}>
+                          {selectedCustomer.name}
                         </Text>
-                        {c.mobile ? (
-                          <Text style={styles.chipMobile}>{c.mobile}</Text>
+                        {selectedCustomer.gstin ? (
+                          <View style={styles.gstTag}>
+                            <Text style={styles.gstTagText}>GST</Text>
+                          </View>
                         ) : null}
                       </View>
-                    </PressableMotion>
-                  ))}
-                  {filteredCustomers.length === 0 ? (
-                    <PressableMotion
-                      scaleOnPress={0.97}
-                      style={styles.noCustomerFoundCard}
-                      onPress={() => {
-                        if (customerSearch.trim()) {
-                          setNewCustomerName(customerSearch.trim());
-                        }
-                        setCustomerCreateError(null);
-                        setShowAddCustomerModal(true);
-                      }}
-                    >
-                      <Text style={styles.noCustomerFoundText}>
-                        No customer found. Tap to add &ldquo;{customerSearch.trim() || 'New'}&rdquo;
+                      <Text style={styles.dropdownSelectedSub} numberOfLines={1}>
+                        {selectedCustomer.mobile
+                          ? `📱 +91 ${selectedCustomer.mobile}`
+                          : 'Registered Customer'}
                       </Text>
-                    </PressableMotion>
-                  ) : null}
-                </ScrollView>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.dropdownPlaceholderTitle}>
+                        Select customer / buyer *
+                      </Text>
+                      <Text style={styles.dropdownPlaceholderSub}>
+                        Tap to choose from registered buyers
+                      </Text>
+                    </>
+                  )}
+                </View>
               </View>
-            )}
+
+              <View style={styles.dropdownChevronPill}>
+                <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+              </View>
+            </PressableMotion>
           </View>
         </MotionView>
 
@@ -597,6 +620,8 @@ export function SaleFormScreen() {
               const rowRate = itemRate(item);
               const rowTotal = itemTotal(item);
               const isRateMode = item.pricingMode === 'RATE_BASED';
+              const selectedBrickObj = bricks.data.find((b) => b.id === item.brickSizeId);
+              const brickStock = selectedBrickObj ? stockMap.get(selectedBrickObj.id) : undefined;
 
               return (
                 <View key={item.id} style={styles.itemCard}>
@@ -607,8 +632,7 @@ export function SaleFormScreen() {
                         <Text style={styles.itemIndexPillText}>#{index + 1}</Text>
                       </View>
                       <Text style={styles.itemCardTitle}>
-                        {bricks.data.find((b) => b.id === item.brickSizeId)?.name ||
-                          'Select Brick'}
+                        {selectedBrickObj?.name || 'Select Brick'}
                       </Text>
                     </View>
                     {d.items.length > 1 ? (
@@ -624,55 +648,82 @@ export function SaleFormScreen() {
                     ) : null}
                   </View>
 
-                  {/* Brick Size Selector Pills */}
-                  <Text style={styles.fieldLabel}>Brick Size</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.pillsRow}
+                  {/* Brick Size Dropdown Trigger Card */}
+                  <Text style={styles.fieldLabel}>Brick Size / Product *</Text>
+                  <PressableMotion
+                    scaleOnPress={0.98}
+                    style={[
+                      styles.dropdownTriggerCard,
+                      item.brickSizeId ? styles.dropdownTriggerCardActive : styles.dropdownTriggerCardEmpty,
+                    ]}
+                    onPress={() => {
+                      setBrickSearch('');
+                      setActiveBrickModalItemId(item.id);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Select brick size dropdown"
                   >
-                    {bricks.data.map((b) => {
-                      const isSelected = item.brickSizeId === b.id;
-                      const avail = stockMap.get(b.id);
-                      return (
-                        <PressableMotion
-                          key={b.id}
-                          scaleOnPress={0.95}
-                          style={[styles.pillBtn, isSelected && styles.pillBtnActive]}
-                          onPress={() => setItem(item.id, { brickSizeId: b.id })}
-                        >
-                          <Text
-                            style={[
-                              styles.pillBtnText,
-                              isSelected && styles.pillBtnTextActive,
-                            ]}
-                          >
-                            {b.name}
-                          </Text>
-                          {avail !== undefined ? (
-                            <Text
-                              style={[
-                                styles.pillStockText,
-                                isSelected && styles.pillStockTextActive,
-                                avail === 0 && styles.pillStockTextZero,
-                              ]}
-                            >
-                              {formatNumber(avail, locale)} in stock
+                    <View style={styles.dropdownTriggerLeft}>
+                      <View
+                        style={[
+                          styles.dropdownIconTile,
+                          item.brickSizeId && styles.dropdownIconTileActive,
+                        ]}
+                      >
+                        <Package
+                          size={18}
+                          color={item.brickSizeId ? '#047857' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
+                      <View style={styles.dropdownTextCol}>
+                        {selectedBrickObj ? (
+                          <>
+                            <View style={styles.dropdownTitleRow}>
+                              <Text style={styles.dropdownSelectedTitle} numberOfLines={1}>
+                                {selectedBrickObj.name}
+                              </Text>
+                              {brickStock !== undefined ? (
+                                <View
+                                  style={[
+                                    styles.stockBadgePill,
+                                    brickStock > 0 ? styles.stockBadgeGreen : styles.stockBadgeZero,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.stockBadgeText,
+                                      brickStock > 0 ? styles.stockBadgeTextGreen : styles.stockBadgeTextZero,
+                                    ]}
+                                  >
+                                    {brickStock > 0
+                                      ? `${formatNumber(brickStock, locale)} in stock`
+                                      : 'Out of stock'}
+                                  </Text>
+                                </View>
+                              ) : null}
+                            </View>
+                            <Text style={styles.dropdownSelectedSub} numberOfLines={1}>
+                              {selectedBrickObj.sizeLabel ? `Size: ${selectedBrickObj.sizeLabel} • ` : ''}Manufactured Brick Product
                             </Text>
-                          ) : b.sizeLabel ? (
-                            <Text
-                              style={[
-                                styles.pillSubLabel,
-                                isSelected && styles.pillSubLabelActive,
-                              ]}
-                            >
-                              ({b.sizeLabel})
+                          </>
+                        ) : (
+                          <>
+                            <Text style={styles.dropdownPlaceholderTitle}>
+                              Select brick size / product *
                             </Text>
-                          ) : null}
-                        </PressableMotion>
-                      );
-                    })}
-                  </ScrollView>
+                            <Text style={styles.dropdownPlaceholderSub}>
+                              Tap to choose manufactured size
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    </View>
+
+                    <View style={styles.dropdownChevronPill}>
+                      <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </PressableMotion>
 
                   {/* Quantity Input */}
                   <View style={styles.inputGroup}>
@@ -823,7 +874,7 @@ export function SaleFormScreen() {
               <TextInput
                 style={styles.plainTextInput}
                 value={d.transportNotes}
-                onChangeText={(v) => patch({transportNotes: v })}
+                onChangeText={(v) => patch({ transportNotes: v })}
                 placeholder="e.g. Truck MH 12 AB 1234, Driver Rajesh"
                 placeholderTextColor="#94A3B8"
               />
@@ -909,7 +960,7 @@ export function SaleFormScreen() {
           </View>
         </MotionView>
 
-        {/* 5. Live Order Summary Banner */}
+        {/* Live Order Summary Banner */}
         <MotionView delay={120} duration={340} translateY={16}>
           <View style={styles.orderSummaryCard}>
             <View style={styles.summaryRow}>
@@ -939,66 +990,93 @@ export function SaleFormScreen() {
           </View>
         </MotionView>
 
-        {/* 6. Payment Collection Section */}
+        {/* 5. Payment Collection Section */}
         <MotionView delay={140} duration={360} translateY={18}>
           <View style={styles.cardSection}>
             <Text style={styles.sectionTitle}>5. Payment Collection</Text>
 
-            {/* Preset Amount Shortcuts */}
-            <View style={styles.presetButtonsRow}>
-              <Pressable
-                style={[
-                  styles.presetBtn,
-                  receivedAmount === grandTotal && styles.presetBtnActive,
-                ]}
-                onPress={() => patch({ received: String(grandTotal) })}
-              >
-                <Text
+            {/* Payment Collection Option Dropdown */}
+            <Text style={styles.fieldLabel}>Payment Collection Option *</Text>
+            <PressableMotion
+              scaleOnPress={0.98}
+              style={[styles.dropdownTriggerCard, styles.dropdownTriggerCardActive]}
+              onPress={() => setShowPaymentStatusModal(true)}
+              accessibilityRole="button"
+            >
+              <View style={styles.dropdownTriggerLeft}>
+                <View
                   style={[
-                    styles.presetBtnText,
-                    receivedAmount === grandTotal && styles.presetBtnTextActive,
+                    styles.dropdownIconTile,
+                    receivedAmount === grandTotal && grandTotal > 0
+                      ? styles.dropdownIconTileGreen
+                      : receivedAmount > 0
+                      ? styles.dropdownIconTileBlue
+                      : styles.dropdownIconTileAmber,
                   ]}
                 >
-                  Full Paid
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.presetBtn,
-                  receivedAmount === Math.round(grandTotal / 2) &&
-                    styles.presetBtnActive,
-                ]}
-                onPress={() =>
-                  patch({ received: String(Math.round(grandTotal / 2)) })
-                }
-              >
-                <Text
-                  style={[
-                    styles.presetBtnText,
-                    receivedAmount === Math.round(grandTotal / 2) &&
-                      styles.presetBtnTextActive,
-                  ]}
-                >
-                  50% Advance
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.presetBtn,
-                  receivedAmount === 0 && styles.presetBtnActive,
-                ]}
-                onPress={() => patch({ received: '0' })}
-              >
-                <Text
-                  style={[
-                    styles.presetBtnText,
-                    receivedAmount === 0 && styles.presetBtnTextActive,
-                  ]}
-                >
-                  ₹0 (Full Due)
-                </Text>
-              </Pressable>
-            </View>
+                  {receivedAmount === grandTotal && grandTotal > 0 ? (
+                    <Check size={18} color="#047857" strokeWidth={3} />
+                  ) : receivedAmount > 0 ? (
+                    <Clock size={18} color="#1D4ED8" strokeWidth={2.5} />
+                  ) : (
+                    <Clock size={18} color="#C2410C" strokeWidth={2.5} />
+                  )}
+                </View>
+                <View style={styles.dropdownTextCol}>
+                  <View style={styles.dropdownTitleRow}>
+                    <Text style={styles.dropdownSelectedTitle}>
+                      {receivedAmount === grandTotal && grandTotal > 0
+                        ? 'Full Paid (100% Settle)'
+                        : receivedAmount === Math.round(grandTotal / 2) && grandTotal > 0
+                        ? '50% Advance Payment'
+                        : receivedAmount === 0
+                        ? 'Full Due (₹0 Paid)'
+                        : `Custom Paid (${formatCurrencyINR(receivedAmount, locale)})`}
+                    </Text>
+                    <View
+                      style={[
+                        styles.statusBadgePill,
+                        receivedAmount === grandTotal && grandTotal > 0
+                          ? styles.statusBadgePaid
+                          : receivedAmount > 0
+                          ? styles.statusBadgePartial
+                          : styles.statusBadgeDue,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusBadgeText,
+                          receivedAmount === grandTotal && grandTotal > 0
+                            ? styles.statusBadgeTextPaid
+                            : receivedAmount > 0
+                            ? styles.statusBadgeTextPartial
+                            : styles.statusBadgeTextDue,
+                        ]}
+                      >
+                        {receivedAmount === grandTotal && grandTotal > 0
+                          ? 'PAID'
+                          : receivedAmount > 0
+                          ? 'PARTIAL'
+                          : 'DUE'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.dropdownSelectedSub}>
+                    {receivedAmount === grandTotal && grandTotal > 0
+                      ? `Collected: ${formatCurrencyINR(grandTotal, locale)} • Due: ₹0.00`
+                      : receivedAmount > 0
+                      ? `Collected: ${formatCurrencyINR(receivedAmount, locale)} • Due: ${formatCurrencyINR(dueAmount, locale)}`
+                      : `Collected: ₹0.00 • Full ${formatCurrencyINR(dueAmount, locale)} pending due`}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.dropdownChevronPill}>
+                <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+              </View>
+            </PressableMotion>
+
+
 
             {/* Received Amount Input */}
             <View style={styles.inputGroup}>
@@ -1033,75 +1111,115 @@ export function SaleFormScreen() {
               </Text>
             </View>
 
-            {/* Conditional Payment Method & Cashier when Received > 0 */}
+            {/* Conditional Payment Method & Cashier Dropdowns when Received > 0 */}
             {receivedAmount > 0 ? (
               <View style={styles.paymentMethodBlock}>
-                <Text style={styles.fieldLabel}>
-                  {t('inventory.paymentMethod', { defaultValue: 'Payment Method' })}
-                </Text>
-                <View style={styles.pillsRow}>
-                  {(['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE'] as PaymentMethod[]).map(
-                    (m) => {
-                      const isSelected = d.paymentMethod === m;
-                      return (
-                        <PressableMotion
-                          key={m}
-                          scaleOnPress={0.95}
-                          style={[
-                            styles.pillBtn,
-                            isSelected && styles.pillBtnActive,
-                          ]}
-                          onPress={() => patch({ paymentMethod: m })}
-                        >
-                          <Text
-                            style={[
-                              styles.pillBtnText,
-                              isSelected && styles.pillBtnTextActive,
-                            ]}
-                          >
-                            {m.replace('_', ' ')}
-                          </Text>
-                        </PressableMotion>
-                      );
-                    }
-                  )}
+                {/* Payment Method Dropdown Trigger */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.fieldLabel}>
+                    {t('inventory.paymentMethod', { defaultValue: 'Payment Method' })} *
+                  </Text>
+                  <PressableMotion
+                    scaleOnPress={0.98}
+                    style={[styles.dropdownTriggerCard, styles.dropdownTriggerCardActive]}
+                    onPress={() => setShowPaymentMethodModal(true)}
+                    accessibilityRole="button"
+                  >
+                    <View style={styles.dropdownTriggerLeft}>
+                      <View style={[styles.dropdownIconTile, styles.dropdownIconTileGreen]}>
+                        {d.paymentMethod === 'UPI' ? (
+                          <QrCode size={18} color="#047857" strokeWidth={2.2} />
+                        ) : d.paymentMethod === 'BANK_TRANSFER' ? (
+                          <Building2 size={18} color="#047857" strokeWidth={2.2} />
+                        ) : d.paymentMethod === 'CHEQUE' ? (
+                          <CreditCard size={18} color="#047857" strokeWidth={2.2} />
+                        ) : (
+                          <Banknote size={18} color="#047857" strokeWidth={2.2} />
+                        )}
+                      </View>
+                      <View style={styles.dropdownTextCol}>
+                        <Text style={styles.dropdownSelectedTitle}>
+                          {d.paymentMethod === 'UPI'
+                            ? 'UPI / QR Payment'
+                            : d.paymentMethod === 'BANK_TRANSFER'
+                            ? 'Bank Transfer (NEFT/RTGS/IMPS)'
+                            : d.paymentMethod === 'CHEQUE'
+                            ? 'Cheque'
+                            : 'Cash'}
+                        </Text>
+                        <Text style={styles.dropdownSelectedSub}>
+                          {d.paymentMethod === 'UPI'
+                            ? 'GPay, PhonePe, Paytm, BHIM instant transfer'
+                            : d.paymentMethod === 'BANK_TRANSFER'
+                            ? 'Direct plant bank account transfer'
+                            : d.paymentMethod === 'CHEQUE'
+                            ? 'Bank clearing cheque / DD'
+                            : 'Physical cash received at counter / site'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.dropdownChevronPill}>
+                      <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </PressableMotion>
                 </View>
 
-                {/* Cashier / Collector Selector */}
-                <Text style={styles.fieldLabel}>
-                  {t('inventory.cashier', { defaultValue: 'Receiving Cashier / Staff' })}
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.pillsRow}
-                >
-                  {cashiers.data
-                    .filter((x) => x.isActive)
-                    .map((c) => {
-                      const isSelected = d.cashierId === c.id;
-                      return (
-                        <PressableMotion
-                          key={c.id}
-                          scaleOnPress={0.95}
-                          style={[
-                            styles.pillBtn,
-                            isSelected && styles.pillBtnActive,
-                          ]}
-                          onPress={() => patch({ cashierId: c.id })}
-                        >
-                          <Text
-                            style={[
-                              styles.pillBtnText,
-                              isSelected && styles.pillBtnTextActive,
-                            ]}
-                          >
-                            {c.user.fullName}
-                          </Text>
-                        </PressableMotion>
-                      );
-                    })}
-                </ScrollView>
+                {/* Cashier / Collector Dropdown Trigger */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.fieldLabel}>
+                    {t('inventory.cashier', { defaultValue: 'Receiving Cashier / Staff' })}
+                  </Text>
+                  <PressableMotion
+                    scaleOnPress={0.98}
+                    style={[
+                      styles.dropdownTriggerCard,
+                      selectedCashier ? styles.dropdownTriggerCardActive : styles.dropdownTriggerCardEmpty,
+                    ]}
+                    onPress={() => setShowCashierModal(true)}
+                    accessibilityRole="button"
+                  >
+                    <View style={styles.dropdownTriggerLeft}>
+                      <View
+                        style={[
+                          styles.dropdownIconTile,
+                          selectedCashier && styles.dropdownIconTileActive,
+                        ]}
+                      >
+                        <UserCheck
+                          size={18}
+                          color={selectedCashier ? '#047857' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
+                      <View style={styles.dropdownTextCol}>
+                        {selectedCashier ? (
+                          <>
+                            <Text style={styles.dropdownSelectedTitle}>
+                              {selectedCashier.user.fullName}
+                            </Text>
+                            <Text style={styles.dropdownSelectedSub}>
+                              Authorized Plant Staff / Cashier
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Text style={styles.dropdownPlaceholderTitle}>
+                              Select Receiving Cashier
+                            </Text>
+                            <Text style={styles.dropdownPlaceholderSub}>
+                              Tap to attribute collected payment to staff
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    </View>
+
+                    <View style={styles.dropdownChevronPill}>
+                      <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </PressableMotion>
+                </View>
               </View>
             ) : null}
           </View>
@@ -1381,6 +1499,669 @@ export function SaleFormScreen() {
         </MotionView>
       </View>
 
+      {/* 1. Customer Selection Bottom Sheet Modal */}
+      <Modal
+        visible={showCustomerModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCustomerModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCustomerModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Users size={18} color="#0D8A58" strokeWidth={2.2} />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.selectCustomer', { defaultValue: 'Select Customer / Buyer' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    {customers.data.length} registered customers
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sheetHeaderActions}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={styles.sheetAddBtn}
+                  onPress={() => {
+                    setShowCustomerModal(false);
+                    setCustomerCreateError(null);
+                    setShowAddCustomerModal(true);
+                  }}
+                >
+                  <Plus size={14} color="#FFFFFF" strokeWidth={3} />
+                  <Text style={styles.sheetAddBtnText}>Add</Text>
+                </PressableMotion>
+                <Pressable
+                  style={styles.sheetCloseBtn}
+                  onPress={() => setShowCustomerModal(false)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <X size={18} color="#64748B" strokeWidth={2.2} />
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Search Customer Input */}
+            <View style={styles.sheetSearchBox}>
+              <Search size={16} color="#64748B" strokeWidth={2.2} />
+              <TextInput
+                style={styles.sheetSearchInput}
+                placeholder="Search customer by name, mobile, or GSTIN..."
+                placeholderTextColor="#94A3B8"
+                value={customerSearch}
+                onChangeText={setCustomerSearch}
+                autoFocus
+              />
+              {customerSearch.length > 0 ? (
+                <Pressable
+                  style={styles.sheetClearBtn}
+                  onPress={() => setCustomerSearch('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <X size={14} color="#94A3B8" strokeWidth={2.5} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {/* Customers Scrollable List */}
+            <ScrollView
+              style={styles.sheetListScroll}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+            >
+              {filteredCustomers.length > 0 ? (
+                filteredCustomers.map((c) => {
+                  const isSelected = d.customerId === c.id;
+                  return (
+                    <PressableMotion
+                      key={c.id}
+                      scaleOnPress={0.98}
+                      style={[styles.sheetItemCard, isSelected && styles.sheetItemCardActive]}
+                      onPress={() => {
+                        patch({ customerId: c.id });
+                        setShowCustomerModal(false);
+                        setCustomerSearch('');
+                      }}
+                    >
+                      <View style={styles.sheetItemLeft}>
+                        <View style={styles.sheetItemAvatar}>
+                          <Text style={styles.sheetItemAvatarText}>
+                            {getInitials(c.name)}
+                          </Text>
+                        </View>
+                        <View style={styles.sheetItemInfo}>
+                          <View style={styles.sheetItemTitleRow}>
+                            <Text
+                              style={[styles.sheetItemTitle, isSelected && styles.sheetItemTitleActive]}
+                              numberOfLines={1}
+                            >
+                              {c.name}
+                            </Text>
+                            {c.gstin ? (
+                              <View style={styles.gstTag}>
+                                <Text style={styles.gstTagText}>GST</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={styles.sheetItemSub} numberOfLines={1}>
+                            {c.mobile ? `📱 +91 ${c.mobile}` : 'Registered Customer'}
+                          </Text>
+                        </View>
+                      </View>
+                      {isSelected ? (
+                        <View style={styles.sheetCheckPill}>
+                          <Check size={16} color="#0D8A58" strokeWidth={3} />
+                        </View>
+                      ) : (
+                        <ChevronRight size={16} color="#CBD5E1" strokeWidth={2} />
+                      )}
+                    </PressableMotion>
+                  );
+                })
+              ) : (
+                <View style={styles.sheetEmptyState}>
+                  <Text style={styles.sheetEmptyStateTitle}>
+                    No customers found matching &ldquo;{customerSearch}&rdquo;
+                  </Text>
+                  <Text style={styles.sheetEmptyStateSub}>
+                    Would you like to register this customer now?
+                  </Text>
+                  <PressableMotion
+                    scaleOnPress={0.96}
+                    style={styles.sheetEmptyAddBtn}
+                    onPress={() => {
+                      setShowCustomerModal(false);
+                      setNewCustomerName(customerSearch.trim());
+                      setCustomerCreateError(null);
+                      setShowAddCustomerModal(true);
+                    }}
+                  >
+                    <Text style={styles.sheetEmptyAddBtnText}>
+                      + Add &ldquo;{customerSearch.trim()}&rdquo; as new customer
+                    </Text>
+                  </PressableMotion>
+                </View>
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 2. Brick Size Selection Bottom Sheet Modal */}
+      <Modal
+        visible={Boolean(activeBrickModalItemId)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveBrickModalItemId(null)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setActiveBrickModalItemId(null)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Package size={18} color="#0D8A58" strokeWidth={2.2} />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>Select Brick Size</Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    {bricks.data.length} manufactured brick products
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setActiveBrickModalItemId(null)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={18} color="#64748B" strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            {/* Optional Search for Bricks */}
+            {bricks.data.length > 4 ? (
+              <View style={styles.sheetSearchBox}>
+                <Search size={16} color="#64748B" strokeWidth={2.2} />
+                <TextInput
+                  style={styles.sheetSearchInput}
+                  placeholder="Search brick size or code..."
+                  placeholderTextColor="#94A3B8"
+                  value={brickSearch}
+                  onChangeText={setBrickSearch}
+                />
+                {brickSearch.length > 0 ? (
+                  <Pressable
+                    style={styles.sheetClearBtn}
+                    onPress={() => setBrickSearch('')}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={14} color="#94A3B8" strokeWidth={2.5} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
+            {/* Bricks Scrollable List */}
+            <ScrollView
+              style={styles.sheetListScroll}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+            >
+              {filteredBricks.map((b) => {
+                const currentItem = d.items.find((i) => i.id === activeBrickModalItemId);
+                const isSelected = currentItem?.brickSizeId === b.id;
+                const avail = stockMap.get(b.id);
+                return (
+                  <PressableMotion
+                    key={b.id}
+                    scaleOnPress={0.98}
+                    style={[styles.sheetItemCard, isSelected && styles.sheetItemCardActive]}
+                    onPress={() => {
+                      if (activeBrickModalItemId) {
+                        setItem(activeBrickModalItemId, { brickSizeId: b.id });
+                      }
+                      setActiveBrickModalItemId(null);
+                      setBrickSearch('');
+                    }}
+                  >
+                    <View style={styles.sheetItemLeft}>
+                      <View style={[styles.sheetIconTileSmall, isSelected && styles.sheetIconTileSmallActive]}>
+                        <Layers size={18} color={isSelected ? '#0D8A58' : '#64748B'} strokeWidth={2.2} />
+                      </View>
+                      <View style={styles.sheetItemInfo}>
+                        <View style={styles.sheetItemTitleRow}>
+                          <Text
+                            style={[styles.sheetItemTitle, isSelected && styles.sheetItemTitleActive]}
+                            numberOfLines={1}
+                          >
+                            {b.name}
+                          </Text>
+                          {avail !== undefined ? (
+                            <View
+                              style={[
+                                styles.stockBadgePill,
+                                avail > 0 ? styles.stockBadgeGreen : styles.stockBadgeZero,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.stockBadgeText,
+                                  avail > 0 ? styles.stockBadgeTextGreen : styles.stockBadgeTextZero,
+                                ]}
+                              >
+                                {avail > 0 ? `${formatNumber(avail, locale)} in stock` : 'Out of stock'}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.sheetItemSub} numberOfLines={1}>
+                          {b.sizeLabel ? `Size: ${b.sizeLabel} • ` : ''}Standard Manufactured Unit
+                        </Text>
+                      </View>
+                    </View>
+                    {isSelected ? (
+                      <View style={styles.sheetCheckPill}>
+                        <Check size={16} color="#0D8A58" strokeWidth={3} />
+                      </View>
+                    ) : (
+                      <ChevronRight size={16} color="#CBD5E1" strokeWidth={2} />
+                    )}
+                  </PressableMotion>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 3. Payment Collection Option Bottom Sheet Modal */}
+      <Modal
+        visible={showPaymentStatusModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaymentStatusModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentStatusModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Clock size={18} color="#0D8A58" strokeWidth={2.2} />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>Payment Collection Preset</Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    Grand Total: {formatCurrencyINR(grandTotal, locale)}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowPaymentStatusModal(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={18} color="#64748B" strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false}>
+              {/* Option 1: Full Paid */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={[
+                  styles.sheetItemCard,
+                  receivedAmount === grandTotal && grandTotal > 0 && styles.sheetItemCardActive,
+                ]}
+                onPress={() => {
+                  patch({ received: String(grandTotal) });
+                  setShowPaymentStatusModal(false);
+                }}
+              >
+                <View style={styles.sheetItemLeft}>
+                  <View style={[styles.sheetIconTileSmall, styles.sheetIconTileGreen]}>
+                    <Check size={18} color="#047857" strokeWidth={3} />
+                  </View>
+                  <View style={styles.sheetItemInfo}>
+                    <View style={styles.sheetItemTitleRow}>
+                      <Text style={styles.sheetItemTitle}>Full Paid (100% Settle)</Text>
+                      <View style={[styles.statusBadgePill, styles.statusBadgePaid]}>
+                        <Text style={[styles.statusBadgeText, styles.statusBadgeTextPaid]}>
+                          {formatCurrencyINR(grandTotal, locale)}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetItemSub}>
+                      Collect 100% full billing amount now • Due: ₹0.00
+                    </Text>
+                  </View>
+                </View>
+                {receivedAmount === grandTotal && grandTotal > 0 ? (
+                  <View style={styles.sheetCheckPill}>
+                    <Check size={16} color="#0D8A58" strokeWidth={3} />
+                  </View>
+                ) : null}
+              </PressableMotion>
+
+              {/* Option 2: 50% Advance */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={[
+                  styles.sheetItemCard,
+                  receivedAmount === Math.round(grandTotal / 2) && grandTotal > 0 && styles.sheetItemCardActive,
+                ]}
+                onPress={() => {
+                  patch({ received: String(Math.round(grandTotal / 2)) });
+                  setShowPaymentStatusModal(false);
+                }}
+              >
+                <View style={styles.sheetItemLeft}>
+                  <View style={[styles.sheetIconTileSmall, styles.sheetIconTileBlue]}>
+                    <Clock size={18} color="#1D4ED8" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.sheetItemInfo}>
+                    <View style={styles.sheetItemTitleRow}>
+                      <Text style={styles.sheetItemTitle}>50% Advance Payment</Text>
+                      <View style={[styles.statusBadgePill, styles.statusBadgePartial]}>
+                        <Text style={[styles.statusBadgeText, styles.statusBadgeTextPartial]}>
+                          {formatCurrencyINR(Math.round(grandTotal / 2), locale)}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetItemSub}>
+                      Collect half now • Balance {formatCurrencyINR(Math.round(grandTotal / 2), locale)} pending due
+                    </Text>
+                  </View>
+                </View>
+                {receivedAmount === Math.round(grandTotal / 2) && grandTotal > 0 ? (
+                  <View style={styles.sheetCheckPill}>
+                    <Check size={16} color="#0D8A58" strokeWidth={3} />
+                  </View>
+                ) : null}
+              </PressableMotion>
+
+              {/* Option 3: Full Due (₹0 Paid) */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={[
+                  styles.sheetItemCard,
+                  receivedAmount === 0 && styles.sheetItemCardActive,
+                ]}
+                onPress={() => {
+                  patch({ received: '0' });
+                  setShowPaymentStatusModal(false);
+                }}
+              >
+                <View style={styles.sheetItemLeft}>
+                  <View style={[styles.sheetIconTileSmall, styles.sheetIconTileAmber]}>
+                    <Clock size={18} color="#C2410C" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.sheetItemInfo}>
+                    <View style={styles.sheetItemTitleRow}>
+                      <Text style={styles.sheetItemTitle}>Full Due (₹0 Paid)</Text>
+                      <View style={[styles.statusBadgePill, styles.statusBadgeDue]}>
+                        <Text style={[styles.statusBadgeText, styles.statusBadgeTextDue]}>
+                          ₹0 PAID
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetItemSub}>
+                      Record entire sale as pending credit receivable
+                    </Text>
+                  </View>
+                </View>
+                {receivedAmount === 0 ? (
+                  <View style={styles.sheetCheckPill}>
+                    <Check size={16} color="#0D8A58" strokeWidth={3} />
+                  </View>
+                ) : null}
+              </PressableMotion>
+
+              {/* Option 4: Custom Manual Amount */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={styles.sheetItemCard}
+                onPress={() => setShowPaymentStatusModal(false)}
+              >
+                <View style={styles.sheetItemLeft}>
+                  <View style={styles.sheetIconTileSmall}>
+                    <FileText size={18} color="#64748B" strokeWidth={2.2} />
+                  </View>
+                  <View style={styles.sheetItemInfo}>
+                    <View style={styles.sheetItemTitleRow}>
+                      <Text style={styles.sheetItemTitle}>Custom Payment Amount</Text>
+                      <View style={styles.statusBadgePill}>
+                        <Text style={styles.statusBadgeText}>MANUAL</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetItemSub}>
+                      Type custom cash or online collected amount into the field
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={16} color="#CBD5E1" strokeWidth={2} />
+              </PressableMotion>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 4. Payment Method Selection Bottom Sheet Modal */}
+      <Modal
+        visible={showPaymentMethodModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaymentMethodModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentMethodModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Banknote size={18} color="#0D8A58" strokeWidth={2.2} />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.paymentMethod', { defaultValue: 'Select Payment Method' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>Mode of cash or electronic receipt</Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowPaymentMethodModal(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={18} color="#64748B" strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false}>
+              {[
+                {
+                  id: 'CASH' as PaymentMethod,
+                  label: 'Cash',
+                  sub: 'Physical cash received at counter / plant site',
+                  icon: Banknote,
+                },
+                {
+                  id: 'UPI' as PaymentMethod,
+                  label: 'UPI / QR Payment',
+                  sub: 'GPay, PhonePe, Paytm, BHIM instant transfer',
+                  icon: QrCode,
+                },
+                {
+                  id: 'BANK_TRANSFER' as PaymentMethod,
+                  label: 'Bank Transfer (NEFT / RTGS / IMPS)',
+                  sub: 'Direct plant bank account transfer',
+                  icon: Building2,
+                },
+                {
+                  id: 'CHEQUE' as PaymentMethod,
+                  label: 'Cheque / DD',
+                  sub: 'Bank clearing cheque or demand draft',
+                  icon: CreditCard,
+                },
+              ].map((m) => {
+                const isSelected = d.paymentMethod === m.id;
+                const IconCmp = m.icon;
+                return (
+                  <PressableMotion
+                    key={m.id}
+                    scaleOnPress={0.98}
+                    style={[styles.sheetItemCard, isSelected && styles.sheetItemCardActive]}
+                    onPress={() => {
+                      patch({ paymentMethod: m.id });
+                      setShowPaymentMethodModal(false);
+                    }}
+                  >
+                    <View style={styles.sheetItemLeft}>
+                      <View
+                        style={[
+                          styles.sheetIconTileSmall,
+                          isSelected && styles.sheetIconTileSmallActive,
+                        ]}
+                      >
+                        <IconCmp
+                          size={18}
+                          color={isSelected ? '#0D8A58' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
+                      <View style={styles.sheetItemInfo}>
+                        <Text
+                          style={[
+                            styles.sheetItemTitle,
+                            isSelected && styles.sheetItemTitleActive,
+                          ]}
+                        >
+                          {m.label}
+                        </Text>
+                        <Text style={styles.sheetItemSub}>{m.sub}</Text>
+                      </View>
+                    </View>
+                    {isSelected ? (
+                      <View style={styles.sheetCheckPill}>
+                        <Check size={16} color="#0D8A58" strokeWidth={3} />
+                      </View>
+                    ) : (
+                      <ChevronRight size={16} color="#CBD5E1" strokeWidth={2} />
+                    )}
+                  </PressableMotion>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 5. Receiving Cashier Bottom Sheet Modal */}
+      <Modal
+        visible={showCashierModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowCashierModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCashierModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <UserCheck size={18} color="#0D8A58" strokeWidth={2.2} />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>Select Receiving Staff</Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    {cashiers.data.length} active counter staff
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowCashierModal(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={18} color="#64748B" strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false}>
+              {cashiers.data
+                .filter((x) => x.isActive)
+                .map((c) => {
+                  const isSelected = d.cashierId === c.id;
+                  return (
+                    <PressableMotion
+                      key={c.id}
+                      scaleOnPress={0.98}
+                      style={[styles.sheetItemCard, isSelected && styles.sheetItemCardActive]}
+                      onPress={() => {
+                        patch({ cashierId: c.id });
+                        setShowCashierModal(false);
+                      }}
+                    >
+                      <View style={styles.sheetItemLeft}>
+                        <View style={styles.sheetItemAvatar}>
+                          <Text style={styles.sheetItemAvatarText}>
+                            {getInitials(c.user.fullName)}
+                          </Text>
+                        </View>
+                        <View style={styles.sheetItemInfo}>
+                          <Text
+                            style={[
+                              styles.sheetItemTitle,
+                              isSelected && styles.sheetItemTitleActive,
+                            ]}
+                          >
+                            {c.user.fullName}
+                          </Text>
+                          <Text style={styles.sheetItemSub}>
+                            Authorized Plant Staff / Cashier
+                          </Text>
+                        </View>
+                      </View>
+                      {isSelected ? (
+                        <View style={styles.sheetCheckPill}>
+                          <Check size={16} color="#0D8A58" strokeWidth={3} />
+                        </View>
+                      ) : (
+                        <ChevronRight size={16} color="#CBD5E1" strokeWidth={2} />
+                      )}
+                    </PressableMotion>
+                  );
+                })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Quick Add Customer Modal */}
       <Modal
         visible={showAddCustomerModal}
@@ -1494,6 +2275,10 @@ const styles = StyleSheet.create({
   screenSafeArea: {
     flex: 1,
     backgroundColor: '#C8EAD9',
+  },
+  screenScrollView: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
   },
   screenContent: {
     padding: 0,
@@ -2610,6 +3395,387 @@ const styles = StyleSheet.create({
   modalSaveBtnText: {
     fontSize: 14,
     fontWeight: '800',
+    color: '#FFFFFF',
+  },
+
+  // Dropdown Triggers
+  dropdownTriggerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
+  dropdownTriggerCardActive: {
+    borderColor: '#86EFAC',
+    backgroundColor: '#F0FDF4',
+  },
+  dropdownTriggerCardEmpty: {
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  dropdownTriggerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  dropdownIconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownIconTileActive: {
+    backgroundColor: '#DCFCE7',
+  },
+  dropdownIconTileGreen: {
+    backgroundColor: '#DCFCE7',
+  },
+  dropdownIconTileBlue: {
+    backgroundColor: '#DBEAFE',
+  },
+  dropdownIconTileAmber: {
+    backgroundColor: '#FEF3C7',
+  },
+  dropdownTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  dropdownTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  dropdownSelectedTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    flexShrink: 1,
+  },
+  dropdownSelectedSub: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  dropdownPlaceholderTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  dropdownPlaceholderSub: {
+    fontSize: 11,
+    color: '#94A3B8',
+  },
+  dropdownChevronPill: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gstTag: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  gstTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#1D4ED8',
+  },
+  stockBadgePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  stockBadgeGreen: {
+    backgroundColor: '#DCFCE7',
+  },
+  stockBadgeZero: {
+    backgroundColor: '#FEE2E2',
+  },
+  stockBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  stockBadgeTextGreen: {
+    color: '#047857',
+  },
+  stockBadgeTextZero: {
+    color: '#DC2626',
+  },
+  statusBadgePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  statusBadgePaid: {
+    backgroundColor: '#DCFCE7',
+  },
+  statusBadgePartial: {
+    backgroundColor: '#DBEAFE',
+  },
+  statusBadgeDue: {
+    backgroundColor: '#FFEDD5',
+  },
+  statusBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#475569',
+  },
+  statusBadgeTextPaid: {
+    color: '#047857',
+  },
+  statusBadgeTextPartial: {
+    color: '#1D4ED8',
+  },
+  statusBadgeTextDue: {
+    color: '#C2410C',
+  },
+
+  // Bottom Sheet Modal Styles
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheetContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '82%',
+    paddingBottom: 28,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 20,
+  },
+  sheetHandleWrap: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  sheetHandleBar: {
+    width: 38,
+    height: 4.5,
+    borderRadius: 2.5,
+    backgroundColor: '#CBD5E1',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  sheetHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  sheetHeaderIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  sheetHeaderSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  sheetHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sheetAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0D8A58',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 4,
+  },
+  sheetAddBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  sheetCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    height: 42,
+    gap: 8,
+  },
+  sheetSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0F172A',
+    height: '100%',
+  },
+  sheetClearBtn: {
+    padding: 4,
+  },
+  sheetListScroll: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    maxHeight: 380,
+  },
+  sheetItemCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+    gap: 10,
+  },
+  sheetItemCardActive: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#86EFAC',
+    borderWidth: 1.5,
+  },
+  sheetItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 10,
+  },
+  sheetItemAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#E0E7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetItemAvatarText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#4338CA',
+  },
+  sheetItemInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  sheetItemTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  sheetItemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    flexShrink: 1,
+  },
+  sheetItemTitleActive: {
+    color: '#047857',
+    fontWeight: '800',
+  },
+  sheetItemSub: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  sheetCheckPill: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetIconTileSmall: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetIconTileSmallActive: {
+    backgroundColor: '#DCFCE7',
+  },
+  sheetIconTileGreen: {
+    backgroundColor: '#DCFCE7',
+  },
+  sheetIconTileBlue: {
+    backgroundColor: '#DBEAFE',
+  },
+  sheetIconTileAmber: {
+    backgroundColor: '#FEF3C7',
+  },
+  sheetEmptyState: {
+    alignItems: 'center',
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  sheetEmptyStateTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+    textAlign: 'center',
+  },
+  sheetEmptyStateSub: {
+    fontSize: 12,
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  sheetEmptyAddBtn: {
+    marginTop: 8,
+    backgroundColor: '#0D8A58',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  sheetEmptyAddBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });

@@ -23,6 +23,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   FileText,
   Landmark,
@@ -200,6 +201,13 @@ export function PurchaseScreen() {
   const [form, setForm] = useState<PurchaseDraft>(INITIAL_FORM);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
+  // Dropdown Bottom Sheet Modals
+  const [showVendorModal, setShowVendorModal] = useState(false);
+  const [vendorSearch, setVendorSearch] = useState('');
+  const [showMaterialModal, setShowMaterialModal] = useState(false);
+  const [materialSearch, setMaterialSearch] = useState('');
+  const [showPaymentStatusModal, setShowPaymentStatusModal] = useState(false);
+
   // Quick Add Vendor Modal State
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
   const [newVendorName, setNewVendorName] = useState('');
@@ -221,6 +229,27 @@ export function PurchaseScreen() {
     setStatusMessage(null);
     setForm((prev) => ({ ...prev, ...fields }));
   };
+
+  const filteredVendors = useMemo(() => {
+    if (!vendorSearch.trim()) return vendors.data;
+    const q = vendorSearch.trim().toLowerCase();
+    return vendors.data.filter(
+      (v) =>
+        v.name.toLowerCase().includes(q) ||
+        (v.phone && v.phone.includes(q))
+    );
+  }, [vendors.data, vendorSearch]);
+
+  const filteredMaterials = useMemo(() => {
+    if (!materialSearch.trim()) return materials.data;
+    const q = materialSearch.trim().toLowerCase();
+    return materials.data.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        (m.code && m.code.toLowerCase().includes(q)) ||
+        (m.unit?.code && m.unit.code.toLowerCase().includes(q))
+    );
+  }, [materials.data, materialSearch]);
 
   // Vendor summary for available advance
   const vendorSummaryQuery = useQuery({
@@ -809,7 +838,7 @@ export function PurchaseScreen() {
                   </PressableMotion>
                 </View>
 
-                {/* Vendor Selector Area */}
+                {/* Vendor Dropdown Selector Area */}
                 <View style={styles.inputGroup}>
                   <View style={styles.fieldHeaderRow}>
                     <Text style={styles.fieldLabel}>
@@ -828,135 +857,138 @@ export function PurchaseScreen() {
                     </PressableMotion>
                   </View>
 
-                  {/* Selected Vendor Card (if selected) */}
-                  {selectedVendor ? (
-                    <View style={styles.selectedVendorCard}>
-                      <View style={styles.vendorAvatar}>
-                        <Text style={styles.vendorAvatarText}>
-                          {getInitials(selectedVendor.name)}
-                        </Text>
-                      </View>
-                      <View style={styles.vendorInfoBox}>
-                        <Text style={styles.selectedVendorName} numberOfLines={1}>
-                          {selectedVendor.name}
-                        </Text>
-                        {selectedVendor.phone ? (
-                          <Text style={styles.selectedVendorPhone}>
-                            📱 {selectedVendor.phone}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {availableAdvance > 0 ? (
-                        <View style={styles.vendorAdvanceTag}>
-                          <Text style={styles.vendorAdvanceTagText}>
-                            Adv: {formatCurrencyINR(availableAdvance, locale)}
-                          </Text>
-                        </View>
-                      ) : null}
-                      <Pressable
-                        style={styles.changeVendorBtn}
-                        onPress={() =>
-                          patch({
-                            vendorId: '',
-                            useAdvance: false,
-                            advanceChoice: 'DUE',
-                          })
-                        }
+                  {/* Vendor Dropdown Trigger Card */}
+                  <PressableMotion
+                    scaleOnPress={0.98}
+                    style={[
+                      styles.dropdownTriggerCard,
+                      selectedVendor ? styles.dropdownTriggerCardActive : styles.dropdownTriggerCardEmpty,
+                    ]}
+                    onPress={() => {
+                      setVendorSearch('');
+                      setShowVendorModal(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Select vendor dropdown"
+                  >
+                    <View style={styles.dropdownTriggerLeft}>
+                      <View
+                        style={[
+                          styles.dropdownIconTile,
+                          selectedVendor && styles.dropdownIconTileActive,
+                        ]}
                       >
-                        <Text style={styles.changeVendorBtnText}>Change</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    /* Vendor Pills Carousel (when no vendor selected) */
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.horizontalPillsContainer}
-                    >
-                      {vendors.data.map((v) => {
-                        return (
-                          <PressableMotion
-                            key={v.id}
-                            scaleOnPress={0.95}
-                            style={styles.vendorChip}
-                            onPress={() =>
-                              patch({
-                                vendorId: v.id,
-                                useAdvance: false,
-                                advanceChoice: 'DUE',
-                              })
-                            }
-                          >
-                            <Text style={styles.vendorChipText} numberOfLines={1}>
-                              {v.name}
+                        {selectedVendor ? (
+                          <Text style={styles.dropdownAvatarInitials}>
+                            {getInitials(selectedVendor.name)}
+                          </Text>
+                        ) : (
+                          <Building2 size={18} color="#64748B" strokeWidth={2.2} />
+                        )}
+                      </View>
+                      <View style={styles.dropdownTextCol}>
+                        {selectedVendor ? (
+                          <>
+                            <View style={styles.dropdownTitleRow}>
+                              <Text style={styles.dropdownSelectedTitle} numberOfLines={1}>
+                                {selectedVendor.name}
+                              </Text>
+                              {availableAdvance > 0 ? (
+                                <View style={styles.vendorAdvancePill}>
+                                  <Text style={styles.vendorAdvancePillText}>
+                                    Adv: {formatCurrencyINR(availableAdvance, locale)}
+                                  </Text>
+                                </View>
+                              ) : null}
+                            </View>
+                            <Text style={styles.dropdownSelectedSub} numberOfLines={1}>
+                              {selectedVendor.phone ? `📱 ${selectedVendor.phone}` : 'Registered Supplier'}
                             </Text>
-                          </PressableMotion>
-                        );
-                      })}
-                    </ScrollView>
-                  )}
+                          </>
+                        ) : (
+                          <>
+                            <Text style={styles.dropdownPlaceholderTitle}>
+                              {t('inventory.selectVendor', { defaultValue: 'Select supplier / vendor' })}
+                            </Text>
+                            <Text style={styles.dropdownPlaceholderSub}>
+                              Tap to choose from registered suppliers
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    </View>
+                    <View style={styles.dropdownChevronPill}>
+                      <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </PressableMotion>
                 </View>
 
-                {/* Material Selection Grid (2-Column SaaS Cards) */}
+                {/* Material Dropdown Selector Area */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.fieldLabel}>
                     {t('inventory.material', { defaultValue: 'Raw material' })} *
                   </Text>
-                  <View style={styles.materialGrid}>
-                    {materials.data.map((m) => {
-                      const isSelected = form.materialId === m.id;
-                      const unit = m.unit?.code ?? 'UNIT';
-                      return (
-                        <PressableMotion
-                          key={m.id}
-                          scaleOnPress={0.96}
-                          style={[
-                            styles.materialCard,
-                            isSelected && styles.materialCardSelected,
-                          ]}
-                          onPress={() => patch({ materialId: m.id })}
-                        >
-                          <View
-                            style={[
-                              styles.materialIconTile,
-                              isSelected && styles.materialIconTileSelected,
-                            ]}
-                          >
-                            <Layers
-                              size={15}
-                              color={isSelected ? '#0D8A58' : '#64748B'}
-                              strokeWidth={2.2}
-                            />
-                          </View>
-                          <View style={styles.materialTextCol}>
-                            <Text
-                              style={[
-                                styles.materialName,
-                                isSelected && styles.materialNameSelected,
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {m.name}
-                            </Text>
-                            <Text
-                              style={[
-                                styles.materialUnitCodeText,
-                                isSelected && styles.materialUnitCodeTextSelected,
-                              ]}
-                              numberOfLines={1}
-                            >
-                              Unit: {unit}
-                            </Text>
-                          </View>
-                          {isSelected ? (
-                            <View style={styles.materialCheckBadge}>
-                              <Check size={10} color="#FFFFFF" strokeWidth={3} />
+
+                  {/* Material Dropdown Trigger Card */}
+                  <PressableMotion
+                    scaleOnPress={0.98}
+                    style={[
+                      styles.dropdownTriggerCard,
+                      selectedMaterial ? styles.dropdownTriggerCardActive : styles.dropdownTriggerCardEmpty,
+                    ]}
+                    onPress={() => {
+                      setMaterialSearch('');
+                      setShowMaterialModal(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Select raw material dropdown"
+                  >
+                    <View style={styles.dropdownTriggerLeft}>
+                      <View
+                        style={[
+                          styles.dropdownIconTile,
+                          selectedMaterial && styles.dropdownIconTileActive,
+                        ]}
+                      >
+                        <Layers
+                          size={18}
+                          color={selectedMaterial ? '#047857' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
+                      <View style={styles.dropdownTextCol}>
+                        {selectedMaterial ? (
+                          <>
+                            <View style={styles.dropdownTitleRow}>
+                              <Text style={styles.dropdownSelectedTitle} numberOfLines={1}>
+                                {selectedMaterial.name}
+                              </Text>
+                              <View style={styles.materialUnitPill}>
+                                <Text style={styles.materialUnitPillText}>
+                                  Unit: {selectedMaterial.unit?.code ?? 'UNIT'}
+                                </Text>
+                              </View>
                             </View>
-                          ) : null}
-                        </PressableMotion>
-                      );
-                    })}
-                  </View>
+                            <Text style={styles.dropdownSelectedSub} numberOfLines={1}>
+                              {selectedMaterial.code ? `Code: ${selectedMaterial.code} • ` : ''}Standard Raw Material
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Text style={styles.dropdownPlaceholderTitle}>
+                              {t('inventory.selectMaterial', { defaultValue: 'Select raw material' })}
+                            </Text>
+                            <Text style={styles.dropdownPlaceholderSub}>
+                              Tap to choose material for intake
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    </View>
+                    <View style={styles.dropdownChevronPill}>
+                      <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                    </View>
+                  </PressableMotion>
                 </View>
 
                 {/* Purchase Date Picker Row */}
@@ -1190,43 +1222,68 @@ export function PurchaseScreen() {
                       <Text style={styles.fieldLabel}>
                         {t('inventory.paymentStatus', { defaultValue: 'Payment status' })} *
                       </Text>
-                      <View style={styles.paymentStatusRow}>
-                        {(['PAID', 'PARTIAL', 'DUE'] as PaymentStatus[]).map((st) => {
-                          const isSelected = form.paymentStatus === st;
-                          return (
-                            <PressableMotion
-                              key={st}
-                              scaleOnPress={0.96}
-                              style={[
-                                styles.statusPill,
-                                isSelected && st === 'PAID' && styles.statusPillPaid,
-                                isSelected && st === 'PARTIAL' && styles.statusPillPartial,
-                                isSelected && st === 'DUE' && styles.statusPillDue,
-                              ]}
-                              onPress={() =>
-                                patch({
-                                  paymentStatus: st,
-                                  paid:
-                                    st === 'DUE'
-                                      ? '0'
-                                      : st === 'PAID'
-                                      ? String(totalPurchase)
-                                      : form.paid,
-                                })
-                              }
-                            >
+                      {/* Payment Status Dropdown Trigger Card */}
+                      <PressableMotion
+                        scaleOnPress={0.98}
+                        style={[
+                          styles.dropdownTriggerCard,
+                          form.paymentStatus === 'PAID' && styles.dropdownCardPaid,
+                          form.paymentStatus === 'PARTIAL' && styles.dropdownCardPartial,
+                          form.paymentStatus === 'DUE' && styles.dropdownCardDue,
+                        ]}
+                        onPress={() => setShowPaymentStatusModal(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Select payment settlement status dropdown"
+                      >
+                        <View style={styles.dropdownTriggerLeft}>
+                          <View
+                            style={[
+                              styles.statusIconTile,
+                              form.paymentStatus === 'PAID' && styles.statusIconTilePaid,
+                              form.paymentStatus === 'PARTIAL' && styles.statusIconTilePartial,
+                              form.paymentStatus === 'DUE' && styles.statusIconTileDue,
+                            ]}
+                          >
+                            {form.paymentStatus === 'PAID' && (
+                              <CheckCircle2 size={18} color="#047857" strokeWidth={2.5} />
+                            )}
+                            {form.paymentStatus === 'PARTIAL' && (
+                              <Clock size={18} color="#0284C7" strokeWidth={2.5} />
+                            )}
+                            {form.paymentStatus === 'DUE' && (
+                              <AlertTriangle size={18} color="#C2410C" strokeWidth={2.5} />
+                            )}
+                          </View>
+                          <View style={styles.dropdownTextCol}>
+                            <View style={styles.statusTitleBadgeRow}>
                               <Text
                                 style={[
-                                  styles.statusPillText,
-                                  isSelected && styles.statusPillTextActive,
+                                  styles.statusSelectedTitle,
+                                  form.paymentStatus === 'PAID' && { color: '#047857' },
+                                  form.paymentStatus === 'PARTIAL' && { color: '#0284C7' },
+                                  form.paymentStatus === 'DUE' && { color: '#C2410C' },
                                 ]}
                               >
-                                {st}
+                                {form.paymentStatus === 'PAID'
+                                  ? 'PAID (Full Settlement)'
+                                  : form.paymentStatus === 'PARTIAL'
+                                  ? 'PARTIAL (Partial Payment)'
+                                  : 'DUE (Full Balance Due)'}
                               </Text>
-                            </PressableMotion>
-                          );
-                        })}
-                      </View>
+                            </View>
+                            <Text style={styles.dropdownSelectedSub} numberOfLines={1}>
+                              {form.paymentStatus === 'PAID'
+                                ? `Full ${formatCurrencyINR(totalPurchase, locale)} settled now`
+                                : form.paymentStatus === 'PARTIAL'
+                                ? `${formatCurrencyINR(effectiveSettlement.paidNow, locale)} paid now • ${formatCurrencyINR(effectiveSettlement.due, locale)} due`
+                                : `₹0 paid now • Full ${formatCurrencyINR(totalPurchase, locale)} due`}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.dropdownChevronPill}>
+                          <ChevronDown size={15} color="#64748B" strokeWidth={2.2} />
+                        </View>
+                      </PressableMotion>
                     </View>
 
                     {form.paymentStatus === 'PARTIAL' ? (
@@ -1708,6 +1765,459 @@ export function PurchaseScreen() {
         onClose={() => setShowDatePicker(false)}
         title="Select Purchase Date"
       />
+
+      {/* 1. Vendor Selection Bottom Sheet Modal (slides up from bottom) */}
+      <Modal
+        visible={showVendorModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowVendorModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowVendorModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Building2 size={18} color="#0D8A58" />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.selectVendor', { defaultValue: 'Select Supplier / Vendor' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    {vendors.data.length} registered suppliers
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sheetHeaderActions}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={styles.sheetAddBtn}
+                  onPress={() => {
+                    setShowVendorModal(false);
+                    setVendorCreateError(null);
+                    setShowAddVendorModal(true);
+                  }}
+                >
+                  <Text style={styles.addVendorBtnPlus}>+</Text>
+                  <Text style={styles.sheetAddBtnText}>Add</Text>
+                </PressableMotion>
+                <Pressable
+                  style={styles.sheetCloseBtn}
+                  onPress={() => setShowVendorModal(false)}
+                  hitSlop={8}
+                >
+                  <X size={16} color="#64748B" />
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Search Input Box */}
+            <View style={styles.sheetSearchBox}>
+              <Search size={15} color="#94A3B8" strokeWidth={2.2} />
+              <TextInput
+                style={styles.sheetSearchInput}
+                placeholder="Search vendor by name, phone, GSTIN..."
+                placeholderTextColor="#94A3B8"
+                value={vendorSearch}
+                onChangeText={setVendorSearch}
+                autoCorrect={false}
+              />
+              {vendorSearch ? (
+                <Pressable onPress={() => setVendorSearch('')} hitSlop={6}>
+                  <X size={14} color="#94A3B8" />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
+              {filteredVendors.length > 0 ? (
+                filteredVendors.map((v) => {
+                  const isSelected = form.vendorId === v.id;
+                  return (
+                    <PressableMotion
+                      key={v.id}
+                      scaleOnPress={0.98}
+                      style={[
+                        styles.sheetOptionCard,
+                        isSelected && styles.sheetOptionCardSelected,
+                      ]}
+                      onPress={() => {
+                        patch({
+                          vendorId: v.id,
+                          useAdvance: false,
+                          advanceChoice: 'DUE',
+                        });
+                        setShowVendorModal(false);
+                      }}
+                    >
+                      <View style={styles.sheetOptionLeft}>
+                        <View
+                          style={[
+                            styles.sheetOptionAvatar,
+                            isSelected && styles.sheetOptionAvatarSelected,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.sheetOptionAvatarText,
+                              isSelected && styles.sheetOptionAvatarTextSelected,
+                            ]}
+                          >
+                            {getInitials(v.name)}
+                          </Text>
+                        </View>
+                        <View style={styles.sheetOptionTextCol}>
+                          <Text
+                            style={[
+                              styles.sheetOptionTitle,
+                              isSelected && styles.sheetOptionTitleSelected,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {v.name}
+                          </Text>
+                          <Text style={styles.sheetOptionSub} numberOfLines={1}>
+                            {v.phone ? `📱 ${v.phone}` : 'Registered Vendor'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {isSelected ? (
+                        <View style={styles.sheetCheckPill}>
+                          <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                        </View>
+                      ) : null}
+                    </PressableMotion>
+                  );
+                })
+              ) : (
+                <View style={styles.sheetEmptyBox}>
+                  <Text style={styles.sheetEmptyText}>
+                    {`No suppliers found matching "${vendorSearch}"`}
+                  </Text>
+                  <PressableMotion
+                    scaleOnPress={0.96}
+                    style={styles.sheetEmptyAddBtn}
+                    onPress={() => {
+                      setNewVendorName(vendorSearch);
+                      setShowVendorModal(false);
+                      setVendorCreateError(null);
+                      setShowAddVendorModal(true);
+                    }}
+                  >
+                    <Text style={styles.sheetEmptyAddBtnText}>
+                      {`+ Create "${vendorSearch}" as new vendor`}
+                    </Text>
+                  </PressableMotion>
+                </View>
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 2. Material Selection Bottom Sheet Modal (slides up from bottom) */}
+      <Modal
+        visible={showMaterialModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowMaterialModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowMaterialModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Layers size={18} color="#0D8A58" />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.selectMaterial', { defaultValue: 'Select Raw Material' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    {materials.data.length} registered raw materials
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowMaterialModal(false)}
+                hitSlop={8}
+              >
+                <X size={16} color="#64748B" />
+              </Pressable>
+            </View>
+
+            {/* Search Input Box */}
+            <View style={styles.sheetSearchBox}>
+              <Search size={15} color="#94A3B8" strokeWidth={2.2} />
+              <TextInput
+                style={styles.sheetSearchInput}
+                placeholder="Search raw material by name or code..."
+                placeholderTextColor="#94A3B8"
+                value={materialSearch}
+                onChangeText={setMaterialSearch}
+                autoCorrect={false}
+              />
+              {materialSearch ? (
+                <Pressable onPress={() => setMaterialSearch('')} hitSlop={6}>
+                  <X size={14} color="#94A3B8" />
+                </Pressable>
+              ) : null}
+            </View>
+
+            <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
+              {filteredMaterials.length > 0 ? (
+                filteredMaterials.map((m) => {
+                  const isSelected = form.materialId === m.id;
+                  const unit = m.unit?.code ?? 'UNIT';
+                  return (
+                    <PressableMotion
+                      key={m.id}
+                      scaleOnPress={0.98}
+                      style={[
+                        styles.sheetOptionCard,
+                        isSelected && styles.sheetOptionCardSelected,
+                      ]}
+                      onPress={() => {
+                        patch({ materialId: m.id });
+                        setShowMaterialModal(false);
+                      }}
+                    >
+                      <View style={styles.sheetOptionLeft}>
+                        <View
+                          style={[
+                            styles.sheetOptionAvatar,
+                            isSelected && styles.sheetOptionAvatarSelected,
+                          ]}
+                        >
+                          <Layers
+                            size={18}
+                            color={isSelected ? '#047857' : '#64748B'}
+                            strokeWidth={2.2}
+                          />
+                        </View>
+                        <View style={styles.sheetOptionTextCol}>
+                          <View style={styles.sheetOptionTitleRow}>
+                            <Text
+                              style={[
+                                styles.sheetOptionTitle,
+                                isSelected && styles.sheetOptionTitleSelected,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {m.name}
+                            </Text>
+                            <View style={styles.materialUnitPill}>
+                              <Text style={styles.materialUnitPillText}>
+                                Unit: {unit}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={styles.sheetOptionSub} numberOfLines={1}>
+                            {m.code ? `Code: ${m.code} • ` : ''}Raw Material Inventory
+                          </Text>
+                        </View>
+                      </View>
+
+                      {isSelected ? (
+                        <View style={styles.sheetCheckPill}>
+                          <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                        </View>
+                      ) : null}
+                    </PressableMotion>
+                  );
+                })
+              ) : (
+                <View style={styles.sheetEmptyBox}>
+                  <Text style={styles.sheetEmptyText}>
+                    {`No materials found matching "${materialSearch}"`}
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 3. Payment Status Bottom Sheet Modal (slides up from bottom) */}
+      <Modal
+        visible={showPaymentStatusModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaymentStatusModal(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentStatusModal(false)}>
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandleWrap}>
+              <View style={styles.sheetHandleBar} />
+            </View>
+
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderTitleRow}>
+                <View style={styles.sheetHeaderIconTile}>
+                  <Receipt size={18} color="#0D8A58" />
+                </View>
+                <View>
+                  <Text style={styles.sheetHeaderTitle}>
+                    {t('inventory.paymentStatus', { defaultValue: 'Payment Settlement Mode' })}
+                  </Text>
+                  <Text style={styles.sheetHeaderSub}>
+                    Choose how this purchase is accounted
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.sheetCloseBtn}
+                onPress={() => setShowPaymentStatusModal(false)}
+                hitSlop={8}
+              >
+                <X size={16} color="#64748B" />
+              </Pressable>
+            </View>
+
+            <View style={styles.sheetListScroll}>
+              {/* Option 1: PAID */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={[
+                  styles.sheetOptionCard,
+                  form.paymentStatus === 'PAID' && styles.sheetOptionCardPaid,
+                ]}
+                onPress={() => {
+                  patch({
+                    paymentStatus: 'PAID',
+                    paid: String(totalPurchase),
+                  });
+                  setShowPaymentStatusModal(false);
+                }}
+              >
+                <View style={styles.sheetOptionLeft}>
+                  <View style={[styles.statusIconTile, styles.statusIconTilePaid]}>
+                    <CheckCircle2 size={19} color="#047857" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.sheetOptionTextCol}>
+                    <View style={styles.sheetOptionTitleRow}>
+                      <Text style={[styles.sheetOptionTitle, { color: '#047857' }]}>
+                        PAID
+                      </Text>
+                      <View style={styles.statusDetailPillPaid}>
+                        <Text style={styles.statusDetailPillTextPaid}>
+                          Full {formatCurrencyINR(totalPurchase, locale)} Now
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetOptionSub}>
+                      Fully settle 100% of purchase amount immediately
+                    </Text>
+                  </View>
+                </View>
+                {form.paymentStatus === 'PAID' ? (
+                  <View style={[styles.sheetCheckPill, { backgroundColor: '#047857' }]}>
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  </View>
+                ) : null}
+              </PressableMotion>
+
+              {/* Option 2: PARTIAL */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={[
+                  styles.sheetOptionCard,
+                  form.paymentStatus === 'PARTIAL' && styles.sheetOptionCardPartial,
+                ]}
+                onPress={() => {
+                  patch({
+                    paymentStatus: 'PARTIAL',
+                    paid: form.paid === '0' || form.paid === String(totalPurchase) ? '' : form.paid,
+                  });
+                  setShowPaymentStatusModal(false);
+                }}
+              >
+                <View style={styles.sheetOptionLeft}>
+                  <View style={[styles.statusIconTile, styles.statusIconTilePartial]}>
+                    <Clock size={19} color="#0284C7" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.sheetOptionTextCol}>
+                    <View style={styles.sheetOptionTitleRow}>
+                      <Text style={[styles.sheetOptionTitle, { color: '#0284C7' }]}>
+                        PARTIAL
+                      </Text>
+                      <View style={styles.statusDetailPillPartial}>
+                        <Text style={styles.statusDetailPillTextPartial}>
+                          Custom Split
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetOptionSub}>
+                      Pay an amount now; remaining balance recorded as due
+                    </Text>
+                  </View>
+                </View>
+                {form.paymentStatus === 'PARTIAL' ? (
+                  <View style={[styles.sheetCheckPill, { backgroundColor: '#0284C7' }]}>
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  </View>
+                ) : null}
+              </PressableMotion>
+
+              {/* Option 3: DUE */}
+              <PressableMotion
+                scaleOnPress={0.98}
+                style={[
+                  styles.sheetOptionCard,
+                  form.paymentStatus === 'DUE' && styles.sheetOptionCardDue,
+                ]}
+                onPress={() => {
+                  patch({
+                    paymentStatus: 'DUE',
+                    paid: '0',
+                  });
+                  setShowPaymentStatusModal(false);
+                }}
+              >
+                <View style={styles.sheetOptionLeft}>
+                  <View style={[styles.statusIconTile, styles.statusIconTileDue]}>
+                    <AlertTriangle size={19} color="#C2410C" strokeWidth={2.5} />
+                  </View>
+                  <View style={styles.sheetOptionTextCol}>
+                    <View style={styles.sheetOptionTitleRow}>
+                      <Text style={[styles.sheetOptionTitle, { color: '#C2410C' }]}>
+                        DUE
+                      </Text>
+                      <View style={styles.statusDetailPillDue}>
+                        <Text style={styles.statusDetailPillTextDue}>
+                          ₹0 Now • 100% Due
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.sheetOptionSub}>
+                      Pay ₹0 now; entire amount added to vendor balance
+                    </Text>
+                  </View>
+                </View>
+                {form.paymentStatus === 'DUE' ? (
+                  <View style={[styles.sheetCheckPill, { backgroundColor: '#C2410C' }]}>
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  </View>
+                ) : null}
+              </PressableMotion>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Quick Add Vendor Modal */}
       <Modal
@@ -2211,84 +2721,118 @@ const styles = StyleSheet.create({
     color: '#047857',
   },
 
-  /* Selected Vendor Card */
-  selectedVendorCard: {
+  /* Dropdown Trigger Card */
+  dropdownTriggerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 11,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2.5,
+    elevation: 1,
+  },
+  dropdownTriggerCardActive: {
+    borderColor: '#86EFAC',
+    backgroundColor: '#F0FDF4',
+  },
+  dropdownTriggerCardEmpty: {
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  dropdownTriggerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1.5,
-    borderColor: '#86EFAC',
-    borderRadius: 14,
-    padding: 10,
+    flex: 1,
   },
-  vendorAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#D1FAE5',
+  dropdownIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
   },
-  vendorAvatarText: {
-    fontSize: 14,
+  dropdownIconTileActive: {
+    backgroundColor: '#DCFCE7',
+  },
+  dropdownAvatarInitials: {
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#047857',
   },
-  vendorInfoBox: {
+  dropdownTextCol: {
     flex: 1,
   },
-  selectedVendorName: {
-    fontSize: 14.5,
+  dropdownTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  dropdownSelectedTitle: {
+    fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
   },
-  selectedVendorPhone: {
-    fontSize: 12,
+  dropdownSelectedSub: {
+    fontSize: 11.5,
     color: '#64748B',
     marginTop: 1,
+    fontWeight: '500',
   },
-  vendorAdvanceTag: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  dropdownPlaceholderTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#64748B',
   },
-  vendorAdvanceTagText: {
+  dropdownPlaceholderSub: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#92400E',
+    color: '#94A3B8',
+    marginTop: 1,
   },
-  changeVendorBtn: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  changeVendorBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#047857',
-  },
-  horizontalPillsContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 2,
-  },
-  vendorChip: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+  dropdownChevronPill: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  vendorAdvancePill: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  vendorAdvancePillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  materialUnitPill: {
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  materialUnitPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#047857',
   },
   vendorChipActive: {
     backgroundColor: '#ECFDF5',
@@ -2677,40 +3221,44 @@ const styles = StyleSheet.create({
   },
 
   /* Payment Settlement Styles */
-  paymentStatusRow: {
-    flexDirection: 'row',
-    gap: 10,
+  dropdownCardPaid: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#86EFAC',
   },
-  statusPill: {
-    flex: 1,
-    minHeight: 44,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+  dropdownCardPartial: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#93C5FD',
+  },
+  dropdownCardDue: {
+    backgroundColor: '#FFF7ED',
+    borderColor: '#FDBA74',
+  },
+  statusIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusPillPaid: {
-    backgroundColor: '#059669',
-    borderColor: '#059669',
+  statusIconTilePaid: {
+    backgroundColor: '#DCFCE7',
   },
-  statusPillPartial: {
-    backgroundColor: '#0284C7',
-    borderColor: '#0284C7',
+  statusIconTilePartial: {
+    backgroundColor: '#DBEAFE',
   },
-  statusPillDue: {
-    backgroundColor: '#EA580C',
-    borderColor: '#EA580C',
+  statusIconTileDue: {
+    backgroundColor: '#FFEDD5',
   },
-  statusPillText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748B',
+  statusTitleBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  statusPillTextActive: {
-    color: '#FFFFFF',
+  statusSelectedTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
   },
   dueBadgeRow: {
     marginTop: 4,
@@ -3486,5 +4034,271 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+
+  /* Bottom Sheet Modal Styles */
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'flex-end',
+  },
+  sheetContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '85%',
+    paddingBottom: Platform.OS === 'ios' ? 36 : 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  sheetHandleWrap: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  sheetHandleBar: {
+    width: 42,
+    height: 4.5,
+    borderRadius: 2.5,
+    backgroundColor: '#CBD5E1',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  sheetHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  sheetHeaderIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  sheetHeaderSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  sheetHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sheetAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  sheetAddBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  sheetCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  sheetSearchInput: {
+    flex: 1,
+    height: 40,
+    fontSize: 13.5,
+    color: '#0F172A',
+    fontWeight: '500',
+  },
+  sheetListScroll: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+  },
+  sheetOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+  },
+  sheetOptionCardSelected: {
+    borderColor: '#059669',
+    backgroundColor: '#F0FDF4',
+  },
+  sheetOptionCardPaid: {
+    borderColor: '#86EFAC',
+    backgroundColor: '#F0FDF4',
+  },
+  sheetOptionCardPartial: {
+    borderColor: '#93C5FD',
+    backgroundColor: '#EFF6FF',
+  },
+  sheetOptionCardDue: {
+    borderColor: '#FDBA74',
+    backgroundColor: '#FFF7ED',
+  },
+  sheetOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  sheetOptionAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetOptionAvatarSelected: {
+    backgroundColor: '#DCFCE7',
+  },
+  sheetOptionAvatarText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  sheetOptionAvatarTextSelected: {
+    color: '#047857',
+  },
+  sheetOptionTextCol: {
+    flex: 1,
+  },
+  sheetOptionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  sheetOptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  sheetOptionTitleSelected: {
+    color: '#065F46',
+  },
+  sheetOptionSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  sheetOptionBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    backgroundColor: '#FEF3C7',
+  },
+  sheetOptionBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  statusDetailPillPaid: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  statusDetailPillTextPaid: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  statusDetailPillPartial: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  statusDetailPillTextPartial: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  statusDetailPillDue: {
+    backgroundColor: '#FFEDD5',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  statusDetailPillTextDue: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#C2410C',
+  },
+  sheetCheckPill: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetEmptyBox: {
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  sheetEmptyText: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  sheetEmptyAddBtn: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  sheetEmptyAddBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#047857',
   },
 });
