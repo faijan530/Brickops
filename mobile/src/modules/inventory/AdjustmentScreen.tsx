@@ -6,6 +6,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -123,6 +124,19 @@ export function AdjustmentScreen() {
     text: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        stocksQuery.refetch(),
+        qc.invalidateQueries({ queryKey: ['masters', 'materials'] }),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // Filtered materials for bottom sheet search
   const filteredMaterials = useMemo(() => {
@@ -264,6 +278,14 @@ export function AdjustmentScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing || stocksQuery.isRefetching}
+              onRefresh={handleRefresh}
+              colors={['#078A45']}
+              tintColor="#078A45"
+            />
+          }
         >
           {/* Status Alert Banner */}
           {statusMessage ? (

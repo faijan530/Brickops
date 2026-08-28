@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -75,6 +76,17 @@ export function MaterialLedgerScreen() {
     queryKey: ['inventory', 'ledger', activePlantId],
     queryFn: () => inventoryApi.ledger(activePlantId ?? undefined),
   });
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await ledgerQuery.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const rawEntries: MaterialLedgerEntry[] = useMemo(() => {
     const data = ledgerQuery.data;
@@ -612,6 +624,14 @@ export function MaterialLedgerScreen() {
         onEndReachedThreshold={0.3}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || ledgerQuery.isRefetching}
+            onRefresh={handleRefresh}
+            colors={['#078A45']}
+            tintColor="#078A45"
+          />
+        }
       />
     </Screen>
   );
