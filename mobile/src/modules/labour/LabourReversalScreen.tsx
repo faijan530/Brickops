@@ -13,15 +13,26 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  AlertTriangle,
+  Check,
+  PeopleHeaderIllustration,
+  Plus,
+  RotateCcw,
+  ShieldAlert,
+} from '@/design-system/components/BrickIcons';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
-import {
-  IconRotateCcw,
-  IconShieldAlert,
-  PeopleHeaderIllustration,
-} from '@/design-system/components/BrickIcons';
 import { labourApi } from './api';
+
+const QUICK_REASONS = [
+  'Duplicate entry',
+  'Wrong rate entered',
+  'Incorrect worker selected',
+  'Cancelled shift',
+  'Data entry correction',
+];
 
 export function LabourReversalScreen() {
   const { t } = useTranslation();
@@ -57,14 +68,14 @@ export function LabourReversalScreen() {
 
       await Promise.allSettled([
         qc.invalidateQueries({ queryKey: ['labour'] }),
-        qc.invalidateQueries({ queryKey: ['reports'] }),
+        qc.invalidateQueries({ queryKey: ['production', 'labour'] }),
       ]);
 
       router.back();
     } catch {
       setMsg(
-        t('labour.reverseFailed', {
-          defaultValue: 'Labour transaction could not be reversed.',
+        t('labour.reversalFailed', {
+          defaultValue: 'Reversal could not be completed. Please try again.',
         })
       );
     } finally {
@@ -73,25 +84,16 @@ export function LabourReversalScreen() {
   };
 
   const confirm = () => {
-    if (!reason.trim()) {
-      setMsg(
-        t('labour.reasonRequired', {
-          defaultValue: 'Please enter a valid reversal reason.',
-        })
-      );
-      return;
-    }
-
     Alert.alert(
-      t('labour.reverse', { defaultValue: 'Confirm Reversal' }),
-      t('labour.reverseConfirm', {
+      t('labour.confirmReversalTitle', { defaultValue: 'Confirm Ledger Reversal' }),
+      t('labour.confirmReversalBody', {
         defaultValue:
-          'This creates a server-controlled counter-entry. Continue only if the original Labour transaction is wrong.',
+          'This creates an immutable counter-entry in the labour ledger to nullify this transaction. Proceed?',
       }),
       [
         { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
         {
-          text: t('labour.reverse', { defaultValue: 'Reverse Entry' }),
+          text: t('labour.reverse', { defaultValue: 'Confirm & Reverse' }),
           style: 'destructive',
           onPress: () => void reverse(),
         },
@@ -130,7 +132,7 @@ export function LabourReversalScreen() {
             <MotionView delay={20} duration={240} translateY={4}>
               <View style={styles.noticeCard}>
                 <View style={styles.noticeHeaderRow}>
-                  <IconShieldAlert size={20} color="#DC2626" />
+                  <ShieldAlert size={18} color="#DC2626" strokeWidth={2.2} />
                   <Text style={styles.noticeTitle}>Authoritative Counter-Entry</Text>
                 </View>
                 <Text style={styles.noticeText}>
@@ -156,6 +158,33 @@ export function LabourReversalScreen() {
                   {t('labour.reason', { defaultValue: 'Reason for Reversal' }).toUpperCase()} *
                 </Text>
 
+                {/* Quick Reason Chips */}
+                <View style={styles.quickReasonsRow}>
+                  {QUICK_REASONS.map((r) => {
+                    const isSelected = reason === r;
+                    return (
+                      <PressableMotion
+                        key={r}
+                        scaleOnPress={0.92}
+                        style={[styles.quickChip, isSelected && styles.quickChipSelected]}
+                        onPress={() => {
+                          setReason(r);
+                          if (msg) setMsg(null);
+                        }}
+                      >
+                        {isSelected ? (
+                          <Check size={11} color="#DC2626" strokeWidth={2.5} />
+                        ) : (
+                          <Plus size={11} color="#64748B" strokeWidth={2.2} />
+                        )}
+                        <Text style={[styles.quickChipText, isSelected && styles.quickChipTextSelected]}>
+                          {r}
+                        </Text>
+                      </PressableMotion>
+                    );
+                  })}
+                </View>
+
                 <TextInput
                   style={styles.reasonInput}
                   placeholder="Explain why this entry is being reversed (e.g. Duplicate entry, Wrong amount, Entered for wrong worker)..."
@@ -171,7 +200,7 @@ export function LabourReversalScreen() {
 
                 {msg ? (
                   <View style={styles.errorBanner}>
-                    <IconShieldAlert size={16} color="#DC2626" />
+                    <AlertTriangle size={15} color="#DC2626" strokeWidth={2.2} />
                     <Text style={styles.errorText}>{msg}</Text>
                   </View>
                 ) : null}
@@ -190,7 +219,7 @@ export function LabourReversalScreen() {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <IconRotateCcw size={18} color="#FFFFFF" />
+                    <RotateCcw size={16} color="#FFFFFF" strokeWidth={2.2} />
                     <Text style={styles.dangerButtonText}>
                       {t('labour.reverse', { defaultValue: 'Confirm & Reverse' })}
                     </Text>
@@ -250,40 +279,45 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   noticeTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#9F1239',
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#991B1B',
   },
   noticeText: {
-    fontSize: 12.5,
-    color: '#881337',
+    fontSize: 12,
     lineHeight: 18,
+    color: '#B91C1C',
   },
   targetBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
     marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#FFE4E6',
   },
   targetBadgeLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#9F1239',
+    color: '#991B1B',
   },
   targetBadgeValue: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#BE123C',
+    color: '#DC2626',
   },
 
   sectionCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 16,
+    gap: 10,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -293,9 +327,37 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#475569',
+    color: '#64748B',
     letterSpacing: 0.5,
-    marginBottom: 10,
+  },
+  quickReasonsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  quickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  quickChipSelected: {
+    backgroundColor: '#FFF1F2',
+    borderColor: '#FECDD3',
+  },
+  quickChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  quickChipTextSelected: {
+    color: '#DC2626',
+    fontWeight: '700',
   },
   reasonInput: {
     backgroundColor: '#F8FAFC',
@@ -303,38 +365,40 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
     borderRadius: 12,
     padding: 12,
-    fontSize: 14,
+    fontSize: 13.5,
     color: '#0F172A',
-    minHeight: 110,
+    minHeight: 90,
     textAlignVertical: 'top',
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 10,
-    padding: 8,
+    backgroundColor: '#FFF1F2',
+    padding: 10,
     borderRadius: 8,
-    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
   },
   errorText: {
     fontSize: 12,
-    fontWeight: '600',
     color: '#DC2626',
+    fontWeight: '600',
+    flex: 1,
   },
 
   dangerButton: {
     backgroundColor: '#DC2626',
     borderRadius: 14,
-    height: 50,
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     shadowColor: '#DC2626',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
     elevation: 3,
   },
   buttonDisabled: {

@@ -1,9 +1,10 @@
 import React from 'react';
 import { type ColorValue, Image, Text, View } from 'react-native';
 
-interface IconProps {
+export interface IconProps {
   size?: number;
   color?: ColorValue | string;
+  strokeWidth?: number;
 }
 
 /**
@@ -1694,7 +1695,7 @@ export function ActionCentreIllustration({ width = 126, height = 114 }: { width?
 /**
  * 4-Point Emerald Sparkle Star
  */
-export function SparkleStar({ size = 16, color = '#0D8A58' }: { size?: number; color?: string }) {
+export function SparkleStar({ size = 16, color = '#0D8A58' }: IconProps) {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       {/* Vertical spike */}
@@ -5979,7 +5980,7 @@ export function InventoryHeaderIllustration({ width = 124, height = 106 }: { wid
 /**
  * Icon for Stock Adjustment (Slider / Balance Scale)
  */
-export function IconScaleAdjust({ size = 26, color = '#079447' }: { size?: number; color?: string }) {
+export function IconScaleAdjust({ size = 26, color = '#079447' }: IconProps) {
   const stroke = 2;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6046,7 +6047,7 @@ export function IconScaleAdjust({ size = 26, color = '#079447' }: { size?: numbe
 /**
  * Icon for Low Stock Alerts (Box with Warning Bell / Triangle)
  */
-export function IconLowStockAlert({ size = 26, color = '#079447' }: { size?: number; color?: string }) {
+export function IconLowStockAlert({ size = 26, color = '#079447' }: IconProps) {
   const stroke = 2;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6073,7 +6074,7 @@ export function IconLowStockAlert({ size = 26, color = '#079447' }: { size?: num
 /**
  * Icon for Material Silo & Stock (Cylindrical Silo + Material Mound)
  */
-export function IconMaterialSilo({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+export function IconMaterialSilo({ size = 32, color = '#079447' }: IconProps) {
   const stroke = 2;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6120,7 +6121,7 @@ export function IconMaterialSilo({ size = 32, color = '#079447' }: { size?: numb
 /**
  * Icon for Purchases / Truck Delivery
  */
-export function IconTruckPurchase({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+export function IconTruckPurchase({ size = 32, color = '#079447' }: IconProps) {
   const stroke = 2;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6380,7 +6381,7 @@ export function ProductionHeaderIllustration({ width = 124, height = 110 }: { wi
 /**
  * Icon for Recent Production (Chimney / Plant + Upward Trend Line)
  */
-export function IconProductionPlantGraph({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+export function IconProductionPlantGraph({ size = 32, color = '#079447' }: IconProps) {
   const stroke = 2;
   return (
     <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
@@ -6472,7 +6473,7 @@ export function IconProductionPlantGraph({ size = 32, color = '#079447' }: { siz
 /**
  * 3D Isometric Stacked Bricks Icon (Pyramid arrangement: 1 on top, 2 on bottom)
  */
-export function IconIsometricBricksStack({ size = 32, color = '#079447' }: { size?: number; color?: string }) {
+export function IconIsometricBricksStack({ size = 32, color = '#079447' }: IconProps) {
   const stroke = 1.8;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6701,7 +6702,7 @@ export function RecentProductionFactoryWatermark({ width = 110, height = 75 }: {
 /**
  * Document with Plus icon for "Add new recipe"
  */
-export function IconDocumentPlus({ size = 26, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconDocumentPlus({ size = 26, color = '#0B8F52' }: IconProps) {
   const stroke = 1.9;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6766,7 +6767,7 @@ export function IconDocumentPlus({ size = 26, color = '#0B8F52' }: { size?: numb
 /**
  * Checkmark in Green Circle for selected Brick Size Option
  */
-export function IconCheckCircleGreen({ size = 24, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconCheckCircleGreen({ size = 24, color = '#0B8F52' }: IconProps) {
   return (
     <View
       style={{
@@ -6809,7 +6810,7 @@ export function IconCheckCircleGreen({ size = 24, color = '#0B8F52' }: { size?: 
 /**
  * Floppy disk / save icon for "Create recipe" CTA button
  */
-export function IconFloppySave({ size = 22, color = '#FFFFFF' }: { size?: number; color?: string }) {
+export function IconFloppySave({ size = 22, color = '#FFFFFF' }: IconProps) {
   const stroke = 1.9;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6866,7 +6867,7 @@ export function IconFloppySave({ size = 22, color = '#FFFFFF' }: { size?: number
 /**
  * List Bullets icon for "Existing recipes" section header
  */
-export function IconListBullets({ size = 24, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconListBullets({ size = 24, color = '#0B8F52' }: IconProps) {
   const stroke = 2;
   return (
     <View style={{ width: size, height: size, justifyContent: 'space-around', paddingVertical: 2 }}>
@@ -6889,7 +6890,7 @@ export function IconListBullets({ size = 24, color = '#0B8F52' }: { size?: numbe
 /**
  * Sliders / Filter icon for filter button
  */
-export function IconFilterSliders({ size = 22, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconFilterSliders({ size = 22, color = '#0B8F52' }: IconProps) {
   const stroke = 1.8;
   return (
     <View style={{ width: size, height: size, justifyContent: 'space-around', paddingVertical: 2 }}>
@@ -6939,7 +6940,7 @@ export function IconFilterSliders({ size = 22, color = '#0B8F52' }: { size?: num
 /**
  * Lock icon for production.default in recipe footer
  */
-export function IconLockGreen({ size = 16, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconLockGreen({ size = 16, color = '#0B8F52' }: IconProps) {
   const stroke = 1.6;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -6975,7 +6976,7 @@ export function IconLockGreen({ size = 16, color = '#0B8F52' }: { size?: number;
 /**
  * Three vertical dots icon for card actions ⋮
  */
-export function IconThreeDotsVertical({ size = 20, color = '#0F172A' }: { size?: number; color?: string }) {
+export function IconThreeDotsVertical({ size = 20, color = '#0F172A' }: IconProps) {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'space-around', paddingVertical: 2 }}>
       <View style={{ width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: color }} />
@@ -6988,7 +6989,7 @@ export function IconThreeDotsVertical({ size = 20, color = '#0F172A' }: { size?:
 /**
  * Stacked Bricks icon for Bheksi / clay / aggregates
  */
-export function IconStackedBricks({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconStackedBricks({ size = 20, color = '#0B8F52' }: IconProps) {
   const stroke = 1.6;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -7029,7 +7030,7 @@ export function IconStackedBricks({ size = 20, color = '#0B8F52' }: { size?: num
 /**
  * Cement Sack / Bag icon for Cement · BAG
  */
-export function IconCementSack({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconCementSack({ size = 20, color = '#0B8F52' }: IconProps) {
   const stroke = 1.6;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -7057,7 +7058,7 @@ export function IconCementSack({ size = 20, color = '#0B8F52' }: { size?: number
 /**
  * Sand Pile / Granule Mound icon for Sand · TON and Fly Ash · TON
  */
-export function IconSandHeap({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconSandHeap({ size = 20, color = '#0B8F52' }: IconProps) {
   const stroke = 1.6;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -7095,7 +7096,7 @@ export function IconSandHeap({ size = 20, color = '#0B8F52' }: { size?: number; 
   );
 }
 
-export function IconPlus({ size = 20, color = '#0B8F52' }: { size?: number; color?: string }) {
+export function IconPlus({ size = 20, color = '#0B8F52' }: IconProps) {
   const stroke = Math.max(1.8, size * 0.1);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -7105,7 +7106,7 @@ export function IconPlus({ size = 20, color = '#0B8F52' }: { size?: number; colo
   );
 }
 
-export function IconClose({ size = 20, color = '#64748B' }: { size?: number; color?: string }) {
+export function IconClose({ size = 20, color = '#64748B' }: IconProps) {
   const stroke = Math.max(1.8, size * 0.1);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -7115,7 +7116,7 @@ export function IconClose({ size = 20, color = '#64748B' }: { size?: number; col
   );
 }
 
-export function IconTrash({ size = 20, color = '#94A3B8' }: { size?: number; color?: string }) {
+export function IconTrash({ size = 20, color = '#94A3B8' }: IconProps) {
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       {/* Lid */}
@@ -7563,6 +7564,202 @@ export function IconZap({ size = 20, color = '#059669' }: IconProps) {
   );
 }
 
+export function IconSearch({ size = 20, color = '#64748B' }: IconProps) {
+  const stroke = Math.max(1.8, size * 0.09);
+  const c = color as string;
+  const radius = size * 0.32;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: radius * 2,
+          height: radius * 2,
+          borderRadius: radius,
+          borderWidth: stroke,
+          borderColor: c,
+          position: 'absolute',
+          top: size * 0.1,
+          left: size * 0.1,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: size * 0.12,
+          right: size * 0.14,
+          width: stroke,
+          height: size * 0.32,
+          backgroundColor: c,
+          borderRadius: stroke / 2,
+          transform: [{ rotate: '-45deg' }],
+        }}
+      />
+    </View>
+  );
+}
+
+export function IconPhone({ size = 20, color = '#64748B' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.68,
+          height: size * 0.68,
+          borderRadius: size * 0.18,
+          borderWidth: stroke,
+          borderColor: c,
+          borderTopRightRadius: size * 0.36,
+          transform: [{ rotate: '-25deg' }],
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View style={{ width: size * 0.26, height: stroke, backgroundColor: c, position: 'absolute', top: size * 0.08 }} />
+        <View style={{ width: size * 0.26, height: stroke, backgroundColor: c, position: 'absolute', bottom: size * 0.08 }} />
+      </View>
+    </View>
+  );
+}
+
+export function IconBanknote({ size = 20, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.86,
+          height: size * 0.54,
+          borderRadius: 4,
+          borderWidth: stroke,
+          borderColor: c,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: size * 0.22,
+            height: size * 0.22,
+            borderRadius: size * 0.11,
+            borderWidth: stroke,
+            borderColor: c,
+          }}
+        />
+        <View style={{ position: 'absolute', left: 2, top: 2, width: 3, height: 3, borderRadius: 1.5, backgroundColor: c }} />
+        <View style={{ position: 'absolute', right: 2, bottom: 2, width: 3, height: 3, borderRadius: 1.5, backgroundColor: c }} />
+      </View>
+    </View>
+  );
+}
+
+export function IconQrCode({ size = 20, color = '#0D8A58' }: IconProps) {
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.36, height: size * 0.36, borderWidth: 1.8, borderColor: c, position: 'absolute', top: size * 0.1, left: size * 0.1, borderRadius: 2 }} />
+      <View style={{ width: size * 0.36, height: size * 0.36, borderWidth: 1.8, borderColor: c, position: 'absolute', top: size * 0.1, right: size * 0.1, borderRadius: 2 }} />
+      <View style={{ width: size * 0.36, height: size * 0.36, borderWidth: 1.8, borderColor: c, position: 'absolute', bottom: size * 0.1, left: size * 0.1, borderRadius: 2 }} />
+      <View style={{ width: size * 0.18, height: size * 0.18, backgroundColor: c, position: 'absolute', bottom: size * 0.18, right: size * 0.18, borderRadius: 1 }} />
+    </View>
+  );
+}
+
+export function IconBuilding2({ size = 20, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.58,
+          height: size * 0.78,
+          borderWidth: stroke,
+          borderColor: c,
+          borderTopLeftRadius: 3,
+          borderTopRightRadius: 3,
+          position: 'absolute',
+          bottom: size * 0.1,
+          left: size * 0.1,
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ flexDirection: 'row', gap: 3, marginTop: 4 }}>
+          <View style={{ width: 2, height: 3, backgroundColor: c }} />
+          <View style={{ width: 2, height: 3, backgroundColor: c }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 3, marginTop: 3 }}>
+          <View style={{ width: 2, height: 3, backgroundColor: c }} />
+          <View style={{ width: 2, height: 3, backgroundColor: c }} />
+        </View>
+      </View>
+      <View
+        style={{
+          width: size * 0.36,
+          height: size * 0.54,
+          borderWidth: stroke,
+          borderColor: c,
+          borderTopRightRadius: 3,
+          position: 'absolute',
+          bottom: size * 0.1,
+          right: size * 0.1,
+        }}
+      />
+    </View>
+  );
+}
+
+export function IconFileCheck({ size = 20, color = '#0D8A58' }: IconProps) {
+  const stroke = Math.max(1.6, size * 0.08);
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size * 0.68,
+          height: size * 0.84,
+          borderRadius: 3,
+          borderWidth: stroke,
+          borderColor: c,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <IconCheck size={size * 0.45} color={c} />
+      </View>
+    </View>
+  );
+}
+
+export function IconAlertTriangle({ size = 20, color = '#DC2626' }: IconProps) {
+  const c = color as string;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 0,
+          height: 0,
+          borderLeftWidth: size * 0.42,
+          borderRightWidth: size * 0.42,
+          borderBottomWidth: size * 0.74,
+          borderLeftColor: 'transparent',
+          borderRightColor: 'transparent',
+          borderBottomColor: c,
+          borderRadius: 3,
+        }}
+      />
+      <View style={{ position: 'absolute', top: size * 0.38, width: 2, height: size * 0.22, backgroundColor: '#FFFFFF', borderRadius: 1 }} />
+      <View style={{ position: 'absolute', bottom: size * 0.2, width: 2.5, height: 2.5, backgroundColor: '#FFFFFF', borderRadius: 1.25 }} />
+    </View>
+  );
+}
+
+export function IconHistory({ size = 20, color = '#64748B' }: IconProps) {
+  return <IconRotateCcw size={size} color={color} />;
+}
+
 // Lucide-compatible exports
 export const Sun = IconSun;
 export const Clock = IconClock;
@@ -7581,6 +7778,31 @@ export const RotateCcw = IconRotateCcw;
 export const Plus = IconPlus;
 export const Check = IconCheck;
 export const CheckCircle2 = IconCheckCircle2;
+export const Search = IconSearch;
+export const X = IconClose;
+export const Phone = IconPhone;
+export const Banknote = IconBanknote;
+export const QrCode = IconQrCode;
+export const Building2 = IconBuilding2;
+export const FileCheck = IconFileCheck;
+export const ShieldAlert = IconShieldAlert;
+export const AlertTriangle = IconAlertTriangle;
+export const History = IconHistory;
+export const IndianRupee = IconIndianRupee;
+export const ChevronRight = IconChevronRight;
+export const ChevronDown = IconChevronDown;
+export const BookOpen = IconOpenBook;
+export const Tag = IconTag;
+export const User = IconUser;
+export const UserPlus = IconUser;
+export const Users = IconUsers;
+export const TrendingUp = IconTrendingUp;
+export const Receipt = IconReceipt;
+export const AlertCircle = IconShieldAlert;
+export const Save = IconFloppySave;
+export const MessageSquare = IconFileText;
+export const Filter = IconFilter;
+
 
 
 

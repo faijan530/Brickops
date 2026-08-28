@@ -17,27 +17,37 @@ import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatCurrencyINR, type SupportedLocale } from '@/core/i18n';
+import {
+  Banknote,
+  Building2,
+  Check,
+  FileCheck,
+  IndianRupee,
+  PeopleHeaderIllustration,
+  QrCode,
+  ShieldAlert,
+  Wallet,
+} from '@/design-system/components/BrickIcons';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
-import {
-  IconCheck,
-  IconIndianRupee,
-  IconShieldAlert,
-  IconWallet,
-  PeopleHeaderIllustration,
-} from '@/design-system/components/BrickIcons';
 import { labourApi, type PaymentMethod } from './api';
 import { labourBalance } from './model';
 import { useLabourOptions } from './useLabourOptions';
 
 const NONE = '__NONE__';
 
-const PAYMENT_METHODS: { id: PaymentMethod; label: string; icon: string }[] = [
-  { id: 'CASH', label: 'Cash', icon: '💵' },
-  { id: 'UPI', label: 'UPI / QR', icon: '📱' },
-  { id: 'BANK_TRANSFER', label: 'Bank Transfer', icon: '🏦' },
-  { id: 'CHEQUE', label: 'Cheque', icon: '📝' },
+export interface PaymentMethodOption {
+  id: PaymentMethod;
+  label: string;
+  renderIcon: (props: { size: number; color: string }) => React.ReactElement;
+}
+
+const PAYMENT_METHODS: PaymentMethodOption[] = [
+  { id: 'CASH', label: 'Cash', renderIcon: (p) => <Banknote {...p} strokeWidth={2.2} /> },
+  { id: 'UPI', label: 'UPI / QR', renderIcon: (p) => <QrCode {...p} strokeWidth={2.2} /> },
+  { id: 'BANK_TRANSFER', label: 'Bank Transfer', renderIcon: (p) => <Building2 {...p} strokeWidth={2.2} /> },
+  { id: 'CHEQUE', label: 'Cheque', renderIcon: (p) => <FileCheck {...p} strokeWidth={2.2} /> },
 ];
 
 const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
@@ -217,9 +227,9 @@ export function LabourPaymentScreen() {
                   ]}
                 >
                   {msg.type === 'error' ? (
-                    <IconShieldAlert size={18} color="#DC2626" />
+                    <ShieldAlert size={18} color="#DC2626" strokeWidth={2.2} />
                   ) : (
-                    <IconCheck size={18} color="#0D8A58" />
+                    <Check size={18} color="#0D8A58" strokeWidth={2.2} />
                   )}
                   <Text
                     style={[
@@ -307,7 +317,7 @@ export function LabourPaymentScreen() {
                 <View style={styles.contextCard}>
                   <View style={styles.contextHeaderRow}>
                     <View style={styles.contextIconRow}>
-                      <IconWallet size={16} color={balance.kind === 'DUE' ? '#DC2626' : balance.kind === 'ADVANCE' ? '#0D8A58' : '#64748B'} />
+                      <Wallet size={16} color={balance.kind === 'DUE' ? '#DC2626' : balance.kind === 'ADVANCE' ? '#0D8A58' : '#64748B'} strokeWidth={2.2} />
                       <Text style={styles.contextTitle}>
                         {t(`labour.${balance.kind.toLowerCase()}`, { defaultValue: balance.kind })}
                       </Text>
@@ -384,7 +394,7 @@ export function LabourPaymentScreen() {
 
                 <View style={styles.inputContainer}>
                   <View style={styles.currencyPrefixBox}>
-                    <IconIndianRupee size={20} color="#0D8A58" />
+                    <IndianRupee size={20} color="#0D8A58" strokeWidth={2.2} />
                   </View>
                   <TextInput
                     style={styles.amountInput}
@@ -441,7 +451,7 @@ export function LabourPaymentScreen() {
                           isSelected && styles.methodCardActive,
                         ]}
                       >
-                        <Text style={styles.methodIcon}>{m.icon}</Text>
+                        {m.renderIcon({ size: 18, color: isSelected ? '#FFFFFF' : '#078A45' })}
                         <Text
                           style={[
                             styles.methodLabel,
@@ -543,7 +553,7 @@ export function LabourPaymentScreen() {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <IconCheck size={20} color="#FFFFFF" />
+                    <Check size={18} color="#FFFFFF" strokeWidth={2.2} />
                     <Text style={styles.saveButtonText}>
                       {t('common.save', { defaultValue: 'Save Payment' })}
                     </Text>
