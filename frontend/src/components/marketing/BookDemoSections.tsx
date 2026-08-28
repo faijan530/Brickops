@@ -127,16 +127,16 @@ export function BookDemoSections() {
             {/* Testimonial Quote */}
             <div className="mt-3.5 rounded-xl bg-slate-50 border border-slate-100 p-3.5">
               <div className="flex items-start gap-3">
-                {/* Sachin Jagtap Avatar */}
+                {/* MJ Fly Ash Bricks Avatar */}
                 <div className="h-11 w-11 flex-none rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-black text-sm shadow-sm ring-2 ring-orange-200 mt-0.5">
-                  SJ
+                  MJ
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-800 italic leading-relaxed">
                     &ldquo;BrickOps se ab hume daily production, stock aur udhaari ka clear pata rehta hai. Bahut madad mil rahi hai.&rdquo;
                   </p>
-                  <p className="mt-2 text-xs font-black text-[#0F1B33]">— Sachin Jagtap</p>
-                  <p className="text-[10px] font-semibold text-slate-500">Fly Ash Brick Manufacturer, Pune</p>
+                  <p className="mt-2 text-xs font-black text-[#0F1B33]">MJ Fly Ash Bricks</p>
+                  <p className="text-[10px] font-semibold text-slate-500">Fly Ash Brick Manufacturer, Singrauli</p>
                 </div>
               </div>
             </div>
