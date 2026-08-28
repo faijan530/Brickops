@@ -9,12 +9,17 @@ import {
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  Calendar,
+  HardHat,
+  MessageSquare,
+  Plus,
+  Users,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
-  IconCalendarGreen,
-  IconHardHat,
   ProductionHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
@@ -88,8 +93,9 @@ export function LabourHistoryScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Record work"
               >
+                <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
                 <Text style={s.recordWorkButtonText}>
-                  + {t('labour.recordWork', { defaultValue: 'Record work' })}
+                  {t('labour.recordWork', { defaultValue: 'Record work' })}
                 </Text>
               </PressableMotion>
 
@@ -100,6 +106,7 @@ export function LabourHistoryScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="View labourers"
               >
+                <Users size={16} color="#0B8F52" strokeWidth={2.2} />
                 <Text style={s.viewLabourersButtonText}>
                   {t('labour.title', { defaultValue: 'Labour list' })}
                 </Text>
@@ -115,7 +122,11 @@ export function LabourHistoryScreen() {
           </Text>
           {labourQuery.isFetching ? (
             <ActivityIndicator size="small" color="#0B8F52" />
-          ) : null}
+          ) : (
+            <Text style={s.countText}>
+              {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+            </Text>
+          )}
         </View>
 
         {/* 4. Loading / Error / Empty / List State */}
@@ -144,7 +155,7 @@ export function LabourHistoryScreen() {
           <MotionView delay={50} duration={260} translateY={8}>
             <View style={s.emptyCard}>
               <View style={s.emptyIconTile}>
-                <IconHardHat size={36} color="#0B8F52" />
+                <HardHat size={36} color="#0B8F52" strokeWidth={2.2} />
               </View>
               <Text style={s.emptyTitle}>
                 {t('labour.noEntries', { defaultValue: 'No labour work entries yet' })}
@@ -159,8 +170,9 @@ export function LabourHistoryScreen() {
                 style={s.emptyCtaButton}
                 onPress={() => router.push('/labour/work')}
               >
+                <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
                 <Text style={s.emptyCtaText}>
-                  + {t('labour.recordWork', { defaultValue: 'Record labour work' })}
+                  {t('labour.recordWork', { defaultValue: 'Record labour work' })}
                 </Text>
               </PressableMotion>
             </View>
@@ -190,7 +202,7 @@ export function LabourHistoryScreen() {
                   {/* Top Row: Icon + Name/Meta + Amount */}
                   <View style={s.cardTopRow}>
                     <View style={s.cardIconTile}>
-                      <IconHardHat size={26} color="#0B8F52" />
+                      <HardHat size={24} color="#0B8F52" strokeWidth={2.2} />
                     </View>
 
                     <View style={s.cardTitleCol}>
@@ -231,7 +243,7 @@ export function LabourHistoryScreen() {
                   {/* Details / Footer Row */}
                   <View style={s.cardFooterRow}>
                     <View style={s.footerItem}>
-                      <IconCalendarGreen size={14} color="#0B8F52" />
+                      <Calendar size={13} color="#0B8F52" strokeWidth={2} />
                       <Text style={s.footerText}>
                         {item.workDate ? formatDate(item.workDate, locale) : 'Today'}
                       </Text>
@@ -250,9 +262,12 @@ export function LabourHistoryScreen() {
                   </View>
 
                   {item.remarks ? (
-                    <Text style={s.remarksText} numberOfLines={2}>
-                      💬 {item.remarks}
-                    </Text>
+                    <View style={s.remarksRow}>
+                      <MessageSquare size={12} color="#64748B" strokeWidth={2} style={s.remarksIcon} />
+                      <Text style={s.remarksText} numberOfLines={2}>
+                        {item.remarks}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
               </MotionView>
@@ -327,8 +342,10 @@ const s = StyleSheet.create({
     height: 48,
     borderRadius: 12,
     backgroundColor: '#078A45',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   recordWorkButtonText: {
     color: '#FFFFFF',
@@ -342,8 +359,10 @@ const s = StyleSheet.create({
     backgroundColor: '#EBF8F2',
     borderWidth: 1,
     borderColor: '#C8EAD9',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   viewLabourersButtonText: {
     color: '#0B8F52',
@@ -362,6 +381,11 @@ const s = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     color: '#0F172A',
+  },
+  countText: {
+    fontSize: 12.5,
+    color: '#64748B',
+    fontWeight: '600',
   },
 
   /* Empty State */
@@ -404,6 +428,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   emptyCtaText: {
     color: '#FFFFFF',
@@ -472,9 +499,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   cardIconTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
@@ -560,10 +587,19 @@ const s = StyleSheet.create({
     borderRadius: 1.5,
     backgroundColor: '#CBD5E1',
   },
+  remarksRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+    marginTop: 8,
+  },
+  remarksIcon: {
+    marginTop: 2,
+  },
   remarksText: {
+    flex: 1,
     fontSize: 12,
     color: '#64748B',
-    marginTop: 8,
     fontStyle: 'italic',
   },
 });

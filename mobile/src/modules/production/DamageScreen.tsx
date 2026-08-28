@@ -10,13 +10,21 @@ import {
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  Calendar,
+  ChevronRight,
+  CloudRain,
+  Flame,
+  Layers,
+  ShieldAlert,
+  Sun,
+  Truck,
+  User,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
-  IconCalendarGreen,
-  IconIsometricBricksStack,
-  IconShieldAlert,
   ProductionHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
@@ -28,15 +36,40 @@ interface ReasonOption {
   id: string;
   labelKey: string;
   defaultLabel: string;
-  icon: string;
+  icon: (props: { size: number; color: string }) => React.ReactElement;
 }
 
 const DAMAGE_REASONS: ReasonOption[] = [
-  { id: 'DRYING_DAMAGE', labelKey: 'production.dryingDamage', defaultLabel: 'Drying Damage', icon: '☀️' },
-  { id: 'RAIN_DAMAGE', labelKey: 'production.rainDamage', defaultLabel: 'Rain Damage', icon: '🌧️' },
-  { id: 'PRODUCTION_DEFECT', labelKey: 'production.productionDefect', defaultLabel: 'Firing / Kiln Defect', icon: '🔥' },
-  { id: 'TRANSPORT_DAMAGE', labelKey: 'production.transportDamage', defaultLabel: 'Handling / Loading', icon: '🚚' },
-  { id: 'OTHER', labelKey: 'production.otherDamage', defaultLabel: 'Other / Breakage', icon: '🧱' },
+  {
+    id: 'DRYING_DAMAGE',
+    labelKey: 'production.dryingDamage',
+    defaultLabel: 'Drying Damage',
+    icon: (p) => <Sun {...p} strokeWidth={2.2} />,
+  },
+  {
+    id: 'RAIN_DAMAGE',
+    labelKey: 'production.rainDamage',
+    defaultLabel: 'Rain Damage',
+    icon: (p) => <CloudRain {...p} strokeWidth={2.2} />,
+  },
+  {
+    id: 'PRODUCTION_DEFECT',
+    labelKey: 'production.productionDefect',
+    defaultLabel: 'Firing / Kiln Defect',
+    icon: (p) => <Flame {...p} strokeWidth={2.2} />,
+  },
+  {
+    id: 'TRANSPORT_DAMAGE',
+    labelKey: 'production.transportDamage',
+    defaultLabel: 'Handling / Loading',
+    icon: (p) => <Truck {...p} strokeWidth={2.2} />,
+  },
+  {
+    id: 'OTHER',
+    labelKey: 'production.otherDamage',
+    defaultLabel: 'Other / Breakage',
+    icon: (p) => <Layers {...p} strokeWidth={2.2} />,
+  },
 ];
 
 const QUICK_QUANTITIES = [50, 100, 250, 500, 1000];
@@ -66,13 +99,7 @@ export function DamageScreen() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Auto-select first brick if none selected
-  React.useEffect(() => {
-    if (!selectedBrickId && bricksList.length > 0 && bricksList[0]?.id) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedBrickId(bricksList[0].id);
-    }
-  }, [bricksList, selectedBrickId]);
+  const effectiveBrickId = selectedBrickId || (bricksList.length > 0 ? bricksList[0]?.id ?? '' : '');
 
   // Recent damage entries from ledger
   const recentDamages = useMemo(() => {
@@ -97,7 +124,7 @@ export function DamageScreen() {
     setFeedback(null);
     const qtyNum = Number(quantity);
 
-    if (!activePlantId || !selectedBrickId || !qtyNum || qtyNum <= 0) {
+    if (!activePlantId || !effectiveBrickId || !qtyNum || qtyNum <= 0) {
       setFeedback({
         type: 'error',
         message: t('production.validation', { defaultValue: 'Please choose a brick size and enter a valid quantity.' }),
@@ -109,7 +136,7 @@ export function DamageScreen() {
     try {
       await productionApi.damage({
         plantId: activePlantId,
-        brickSizeId: selectedBrickId,
+        brickSizeId: effectiveBrickId,
         quantity: qtyNum,
         reason,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -157,7 +184,7 @@ export function DamageScreen() {
         <MotionView delay={30} duration={260} translateY={6}>
           <View style={s.summaryCard}>
             <View style={s.summaryIconTile}>
-              <IconShieldAlert size={28} color="#DC2626" />
+              <ShieldAlert size={26} color="#DC2626" strokeWidth={2.2} />
             </View>
             <View style={s.summaryCol}>
               <Text style={s.summaryLabel}>
@@ -174,8 +201,9 @@ export function DamageScreen() {
               accessibilityRole="button"
             >
               <Text style={s.ledgerShortcutText}>
-                {t('production.viewLedger', { defaultValue: 'Ledger ›' })}
+                {t('production.viewLedger', { defaultValue: 'Ledger' })}
               </Text>
+              <ChevronRight size={14} color="#DC2626" strokeWidth={2.5} />
             </PressableMotion>
           </View>
         </MotionView>
@@ -192,7 +220,7 @@ export function DamageScreen() {
             ) : (
               <View style={s.brickChipsRow}>
                 {bricksList.map((b) => {
-                  const isSelected = selectedBrickId === b.id;
+                  const isSelected = effectiveBrickId === b.id;
                   return (
                     <PressableMotion
                       key={b.id}
@@ -238,6 +266,7 @@ export function DamageScreen() {
             <View style={s.reasonsGrid}>
               {DAMAGE_REASONS.map((r) => {
                 const isSelected = reason === r.id;
+                const IconComponent = r.icon;
                 return (
                   <PressableMotion
                     key={r.id}
@@ -249,7 +278,10 @@ export function DamageScreen() {
                     onPress={() => setReason(r.id)}
                     accessibilityRole="button"
                   >
-                    <Text style={s.reasonIcon}>{r.icon}</Text>
+                    <IconComponent
+                      size={15}
+                      color={isSelected ? '#DC2626' : '#64748B'}
+                    />
                     <Text
                       style={[
                         s.reasonLabel,
@@ -304,7 +336,7 @@ export function DamageScreen() {
               value={notes}
               onChangeText={setNotes}
               placeholder={t('production.notesPlaceholder', {
-                defaultValue: 'E.g. Kiln batch #4 unbaked or handling breakage…',
+                defaultValue: 'E.g. Kiln batch unbaked or handling breakage…',
               })}
               placeholderTextColor="#94A3B8"
               multiline
@@ -368,7 +400,7 @@ export function DamageScreen() {
 
         {recentDamages.length === 0 ? (
           <View style={s.emptyHistoryCard}>
-            <IconIsometricBricksStack size={32} color="#0B8F52" />
+            <Layers size={32} color="#0B8F52" strokeWidth={2.2} />
             <Text style={s.emptyHistoryText}>
               {t('production.noDamages', { defaultValue: 'No breakage or damage entries recorded yet.' })}
             </Text>
@@ -389,7 +421,7 @@ export function DamageScreen() {
                 <View style={s.historyCard}>
                   <View style={s.historyCardTop}>
                     <View style={s.historyIconTile}>
-                      <IconShieldAlert size={22} color="#DC2626" />
+                      <ShieldAlert size={20} color="#DC2626" strokeWidth={2.2} />
                     </View>
 
                     <View style={s.historyTitleCol}>
@@ -411,16 +443,19 @@ export function DamageScreen() {
 
                   <View style={s.historyCardFooter}>
                     <View style={s.footerItem}>
-                      <IconCalendarGreen size={13} color="#0B8F52" />
+                      <Calendar size={12} color="#0B8F52" strokeWidth={2} />
                       <Text style={s.historyDateText}>
                         {item.createdAt ? formatDate(item.createdAt, locale) : 'Recent'}
                       </Text>
                     </View>
 
                     {item.createdByUser?.fullName ? (
-                      <Text style={s.historyUserText}>
-                        👤 {item.createdByUser.fullName}
-                      </Text>
+                      <View style={s.footerItem}>
+                        <User size={12} color="#64748B" strokeWidth={2} />
+                        <Text style={s.historyUserText}>
+                          {item.createdByUser.fullName}
+                        </Text>
+                      </View>
                     ) : null}
                   </View>
                 </View>
@@ -487,12 +522,15 @@ const s = StyleSheet.create({
     letterSpacing: -0.3,
   },
   ledgerShortcutBtn: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#FECACA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   ledgerShortcutText: {
     fontSize: 12.5,
@@ -579,9 +617,6 @@ const s = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  reasonIcon: {
-    fontSize: 14,
-  },
   reasonLabel: {
     fontSize: 13,
     fontWeight: '600',
@@ -598,7 +633,7 @@ const s = StyleSheet.create({
   qtyInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 52,
+    height: 50,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
@@ -607,7 +642,7 @@ const s = StyleSheet.create({
   },
   qtyInput: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -681,7 +716,7 @@ const s = StyleSheet.create({
 
   /* Submit Button */
   submitButton: {
-    height: 52,
+    height: 50,
     borderRadius: 14,
     backgroundColor: '#DC2626',
     alignItems: 'center',

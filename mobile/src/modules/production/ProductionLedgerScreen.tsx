@@ -11,14 +11,23 @@ import {
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Calendar,
+  ClipboardList,
+  Layers,
+  MessageSquare,
+  Plus,
+  Search,
+  ShieldAlert,
+  SlidersHorizontal,
+  User,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
-  IconCalendarGreen,
-  IconClipboardCheck,
-  IconIsometricBricksStack,
-  IconShieldAlert,
   ProductionHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
@@ -119,7 +128,7 @@ export function ProductionLedgerScreen() {
           pillBg: '#F0FDF4',
           pillColor: '#078A45',
           sign: '+',
-          icon: <IconIsometricBricksStack size={22} color="#0B8F52" />,
+          icon: <Layers size={22} color="#0B8F52" strokeWidth={2.2} />,
         };
       case 'DAMAGE_OUT':
         return {
@@ -130,7 +139,7 @@ export function ProductionLedgerScreen() {
           pillBg: '#FEF2F2',
           pillColor: '#DC2626',
           sign: '-',
-          icon: <IconShieldAlert size={22} color="#DC2626" />,
+          icon: <ShieldAlert size={22} color="#DC2626" strokeWidth={2.2} />,
         };
       case 'SALE_OUT':
         return {
@@ -141,7 +150,7 @@ export function ProductionLedgerScreen() {
           pillBg: '#F0F9FF',
           pillColor: '#0284C7',
           sign: '-',
-          icon: <IconClipboardCheck size={22} color="#0284C7" />,
+          icon: <ClipboardList size={22} color="#0284C7" strokeWidth={2.2} />,
         };
       case 'ADJUSTMENT_IN':
         return {
@@ -152,7 +161,7 @@ export function ProductionLedgerScreen() {
           pillBg: '#F5F3FF',
           pillColor: '#7C3AED',
           sign: '+',
-          icon: <IconIsometricBricksStack size={22} color="#7C3AED" />,
+          icon: <Layers size={22} color="#7C3AED" strokeWidth={2.2} />,
         };
       case 'ADJUSTMENT_OUT':
         return {
@@ -163,7 +172,7 @@ export function ProductionLedgerScreen() {
           pillBg: '#FFFBEB',
           pillColor: '#D97706',
           sign: '-',
-          icon: <IconShieldAlert size={22} color="#D97706" />,
+          icon: <SlidersHorizontal size={22} color="#D97706" strokeWidth={2.2} />,
         };
       default:
         return {
@@ -174,7 +183,7 @@ export function ProductionLedgerScreen() {
           pillBg: '#F8FAFC',
           pillColor: '#475569',
           sign: type.includes('OUT') ? '-' : '+',
-          icon: <IconIsometricBricksStack size={22} color="#475569" />,
+          icon: <Layers size={22} color="#475569" strokeWidth={2.2} />,
         };
     }
   };
@@ -210,9 +219,12 @@ export function ProductionLedgerScreen() {
                 <Text style={s.summaryStatLabel}>
                   {t('production.totalProduced', { defaultValue: 'Total Added' })}
                 </Text>
-                <Text style={[s.summaryStatValue, s.statValuePositive]}>
-                  +{formatNumber(stats.totalIn, locale)}
-                </Text>
+                <View style={s.statValueRow}>
+                  <ArrowUpRight size={16} color="#078A45" strokeWidth={2.5} />
+                  <Text style={[s.summaryStatValue, s.statValuePositive]}>
+                    {formatNumber(stats.totalIn, locale)}
+                  </Text>
+                </View>
               </View>
 
               <View style={s.summaryDivider} />
@@ -221,9 +233,12 @@ export function ProductionLedgerScreen() {
                 <Text style={s.summaryStatLabel}>
                   {t('production.totalDeducted', { defaultValue: 'Total Out' })}
                 </Text>
-                <Text style={[s.summaryStatValue, s.statValueNegative]}>
-                  -{formatNumber(stats.totalOut, locale)}
-                </Text>
+                <View style={s.statValueRow}>
+                  <ArrowDownRight size={16} color="#DC2626" strokeWidth={2.5} />
+                  <Text style={[s.summaryStatValue, s.statValueNegative]}>
+                    {formatNumber(stats.totalOut, locale)}
+                  </Text>
+                </View>
               </View>
 
               <View style={s.summaryDivider} />
@@ -244,8 +259,9 @@ export function ProductionLedgerScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Record production"
               >
+                <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
                 <Text style={s.newProductionBtnText}>
-                  + {t('production.recordProduction', { defaultValue: 'Record production' })}
+                  {t('production.recordProduction', { defaultValue: 'Record production' })}
                 </Text>
               </PressableMotion>
 
@@ -256,6 +272,7 @@ export function ProductionLedgerScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Record damage"
               >
+                <ShieldAlert size={16} color="#DC2626" strokeWidth={2.2} />
                 <Text style={s.recordDamageBtnText}>
                   {t('production.recordDamage', { defaultValue: 'Damage entry' })}
                 </Text>
@@ -266,13 +283,16 @@ export function ProductionLedgerScreen() {
 
         {/* 3. Search & Filter Bar */}
         <View style={s.filterSection}>
-          <TextInput
-            style={s.searchInput}
-            placeholder={t('common.search', { defaultValue: 'Search brick, notes, user…' })}
-            placeholderTextColor="#94A3B8"
-            value={search}
-            onChangeText={setSearch}
-          />
+          <View style={s.searchContainer}>
+            <Search size={18} color="#94A3B8" strokeWidth={2} style={s.searchIcon} />
+            <TextInput
+              style={s.searchInput}
+              placeholder={t('common.search', { defaultValue: 'Search brick, notes, user…' })}
+              placeholderTextColor="#94A3B8"
+              value={search}
+              onChangeText={setSearch}
+            />
+          </View>
 
           <View style={s.filterContainer}>
             <ScrollView
@@ -355,7 +375,7 @@ export function ProductionLedgerScreen() {
           <MotionView delay={40} duration={240} translateY={6}>
             <View style={s.emptyCard}>
               <View style={s.emptyIconTile}>
-                <IconIsometricBricksStack size={36} color="#0B8F52" />
+                <Layers size={36} color="#0B8F52" strokeWidth={2.2} />
               </View>
               <Text style={s.emptyTitle}>
                 {search || activeFilter !== 'ALL'
@@ -372,8 +392,9 @@ export function ProductionLedgerScreen() {
                 style={s.emptyCtaBtn}
                 onPress={() => router.push('/production/new')}
               >
+                <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
                 <Text style={s.emptyCtaText}>
-                  + {t('production.recordProduction', { defaultValue: 'Record production' })}
+                  {t('production.recordProduction', { defaultValue: 'Record production' })}
                 </Text>
               </PressableMotion>
             </View>
@@ -457,7 +478,7 @@ export function ProductionLedgerScreen() {
                   {/* Footer Row: Date, User, Notes */}
                   <View style={s.cardFooterRow}>
                     <View style={s.footerItem}>
-                      <IconCalendarGreen size={14} color="#0B8F52" />
+                      <Calendar size={13} color="#0B8F52" strokeWidth={2} />
                       <Text style={s.footerText}>
                         {item.createdAt ? formatDate(item.createdAt, locale) : 'Recent'}
                       </Text>
@@ -466,17 +487,23 @@ export function ProductionLedgerScreen() {
                     {item.createdByUser?.fullName ? (
                       <>
                         <View style={s.footerDividerDot} />
-                        <Text style={s.footerText} numberOfLines={1}>
-                          👤 {item.createdByUser.fullName}
-                        </Text>
+                        <View style={s.footerItem}>
+                          <User size={13} color="#64748B" strokeWidth={2} />
+                          <Text style={s.footerText} numberOfLines={1}>
+                            {item.createdByUser.fullName}
+                          </Text>
+                        </View>
                       </>
                     ) : null}
                   </View>
 
                   {item.notes ? (
-                    <Text style={s.notesText} numberOfLines={2}>
-                      💬 {item.notes}
-                    </Text>
+                    <View style={s.notesContainer}>
+                      <MessageSquare size={13} color="#64748B" strokeWidth={2} style={s.notesIcon} />
+                      <Text style={s.notesText} numberOfLines={2}>
+                        {item.notes}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
               </MotionView>
@@ -531,6 +558,11 @@ const s = StyleSheet.create({
     color: '#64748B',
     marginBottom: 4,
   },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
   summaryStatValue: {
     fontSize: 18,
     fontWeight: '800',
@@ -557,8 +589,10 @@ const s = StyleSheet.create({
     height: 48,
     borderRadius: 12,
     backgroundColor: '#078A45',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   newProductionBtnText: {
     color: '#FFFFFF',
@@ -572,8 +606,10 @@ const s = StyleSheet.create({
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   recordDamageBtnText: {
     color: '#DC2626',
@@ -586,13 +622,23 @@ const s = StyleSheet.create({
     marginBottom: 18,
     gap: 10,
   },
+  searchContainer: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  searchIcon: {
+    position: 'absolute',
+    left: 14,
+    zIndex: 2,
+  },
   searchInput: {
-    height: 50,
+    height: 48,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
+    paddingLeft: 40,
+    paddingRight: 16,
     fontSize: 14,
     color: '#0F172A',
   },
@@ -718,6 +764,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   emptyCtaText: {
     color: '#FFFFFF',
@@ -860,7 +909,7 @@ const s = StyleSheet.create({
   footerItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   footerText: {
     fontSize: 12,
@@ -873,10 +922,19 @@ const s = StyleSheet.create({
     borderRadius: 1.5,
     backgroundColor: '#CBD5E1',
   },
+  notesContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: 8,
+  },
+  notesIcon: {
+    marginTop: 2,
+  },
   notesText: {
+    flex: 1,
     fontSize: 12,
     color: '#64748B',
-    marginTop: 8,
     fontStyle: 'italic',
   },
 });

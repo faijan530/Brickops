@@ -10,19 +10,24 @@ import {
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  BookOpen,
+  Boxes,
+  Calendar,
+  CheckCircle2,
+  FilePlus,
+  Layers,
+  Lock,
+  Package,
+  Plus,
+  Save,
+  Star,
+  X,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
-  IconCalendarGreen,
-  IconCementSack,
-  IconCheckCircleGreen,
-  IconDocumentPlus,
-  IconFloppySave,
-  IconLockGreen,
-  IconOpenBook,
-  IconSandHeap,
-  IconStackedBricks,
   ProductionHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { colors } from '@/design-system/tokens';
@@ -81,12 +86,12 @@ export function RecipesScreen() {
   const getMaterialIcon = (matName: string) => {
     const lower = matName.toLowerCase();
     if (lower.includes('cement')) {
-      return <IconCementSack size={20} color="#0B8F52" />;
+      return <Package size={18} color="#0B8F52" strokeWidth={2} />;
     }
     if (lower.includes('sand') || lower.includes('ash') || lower.includes('fly')) {
-      return <IconSandHeap size={20} color="#0B8F52" />;
+      return <Boxes size={18} color="#0B8F52" strokeWidth={2} />;
     }
-    return <IconStackedBricks size={20} color="#0B8F52" />;
+    return <Layers size={18} color="#0B8F52" strokeWidth={2} />;
   };
 
   const handleAddMaterial = () => {
@@ -238,7 +243,7 @@ export function RecipesScreen() {
       <View style={[s.banner, { backgroundColor: bannerBg, borderColor }]}>
         <Text style={[s.bannerText, { color: textColor }]}>{msg.text}</Text>
         <Pressable onPress={() => setMsg(null)} hitSlop={8} style={s.bannerClose}>
-          <Text style={[s.bannerCloseText, { color: textColor }]}>✕</Text>
+          <X size={16} color={textColor} strokeWidth={2.5} />
         </Pressable>
       </View>
     );
@@ -266,7 +271,7 @@ export function RecipesScreen() {
           {/* Form Heading with Document Icon */}
           <View style={s.formHeadingRow}>
             <View style={s.headingIconTile}>
-              <IconDocumentPlus size={26} color="#0B8F52" />
+              <FilePlus size={24} color="#0B8F52" strokeWidth={2.2} />
             </View>
             <Text style={s.formHeadingText}>
               {t('production.addNewRecipe', { defaultValue: 'Add new recipe' })}
@@ -320,7 +325,7 @@ export function RecipesScreen() {
                     </Text>
                     {isSelected ? (
                       <View style={s.brickCheckWrapper}>
-                        <IconCheckCircleGreen size={22} color="#0B8F52" />
+                        <CheckCircle2 size={18} color="#0B8F52" strokeWidth={2.5} />
                       </View>
                     ) : null}
                   </PressableMotion>
@@ -389,7 +394,7 @@ export function RecipesScreen() {
                 onPress={handleAddMaterial}
                 disabled={!material || !qty}
               >
-                <Text style={s.addMaterialButtonPlus}>+</Text>
+                <Plus size={16} color="#0B8F52" strokeWidth={2.5} />
                 <Text style={s.addMaterialButtonText}>
                   {t('production.addMaterial', { defaultValue: 'Add material' })}
                 </Text>
@@ -414,7 +419,7 @@ export function RecipesScreen() {
                       hitSlop={8}
                       style={s.stagedTagRemove}
                     >
-                      <Text style={s.stagedTagRemoveText}>✕</Text>
+                      <X size={12} color="#EF4444" strokeWidth={2.5} />
                     </Pressable>
                   </View>
                 ))}
@@ -436,7 +441,12 @@ export function RecipesScreen() {
             <View style={[s.switchTrack, isDefault ? s.switchTrackOn : s.switchTrackOff]}>
               <View style={[s.switchThumb, isDefault && s.switchThumbOn]} />
             </View>
-            <Text style={s.starIcon}>⭐</Text>
+            <Star
+              size={18}
+              color={isDefault ? '#0B8F52' : '#94A3B8'}
+              fill={isDefault ? '#0B8F52' : 'none'}
+              strokeWidth={2}
+            />
             <Text style={s.toggleLabel}>
               {t('production.setAsDefaultForThisBrick', {
                 defaultValue: 'Set as default for this brick',
@@ -461,7 +471,7 @@ export function RecipesScreen() {
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <>
-                <IconFloppySave size={22} color="#FFFFFF" />
+                <Save size={20} color="#FFFFFF" strokeWidth={2.2} />
                 <Text style={s.createCtaText}>
                   {t('production.createRecipe', { defaultValue: 'Create recipe' })}
                 </Text>
@@ -470,7 +480,7 @@ export function RecipesScreen() {
           </PressableMotion>
         </MotionView>
 
-        {/* 3. CONFIGURED RECIPES SECTION (Clean Title & Subtitle without left/right icons) */}
+        {/* 3. CONFIGURED RECIPES SECTION */}
         <MotionView delay={60} duration={260} translateY={8} style={s.existingSectionContainer}>
           <View style={s.existingHeaderSection}>
             <Text style={s.existingHeadingTitle}>
@@ -495,7 +505,7 @@ export function RecipesScreen() {
                   {/* Top Row: Icon + Title/Meta + Status Badge */}
                   <View style={s.recipeTopRow}>
                     <View style={s.recipeBookIconTile}>
-                      <IconOpenBook size={32} color="#0B8F52" />
+                      <BookOpen size={28} color="#0B8F52" strokeWidth={2.2} />
                     </View>
 
                     <View style={s.recipeTitleMetaCol}>
@@ -506,8 +516,9 @@ export function RecipesScreen() {
                       <View style={s.recipeMetaSubRow}>
                         {r.isDefault ? (
                           <View style={s.defaultBadge}>
+                            <Star size={11} color="#0B8F52" fill="#0B8F52" strokeWidth={1} />
                             <Text style={s.defaultBadgeText}>
-                              ⭐ {t('production.default', { defaultValue: 'Default' })}
+                              {t('production.default', { defaultValue: 'Default' })}
                             </Text>
                           </View>
                         ) : null}
@@ -530,7 +541,7 @@ export function RecipesScreen() {
                     </View>
                   </View>
 
-                  {/* Material Consumption Breakdown Box (Clean without bullet dots) */}
+                  {/* Material Consumption Breakdown Box */}
                   {r.materials && r.materials.length > 0 ? (
                     <View style={s.breakdownSurface}>
                       {r.materials.map((m) => (
@@ -545,7 +556,7 @@ export function RecipesScreen() {
                   {/* Card Footer Divider + Metadata */}
                   <View style={s.recipeFooterRow}>
                     <View style={s.footerMetaItem}>
-                      <IconLockGreen size={15} color="#0B8F52" />
+                      <Lock size={14} color="#0B8F52" strokeWidth={2} />
                       <Text style={s.footerMetaText}>
                         {r.isDefault
                           ? t('production.default', { defaultValue: 'Default formula' })
@@ -556,7 +567,7 @@ export function RecipesScreen() {
                     <View style={s.footerDividerPipe} />
 
                     <View style={s.footerMetaItem}>
-                      <IconCalendarGreen size={15} color="#0B8F52" />
+                      <Calendar size={14} color="#0B8F52" strokeWidth={2} />
                       <Text style={s.footerMetaText}>
                         v{r.version} · {t('common.active', { defaultValue: 'Active' })}
                       </Text>
@@ -607,10 +618,6 @@ const s = StyleSheet.create({
   bannerClose: {
     paddingLeft: 12,
   },
-  bannerCloseText: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
 
   /* ---------------- FULL WIDTH FORM ---------------- */
   formWrapper: {
@@ -646,10 +653,10 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   textInput: {
-    height: 56,
+    height: 52,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(100, 116, 139, 0.22)',
+    borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     fontSize: 15,
@@ -663,7 +670,7 @@ const s = StyleSheet.create({
   },
   brickCard: {
     flex: 1,
-    height: 58,
+    height: 56,
     borderRadius: 14,
     paddingHorizontal: 14,
     flexDirection: 'row',
@@ -678,7 +685,7 @@ const s = StyleSheet.create({
   brickCardUnselected: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(100, 116, 139, 0.22)',
+    borderColor: '#E2E8F0',
   },
   brickCardText: {
     fontSize: 14,
@@ -702,7 +709,7 @@ const s = StyleSheet.create({
     gap: 10,
   },
   materialChip: {
-    height: 48,
+    height: 46,
     borderRadius: 14,
     paddingHorizontal: 14,
     backgroundColor: '#FFFFFF',
@@ -717,7 +724,7 @@ const s = StyleSheet.create({
   },
   materialChipUnselected: {
     borderWidth: 1,
-    borderColor: 'rgba(100, 116, 139, 0.22)',
+    borderColor: '#E2E8F0',
   },
   materialChipText: {
     fontSize: 14,
@@ -736,10 +743,10 @@ const s = StyleSheet.create({
   },
   consumptionInput: {
     flex: 1.5,
-    height: 56,
+    height: 52,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(100, 116, 139, 0.22)',
+    borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     fontSize: 15,
@@ -747,7 +754,7 @@ const s = StyleSheet.create({
   },
   addMaterialButton: {
     flex: 1,
-    height: 56,
+    height: 52,
     borderRadius: 14,
     backgroundColor: '#EBF8F2',
     flexDirection: 'row',
@@ -759,14 +766,9 @@ const s = StyleSheet.create({
   addMaterialButtonDisabled: {
     opacity: 0.5,
   },
-  addMaterialButtonPlus: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0B8F52',
-  },
   addMaterialButtonText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#0B8F52',
   },
 
@@ -807,11 +809,6 @@ const s = StyleSheet.create({
   stagedTagRemove: {
     padding: 2,
   },
-  stagedTagRemoveText: {
-    fontSize: 12,
-    color: '#EF4444',
-    fontWeight: '800',
-  },
 
   /* Enhanced Default Recipe Toggle */
   toggleRow: {
@@ -848,9 +845,6 @@ const s = StyleSheet.create({
   switchThumbOn: {
     alignSelf: 'flex-end',
   },
-  starIcon: {
-    fontSize: 18,
-  },
   toggleLabel: {
     fontSize: 15,
     fontWeight: '700',
@@ -860,24 +854,24 @@ const s = StyleSheet.create({
   /* Create Recipe Primary CTA */
   createCtaButton: {
     backgroundColor: '#078A45',
-    height: 58,
+    height: 52,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     shadowColor: '#078A45',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowRadius: 6,
+    elevation: 2,
   },
   createCtaButtonDisabled: {
     opacity: 0.7,
   },
   createCtaText: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -906,7 +900,7 @@ const s = StyleSheet.create({
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(100, 116, 139, 0.16)',
+    borderColor: '#E2E8F0',
     borderRadius: 20,
     padding: 32,
     alignItems: 'center',
@@ -923,7 +917,7 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(100, 116, 139, 0.18)',
+    borderColor: '#E2E8F0',
     padding: 18,
     marginBottom: 16,
     shadowColor: '#0F172A',
@@ -937,8 +931,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   recipeBookIconTile: {
-    width: 64,
-    height: 64,
+    width: 56,
+    height: 56,
     borderRadius: 16,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
@@ -950,7 +944,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   recipeNameText: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.2,
@@ -967,16 +961,19 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#A7F3D0',
     borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   defaultBadgeText: {
     color: '#0B8F52',
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   recipeMetadataText: {
-    fontSize: 13.5,
+    fontSize: 13,
     color: '#64748B',
     fontWeight: '400',
   },
@@ -985,13 +982,13 @@ const s = StyleSheet.create({
   },
   activeStatusBadge: {
     backgroundColor: '#E6F7EE',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 8,
   },
   activeStatusText: {
     color: '#0B8F52',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
 
@@ -1004,8 +1001,8 @@ const s = StyleSheet.create({
     gap: 6,
   },
   breakdownItemText: {
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: '#334155',
     fontWeight: '500',
   },
@@ -1026,7 +1023,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   footerMetaText: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#475569',
     fontWeight: '500',
   },
