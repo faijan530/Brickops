@@ -67,6 +67,7 @@ export type SaleList={rows:Sale[];total:number;page:number;pageSize:number;summa
 export type CustomerOption={id:string;name:string;mobile?:string;gstin?:string|null};
 export type CashierOption={id:string;isActive:boolean;user:{fullName:string}};
 export type CustomerSummary={customerId:string;currentOutstanding:string;availableAdvance?:string|null;totalSales?:string;totalReceived?:string};
+export type FinishedStockAvailabilityRow={brickSizeId:string;availableQuantity:string|number;damagedQuantity:string|number;updatedAt:string|null};
 
 function q(p:Record<string,string|number|boolean|undefined>){const s=new URLSearchParams();Object.entries(p).forEach(([k,v])=>{if(v!==undefined)s.set(k,String(v))});return s.toString()?`?${s}`:''}
 
@@ -81,9 +82,12 @@ export const salesApi={
   customers:()=>apiRequest<CustomerOption[]>('/customers'),
   customerSummary:(customerId:string)=>apiRequest<CustomerSummary|null>(`/customer-summary/${customerId}`),
   cashiers:(plantId?:string)=>apiRequest<CashierOption[]>(`/cashiers${q({plantId})}`),
+  finishedStockAvailability:(plantId:string,brickSizeIds:string[])=>
+    apiRequest<FinishedStockAvailabilityRow[]>(`/finished-stock/availability?plantId=${encodeURIComponent(plantId)}&brickSizeIds=${encodeURIComponent(brickSizeIds.join(','))}`),
   materialOptions:(plantId:string,includeNonSellable=false)=>apiRequest<SaleMaterialOption[]>(`/sales/materials/options${q({plantId,includeNonSellable})}`),
   updateMaterialConfig:(materialId:string,p:{isSellable:boolean;defaultSaleRate?:number|null;salesDescription?:string|null;hsnCode?:string|null;defaultGstRate?:number|null})=>
     apiRequest<any>(`/sales/materials/${materialId}/config`,{method:'PATCH',body:JSON.stringify(p)}),
   setMaterialValuationBaseline:(materialId:string,p:{plantId:string;unitCost:number;reason:string})=>
     apiRequest<any>(`/sales/materials/${materialId}/valuation-baseline`,{method:'PATCH',body:JSON.stringify(p)})
 };
+

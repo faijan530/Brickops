@@ -509,7 +509,7 @@ export class SalesRepository {
       });
 
       return { sale: finalSale, reused: false };
-    });
+    }, { maxWait: 10000, timeout: 25000 });
   }
 
   async cancel(input: { tenantId: string; saleId: string; userId: string; idempotencyKey: string; ipAddress?: string }) {

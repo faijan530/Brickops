@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
@@ -29,6 +30,7 @@ import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatCurrencyINR, formatNumber } from '@/core/i18n';
 import { managementApi, type MasterRow } from '@/modules/management/api';
+import { customersApi } from '@/modules/customers/api';
 import {
   salesApi,
   type CashierOption,
@@ -97,6 +99,21 @@ export function SaleFormScreen() {
     plantScoped: true,
   });
 
+  const stockQuery = useQuery({
+    queryKey: ['finished-stock', plant, bricks.data.map((b) => b.id).join(',')],
+    queryFn: () => salesApi.finishedStockAvailability(plant!, bricks.data.map((b) => b.id)),
+    enabled: Boolean(plant && bricks.data.length > 0 && access !== 'OFFLINE_LAST_VERIFIED'),
+    staleTime: 5_000,
+  });
+
+  const stockMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of stockQuery.data ?? []) {
+      map.set(row.brickSizeId, Number(row.availableQuantity ?? 0));
+    }
+    return map;
+  }, [stockQuery.data]);
+
   const [draftId, setDraftId] = useState<string | null>(null);
   const [d, setD] = useState<Draft>({
     customerId: '',
@@ -115,6 +132,21 @@ export function SaleFormScreen() {
   const [msg, setMsg] = useState<{ text: string; type: 'info' | 'error' | 'success' } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Quick Customer Creation Modal State
+  const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
+  const [newCustomerName, setNewCustomerName] = useState('');
+  const [newCustomerMobile, setNewCustomerMobile] = useState('');
+  const [newCustomerGstin, setNewCustomerGstin] = useState('');
+  const [newCustomerAddress, setNewCustomerAddress] = useState('');
+  const [isCreatingCustomer, setIsCreatingCustomer] = useState(false);
+  const [customerCreateError, setCustomerCreateError] = useState<string | null>(null);
+
+  const summary = useQuery({
+    queryKey: ['customer-summary', d.customerId],
+    queryFn: () => salesApi.customerSummary(d.customerId),
+    enabled: Boolean(d.customerId),
+  });
+
   const patch = (x: Partial<Draft>) => setD((v) => ({ ...v, ...x }));
 
   const setItem = (id: string, x: Partial<SaleDraftItem>) => {
@@ -129,6 +161,50 @@ export function SaleFormScreen() {
     if (parts.length === 1 && parts[0]) return parts[0].slice(0, 2).toUpperCase();
     if (parts[0] && parts[1]) return ((parts[0][0] ?? '') + (parts[1][0] ?? '')).toUpperCase();
     return parts[0]?.slice(0, 2).toUpperCase() || 'CU';
+  };
+
+  const handleCreateCustomer = async () => {
+    if (!newCustomerName.trim()) {
+      setCustomerCreateError('Customer name is required');
+      return;
+    }
+    if (newCustomerMobile.trim() && !/^\d{10}$/.test(newCustomerMobile.trim())) {
+      setCustomerCreateError('Mobile number must be exactly 10 digits');
+      return;
+    }
+    setIsCreatingCustomer(true);
+    setCustomerCreateError(null);
+
+    const createPayload: {
+      name: string;
+      idempotencyKey: string;
+      mobile?: string;
+      gstin?: string;
+      address?: string;
+    } = {
+      name: newCustomerName.trim(),
+      idempotencyKey: Crypto.randomUUID(),
+    };
+    if (newCustomerMobile.trim()) createPayload.mobile = newCustomerMobile.trim();
+    if (newCustomerGstin.trim()) createPayload.gstin = newCustomerGstin.trim().toUpperCase();
+    if (newCustomerAddress.trim()) createPayload.address = newCustomerAddress.trim();
+
+    try {
+      const created = await customersApi.create(createPayload);
+      await qc.invalidateQueries({ queryKey: ['sales', 'customers'] });
+      await qc.invalidateQueries({ queryKey: ['customers'] });
+      patch({ customerId: created.id });
+      setNewCustomerName('');
+      setNewCustomerMobile('');
+      setNewCustomerGstin('');
+      setNewCustomerAddress('');
+      setShowAddCustomerModal(false);
+      setMsg({ text: `Customer "${created.name}" created and selected!`, type: 'success' });
+    } catch (err: any) {
+      setCustomerCreateError(err?.userMessage ?? err?.message ?? 'Failed to create customer');
+    } finally {
+      setIsCreatingCustomer(false);
+    }
   };
 
   // Load existing draft
@@ -168,12 +244,25 @@ export function SaleFormScreen() {
   const subtotal = useMemo(() => saleSubtotal(d.items), [d.items]);
   const transportCharge = Number(d.transport || 0);
   const grandTotal = subtotal + transportCharge;
+  const availableAdvance = Number(summary.data?.availableAdvance ?? 0);
+  const advanceToApply = d.useAdvance ? Math.min(availableAdvance, grandTotal) : 0;
+  const afterAdvance = Math.max(0, grandTotal - advanceToApply);
   const receivedAmount = Number(d.received || 0);
-  const dueAmount = Math.max(0, grandTotal - receivedAmount);
+  const dueAmount = Math.max(0, afterAdvance - receivedAmount);
 
   const selectedCustomer = useMemo(
     () => customers.data.find((c) => c.id === d.customerId),
     [customers.data, d.customerId]
+  );
+
+  const selectedCashier = useMemo(
+    () => cashiers.data.find((c) => c.id === d.cashierId),
+    [cashiers.data, d.cashierId]
+  );
+
+  const validItems = useMemo(
+    () => d.items.filter((i) => Boolean(i.brickSizeId && Number(i.quantity) > 0)),
+    [d.items]
   );
 
   const filteredCustomers = useMemo(() => {
@@ -230,6 +319,23 @@ export function SaleFormScreen() {
         type: 'error',
       });
       return;
+    }
+
+    if (access !== 'OFFLINE_LAST_VERIFIED') {
+      for (const item of d.items) {
+        if (item.brickSizeId && stockMap.has(item.brickSizeId)) {
+          const avail = stockMap.get(item.brickSizeId) ?? 0;
+          const requested = Number(item.quantity || 0);
+          if (requested > avail) {
+            const brickName = bricks.data.find((b) => b.id === item.brickSizeId)?.name || 'selected brick';
+            setMsg({
+              text: `Insufficient finished stock for ${brickName}. Available in plant: ${formatNumber(avail, locale)} units.`,
+              type: 'error',
+            });
+            return;
+          }
+        }
+      }
     }
 
     const key = Crypto.randomUUID();
@@ -322,9 +428,9 @@ export function SaleFormScreen() {
         setDraftId(null);
         router.back();
       }, 900);
-    } catch {
+    } catch (err: any) {
       setMsg({
-        text: t('sales.saveFailed', { defaultValue: 'Failed to create sale. Please try again.' }),
+        text: err?.userMessage ?? err?.message ?? t('sales.saveFailed', { defaultValue: 'Failed to create sale. Please try again.' }),
         type: 'error',
       });
     } finally {
@@ -372,14 +478,26 @@ export function SaleFormScreen() {
           <View style={styles.cardSection}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>1. Customer</Text>
-              {selectedCustomer ? (
-                <Pressable
-                  onPress={() => patch({ customerId: '' })}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              <View style={styles.headerActionsRow}>
+                <PressableMotion
+                  scaleOnPress={0.96}
+                  style={styles.addCustomerInlineBtn}
+                  onPress={() => {
+                    setCustomerCreateError(null);
+                    setShowAddCustomerModal(true);
+                  }}
                 >
-                  <Text style={styles.changeActionText}>Change</Text>
-                </Pressable>
-              ) : null}
+                  <Text style={styles.addCustomerInlineBtnText}>+ Add Customer</Text>
+                </PressableMotion>
+                {selectedCustomer ? (
+                  <Pressable
+                    onPress={() => patch({ customerId: '' })}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Text style={styles.changeActionText}>Change</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
             {selectedCustomer ? (
@@ -443,7 +561,21 @@ export function SaleFormScreen() {
                     </PressableMotion>
                   ))}
                   {filteredCustomers.length === 0 ? (
-                    <Text style={styles.emptySearchText}>No matching customers found</Text>
+                    <PressableMotion
+                      scaleOnPress={0.97}
+                      style={styles.noCustomerFoundCard}
+                      onPress={() => {
+                        if (customerSearch.trim()) {
+                          setNewCustomerName(customerSearch.trim());
+                        }
+                        setCustomerCreateError(null);
+                        setShowAddCustomerModal(true);
+                      }}
+                    >
+                      <Text style={styles.noCustomerFoundText}>
+                        No customer found. Tap to add &ldquo;{customerSearch.trim() || 'New'}&rdquo;
+                      </Text>
+                    </PressableMotion>
                   ) : null}
                 </ScrollView>
               </View>
@@ -501,6 +633,7 @@ export function SaleFormScreen() {
                   >
                     {bricks.data.map((b) => {
                       const isSelected = item.brickSizeId === b.id;
+                      const avail = stockMap.get(b.id);
                       return (
                         <PressableMotion
                           key={b.id}
@@ -516,7 +649,17 @@ export function SaleFormScreen() {
                           >
                             {b.name}
                           </Text>
-                          {b.sizeLabel ? (
+                          {avail !== undefined ? (
+                            <Text
+                              style={[
+                                styles.pillStockText,
+                                isSelected && styles.pillStockTextActive,
+                                avail === 0 && styles.pillStockTextZero,
+                              ]}
+                            >
+                              {formatNumber(avail, locale)} in stock
+                            </Text>
+                          ) : b.sizeLabel ? (
                             <Text
                               style={[
                                 styles.pillSubLabel,
@@ -980,6 +1123,217 @@ export function SaleFormScreen() {
           </View>
         </MotionView>
 
+        {/* 7. Sale & Invoice Preview Section */}
+        <MotionView delay={170} duration={390} translateY={21}>
+          <View style={styles.previewCard}>
+            <View style={styles.previewHeaderRow}>
+              <View style={styles.previewHeaderTitleWrapper}>
+                <IconReceipt size={18} color="#0D8A58" />
+                <Text style={styles.previewTitle}>7. Sale Preview & Summary</Text>
+              </View>
+              <View
+                style={[
+                  styles.invoiceTypeBadge,
+                  d.invoiceType === 'GST'
+                    ? styles.invoiceTypeBadgeGst
+                    : styles.invoiceTypeBadgeNonGst,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.invoiceTypeBadgeText,
+                    d.invoiceType === 'GST'
+                      ? styles.invoiceTypeBadgeTextGst
+                      : styles.invoiceTypeBadgeTextNonGst,
+                  ]}
+                >
+                  {d.invoiceType === 'GST' ? 'TAX INVOICE' : 'NON-GST INVOICE'}
+                </Text>
+              </View>
+            </View>
+
+            {/* Customer Details in Preview */}
+            <View style={styles.previewCustomerBox}>
+              <Text style={styles.previewSectionLabel}>BILL TO / CUSTOMER</Text>
+              {selectedCustomer ? (
+                <View style={styles.previewCustomerRow}>
+                  <View style={styles.previewCustomerInfo}>
+                    <Text style={styles.previewCustomerName}>
+                      {selectedCustomer.name}
+                    </Text>
+                    {selectedCustomer.mobile ? (
+                      <Text style={styles.previewCustomerSub}>
+                        📱 +91 {selectedCustomer.mobile}
+                      </Text>
+                    ) : null}
+                    {selectedCustomer.gstin ? (
+                      <Text style={styles.previewCustomerSub}>
+                        GSTIN: {selectedCustomer.gstin}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {summary.data ? (
+                    <View style={styles.previewCustomerBalanceBox}>
+                      <Text style={styles.previewBalanceLabel}>Current Dues</Text>
+                      <Text
+                        style={[
+                          styles.previewBalanceValue,
+                          Number(summary.data.currentOutstanding) > 0
+                            ? styles.dueColorAmber
+                            : styles.dueColorGreen,
+                        ]}
+                      >
+                        {formatCurrencyINR(Number(summary.data.currentOutstanding), locale)}
+                      </Text>
+                      {Number(summary.data.availableAdvance ?? 0) > 0 ? (
+                        <Text style={styles.previewAdvanceTag}>
+                          Adv: {formatCurrencyINR(Number(summary.data.availableAdvance), locale)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={styles.previewWarningText}>⚠️ No customer selected</Text>
+              )}
+            </View>
+
+            {/* Items Table in Preview */}
+            <View style={styles.previewItemsBox}>
+              <Text style={styles.previewSectionLabel}>ITEMS DISPATCHED</Text>
+              {validItems.length > 0 ? (
+                validItems.map((item, idx) => {
+                  const brick = bricks.data.find((b) => b.id === item.brickSizeId);
+                  const rate = itemRate(item);
+                  const total = itemTotal(item);
+                  return (
+                    <View key={item.id} style={styles.previewItemRow}>
+                      <View style={styles.previewItemLeft}>
+                        <Text style={styles.previewItemName}>
+                          {idx + 1}. {brick?.name || 'Brick'}
+                        </Text>
+                        <Text style={styles.previewItemRateSub}>
+                          {formatNumber(Number(item.quantity || 0), locale)} pcs ×{' '}
+                          {formatCurrencyINR(rate, locale)}
+                          {item.pricingMode === 'TOTAL_BASED'
+                            ? ' (Agreed Total)'
+                            : ''}
+                        </Text>
+                      </View>
+                      <Text style={styles.previewItemAmount}>
+                        {formatCurrencyINR(total, locale)}
+                      </Text>
+                    </View>
+                  );
+                })
+              ) : (
+                <Text style={styles.previewWarningText}>⚠️ No valid items entered</Text>
+              )}
+            </View>
+
+            {/* Financial Calculations Breakdown */}
+            <View style={styles.previewCalcBox}>
+              <View style={styles.calcRow}>
+                <Text style={styles.calcLabel}>Material Subtotal</Text>
+                <Text style={styles.calcValue}>
+                  {formatCurrencyINR(subtotal, locale)}
+                </Text>
+              </View>
+
+              {transportCharge > 0 ? (
+                <View style={styles.calcRow}>
+                  <Text style={styles.calcLabel}>Transport Charge</Text>
+                  <Text style={styles.calcValue}>
+                    +{formatCurrencyINR(transportCharge, locale)}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={styles.previewDivider} />
+
+              <View style={styles.calcRowTotal}>
+                <Text style={styles.calcLabelTotal}>Grand Total</Text>
+                <Text style={styles.calcValueTotal}>
+                  {formatCurrencyINR(grandTotal, locale)}
+                </Text>
+              </View>
+
+              {d.useAdvance && advanceToApply > 0 ? (
+                <View style={styles.calcRowAdvance}>
+                  <Text style={styles.calcLabelAdvance}>
+                    - Deduct Customer Advance
+                  </Text>
+                  <Text style={styles.calcValueAdvance}>
+                    -{formatCurrencyINR(advanceToApply, locale)}
+                  </Text>
+                </View>
+              ) : null}
+
+              {receivedAmount > 0 ? (
+                <View style={styles.calcRowReceived}>
+                  <View>
+                    <Text style={styles.calcLabelReceived}>
+                      - Amount Received Now
+                    </Text>
+                    <Text style={styles.calcSubReceived}>
+                      via {d.paymentMethod}
+                      {selectedCashier
+                        ? ` • Cashier: ${selectedCashier.user.fullName}`
+                        : ''}
+                    </Text>
+                  </View>
+                  <Text style={styles.calcValueReceived}>
+                    -{formatCurrencyINR(receivedAmount, locale)}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={styles.previewDividerBold} />
+
+              <View style={styles.calcRowDue}>
+                <View>
+                  <Text style={styles.calcLabelDue}>Net Balance Due</Text>
+                  <Text style={styles.calcSubDue}>
+                    {dueAmount > 0
+                      ? 'Will be added to customer account'
+                      : 'Fully paid & settled'}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.calcValueDue,
+                    dueAmount > 0 ? styles.dueColorAmber : styles.dueColorGreen,
+                  ]}
+                >
+                  {formatCurrencyINR(dueAmount, locale)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Logistics & Notes Preview */}
+            {d.transportNotes || d.notes ? (
+              <View style={styles.previewNotesBox}>
+                {d.transportNotes ? (
+                  <View style={styles.previewNoteItem}>
+                    <Text style={styles.previewNoteLabel}>
+                      🚚 Transport Info:
+                    </Text>
+                    <Text style={styles.previewNoteText}>
+                      {d.transportNotes}
+                    </Text>
+                  </View>
+                ) : null}
+                {d.notes ? (
+                  <View style={styles.previewNoteItem}>
+                    <Text style={styles.previewNoteLabel}>📝 Notes:</Text>
+                    <Text style={styles.previewNoteText}>{d.notes}</Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        </MotionView>
+
         {/* Feedback Message Banner */}
         {msg ? (
           <MotionView delay={0} duration={200}>
@@ -1026,6 +1380,112 @@ export function SaleFormScreen() {
           </PressableMotion>
         </MotionView>
       </View>
+
+      {/* Quick Add Customer Modal */}
+      <Modal
+        visible={showAddCustomerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAddCustomerModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeaderRow}>
+              <View>
+                <Text style={styles.modalTitle}>Add New Customer</Text>
+                <Text style={styles.modalSubtitle}>
+                  Create customer & select for this sale
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setShowAddCustomerModal(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={styles.modalCloseText}>✕</Text>
+              </Pressable>
+            </View>
+
+            {customerCreateError ? (
+              <View style={styles.modalErrorBanner}>
+                <Text style={styles.modalErrorText}>{customerCreateError}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.modalInputGroup}>
+              <Text style={styles.modalFieldLabel}>Customer Full Name *</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="e.g. Ramesh Patil / Sharma Builders"
+                placeholderTextColor="#94A3B8"
+                value={newCustomerName}
+                onChangeText={setNewCustomerName}
+                autoFocus
+              />
+            </View>
+
+            <View style={styles.modalInputGroup}>
+              <Text style={styles.modalFieldLabel}>Mobile Number (10 digits)</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="e.g. 9876543210"
+                placeholderTextColor="#94A3B8"
+                value={newCustomerMobile}
+                onChangeText={setNewCustomerMobile}
+                keyboardType="phone-pad"
+                maxLength={10}
+              />
+            </View>
+
+            <View style={styles.modalInputGroup}>
+              <Text style={styles.modalFieldLabel}>GSTIN (Optional)</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="e.g. 27AAAAA0000A1Z5"
+                placeholderTextColor="#94A3B8"
+                value={newCustomerGstin}
+                onChangeText={(v) => setNewCustomerGstin(v.toUpperCase())}
+                autoCapitalize="characters"
+              />
+            </View>
+
+            <View style={styles.modalInputGroup}>
+              <Text style={styles.modalFieldLabel}>Address / Area (Optional)</Text>
+              <TextInput
+                style={styles.modalTextInput}
+                placeholder="e.g. Sector 4, Indiranagar"
+                placeholderTextColor="#94A3B8"
+                value={newCustomerAddress}
+                onChangeText={setNewCustomerAddress}
+              />
+            </View>
+
+            <View style={styles.modalActionsRow}>
+              <Pressable
+                style={styles.modalCancelBtn}
+                onPress={() => setShowAddCustomerModal(false)}
+                disabled={isCreatingCustomer}
+              >
+                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+              </Pressable>
+              <PressableMotion
+                scaleOnPress={0.96}
+                style={[
+                  styles.modalSaveBtn,
+                  isCreatingCustomer && styles.modalSaveBtnBusy,
+                ]}
+                onPress={() => void handleCreateCustomer()}
+                disabled={isCreatingCustomer}
+              >
+                {isCreatingCustomer ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.modalSaveBtnText}>Save & Select</Text>
+                )}
+              </PressableMotion>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -1681,4 +2141,476 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
   },
+  pillStockText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#059669',
+    marginTop: 2,
+  },
+  pillStockTextActive: {
+    color: '#FFFFFF',
+  },
+  pillStockTextZero: {
+    color: '#DC2626',
+  },
+
+  // Customer Section Header & Add Actions
+  headerActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  addCustomerInlineBtn: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  addCustomerInlineBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0D8A58',
+  },
+  newCustomerActionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#0D8A58',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 6,
+    marginRight: 6,
+  },
+  newCustomerChipIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#0D8A58',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newCustomerChipPlus: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    lineHeight: 16,
+  },
+  newCustomerChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0D8A58',
+  },
+  noCustomerFoundCard: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  noCustomerFoundText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#92400E',
+  },
+
+  // Section 7: Sale Preview & Summary Card
+  previewCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#0D8A58',
+    borderRadius: 16,
+    padding: 16,
+    gap: 14,
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  previewHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 10,
+  },
+  previewHeaderTitleWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  previewTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  invoiceTypeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  invoiceTypeBadgeGst: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  invoiceTypeBadgeNonGst: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  invoiceTypeBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  invoiceTypeBadgeTextGst: {
+    color: '#1D4ED8',
+  },
+  invoiceTypeBadgeTextNonGst: {
+    color: '#475569',
+  },
+  previewSectionLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.6,
+    marginBottom: 6,
+  },
+  previewCustomerBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  previewCustomerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  previewCustomerInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  previewCustomerName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  previewCustomerSub: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '500',
+  },
+  previewCustomerBalanceBox: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  previewBalanceLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  previewBalanceValue: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  previewAdvanceTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#059669',
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginTop: 2,
+  },
+  previewWarningText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#D97706',
+  },
+  previewItemsBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 8,
+  },
+  previewItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 3,
+  },
+  previewItemLeft: {
+    flex: 1,
+  },
+  previewItemName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  previewItemRateSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  previewItemAmount: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  previewCalcBox: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    gap: 6,
+  },
+  calcRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  calcLabel: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '500',
+  },
+  calcValue: {
+    fontSize: 13,
+    color: '#1E293B',
+    fontWeight: '600',
+  },
+  previewDivider: {
+    height: 1,
+    backgroundColor: '#CBD5E1',
+    marginVertical: 4,
+  },
+  calcRowTotal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  calcLabelTotal: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  calcValueTotal: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0D8A58',
+  },
+  calcRowAdvance: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  calcLabelAdvance: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  calcValueAdvance: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  calcRowReceived: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 2,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  calcLabelReceived: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  calcSubReceived: {
+    fontSize: 10,
+    color: '#64748B',
+  },
+  calcValueReceived: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#059669',
+  },
+  previewDividerBold: {
+    height: 1.5,
+    backgroundColor: '#86EFAC',
+    marginVertical: 4,
+  },
+  calcRowDue: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  calcLabelDue: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  calcSubDue: {
+    fontSize: 10,
+    color: '#64748B',
+  },
+  calcValueDue: {
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  previewNotesBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 4,
+  },
+  previewNoteItem: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  previewNoteLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  previewNoteText: {
+    fontSize: 11,
+    color: '#1E293B',
+    flex: 1,
+  },
+
+  // Modal Styles
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    gap: 14,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingBottom: 10,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  modalCloseText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#94A3B8',
+    padding: 4,
+  },
+  modalErrorBanner: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 8,
+    padding: 8,
+  },
+  modalErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#B91C1C',
+    textAlign: 'center',
+  },
+  modalInputGroup: {
+    gap: 4,
+  },
+  modalFieldLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  modalTextInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  modalActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+  modalCancelBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  modalSaveBtn: {
+    flex: 2,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#0D8A58',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSaveBtnBusy: {
+    backgroundColor: '#059669',
+    opacity: 0.8,
+  },
+  modalSaveBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
 });
+
