@@ -12,7 +12,17 @@ import {
 } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Calendar, Clock, Coins, Factory, Sun } from 'lucide-react-native';
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Coins,
+  Factory,
+  Info,
+  Sparkles,
+  Sun,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
@@ -773,10 +783,15 @@ export function ProductionEntryScreen() {
         <MotionView delay={30} duration={260} translateY={6}>
           <View style={s.topActionBar}>
             <View style={s.topActionLeft}>
-              <IconIsometricBricksStack size={22} color="#078A45" />
-              <Text style={s.topActionTitle}>
-                {t('production.newBatch', { defaultValue: 'New Production Batch' })}
-              </Text>
+              <View style={s.topActionIconTile}>
+                <IconIsometricBricksStack size={20} color="#078A45" />
+              </View>
+              <View>
+                <Text style={s.topActionTitle}>
+                  {t('production.newBatch', { defaultValue: 'New Production Batch' })}
+                </Text>
+                <Text style={s.topActionSubtitle}>Daily manufacturing run</Text>
+              </View>
             </View>
             <PressableMotion
               scaleOnPress={0.94}
@@ -785,8 +800,9 @@ export function ProductionEntryScreen() {
               accessibilityRole="button"
               accessibilityLabel="Use last production setup"
             >
+              <Clock size={12} color="#078A45" style={{ marginRight: 4 }} />
               <Text style={s.useLastBtnText}>
-                ⏱️ {t('production.useLast', { defaultValue: 'Use last values' })}
+                {t('production.useLast', { defaultValue: 'Use last values' })}
               </Text>
             </PressableMotion>
           </View>
@@ -797,7 +813,7 @@ export function ProductionEntryScreen() {
           <View style={s.formContainer}>
             {/* Field: Manufacturing Plant Selection (Admin Parity) */}
             {plantOptions.data.length > 0 ? (
-              <View style={{ marginBottom: 16 }}>
+              <View style={s.fieldSection}>
                 <View style={s.fieldLabelRow}>
                   <Factory size={15} color="#0B8F52" />
                   <Text style={s.fieldLabel}>
@@ -812,8 +828,8 @@ export function ProductionEntryScreen() {
                         key={p.id}
                         scaleOnPress={0.96}
                         style={[
-                          s.brickChip,
-                          isSelected ? s.brickChipSelected : s.brickChipUnselected,
+                          s.plantChip,
+                          isSelected ? s.plantChipSelected : s.plantChipUnselected,
                         ]}
                         onPress={() => {
                           setSelectedPlantId(p.id);
@@ -821,14 +837,19 @@ export function ProductionEntryScreen() {
                         }}
                         accessibilityRole="button"
                       >
-                        <Text
-                          style={[
-                            s.brickChipName,
-                            isSelected ? s.brickChipNameSelected : s.brickChipNameUnselected,
-                          ]}
-                        >
-                          {p.name}
-                        </Text>
+                        <View style={s.plantChipInner}>
+                          {isSelected ? (
+                            <CheckCircle2 size={14} color="#0B8F52" style={{ marginRight: 6 }} />
+                          ) : null}
+                          <Text
+                            style={[
+                              s.plantChipName,
+                              isSelected ? s.plantChipNameSelected : s.plantChipNameUnselected,
+                            ]}
+                          >
+                            {p.name}
+                          </Text>
+                        </View>
                       </PressableMotion>
                     );
                   })}
@@ -837,50 +858,52 @@ export function ProductionEntryScreen() {
             ) : null}
 
             {/* Field: Brick Size Selection */}
-            <Text style={s.fieldLabel}>
-              {t('production.brick', { defaultValue: 'Brick / size' })}
-            </Text>
-            <View style={s.brickChipsRow}>
-              {brickOptions.data.map((b) => {
-                const isSelected = brickSizeId === b.id;
-                return (
-                  <PressableMotion
-                    key={b.id}
-                    scaleOnPress={0.96}
-                    style={[
-                      s.brickChip,
-                      isSelected ? s.brickChipSelected : s.brickChipUnselected,
-                    ]}
-                    onPress={() => handleSelectBrick(b.id)}
-                    accessibilityRole="button"
-                  >
-                    <Text
+            <View style={s.fieldSection}>
+              <Text style={s.fieldLabel}>
+                {t('production.brick', { defaultValue: 'Brick / size' })}
+              </Text>
+              <View style={s.brickChipsRow}>
+                {brickOptions.data.map((b) => {
+                  const isSelected = brickSizeId === b.id;
+                  return (
+                    <PressableMotion
+                      key={b.id}
+                      scaleOnPress={0.96}
                       style={[
-                        s.brickChipName,
-                        isSelected ? s.brickChipNameSelected : s.brickChipNameUnselected,
+                        s.brickChip,
+                        isSelected ? s.brickChipSelected : s.brickChipUnselected,
                       ]}
+                      onPress={() => handleSelectBrick(b.id)}
+                      accessibilityRole="button"
                     >
-                      {b.name}
-                    </Text>
-                    {b.sizeLabel ? (
                       <Text
                         style={[
-                          s.brickChipSize,
-                          isSelected ? s.brickChipSizeSelected : s.brickChipSizeUnselected,
+                          s.brickChipName,
+                          isSelected ? s.brickChipNameSelected : s.brickChipNameUnselected,
                         ]}
                       >
-                        {b.sizeLabel}
+                        {b.name}
                       </Text>
-                    ) : null}
-                  </PressableMotion>
-                );
-              })}
+                      {b.sizeLabel ? (
+                        <Text
+                          style={[
+                            s.brickChipSize,
+                            isSelected ? s.brickChipSizeSelected : s.brickChipSizeUnselected,
+                          ]}
+                        >
+                          {b.sizeLabel}
+                        </Text>
+                      ) : null}
+                    </PressableMotion>
+                  );
+                })}
+              </View>
             </View>
 
             {/* Field: Recipe Selection */}
             {activeRecipes.length > 0 ? (
-              <>
-                <Text style={[s.fieldLabel, { marginTop: 16 }]}>
+              <View style={s.fieldSection}>
+                <Text style={s.fieldLabel}>
                   {t('production.recipe', { defaultValue: 'Recipe' })}
                 </Text>
                 <View style={s.recipeChipsRow}>
@@ -917,127 +940,135 @@ export function ProductionEntryScreen() {
                     );
                   })}
                 </View>
-              </>
+              </View>
             ) : null}
 
             {/* Field: Quantity Produced */}
-            <Text style={[s.fieldLabel, { marginTop: 16 }]}>
-              {t('production.quantity', { defaultValue: 'Quantity produced' })}
-            </Text>
-            <View style={s.qtyInputRow}>
-              <TextInput
-                style={s.qtyInput}
-                value={quantity}
-                onChangeText={setQuantity}
-                placeholder="0"
-                placeholderTextColor="#94A3B8"
-                keyboardType="decimal-pad"
-              />
-              <Text style={s.qtyUnitText}>pcs</Text>
-            </View>
+            <View style={s.fieldSection}>
+              <Text style={s.fieldLabel}>
+                {t('production.quantity', { defaultValue: 'Quantity produced' })}
+              </Text>
+              <View style={s.qtyInputRow}>
+                <TextInput
+                  style={s.qtyInput}
+                  value={quantity}
+                  onChangeText={setQuantity}
+                  placeholder="0"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                />
+                <View style={s.qtyUnitBadge}>
+                  <Text style={s.qtyUnitText}>pcs</Text>
+                </View>
+              </View>
 
-            {/* Quick Add Steppers */}
-            <View style={s.quickQtyRow}>
-              {QUICK_QUANTITIES.map((amt) => (
-                <PressableMotion
-                  key={amt}
-                  scaleOnPress={0.92}
-                  style={s.quickQtyChip}
-                  onPress={() => handleQuickAddQty(amt)}
-                  accessibilityRole="button"
-                >
-                  <Text style={s.quickQtyText}>+{formatNumber(amt, locale)}</Text>
-                </PressableMotion>
-              ))}
+              {/* Quick Add Steppers */}
+              <View style={s.quickQtyRow}>
+                {QUICK_QUANTITIES.map((amt) => (
+                  <PressableMotion
+                    key={amt}
+                    scaleOnPress={0.92}
+                    style={s.quickQtyChip}
+                    onPress={() => handleQuickAddQty(amt)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={s.quickQtyText}>+{formatNumber(amt, locale)}</Text>
+                  </PressableMotion>
+                ))}
+              </View>
             </View>
 
             {/* Field: Shift Selector */}
-            <Text style={[s.fieldLabel, { marginTop: 16 }]}>
-              {t('production.shift', { defaultValue: 'Shift (optional)' })}
-            </Text>
-            <View style={s.shiftsRow}>
-              {SHIFTS.map((sh) => {
-                const isSelected = shift === sh;
-                return (
-                  <PressableMotion
-                    key={sh}
-                    scaleOnPress={0.95}
-                    style={[
-                      s.shiftChip,
-                      isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
-                    ]}
-                    onPress={() => setShift(sh)}
-                    accessibilityRole="button"
-                  >
-                    <Text
+            <View style={s.fieldSection}>
+              <Text style={s.fieldLabel}>
+                {t('production.shift', { defaultValue: 'Shift (optional)' })}
+              </Text>
+              <View style={s.shiftsRow}>
+                {SHIFTS.map((sh) => {
+                  const isSelected = shift === sh;
+                  return (
+                    <PressableMotion
+                      key={sh}
+                      scaleOnPress={0.95}
                       style={[
-                        s.shiftChipText,
-                        isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
+                        s.shiftChip,
+                        isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
                       ]}
+                      onPress={() => setShift(sh)}
+                      accessibilityRole="button"
                     >
-                      {sh}
-                    </Text>
-                  </PressableMotion>
-                );
-              })}
+                      <Text
+                        style={[
+                          s.shiftChipText,
+                          isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
+                        ]}
+                      >
+                        {sh}
+                      </Text>
+                    </PressableMotion>
+                  );
+                })}
+              </View>
             </View>
 
             {/* Field: Production Date (Admin Parity) */}
-            <View style={[s.dateSectionHeader, { marginTop: 18 }]}>
-              <Text style={s.fieldLabel}>
-                {t('production.date', { defaultValue: 'Production date' })}
-              </Text>
-              <View style={s.dateBadge}>
-                <Text style={s.dateBadgeText}>{formatDate(selectedDate.toISOString(), locale)}</Text>
+            <View style={s.fieldSection}>
+              <View style={s.dateSectionHeader}>
+                <Text style={s.fieldLabel}>
+                  {t('production.date', { defaultValue: 'Production date' })}
+                </Text>
+                <View style={s.dateBadge}>
+                  <Text style={s.dateBadgeText}>{formatDate(selectedDate.toISOString(), locale)}</Text>
+                </View>
               </View>
-            </View>
-            <View style={s.datePillsRow}>
-              <PressableMotion
-                scaleOnPress={0.95}
-                style={[s.datePill, isToday(selectedDate) && s.datePillActive]}
-                onPress={handleSetToday}
-                accessibilityRole="button"
-              >
-                <Sun size={13} color={isToday(selectedDate) ? '#0B8F52' : '#64748B'} />
-                <Text style={[s.datePillText, isToday(selectedDate) && s.datePillTextActive]}>
-                  {t('production.today', { defaultValue: 'Today' })}
-                </Text>
-              </PressableMotion>
-
-              <PressableMotion
-                scaleOnPress={0.95}
-                style={[s.datePill, isYesterday(selectedDate) && s.datePillActive]}
-                onPress={handleSetYesterday}
-                accessibilityRole="button"
-              >
-                <Clock size={13} color={isYesterday(selectedDate) ? '#0B8F52' : '#64748B'} />
-                <Text style={[s.datePillText, isYesterday(selectedDate) && s.datePillTextActive]}>
-                  {t('production.yesterday', { defaultValue: 'Yesterday' })}
-                </Text>
-              </PressableMotion>
-
-              <PressableMotion
-                scaleOnPress={0.95}
-                style={[
-                  s.datePill,
-                  !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillActive,
-                ]}
-                onPress={() => setShowDatePicker(true)}
-                accessibilityRole="button"
-              >
-                <Calendar
-                  size={13}
-                  color={!isToday(selectedDate) && !isYesterday(selectedDate) ? '#0B8F52' : '#64748B'}
-                />
-                <Text
-                  style={[
-                    s.datePillText,
-                    !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillTextActive,
-                  ]}
+              <View style={s.datePillsRow}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.datePill, isToday(selectedDate) && s.datePillActive]}
+                  onPress={handleSetToday}
+                  accessibilityRole="button"
                 >
-                  {t('production.customDate', { defaultValue: 'Custom' })}
-                </Text>
-              </PressableMotion>
+                  <Sun size={13} color={isToday(selectedDate) ? '#0B8F52' : '#64748B'} />
+                  <Text style={[s.datePillText, isToday(selectedDate) && s.datePillTextActive]}>
+                    {t('production.today', { defaultValue: 'Today' })}
+                  </Text>
+                </PressableMotion>
+
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.datePill, isYesterday(selectedDate) && s.datePillActive]}
+                  onPress={handleSetYesterday}
+                  accessibilityRole="button"
+                >
+                  <Clock size={13} color={isYesterday(selectedDate) ? '#0B8F52' : '#64748B'} />
+                  <Text style={[s.datePillText, isYesterday(selectedDate) && s.datePillTextActive]}>
+                    {t('production.yesterday', { defaultValue: 'Yesterday' })}
+                  </Text>
+                </PressableMotion>
+
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[
+                    s.datePill,
+                    !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillActive,
+                  ]}
+                  onPress={() => setShowDatePicker(true)}
+                  accessibilityRole="button"
+                >
+                  <Calendar
+                    size={13}
+                    color={!isToday(selectedDate) && !isYesterday(selectedDate) ? '#0B8F52' : '#64748B'}
+                  />
+                  <Text
+                    style={[
+                      s.datePillText,
+                      !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillTextActive,
+                    ]}
+                  >
+                    {t('production.customDate', { defaultValue: 'Custom' })}
+                  </Text>
+                </PressableMotion>
+              </View>
             </View>
 
             {/* 4. MATERIAL CONSUMPTION SECTION */}
@@ -1045,7 +1076,9 @@ export function ProductionEntryScreen() {
               {/* Section Header */}
               <View style={s.consumptionHeaderRow}>
                 <View style={s.consumptionHeaderLeft}>
-                  <IconClipboardCheck size={20} color="#0B8F52" />
+                  <View style={s.consumptionIconTile}>
+                    <IconClipboardCheck size={18} color="#0B8F52" />
+                  </View>
                   <Text style={s.consumptionSectionTitle}>
                     {t('production.materials', { defaultValue: 'Material Consumption' })}
                   </Text>
@@ -1063,7 +1096,7 @@ export function ProductionEntryScreen() {
                       style={s.resetAllBtn}
                       onPress={handleResetAllOverrides}
                     >
-                      <Text style={s.resetAllBtnText}>Reset Overrides</Text>
+                      <Text style={s.resetAllBtnText}>Reset</Text>
                     </PressableMotion>
                   ) : null}
 
@@ -1078,9 +1111,9 @@ export function ProductionEntryScreen() {
                     }}
                     accessibilityRole="button"
                   >
-                    <IconPlus size={14} color="#078A45" />
+                    <IconPlus size={13} color="#078A45" />
                     <Text style={s.addMaterialBtnText}>
-                      {t('production.addMaterial', { defaultValue: '+ Add material' })}
+                      {t('production.addMaterial', { defaultValue: 'Add material' })}
                     </Text>
                   </PressableMotion>
                 </View>
@@ -1117,7 +1150,7 @@ export function ProductionEntryScreen() {
                           isOverridden && s.materialCardOverridden,
                         ]}
                       >
-                        {/* Top Row: Icon + Name + Unit + Delete */}
+                        {/* Top Row: Icon + Name + Unit + Input + Delete */}
                         <View style={s.materialCardTopRow}>
                           <View style={s.materialIconTile}>
                             {getMaterialIcon(matName)}
@@ -1131,7 +1164,12 @@ export function ProductionEntryScreen() {
                           </View>
 
                           {/* Consumed Quantity Input */}
-                          <View style={s.materialQtyInputWrap}>
+                          <View
+                            style={[
+                              s.materialQtyInputWrap,
+                              isOverridden && s.materialQtyInputWrapOverridden,
+                            ]}
+                          >
                             <TextInput
                               style={[
                                 s.materialQtyInput,
@@ -1163,8 +1201,8 @@ export function ProductionEntryScreen() {
                                 <View style={s.overrideBadge}>
                                   <Text style={s.overrideBadgeText}>⚠️ Overridden</Text>
                                 </View>
-                                <Text style={s.overrideDiffText}>
-                                  Calculated: {m.calculatedQuantity} → Final: {m.quantityConsumed} (
+                                <Text style={s.overrideDiffText} numberOfLines={1}>
+                                  Calc: {m.calculatedQuantity} → Final: {m.quantityConsumed} (
                                   {diff > 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2)} {unitCode})
                                 </Text>
                                 <Pressable
@@ -1207,7 +1245,7 @@ export function ProductionEntryScreen() {
                   })}
                 </View>
               ) : (
-                /* Empty Prompt State when quantity is 0 or no materials */
+                /* Empty Prompt State */
                 <View style={s.emptyMaterialsBox}>
                   <Text style={s.emptyMaterialsTitle}>
                     {Number(quantity) > 0
@@ -1262,20 +1300,22 @@ export function ProductionEntryScreen() {
             ) : null}
 
             {/* Field: Notes (Optional) */}
-            <Text style={[s.fieldLabel, { marginTop: 20 }]}>
-              {t('production.notes', { defaultValue: 'Notes (Optional)' })}
-            </Text>
-            <TextInput
-              style={s.notesInput}
-              value={notes}
-              onChangeText={setNotes}
-              placeholder={t('production.notesBatchPlaceholder', {
-                defaultValue: 'Any additional remarks, chamber / mix batch details…',
-              })}
-              placeholderTextColor="#94A3B8"
-              multiline
-              numberOfLines={3}
-            />
+            <View style={[s.fieldSection, { marginTop: 4 }]}>
+              <Text style={s.fieldLabel}>
+                {t('production.notes', { defaultValue: 'Notes (Optional)' })}
+              </Text>
+              <TextInput
+                style={s.notesInput}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('production.notesBatchPlaceholder', {
+                  defaultValue: 'Any additional remarks, chamber / mix batch details…',
+                })}
+                placeholderTextColor="#94A3B8"
+                multiline
+                numberOfLines={3}
+              />
+            </View>
 
             {/* Feedback Alert */}
             {feedback ? (
@@ -1289,18 +1329,27 @@ export function ProductionEntryScreen() {
                     : s.feedbackInfo,
                 ]}
               >
-                <Text
-                  style={[
-                    s.feedbackText,
-                    feedback.type === 'success'
-                      ? s.feedbackTextSuccess
-                      : feedback.type === 'error'
-                      ? s.feedbackTextError
-                      : s.feedbackTextInfo,
-                  ]}
-                >
-                  {feedback.message}
-                </Text>
+                <View style={s.feedbackContentRow}>
+                  {feedback.type === 'success' ? (
+                    <CheckCircle2 size={16} color="#065F46" style={{ marginRight: 8 }} />
+                  ) : feedback.type === 'error' ? (
+                    <AlertCircle size={16} color="#991B1B" style={{ marginRight: 8 }} />
+                  ) : (
+                    <Info size={16} color="#1E40AF" style={{ marginRight: 8 }} />
+                  )}
+                  <Text
+                    style={[
+                      s.feedbackText,
+                      feedback.type === 'success'
+                        ? s.feedbackTextSuccess
+                        : feedback.type === 'error'
+                        ? s.feedbackTextError
+                        : s.feedbackTextInfo,
+                    ]}
+                  >
+                    {feedback.message}
+                  </Text>
+                </View>
               </View>
             ) : null}
 
@@ -1315,9 +1364,12 @@ export function ProductionEntryScreen() {
               {busy ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={s.submitButtonText}>
-                  {t('production.save', { defaultValue: 'Record Production Batch' })}
-                </Text>
+                <View style={s.submitButtonContent}>
+                  <Sparkles size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <Text style={s.submitButtonText}>
+                    {t('production.save', { defaultValue: 'Record Production Batch' })}
+                  </Text>
+                </View>
               )}
             </PressableMotion>
           </View>
@@ -1334,7 +1386,12 @@ export function ProductionEntryScreen() {
         <View style={s.modalBackdrop}>
           <View style={s.modalSheet}>
             <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Add Raw Material</Text>
+              <View style={s.modalHeaderTitleRow}>
+                <View style={s.modalHeaderIconTile}>
+                  <IconPlus size={16} color="#078A45" />
+                </View>
+                <Text style={s.modalTitle}>Add Raw Material</Text>
+              </View>
               <Pressable onPress={() => setShowAddModal(false)} hitSlop={8}>
                 <IconClose size={20} color="#64748B" />
               </Pressable>
@@ -1441,7 +1498,7 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     flexGrow: 1,
     gap: 0,
-    paddingBottom: 88,
+    paddingBottom: 96,
   },
   bodyContainer: {
     paddingHorizontal: 20,
@@ -1455,34 +1512,54 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     marginBottom: 20,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
   topActionLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+  topActionIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topActionTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#0F172A',
   },
+  topActionSubtitle: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
   useLastBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 7,
+    borderRadius: 9,
     backgroundColor: '#E6F7EE',
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
   useLastBtnText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#078A45',
   },
@@ -1491,6 +1568,9 @@ const s = StyleSheet.create({
   formContainer: {
     backgroundColor: '#FFFFFF',
     marginBottom: 28,
+  },
+  fieldSection: {
+    marginBottom: 18,
   },
   fieldLabelRow: {
     flexDirection: 'row',
@@ -1505,13 +1585,8 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
 
-  /* Brick / Plant Chips */
-  brickChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  brickChip: {
+  /* Plant Chips */
+  plantChip: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
@@ -1519,9 +1594,52 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  plantChipSelected: {
+    backgroundColor: '#E6F7EE',
+    borderColor: '#0B8F52',
+  },
+  plantChipUnselected: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  plantChipInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  plantChipName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  plantChipNameSelected: {
+    color: '#0B8F52',
+  },
+  plantChipNameUnselected: {
+    color: '#334155',
+  },
+
+  /* Brick Chips */
+  brickChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  brickChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 110,
+  },
   brickChipSelected: {
     backgroundColor: '#E6F7EE',
     borderColor: '#0B8F52',
+    shadowColor: '#0B8F52',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   brickChipUnselected: {
     backgroundColor: '#F8FAFC',
@@ -1538,8 +1656,9 @@ const s = StyleSheet.create({
     color: '#334155',
   },
   brickChipSize: {
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 2,
+    fontWeight: '500',
   },
   brickChipSizeSelected: {
     color: '#078A45',
@@ -1601,19 +1720,24 @@ const s = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
-    height: 52,
+    height: 54,
   },
   qtyInput: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '700',
     color: '#0F172A',
   },
+  qtyUnitBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
   qtyUnitText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748B',
-    marginLeft: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
   },
   quickQtyRow: {
     flexDirection: 'row',
@@ -1631,8 +1755,8 @@ const s = StyleSheet.create({
   },
   quickQtyText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
+    fontWeight: '700',
+    color: '#334155',
   },
 
   /* Shifts */
@@ -1670,12 +1794,12 @@ const s = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* Production Date (Admin Parity) */
+  /* Production Date */
   dateSectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   dateBadge: {
     backgroundColor: '#E6F7EE',
@@ -1691,15 +1815,14 @@ const s = StyleSheet.create({
   datePillsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 4,
   },
   datePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
+    paddingVertical: 8,
+    borderRadius: 9,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1720,23 +1843,37 @@ const s = StyleSheet.create({
 
   /* Material Consumption Section */
   consumptionSection: {
-    marginTop: 22,
+    marginTop: 6,
+    marginBottom: 18,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
   },
   consumptionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   consumptionHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  consumptionIconTile: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   consumptionSectionTitle: {
     fontSize: 15,
@@ -1745,7 +1882,7 @@ const s = StyleSheet.create({
   },
   matCountBadge: {
     backgroundColor: '#E6F7EE',
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 1.5,
     borderRadius: 8,
   },
@@ -1757,7 +1894,7 @@ const s = StyleSheet.create({
   consumptionHeaderActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   resetAllBtn: {
     paddingHorizontal: 8,
@@ -1784,7 +1921,7 @@ const s = StyleSheet.create({
     borderColor: '#A7F3D0',
   },
   addMaterialBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#078A45',
   },
@@ -1822,9 +1959,9 @@ const s = StyleSheet.create({
     gap: 10,
   },
   materialIconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1838,7 +1975,7 @@ const s = StyleSheet.create({
     color: '#0F172A',
   },
   materialUnitLabel: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#64748B',
     marginTop: 1,
   },
@@ -1850,12 +1987,16 @@ const s = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
-    height: 38,
-    minWidth: 110,
+    height: 40,
+    minWidth: 115,
+  },
+  materialQtyInputWrapOverridden: {
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFDF5',
   },
   materialQtyInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#0F172A',
     textAlign: 'right',
@@ -1867,8 +2008,8 @@ const s = StyleSheet.create({
   materialQtyInputUnit: {
     fontSize: 11,
     color: '#64748B',
-    marginLeft: 4,
-    fontWeight: '500',
+    marginLeft: 5,
+    fontWeight: '600',
   },
   deleteMaterialBtn: {
     padding: 6,
@@ -1988,8 +2129,8 @@ const s = StyleSheet.create({
 
   /* Estimated Cost Preview Card */
   costPreviewCard: {
-    marginTop: 18,
-    borderRadius: 14,
+    marginBottom: 18,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#D1FAE5',
     backgroundColor: '#F0FDF4',
@@ -2026,7 +2167,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     paddingVertical: 10,
@@ -2063,7 +2204,7 @@ const s = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
     textAlignVertical: 'top',
-    minHeight: 70,
+    minHeight: 74,
   },
 
   /* Feedback */
@@ -2085,7 +2226,12 @@ const s = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderColor: '#BFDBFE',
   },
+  feedbackContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   feedbackText: {
+    flex: 1,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -2102,23 +2248,27 @@ const s = StyleSheet.create({
   /* Submit Button */
   submitButton: {
     backgroundColor: '#078A45',
-    borderRadius: 14,
-    height: 52,
+    borderRadius: 16,
+    height: 54,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 24,
     shadowColor: '#078A45',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 3,
   },
   submitButtonDisabled: {
     opacity: 0.6,
   },
+  submitButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   submitButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
@@ -2144,6 +2294,19 @@ const s = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
+  },
+  modalHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalHeaderIconTile: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 17,
