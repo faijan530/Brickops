@@ -21,6 +21,7 @@ import {
   Banknote,
   Building2,
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
   FileText,
@@ -787,15 +788,15 @@ export function PurchaseScreen() {
           {activeTab === 'form' ? (
             /* ==================== FORM VIEW ==================== */
             <View style={styles.formContainer}>
-              {/* SECTION 1: Purchase Details & Masters */}
+              {/* SECTION 1: Purchase Details & Pricing (Unified Card) */}
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeaderRow}>
                   <View style={styles.sectionTitleGroup}>
                     <Text style={styles.sectionTitle}>
-                      {t('inventory.purchaseDetails', { defaultValue: '1. Purchase Details' })}
+                      {t('inventory.purchaseDetails', { defaultValue: '1. Purchase Details & Pricing' })}
                     </Text>
                     <Text style={styles.sectionSubtitle}>
-                      Select supplier and raw material intake
+                      Supplier, raw material intake, weight & rates
                     </Text>
                   </View>
                   <PressableMotion
@@ -852,89 +853,104 @@ export function PurchaseScreen() {
                           </Text>
                         </View>
                       ) : null}
+                      <Pressable
+                        style={styles.changeVendorBtn}
+                        onPress={() =>
+                          patch({
+                            vendorId: '',
+                            useAdvance: false,
+                            advanceChoice: 'DUE',
+                          })
+                        }
+                      >
+                        <Text style={styles.changeVendorBtnText}>Change</Text>
+                      </Pressable>
                     </View>
-                  ) : null}
-
-                  {/* Vendor Pills Carousel / Wrap */}
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalPillsContainer}
-                  >
-                    {vendors.data.map((v) => {
-                      const isSelected = form.vendorId === v.id;
-                      return (
-                        <PressableMotion
-                          key={v.id}
-                          scaleOnPress={0.95}
-                          style={[
-                            styles.vendorChip,
-                            isSelected && styles.vendorChipActive,
-                          ]}
-                          onPress={() =>
-                            patch({
-                              vendorId: v.id,
-                              useAdvance: false,
-                              advanceChoice: 'DUE',
-                            })
-                          }
-                        >
-                          <Text
-                            style={[
-                              styles.vendorChipText,
-                              isSelected && styles.vendorChipTextActive,
-                            ]}
-                            numberOfLines={1}
+                  ) : (
+                    /* Vendor Pills Carousel (when no vendor selected) */
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.horizontalPillsContainer}
+                    >
+                      {vendors.data.map((v) => {
+                        return (
+                          <PressableMotion
+                            key={v.id}
+                            scaleOnPress={0.95}
+                            style={styles.vendorChip}
+                            onPress={() =>
+                              patch({
+                                vendorId: v.id,
+                                useAdvance: false,
+                                advanceChoice: 'DUE',
+                              })
+                            }
                           >
-                            {v.name}
-                          </Text>
-                        </PressableMotion>
-                      );
-                    })}
-                  </ScrollView>
+                            <Text style={styles.vendorChipText} numberOfLines={1}>
+                              {v.name}
+                            </Text>
+                          </PressableMotion>
+                        );
+                      })}
+                    </ScrollView>
+                  )}
                 </View>
 
-                {/* Material Selection Chips */}
+                {/* Material Selection Grid (2-Column SaaS Cards) */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.fieldLabel}>
                     {t('inventory.material', { defaultValue: 'Raw material' })} *
                   </Text>
-                  <View style={styles.materialsWrap}>
+                  <View style={styles.materialGrid}>
                     {materials.data.map((m) => {
                       const isSelected = form.materialId === m.id;
+                      const unit = m.unit?.code ?? 'UNIT';
                       return (
                         <PressableMotion
                           key={m.id}
-                          scaleOnPress={0.95}
+                          scaleOnPress={0.96}
                           style={[
-                            styles.materialCardChip,
-                            isSelected && styles.materialCardChipActive,
+                            styles.materialCard,
+                            isSelected && styles.materialCardSelected,
                           ]}
                           onPress={() => patch({ materialId: m.id })}
                         >
-                          <Text
+                          <View
                             style={[
-                              styles.materialChipName,
-                              isSelected && styles.materialChipNameActive,
+                              styles.materialIconTile,
+                              isSelected && styles.materialIconTileSelected,
                             ]}
                           >
-                            {m.name}
-                          </Text>
-                          {m.unit?.code ? (
-                            <View
+                            <Layers
+                              size={15}
+                              color={isSelected ? '#0D8A58' : '#64748B'}
+                              strokeWidth={2.2}
+                            />
+                          </View>
+                          <View style={styles.materialTextCol}>
+                            <Text
                               style={[
-                                styles.materialUnitBadge,
-                                isSelected && styles.materialUnitBadgeActive,
+                                styles.materialName,
+                                isSelected && styles.materialNameSelected,
                               ]}
+                              numberOfLines={1}
                             >
-                              <Text
-                                style={[
-                                  styles.materialUnitText,
-                                  isSelected && styles.materialUnitTextActive,
-                                ]}
-                              >
-                                {m.unit.code}
-                              </Text>
+                              {m.name}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.materialUnitCodeText,
+                                isSelected && styles.materialUnitCodeTextSelected,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              Unit: {unit}
+                            </Text>
+                          </View>
+                          {isSelected ? (
+                            <View style={styles.materialCheckBadge}>
+                              <Check size={10} color="#FFFFFF" strokeWidth={3} />
                             </View>
                           ) : null}
                         </PressableMotion>
@@ -966,17 +982,18 @@ export function PurchaseScreen() {
                     </View>
                   </Pressable>
                 </View>
-              </View>
 
-              {/* SECTION 2: Quantity & Pricing (2-Way Pricing Logic) */}
-              <View style={styles.pricingCard}>
+                {/* Inner Section Divider */}
+                <View style={styles.innerSectionDivider} />
+
+                {/* Integrated Quantity & 2-Way Pricing Header */}
                 <View style={styles.pricingHeaderRow}>
                   <View>
-                    <Text style={styles.pricingCardHeader}>
-                      {t('inventory.pricingHeading', { defaultValue: '2. Quantity & Pricing' })}
+                    <Text style={styles.innerSubheadTitle}>
+                      Quantity & Valuation
                     </Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Intake weight, unit rates & freight
+                    <Text style={styles.innerSubheadSubtitle}>
+                      Intake weight, unit rates & freight calculation
                     </Text>
                   </View>
                   <View style={styles.infoPill}>
@@ -984,19 +1001,12 @@ export function PurchaseScreen() {
                   </View>
                 </View>
 
-                <View style={styles.pricingHelperBanner}>
-                  <Text style={styles.pricingHelperText}>
-                    Enter any two values (Quantity, Rate, or Total Value). The third is
-                    derived automatically.
-                  </Text>
-                </View>
-
                 {/* Quantity & Rate 2-Column Row */}
                 <View style={styles.rowInputs}>
                   <View style={styles.colInput}>
                     <Text style={styles.fieldLabel}>
                       {t('inventory.quantity', { defaultValue: 'Quantity' })}{' '}
-                      <Text style={styles.unitBadge}>({unitCode})</Text>
+                      <Text style={styles.unitBadge}>({unitCode})</Text> *
                     </Text>
                     <View style={styles.inputBoxContainer}>
                       <TextInput
@@ -1013,7 +1023,7 @@ export function PurchaseScreen() {
                   <View style={styles.colInput}>
                     <Text style={styles.fieldLabel}>
                       {t('inventory.rate', { defaultValue: 'Rate' })}{' '}
-                      <Text style={styles.unitBadge}>(₹/{unitCode})</Text>
+                      <Text style={styles.unitBadge}>(₹/{unitCode})</Text> *
                     </Text>
                     <View style={styles.inputBoxContainer}>
                       <Text style={styles.inputCurrencyPrefix}>₹</Text>
@@ -1163,11 +1173,11 @@ export function PurchaseScreen() {
                 </View>
               ) : null}
 
-              {/* SECTION 3: Payment Settlement */}
+              {/* SECTION 2: Payment Settlement */}
               <View style={styles.sectionCard}>
                 <View style={styles.sectionTitleGroup}>
                   <Text style={styles.sectionTitle}>
-                    {t('inventory.paymentSection', { defaultValue: '3. Payment Settlement' })}
+                    {t('inventory.paymentSection', { defaultValue: '2. Payment Settlement' })}
                   </Text>
                   <Text style={styles.sectionSubtitle}>
                     Payment status, amount paid & assigned cashier
@@ -1388,12 +1398,12 @@ export function PurchaseScreen() {
                 ) : null}
               </View>
 
-              {/* SECTION 4: Additional Details (Invoice & Notes) */}
+              {/* SECTION 3: Additional Details (Invoice & Notes) */}
               <View style={styles.sectionCard}>
                 <View style={styles.sectionTitleGroup}>
                   <Text style={styles.sectionTitle}>
                     {t('inventory.referenceDetails', {
-                      defaultValue: '4. Invoice & Additional Details',
+                      defaultValue: '3. Invoice & Additional Details',
                     })}
                   </Text>
                   <Text style={styles.sectionSubtitle}>
@@ -2045,7 +2055,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   tabButtonTextActive: {
-    color: '#07152F',
+    color: '#047857',
     fontWeight: '700',
   },
   tabEntriesLabelRow: {
@@ -2140,7 +2150,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15.5,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
     letterSpacing: -0.2,
   },
   sectionSubtitle: {
@@ -2206,9 +2216,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F0FDF4',
     borderWidth: 1.5,
-    borderColor: '#059669',
+    borderColor: '#86EFAC',
     borderRadius: 14,
     padding: 10,
   },
@@ -2219,6 +2229,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#D1FAE5',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
   },
   vendorAvatarText: {
     fontSize: 14,
@@ -2231,7 +2243,7 @@ const styles = StyleSheet.create({
   selectedVendorName: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
   },
   selectedVendorPhone: {
     fontSize: 12,
@@ -2248,6 +2260,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#92400E',
+  },
+  changeVendorBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  changeVendorBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#047857',
   },
   horizontalPillsContainer: {
     flexDirection: 'row',
@@ -2266,8 +2291,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   vendorChipActive: {
-    backgroundColor: '#07152F',
-    borderColor: '#07152F',
+    backgroundColor: '#ECFDF5',
+    borderColor: '#0D8A58',
+    borderWidth: 1.5,
   },
   vendorChipText: {
     fontSize: 13,
@@ -2275,62 +2301,82 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   vendorChipTextActive: {
-    color: '#FFFFFF',
+    color: '#065F46',
     fontWeight: '700',
   },
 
-  /* Materials Wrapping Chips */
-  materialsWrap: {
+  /* Material Selection Grid (2-Column Cards) */
+  materialGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  materialCardChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 42,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  materialCard: {
+    position: 'relative',
+    width: '48.5%',
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  materialCardChipActive: {
-    backgroundColor: '#064E3B',
-    borderColor: '#064E3B',
-    shadowColor: '#064E3B',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
+  materialCardSelected: {
+    borderColor: '#0D8A58',
+    backgroundColor: '#F0FDF4',
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 1,
   },
-  materialChipName: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  materialChipNameActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  materialUnitBadge: {
+  materialIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  materialUnitBadgeActive: {
-    backgroundColor: '#A7F3D0',
+  materialIconTileSelected: {
+    backgroundColor: '#DCFCE7',
   },
-  materialUnitText: {
-    fontSize: 11,
+  materialTextCol: {
+    flex: 1,
+  },
+  materialName: {
+    fontSize: 13,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#334155',
   },
-  materialUnitTextActive: {
-    color: '#064E3B',
+  materialNameSelected: {
+    color: '#0D8A58',
+  },
+  materialUnitCodeText: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  materialUnitCodeTextSelected: {
+    color: '#047857',
+    fontWeight: '700',
+  },
+  materialCheckBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#0D8A58',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
 
   /* Date Picker Trigger */
@@ -2364,7 +2410,7 @@ const styles = StyleSheet.create({
   datePickerText: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
     marginTop: 1,
   },
   datePickerBadge: {
@@ -2379,6 +2425,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#047857',
+  },
+
+  /* Unified Section Inner Elements */
+  innerSectionDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 4,
+  },
+  innerSubheadTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  innerSubheadSubtitle: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 1,
+    fontWeight: '500',
   },
 
   /* Pricing Card */
@@ -2403,7 +2468,7 @@ const styles = StyleSheet.create({
   pricingCardHeader: {
     fontSize: 15.5,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
   },
   infoPill: {
     backgroundColor: '#EFF6FF',
@@ -2461,15 +2526,15 @@ const styles = StyleSheet.create({
   },
   textInputFramed: {
     flex: 1,
-    backgroundColor: '#FAFAFA',
-    borderWidth: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: 16,
     color: '#0F172A',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   textInputPrefixed: {
     paddingLeft: 26,
@@ -2478,12 +2543,13 @@ const styles = StyleSheet.create({
     height: 72,
     textAlignVertical: 'top',
     paddingTop: 10,
+    fontWeight: '500',
   },
   totalCalculationBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F0FDF4',
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
     padding: 14,
     gap: 8,
   },
@@ -2495,13 +2561,13 @@ const styles = StyleSheet.create({
   totalSubHeader: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#047857',
     letterSpacing: 0.5,
   },
   totalLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: '#065F46',
     marginTop: 1,
   },
   totalAmount: {
@@ -2513,14 +2579,14 @@ const styles = StyleSheet.create({
   totalFormulaBox: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCFCE7',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   totalFormula: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: '#047857',
     fontWeight: '600',
   },
 
