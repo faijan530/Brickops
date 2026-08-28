@@ -15,11 +15,13 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   Calendar,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Coins,
   Factory,
-  Info,
+  Layers,
   Sparkles,
   Sun,
 } from 'lucide-react-native';
@@ -134,6 +136,7 @@ export function ProductionEntryScreen() {
 
   const [draftId, setDraftId] = useState<string | null>(null);
   const [selectedPlantId, setSelectedPlantId] = useState<string>(globalPlantId ?? '');
+  const [showPlantSwitcher, setShowPlantSwitcher] = useState(false);
   const [brickSizeId, setBrickSizeId] = useState('');
   const [recipeId, setRecipeId] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -155,6 +158,10 @@ export function ProductionEntryScreen() {
   const [addMaterialError, setAddMaterialError] = useState<string | null>(null);
 
   const effectivePlantId = selectedPlantId || globalPlantId || '';
+  const currentPlantName = useMemo(
+    () => plantOptions.data.find((p) => p.id === effectivePlantId)?.name || 'Main Manufacturing Plant',
+    [plantOptions.data, effectivePlantId]
+  );
 
   // Auto-select initial plant if none set
   useEffect(() => {
@@ -779,20 +786,43 @@ export function ProductionEntryScreen() {
       />
 
       <View style={s.bodyContainer}>
-        {/* 2. Top Action Bar: Use last values */}
+        {/* 2. Top Action Bar: Plant Context & Use last values */}
         <MotionView delay={30} duration={260} translateY={6}>
           <View style={s.topActionBar}>
-            <View style={s.topActionLeft}>
-              <View style={s.topActionIconTile}>
-                <IconIsometricBricksStack size={20} color="#078A45" />
+            {/* Left: Interactive Plant Switcher Pill */}
+            <PressableMotion
+              scaleOnPress={0.96}
+              style={s.plantBadgeButton}
+              onPress={() => {
+                if (plantOptions.data.length > 1) {
+                  setShowPlantSwitcher((prev) => !prev);
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Select Manufacturing Plant"
+            >
+              <View style={s.plantIconTile}>
+                <Factory size={15} color="#078A45" />
               </View>
-              <View>
-                <Text style={s.topActionTitle}>
-                  {t('production.newBatch', { defaultValue: 'New Production Batch' })}
+              <View style={s.plantTextCol}>
+                <Text style={s.plantSubtitle}>Plant</Text>
+                <Text style={s.plantNameText} numberOfLines={1}>
+                  {currentPlantName}
                 </Text>
-                <Text style={s.topActionSubtitle}>Daily manufacturing run</Text>
               </View>
-            </View>
+              {plantOptions.data.length > 1 ? (
+                <ChevronDown
+                  size={14}
+                  color="#64748B"
+                  style={{
+                    marginLeft: 4,
+                    transform: [{ rotate: showPlantSwitcher ? '180deg' : '0deg' }],
+                  }}
+                />
+              ) : null}
+            </PressableMotion>
+
+            {/* Right: Use Last Values Button */}
             <PressableMotion
               scaleOnPress={0.94}
               style={s.useLastBtn}
@@ -802,67 +832,67 @@ export function ProductionEntryScreen() {
             >
               <Clock size={12} color="#078A45" style={{ marginRight: 4 }} />
               <Text style={s.useLastBtnText}>
-                {t('production.useLast', { defaultValue: 'Use last values' })}
+                {t('production.useLast', { defaultValue: 'Use last' })}
               </Text>
             </PressableMotion>
           </View>
+
+          {/* Collapsible Plant Options Dropdown */}
+          {showPlantSwitcher && plantOptions.data.length > 1 ? (
+            <View style={s.plantDropdownContainer}>
+              <Text style={s.plantDropdownTitle}>Select Manufacturing Plant</Text>
+              <View style={s.plantDropdownList}>
+                {plantOptions.data.map((p) => {
+                  const isSelected = effectivePlantId === p.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      style={[
+                        s.plantOptionRow,
+                        isSelected && s.plantOptionRowSelected,
+                      ]}
+                      onPress={() => {
+                        setSelectedPlantId(p.id);
+                        setGlobalPlantId(p.id);
+                        setShowPlantSwitcher(false);
+                      }}
+                    >
+                      <Factory size={16} color={isSelected ? '#078A45' : '#64748B'} />
+                      <Text
+                        style={[
+                          s.plantOptionText,
+                          isSelected && s.plantOptionTextSelected,
+                        ]}
+                      >
+                        {p.name}
+                      </Text>
+                      {isSelected ? (
+                        <Check size={16} color="#078A45" style={{ marginLeft: 'auto' }} />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </MotionView>
 
         {/* 3. Form Container */}
         <MotionView delay={40} duration={260} translateY={6}>
           <View style={s.formContainer}>
-            {/* Field: Manufacturing Plant Selection (Admin Parity) */}
-            {plantOptions.data.length > 0 ? (
-              <View style={s.fieldSection}>
-                <View style={s.fieldLabelRow}>
-                  <Factory size={15} color="#0B8F52" />
-                  <Text style={s.fieldLabel}>
-                    {t('common.plant', { defaultValue: 'Plant' })}
-                  </Text>
+            {/* 3A. UNIFIED BRICK & RECIPE SELECTION CARD */}
+            <View style={s.sectionCard}>
+              <View style={s.sectionCardHeader}>
+                <View style={s.sectionHeaderIconTile}>
+                  <Layers size={16} color="#0B8F52" />
                 </View>
-                <View style={s.brickChipsRow}>
-                  {plantOptions.data.map((p) => {
-                    const isSelected = effectivePlantId === p.id;
-                    return (
-                      <PressableMotion
-                        key={p.id}
-                        scaleOnPress={0.96}
-                        style={[
-                          s.plantChip,
-                          isSelected ? s.plantChipSelected : s.plantChipUnselected,
-                        ]}
-                        onPress={() => {
-                          setSelectedPlantId(p.id);
-                          setGlobalPlantId(p.id);
-                        }}
-                        accessibilityRole="button"
-                      >
-                        <View style={s.plantChipInner}>
-                          {isSelected ? (
-                            <CheckCircle2 size={14} color="#0B8F52" style={{ marginRight: 6 }} />
-                          ) : null}
-                          <Text
-                            style={[
-                              s.plantChipName,
-                              isSelected ? s.plantChipNameSelected : s.plantChipNameUnselected,
-                            ]}
-                          >
-                            {p.name}
-                          </Text>
-                        </View>
-                      </PressableMotion>
-                    );
-                  })}
-                </View>
+                <Text style={s.sectionTitle}>
+                  {t('production.brick', { defaultValue: 'Brick / size' })}
+                </Text>
               </View>
-            ) : null}
 
-            {/* Field: Brick Size Selection */}
-            <View style={s.fieldSection}>
-              <Text style={s.fieldLabel}>
-                {t('production.brick', { defaultValue: 'Brick / size' })}
-              </Text>
-              <View style={s.brickChipsRow}>
+              {/* Brick Cards Grid */}
+              <View style={s.brickCardsGrid}>
                 {brickOptions.data.map((b) => {
                   const isSelected = brickSizeId === b.id;
                   return (
@@ -870,82 +900,114 @@ export function ProductionEntryScreen() {
                       key={b.id}
                       scaleOnPress={0.96}
                       style={[
-                        s.brickChip,
-                        isSelected ? s.brickChipSelected : s.brickChipUnselected,
+                        s.brickProductCard,
+                        isSelected ? s.brickProductCardSelected : s.brickProductCardUnselected,
                       ]}
                       onPress={() => handleSelectBrick(b.id)}
                       accessibilityRole="button"
                     >
+                      <View style={s.brickCardTopRow}>
+                        <View
+                          style={[
+                            s.brickCardIconTile,
+                            isSelected ? s.brickCardIconTileSelected : s.brickCardIconTileUnselected,
+                          ]}
+                        >
+                          <IconIsometricBricksStack size={18} color={isSelected ? '#078A45' : '#64748B'} />
+                        </View>
+                        {isSelected ? (
+                          <View style={s.selectedCheckDot}>
+                            <Check size={10} color="#FFFFFF" strokeWidth={3} />
+                          </View>
+                        ) : null}
+                      </View>
+
                       <Text
                         style={[
-                          s.brickChipName,
-                          isSelected ? s.brickChipNameSelected : s.brickChipNameUnselected,
+                          s.brickProductName,
+                          isSelected ? s.brickProductNameSelected : s.brickProductNameUnselected,
                         ]}
+                        numberOfLines={1}
                       >
                         {b.name}
                       </Text>
+
                       {b.sizeLabel ? (
-                        <Text
+                        <View
                           style={[
-                            s.brickChipSize,
-                            isSelected ? s.brickChipSizeSelected : s.brickChipSizeUnselected,
+                            s.brickSizeBadge,
+                            isSelected ? s.brickSizeBadgeSelected : s.brickSizeBadgeUnselected,
                           ]}
                         >
-                          {b.sizeLabel}
-                        </Text>
+                          <Text
+                            style={[
+                              s.brickSizeBadgeText,
+                              isSelected ? s.brickSizeBadgeTextSelected : s.brickSizeBadgeTextUnselected,
+                            ]}
+                          >
+                            {b.sizeLabel}
+                          </Text>
+                        </View>
                       ) : null}
                     </PressableMotion>
                   );
                 })}
               </View>
+
+              {/* Linked Recipe Formula Bar */}
+              {activeRecipes.length > 0 ? (
+                <View style={s.recipeBarContainer}>
+                  <Text style={s.recipeBarLabel}>
+                    {t('production.recipe', { defaultValue: 'Recipe' })}:
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.recipePillsRow}>
+                    {activeRecipes.map((r) => {
+                      const isSelected = recipeId === r.id;
+                      return (
+                        <PressableMotion
+                          key={r.id}
+                          scaleOnPress={0.95}
+                          style={[
+                            s.recipePill,
+                            isSelected ? s.recipePillSelected : s.recipePillUnselected,
+                          ]}
+                          onPress={() => setRecipeId(r.id)}
+                          accessibilityRole="button"
+                        >
+                          <Text
+                            style={[
+                              s.recipePillName,
+                              isSelected ? s.recipePillNameSelected : s.recipePillNameUnselected,
+                            ]}
+                          >
+                            {r.name}
+                          </Text>
+                          <View
+                            style={[
+                              s.recipeVersionTag,
+                              isSelected ? s.recipeVersionTagSelected : s.recipeVersionTagUnselected,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                s.recipeVersionTagText,
+                                isSelected ? s.recipeVersionTagTextSelected : s.recipeVersionTagTextUnselected,
+                              ]}
+                            >
+                              v{r.version} {r.isDefault ? '★' : ''}
+                            </Text>
+                          </View>
+                        </PressableMotion>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : null}
             </View>
 
-            {/* Field: Recipe Selection */}
-            {activeRecipes.length > 0 ? (
-              <View style={s.fieldSection}>
-                <Text style={s.fieldLabel}>
-                  {t('production.recipe', { defaultValue: 'Recipe' })}
-                </Text>
-                <View style={s.recipeChipsRow}>
-                  {activeRecipes.map((r) => {
-                    const isSelected = recipeId === r.id;
-                    return (
-                      <PressableMotion
-                        key={r.id}
-                        scaleOnPress={0.96}
-                        style={[
-                          s.recipeChip,
-                          isSelected ? s.recipeChipSelected : s.recipeChipUnselected,
-                        ]}
-                        onPress={() => setRecipeId(r.id)}
-                        accessibilityRole="button"
-                      >
-                        <Text
-                          style={[
-                            s.recipeChipName,
-                            isSelected ? s.recipeChipNameSelected : s.recipeChipNameUnselected,
-                          ]}
-                        >
-                          {r.name}
-                        </Text>
-                        <Text
-                          style={[
-                            s.recipeChipVersion,
-                            isSelected ? s.recipeChipVersionSelected : s.recipeChipVersionUnselected,
-                          ]}
-                        >
-                          v{r.version} {r.isDefault ? '★' : ''}
-                        </Text>
-                      </PressableMotion>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-
-            {/* Field: Quantity Produced */}
-            <View style={s.fieldSection}>
-              <Text style={s.fieldLabel}>
+            {/* 3B. QUANTITY PRODUCED CARD */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              <Text style={s.sectionTitle}>
                 {t('production.quantity', { defaultValue: 'Quantity produced' })}
               </Text>
               <View style={s.qtyInputRow}>
@@ -978,9 +1040,10 @@ export function ProductionEntryScreen() {
               </View>
             </View>
 
-            {/* Field: Shift Selector */}
-            <View style={s.fieldSection}>
-              <Text style={s.fieldLabel}>
+            {/* 3C. SHIFT & DATE COMPACT ROW */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              {/* Shift Selector */}
+              <Text style={s.subSectionTitle}>
                 {t('production.shift', { defaultValue: 'Shift (optional)' })}
               </Text>
               <View style={s.shiftsRow}>
@@ -1009,12 +1072,10 @@ export function ProductionEntryScreen() {
                   );
                 })}
               </View>
-            </View>
 
-            {/* Field: Production Date (Admin Parity) */}
-            <View style={s.fieldSection}>
+              {/* Production Date Selector */}
               <View style={s.dateSectionHeader}>
-                <Text style={s.fieldLabel}>
+                <Text style={s.subSectionTitle}>
                   {t('production.date', { defaultValue: 'Production date' })}
                 </Text>
                 <View style={s.dateBadge}>
@@ -1072,7 +1133,7 @@ export function ProductionEntryScreen() {
             </View>
 
             {/* 4. MATERIAL CONSUMPTION SECTION */}
-            <View style={s.consumptionSection}>
+            <View style={[s.consumptionSection, { marginTop: 14 }]}>
               {/* Section Header */}
               <View style={s.consumptionHeaderRow}>
                 <View style={s.consumptionHeaderLeft}>
@@ -1300,8 +1361,8 @@ export function ProductionEntryScreen() {
             ) : null}
 
             {/* Field: Notes (Optional) */}
-            <View style={[s.fieldSection, { marginTop: 4 }]}>
-              <Text style={s.fieldLabel}>
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              <Text style={s.subSectionTitle}>
                 {t('production.notes', { defaultValue: 'Notes (Optional)' })}
               </Text>
               <TextInput
@@ -1335,7 +1396,7 @@ export function ProductionEntryScreen() {
                   ) : feedback.type === 'error' ? (
                     <AlertCircle size={16} color="#991B1B" style={{ marginRight: 8 }} />
                   ) : (
-                    <Info size={16} color="#1E40AF" style={{ marginRight: 8 }} />
+                    <Clock size={16} color="#1E40AF" style={{ marginRight: 8 }} />
                   )}
                   <Text
                     style={[
@@ -1495,223 +1556,328 @@ const s = StyleSheet.create({
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
     gap: 0,
     paddingBottom: 96,
   },
   bodyContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 32,
     flexGrow: 1,
   },
 
-  /* Top Action Bar */
+  /* Top Action Bar: Plant & Use Last Values */
   topActionBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 8,
+    shadowRadius: 6,
     elevation: 2,
-  },
-  topActionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 10,
   },
-  topActionIconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  plantBadgeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  plantIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topActionTitle: {
-    fontSize: 14.5,
+  plantTextCol: {
+    flex: 1,
+  },
+  plantSubtitle: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  plantNameText: {
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
-  },
-  topActionSubtitle: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 1,
   },
   useLastBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
     backgroundColor: '#E6F7EE',
     borderWidth: 1,
     borderColor: '#A7F3D0',
   },
   useLastBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#078A45',
   },
 
-  /* Form */
-  formContainer: {
+  /* Plant Dropdown Options */
+  plantDropdownContainer: {
     backgroundColor: '#FFFFFF',
-    marginBottom: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    padding: 12,
+    marginBottom: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  fieldSection: {
-    marginBottom: 18,
+  plantDropdownTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
-  fieldLabelRow: {
+  plantDropdownList: {
+    gap: 6,
+  },
+  plantOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
   },
-  fieldLabel: {
+  plantOptionRowSelected: {
+    backgroundColor: '#E6F7EE',
+  },
+  plantOptionText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  plantOptionTextSelected: {
+    color: '#078A45',
+    fontWeight: '700',
+  },
+
+  /* Form Container & Section Cards */
+  formContainer: {
+    gap: 0,
+  },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  sectionCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  sectionHeaderIconTile: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTitle: {
     fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
+  },
+  subSectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
     marginBottom: 8,
   },
 
-  /* Plant Chips */
-  plantChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plantChipSelected: {
-    backgroundColor: '#E6F7EE',
-    borderColor: '#0B8F52',
-  },
-  plantChipUnselected: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-  },
-  plantChipInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  plantChipName: {
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  plantChipNameSelected: {
-    color: '#0B8F52',
-  },
-  plantChipNameUnselected: {
-    color: '#334155',
-  },
-
-  /* Brick Chips */
-  brickChipsRow: {
+  /* Brick Cards Grid */
+  brickCardsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
-  brickChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+  brickProductCard: {
+    flex: 1,
+    minWidth: 135,
     borderRadius: 14,
     borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 110,
+    padding: 12,
+    backgroundColor: '#F8FAFC',
   },
-  brickChipSelected: {
+  brickProductCardSelected: {
     backgroundColor: '#E6F7EE',
     borderColor: '#0B8F52',
     shadowColor: '#0B8F52',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: 5,
     elevation: 2,
   },
-  brickChipUnselected: {
+  brickProductCardUnselected: {
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  brickChipName: {
-    fontSize: 14,
-    fontWeight: '700',
+  brickCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
-  brickChipNameSelected: {
+  brickCardIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brickCardIconTileSelected: {
+    backgroundColor: '#FFFFFF',
+  },
+  brickCardIconTileUnselected: {
+    backgroundColor: '#EEF2F6',
+  },
+  selectedCheckDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#0B8F52',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brickProductName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  brickProductNameSelected: {
     color: '#0B8F52',
   },
-  brickChipNameUnselected: {
-    color: '#334155',
+  brickProductNameUnselected: {
+    color: '#1E293B',
   },
-  brickChipSize: {
-    fontSize: 11.5,
-    marginTop: 2,
-    fontWeight: '500',
+  brickSizeBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
-  brickChipSizeSelected: {
+  brickSizeBadgeSelected: {
+    backgroundColor: '#FFFFFF',
+  },
+  brickSizeBadgeUnselected: {
+    backgroundColor: '#E2E8F0',
+  },
+  brickSizeBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  brickSizeBadgeTextSelected: {
     color: '#078A45',
   },
-  brickChipSizeUnselected: {
+  brickSizeBadgeTextUnselected: {
     color: '#64748B',
   },
 
-  /* Recipe Chips */
-  recipeChipsRow: {
+  /* Recipe Bar */
+  recipeBarContainer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
   },
-  recipeChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+  recipeBarLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  recipePillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  recipePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
   },
-  recipeChipSelected: {
+  recipePillSelected: {
     backgroundColor: '#E6F7EE',
     borderColor: '#0B8F52',
   },
-  recipeChipUnselected: {
+  recipePillUnselected: {
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  recipeChipName: {
-    fontSize: 13,
+  recipePillName: {
+    fontSize: 12,
     fontWeight: '600',
   },
-  recipeChipNameSelected: {
+  recipePillNameSelected: {
     color: '#0B8F52',
   },
-  recipeChipNameUnselected: {
+  recipePillNameUnselected: {
     color: '#475569',
   },
-  recipeChipVersion: {
-    fontSize: 11,
+  recipeVersionTag: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  recipeVersionTagSelected: {
+    backgroundColor: '#DCFCE7',
+  },
+  recipeVersionTagUnselected: {
+    backgroundColor: '#E2E8F0',
+  },
+  recipeVersionTagText: {
+    fontSize: 10,
     fontWeight: '700',
   },
-  recipeChipVersionSelected: {
+  recipeVersionTagTextSelected: {
     color: '#078A45',
   },
-  recipeChipVersionUnselected: {
-    color: '#94A3B8',
+  recipeVersionTagTextUnselected: {
+    color: '#64748B',
   },
 
-  /* Quantity Produced Input */
+  /* Quantity Input */
   qtyInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1719,8 +1885,9 @@ const s = StyleSheet.create({
     borderColor: '#CBD5E1',
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    height: 54,
+    paddingHorizontal: 14,
+    height: 52,
+    marginTop: 8,
   },
   qtyInput: {
     flex: 1,
@@ -1743,15 +1910,18 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 8,
+    marginTop: 10,
   },
   quickQtyChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    flex: 1,
+    minWidth: 65,
+    paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickQtyText: {
     fontSize: 12,
@@ -1763,13 +1933,14 @@ const s = StyleSheet.create({
   shiftsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    marginBottom: 14,
   },
   shiftChip: {
     flex: 1,
-    minWidth: 70,
-    paddingVertical: 10,
-    borderRadius: 10,
+    minWidth: 65,
+    paddingVertical: 8,
+    borderRadius: 9,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1783,7 +1954,7 @@ const s = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   shiftChipText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   shiftChipTextSelected: {
@@ -1817,10 +1988,11 @@ const s = StyleSheet.create({
     gap: 8,
   },
   datePill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 9,
     backgroundColor: '#F8FAFC',
@@ -1843,24 +2015,22 @@ const s = StyleSheet.create({
 
   /* Material Consumption Section */
   consumptionSection: {
-    marginTop: 6,
-    marginBottom: 18,
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 16,
+    padding: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 4,
     elevation: 1,
   },
   consumptionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   consumptionHeaderLeft: {
     flexDirection: 'row',
@@ -1868,15 +2038,15 @@ const s = StyleSheet.create({
     gap: 8,
   },
   consumptionIconTile: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   consumptionSectionTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -1959,9 +2129,9 @@ const s = StyleSheet.create({
     gap: 10,
   },
   materialIconTile: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1970,12 +2140,12 @@ const s = StyleSheet.create({
     flex: 1,
   },
   materialCardName: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   materialUnitLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#64748B',
     marginTop: 1,
   },
@@ -1987,8 +2157,8 @@ const s = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
-    height: 40,
-    minWidth: 115,
+    height: 38,
+    minWidth: 110,
   },
   materialQtyInputWrapOverridden: {
     borderColor: '#FCD34D',
@@ -1996,7 +2166,7 @@ const s = StyleSheet.create({
   },
   materialQtyInput: {
     flex: 1,
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
     textAlign: 'right',
@@ -2008,7 +2178,7 @@ const s = StyleSheet.create({
   materialQtyInputUnit: {
     fontSize: 11,
     color: '#64748B',
-    marginLeft: 5,
+    marginLeft: 4,
     fontWeight: '600',
   },
   deleteMaterialBtn: {
@@ -2029,7 +2199,7 @@ const s = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   autoCalcTagText: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#0B8F52',
     fontWeight: '500',
   },
@@ -2040,7 +2210,7 @@ const s = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   manualTagText: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#2563EB',
     fontWeight: '600',
   },
@@ -2068,13 +2238,13 @@ const s = StyleSheet.create({
     borderColor: '#FDE68A',
   },
   overrideBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#B45309',
   },
   overrideDiffText: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#92400E',
     fontWeight: '600',
   },
@@ -2088,18 +2258,18 @@ const s = StyleSheet.create({
     gap: 4,
   },
   reasonLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '600',
     color: '#475569',
   },
   reasonInput: {
-    height: 38,
+    height: 36,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#FCD34D',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#0F172A',
   },
 
@@ -2110,26 +2280,26 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderStyle: 'dashed',
-    padding: 20,
+    padding: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyMaterialsTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
     color: '#475569',
     textAlign: 'center',
     marginBottom: 4,
   },
   emptyMaterialsSubtitle: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#94A3B8',
     textAlign: 'center',
   },
 
   /* Estimated Cost Preview Card */
   costPreviewCard: {
-    marginBottom: 18,
+    marginTop: 14,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#D1FAE5',
@@ -2196,20 +2366,20 @@ const s = StyleSheet.create({
 
   /* Notes (Optional) */
   notesInput: {
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
-    padding: 14,
-    fontSize: 14,
+    padding: 12,
+    fontSize: 13.5,
     color: '#0F172A',
     textAlignVertical: 'top',
-    minHeight: 74,
+    minHeight: 68,
   },
 
   /* Feedback */
   feedbackBanner: {
-    marginTop: 16,
+    marginTop: 14,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
@@ -2249,10 +2419,10 @@ const s = StyleSheet.create({
   submitButton: {
     backgroundColor: '#078A45',
     borderRadius: 16,
-    height: 54,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 24,
+    marginTop: 20,
     shadowColor: '#078A45',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
@@ -2268,7 +2438,7 @@ const s = StyleSheet.create({
   },
   submitButtonText: {
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
