@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { ArrowRight, CheckCircle2, Gift, Headphones, MessageCircle, Settings, ShieldCheck, UserCheck } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
@@ -103,13 +104,22 @@ export function BookDemoFoundingForm() {
           <p className="text-xs font-semibold text-slate-500">Enquiry Reference ID:</p>
           <p className="mt-0.5 font-mono text-sm font-bold text-emerald-800">{enquiryId}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setEnquiryId(null)}
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 bg-white px-5 text-sm font-bold text-emerald-800 shadow-xs hover:bg-emerald-50 transition-all"
-        >
-          Submit Another Request
-        </button>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link
+            href="/register?plan=FREE&cycle=MONTHLY"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#E9500E] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#d4470c]"
+          >
+            Start FREE Plan
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setEnquiryId(null)}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 bg-white px-5 text-sm font-bold text-emerald-800 shadow-xs hover:bg-emerald-50 transition-all"
+          >
+            Submit Another Request
+          </button>
+        </div>
       </div>
     );
   }

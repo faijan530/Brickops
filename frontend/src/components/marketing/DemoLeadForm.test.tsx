@@ -34,6 +34,7 @@ describe("P2A-03 DemoLeadForm", () => {
     await waitFor(() => expect(mocks.submitPublicLead).toHaveBeenCalledTimes(1));
     expect(mocks.submitPublicLead).toHaveBeenCalledWith(expect.objectContaining({ name: "Factory Owner", mobile: "9876543210", consent: true, utmSource: "test-source" }), "/book-demo");
     expect(await screen.findByText(/Demo request received/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Start FREE Plan/i })).toHaveAttribute("href", "/register?plan=FREE&cycle=MONTHLY");
     expect(screen.queryByText(/already exists/i)).not.toBeInTheDocument();
   });
 

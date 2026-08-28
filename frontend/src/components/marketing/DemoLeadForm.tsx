@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, type ReactNode, useState } from "react";
-import { CheckCircle2, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Send, ShieldCheck } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
 import { readMarketingAttribution, submitPublicLead } from "@/modules/marketing/public-api";
 
@@ -93,7 +93,22 @@ export function DemoLeadForm({
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700"><CheckCircle2 className="h-6 w-6" /></span>
         <h2 className="mt-5 text-2xl font-bold tracking-tight text-[#0F1B33]">Demo request received</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">Our team can use your enquiry details to contact you about BrickOps. Reference: <span className="font-mono text-xs">{enquiryId}</span>.</p>
-        <button type="button" onClick={() => setEnquiryId(null)} className="mt-5 min-h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800">Send another enquiry</button>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link
+            href="/register?plan=FREE&cycle=MONTHLY"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#E9500E] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#d4470c]"
+          >
+            Start FREE Plan
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setEnquiryId(null)}
+            className="min-h-11 rounded-xl border border-emerald-300 bg-white px-4 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50"
+          >
+            Send another enquiry
+          </button>
+        </div>
       </div>
     );
   }
