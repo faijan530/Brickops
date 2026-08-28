@@ -53,6 +53,9 @@ export type SaasPlan = {
   status: "ACTIVE" | "INACTIVE";
   isPublic: boolean;
   sortOrder: number;
+  editable: boolean;
+  pricingEditable: boolean;
+  statusEditable: boolean;
   subscriptionCount: number;
   priceVersionCount: number;
   providerMappedPriceCount: number;

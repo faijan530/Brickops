@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { config } from "../../../core/config";
 import { prisma } from "../../../core/prisma/client";
 import { DEFAULT_ROLES } from "../../../shared/constants/roles";
 import { hashPassword } from "../../auth/utils/password";
@@ -65,14 +66,15 @@ export class TenantRepository {
       }
 
       const normalizedPlanCode = input.planCode.trim().toUpperCase();
-      if (normalizedPlanCode === "FREE" || normalizedPlanCode === "LEGACY") {
+      if (normalizedPlanCode === "LEGACY" || (normalizedPlanCode === "FREE" && !config.ENABLE_FREE_PLAN)) {
         throw new AppError("Selected plan is not available for new registration", 422, "SAAS_PLAN_NOT_SELF_SERVE", {
           userMessage: "Please choose one of the current BrickOps paid plans."
         });
       }
 
       const selectedPlan = await tx.saasPlan.findUnique({ where: { code: normalizedPlanCode } });
-      if (!selectedPlan || selectedPlan.status !== "ACTIVE" || !selectedPlan.isPublic) {
+      const isEnabledFreePlan = normalizedPlanCode === "FREE" && config.ENABLE_FREE_PLAN;
+      if (!selectedPlan || (!isEnabledFreePlan && (selectedPlan.status !== "ACTIVE" || !selectedPlan.isPublic))) {
         throw new AppError("Selected plan is unavailable", 404, "SAAS_PLAN_NOT_AVAILABLE", {
           userMessage: "This plan is no longer available. Please refresh pricing and choose another plan."
         });
@@ -89,7 +91,7 @@ export class TenantRepository {
         LIMIT 1
       `);
       const selectedPrice = currentPrices[0];
-      if (!selectedPrice || Number(selectedPrice.amount) <= 0) {
+      if (!selectedPrice || (!isEnabledFreePlan && Number(selectedPrice.amount) <= 0) || (isEnabledFreePlan && Number(selectedPrice.amount) !== 0)) {
         throw new AppError("Selected plan price is unavailable", 409, "SAAS_PLAN_PRICE_NOT_AVAILABLE", {
           userMessage: "The selected billing option is currently unavailable. Please choose another billing option or contact BrickOps."
         });
@@ -133,13 +135,13 @@ export class TenantRepository {
       });
 
       const now = new Date();
-      const hasTrial = selectedPlan.trialDays > 0;
+      const hasTrial = !isEnabledFreePlan && selectedPlan.trialDays > 0;
       const trialEndsAt = hasTrial ? addUtcDays(now, selectedPlan.trialDays) : null;
       const subscription = await tx.tenantSubscription.create({
         data: {
           tenantId: tenant.id,
           planId: selectedPlan.id,
-          status: hasTrial ? "TRIAL" : "EXPIRED",
+          status: isEnabledFreePlan ? "ACTIVE" : hasTrial ? "TRIAL" : "EXPIRED",
           trialStartedAt: hasTrial ? now : null,
           trialEndsAt,
           currentPeriodStart: null,
@@ -153,9 +155,11 @@ export class TenantRepository {
         data: {
           tenantId: tenant.id,
           subscriptionId: subscription.id,
-          eventType: hasTrial ? "TRIAL_STARTED" : "PAID_PLAN_PAYMENT_REQUIRED",
+          eventType: isEnabledFreePlan ? "FREE_PLAN_ACTIVATED" : hasTrial ? "TRIAL_STARTED" : "PAID_PLAN_PAYMENT_REQUIRED",
           newStatus: subscription.status,
-          reason: hasTrial
+          reason: isEnabledFreePlan
+            ? `Tenant registration — ${selectedPlan.code} free plan enabled by feature flag`
+            : hasTrial
             ? `Tenant registration — ${selectedPlan.code} ${selectedPlan.trialDays}-day trial`
             : `Tenant registration — ${selectedPlan.code} requires payment before operational access`,
           idempotencyKey: `tenant-registration-${tenant.id}`,
@@ -169,7 +173,8 @@ export class TenantRepository {
             trialDays: selectedPlan.trialDays,
             trialStartedAt: hasTrial ? now.toISOString() : null,
             trialEndsAt: trialEndsAt?.toISOString() ?? null,
-            paymentMethodRequiredToStart: !hasTrial
+            paymentMethodRequiredToStart: !hasTrial && !isEnabledFreePlan,
+            freePlanEnabled: isEnabledFreePlan
           }
         }
       });

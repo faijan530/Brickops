@@ -50,7 +50,7 @@ export type PublicPlan = {
   features: string[];
   sortOrder: number;
   isRecommended: boolean;
-  ctaMode: "START_TRIAL" | "CHOOSE_PLAN" | "TALK_TO_SALES";
+  ctaMode: "START_FREE" | "START_TRIAL" | "CHOOSE_PLAN" | "TALK_TO_SALES";
   annualSavingPercent: number;
   prices: PublicPlanPrice[];
 };

@@ -26,7 +26,7 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
       .then((rows) => {
         if (!active) return;
         const paid = rows
-          .filter((plan) => !["FREE", "LEGACY"].includes(plan.code))
+          .filter((plan) => plan.code !== "LEGACY")
           .sort((a, b) => a.sortOrder - b.sortOrder);
         if (preview) {
           const preferred = paid.filter((plan) => ["PLANT", "PRO"].includes(plan.code));
@@ -149,10 +149,11 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
           const fallbackPrice = requested ?? (cycle === "YEARLY" ? monthly : yearly) ?? plan.prices[0];
           const selectedCycle: Cycle = fallbackPrice?.billingCycle === "MONTHLY" ? "MONTHLY" : "YEARLY";
           const trialAvailable = plan.trialDays > 0 && plan.ctaMode === "START_TRIAL";
+          const freePlan = plan.ctaMode === "START_FREE" || fallbackPrice?.amount === 0;
           const selfServe = Boolean(fallbackPrice) && plan.ctaMode !== "TALK_TO_SALES";
           const cta = selfServe
             ? {
-                label: trialAvailable ? `Start ${plan.trialDays}-Day Trial` : `Choose ${plan.name}`,
+                label: freePlan ? "Start Free" : trialAvailable ? `Start ${plan.trialDays}-Day Trial` : `Choose ${plan.name}`,
                 href: `/register?plan=${encodeURIComponent(plan.code)}&cycle=${selectedCycle}`
               }
             : { label: "Talk to Sales", href: "/contact?intent=enterprise" };
@@ -277,6 +278,10 @@ export function PublicPricing({ preview = false }: { preview?: boolean }) {
                       {trialAvailable ? (
                         <>
                           <strong className="font-bold text-[#0F1B33]">{plan.trialDays}-day free trial</strong> · no card required to start
+                        </>
+                      ) : freePlan ? (
+                        <>
+                          <strong className="font-bold text-[#0F1B33]">Free plan</strong> · no card or UPI required
                         </>
                       ) : selfServe ? (
                         "Payment required before operational access"

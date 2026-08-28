@@ -100,7 +100,7 @@ export class AuthService {
         trialEndsAt: created.subscription.trialEndsAt,
         billingCycle: payload.billingCycle,
         priceVersionId: created.selectedPrice.id,
-        requiresPaymentBeforeUse: created.plan.trialDays <= 0
+        requiresPaymentBeforeUse: created.subscription.status === "EXPIRED"
       },
       onboarding: created.onboardingStatus
     };

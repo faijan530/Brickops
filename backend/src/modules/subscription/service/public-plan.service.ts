@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { config } from "../../../core/config";
 import { prisma } from "../../../core/prisma/client";
 
 type PublicPlanPriceRow = {
@@ -39,9 +40,19 @@ export class PublicPlanService {
         ON v."planId" = p."id"
        AND v."validFrom" <= CURRENT_TIMESTAMP
        AND (v."validTo" IS NULL OR v."validTo" > CURRENT_TIMESTAMP)
-      WHERE p."status" = 'ACTIVE'::public."EntityStatus"
-        AND p."isPublic" = true
-        AND p."code" NOT IN ('FREE', 'LEGACY')
+      WHERE (
+        (${config.ENABLE_FREE_PLAN}::boolean = true
+          AND p."code" = 'FREE'
+          AND p."status" = 'ACTIVE'::public."EntityStatus"
+          AND p."isPublic" = true
+        )
+        OR (
+          p."status" = 'ACTIVE'::public."EntityStatus"
+          AND p."isPublic" = true
+          AND p."code" <> 'LEGACY'
+          AND p."code" <> 'FREE'
+        )
+      )
       ORDER BY p."sortOrder" ASC, p."name" ASC, v."billingCycle" ASC, v."version" DESC
     `);
 
@@ -82,7 +93,9 @@ export class PublicPlanService {
         ? Math.max(0, Math.round((1 - yearly.amount / (monthly.amount * 12)) * 100))
         : 0;
       const hasSelfServePrice = Boolean(monthly || yearly);
-      const ctaMode = plan.code === "ENTERPRISE" || !hasSelfServePrice
+      const ctaMode = plan.code === "FREE"
+        ? "START_FREE"
+        : plan.code === "ENTERPRISE" || !hasSelfServePrice
         ? "TALK_TO_SALES"
         : plan.trialDays > 0
           ? "START_TRIAL"

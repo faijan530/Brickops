@@ -44,9 +44,11 @@ function RegisterContent() {
   const { register, handleSubmit, setError, watch, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const rawPlan = searchParams.get("plan")?.trim().toUpperCase() ?? "";
-  const selectedPlan = /^[A-Z0-9_-]{2,40}$/.test(rawPlan) && !["FREE", "LEGACY"].includes(rawPlan) ? rawPlan : null;
+  const selectedPlan = /^[A-Z0-9_-]{2,40}$/.test(rawPlan) && rawPlan !== "LEGACY" ? rawPlan : null;
   const selectedCycle: Cycle = searchParams.get("cycle") === "MONTHLY" ? "MONTHLY" : "YEARLY";
-  const checkoutNext = selectedPlan ? `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}` : "/pricing";
+  const checkoutNext = selectedPlan && selectedPlan !== "FREE"
+    ? `/checkout?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}`
+    : "/onboarding/plant";
   const loginHref = selectedPlan
     ? `/login?plan=${encodeURIComponent(selectedPlan)}&cycle=${selectedCycle}&next=${encodeURIComponent(checkoutNext)}`
     : "/login";
@@ -95,14 +97,14 @@ function RegisterContent() {
     return (
       <OnboardingShell
         title="Choose a BrickOps plan first"
-        subtitle="Every new BrickOps account starts with the paid plan you select. If that plan includes trial days, your trial starts automatically after registration."
-        trustPoints={["No permanent FREE plan", "Trial days set per plan", "Secure plan validation", "Your data stays isolated"]}
+        subtitle="Every new BrickOps account starts with the plan you select. If that plan includes trial days or a free offer, it is applied automatically after registration."
+        trustPoints={["Trial days set per plan", "Secure plan validation", "Your data stays isolated", "No surprise billing"]}
         footerNote="Plan, price and trial eligibility are always validated by the BrickOps server."
       >
         <div className="rounded-3xl border border-orange-200 bg-orange-50 p-6 sm:p-8">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Plan required</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Select a plan before creating your account</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700">BrickOps no longer creates a permanent free account. Choose the plan that fits your plant; the current trial period, if available, will be applied automatically.</p>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700">Choose the plan that fits your plant; the current trial period or free offer, if available, will be applied automatically.</p>
           <Link className="mt-6 inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#C2410C] px-6 text-sm font-bold text-white hover:bg-orange-800" href="/pricing">View BrickOps Plans</Link>
           <p className="mt-5 text-sm text-slate-600">Already have an account? <Link className="font-semibold text-[#C2410C]" href="/login">Login</Link></p>
         </div>
@@ -115,16 +117,21 @@ function RegisterContent() {
   const cycleLabel = selectedCycle === "YEARLY" ? "Annual" : "Monthly";
   const trialDays = planDetails?.trialDays ?? 0;
   const hasTrial = planDetailsState === "ready" && trialDays > 0;
+  const isFreePlan = planDetailsState === "ready" && (planDetails?.code === "FREE" || selectedPrice?.amount === 0);
   const trialLabel = `${trialDays}-day free trial`;
   const shellSubtitle = planDetailsState === "ready"
     ? hasTrial
       ? `Create one secure account and start ${planName} with a ${trialDays}-day free trial. No card required to begin.`
-      : `Create one secure account, then continue to secure payment to activate ${planName}.`
+      : isFreePlan
+        ? `Create one secure account and start ${planName} immediately. No card or UPI payment is required.`
+        : `Create one secure account, then continue to secure payment to activate ${planName}.`
     : "Create one secure account. BrickOps verifies the latest plan price and trial before activation.";
   const submitLabel = planDetailsState === "ready"
     ? hasTrial
       ? `Create account & start ${trialDays}-day trial`
-      : "Create account & continue to payment"
+      : isFreePlan
+        ? "Create account & start free plan"
+        : "Create account & continue to payment"
     : "Create account & continue";
 
   const onSubmit = async (data: FormData) => {
@@ -181,6 +188,8 @@ function RegisterContent() {
         ) : planDetailsState === "ready" ? (
           hasTrial ? (
             <p className="mt-1 leading-6 text-orange-900"><strong>{trialLabel}</strong> · No card required. Your trial starts immediately after your account is created.</p>
+          ) : isFreePlan ? (
+            <p className="mt-1 leading-6 text-orange-900"><strong>Free plan</strong> · No card or UPI required. Your account starts immediately after registration.</p>
           ) : (
             <p className="mt-1 leading-6 text-orange-900"><strong>Payment required before access.</strong> Create your account first, then continue to secure payment to activate BrickOps.</p>
           )

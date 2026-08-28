@@ -55,6 +55,7 @@ const envSchema = z.object({
   SUBSCRIPTION_ENFORCEMENT_ENABLED: booleanFromEnv("true"),
   SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).max(90).default(7),
   SUBSCRIPTION_TRIAL_MAX_EXTENSION_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+  ENABLE_FREE_PLAN: booleanFromEnv("false"),
 
   // Self-serve SaaS billing. `stub` is deterministic for local/unit/integration tests only;
   // BillingProviderFactory refuses it in production.

@@ -61,7 +61,7 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
   }
 });
 
-test("P2A-03: retired FREE public catalogue copy is read-only", async () => {
+test("P2A-03: enabled FREE public catalogue copy can be edited without touching entitlements", async () => {
   const session = await createPlatformAdminSession("SUPER_ADMIN");
   const free = await prisma.saasPlan.findUniqueOrThrow({ where: { code: "FREE" } });
   const beforeRows = await prisma.$queryRaw<Array<{ label: string }>>`
@@ -75,10 +75,10 @@ test("P2A-03: retired FREE public catalogue copy is read-only", async () => {
     const update = await session.request
       .put(`/api/v1/platform-admin/plans/${free.id}/public-features`)
       .set(auth(session.token))
-      .send({ features: ["FREE must remain historical"], reason: "Negative retired FREE protection test" });
+      .send({ features: ["FREE core", "FREE onboarding"], reason: "Enable free plan feature copy" });
 
-    assert.equal(update.status, 409, JSON.stringify(update.body));
-    assert.equal(update.body.error.code, "FREE_PLAN_RETIRED");
+    assert.equal(update.status, 200, JSON.stringify(update.body));
+    assert.deepEqual(update.body.data.features, ["FREE core", "FREE onboarding"]);
 
     const afterRows = await prisma.$queryRaw<Array<{ label: string }>>`
       SELECT "label"
@@ -86,7 +86,16 @@ test("P2A-03: retired FREE public catalogue copy is read-only", async () => {
       WHERE "planId" = ${free.id}::uuid
       ORDER BY "sortOrder" ASC, "createdAt" ASC
     `;
-    assert.deepEqual(afterRows, beforeRows, "rejected historical FREE edit must not mutate public catalogue copy");
+    assert.notDeepEqual(afterRows, beforeRows, "edited FREE public catalogue copy should be updated");
+
+    const refreshed = await prisma.saasPlan.findUniqueOrThrow({ where: { id: free.id } });
+    assert.deepEqual(refreshed.features, free.features, "public feature edits must not overwrite plan entitlements");
+
+    const adminPlans = await session.request.get("/api/v1/platform-admin/plans").set(auth(session.token));
+    assert.equal(adminPlans.status, 200, JSON.stringify(adminPlans.body));
+    const freeRow = adminPlans.body.data.find((row: { id: string }) => row.id === free.id);
+    assert.ok(freeRow);
+    assert.equal(freeRow.editable, true);
   } finally {
     await prisma.platformAdminAuditLog.deleteMany({ where: { platformAdminId: session.admin.id } });
     await prisma.platformAdminSession.deleteMany({ where: { platformAdminId: session.admin.id } });

@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { config } from "../../../core/config";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
@@ -44,7 +45,7 @@ export class SaasPlanPublicFeatureService {
           userMessage: "The Legacy migration plan is protected and cannot be edited."
         });
       }
-      if (plan.code === "FREE") {
+      if (plan.code === "FREE" && !config.ENABLE_FREE_PLAN) {
         throw new AppError("Retired FREE plan is protected", 409, "FREE_PLAN_RETIRED", {
           userMessage: "The historical FREE plan is retired and its public catalogue content cannot be changed. Configure public features on paid plans instead."
         });

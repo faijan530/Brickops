@@ -106,7 +106,7 @@ export default function PlatformPlansPage() {
   };
 
   const toggle = async (plan: SaasPlan) => {
-    if (protectedPlanCodes.has(plan.code)) return;
+    if (!plan.statusEditable) return;
     setPending(true);
     setError(null);
     try {
@@ -163,7 +163,7 @@ export default function PlatformPlansPage() {
         <h1 className="text-2xl font-bold sm:text-3xl">SaaS plans</h1>
         <p className="mt-1 text-sm text-slate-500">Server-authoritative pricing, trial duration, quotas, feature entitlements and public visibility.</p>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600">
-          Set <strong>Trial days</strong> per paid plan; 0 means payment is required before operational access. Changing trial days affects new trial grants only, because each started trial keeps its stored start and end timestamps. Disable a paid plan to stop new sales without disturbing billing history. Historical FREE and LEGACY records are protected and cannot be reused.
+          Set <strong>Trial days</strong> per plan; 0 means payment is required before operational access. Changing trial days affects new trial grants only, because each started trial keeps its stored start and end timestamps. Disable a paid plan to stop new sales without disturbing billing history. LEGACY remains protected. FREE can be kept editable only when the backend free-plan flag is enabled.
         </p>
       </div>
 
@@ -172,7 +172,7 @@ export default function PlatformPlansPage() {
       {canMutate ? (
         <form onSubmit={create} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold">Create paid plan</h2>
-          <p className="mt-1 text-xs text-slate-500">Use a stable paid-tier code. FREE and LEGACY are reserved historical codes. The first price becomes price version 1; future price changes are added as new versions.</p>
+          <p className="mt-1 text-xs text-slate-500">Use a stable paid-tier code. FREE and LEGACY are reserved codes for the existing plan records. The first price becomes price version 1; future price changes are added as new versions.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Input label="Code" value={form.code} onChange={(value) => setForm({ ...form, code: value.toUpperCase() })} required />
             <Input label="Name" value={form.name} onChange={(value) => setForm({ ...form, name: value })} required />
@@ -199,13 +199,14 @@ export default function PlatformPlansPage() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {plans.map((plan) => {
-          const protectedPlan = protectedPlanCodes.has(plan.code);
-          const historicalFree = plan.code === "FREE";
+          const historicalFree = plan.code === "FREE" && !plan.editable;
           const hasBillingHistory = plan.subscriptionCount > 0
             || plan.checkoutCount > 0
             || plan.changeRequestCount > 0
             || plan.providerMappedPriceCount > 0;
-          const canDelete = canMutate && !protectedPlan && plan.deletable;
+          const canEdit = canMutate && plan.editable;
+          const canToggle = canMutate && plan.statusEditable;
+          const canDelete = canMutate && plan.deletable;
           const activePrices = plan.prices.filter((price) => !price.validTo);
           const stateLabel = historicalFree ? "Historical" : plan.status === "ACTIVE" ? "Active" : "Disabled";
           return (
@@ -225,7 +226,7 @@ export default function PlatformPlansPage() {
               <div className="mt-4 grid grid-cols-2 gap-2 text-sm text-slate-600">
                 <span>Plants: {plan.maxPlants ?? "Unlimited"}</span>
                 <span>Users: {plan.maxUsers ?? "Unlimited"}</span>
-                <span>Trial: {protectedPlan ? "Not assignable" : `${plan.trialDays} days`}</span>
+                <span>Trial: {historicalFree ? "Not assignable" : `${plan.trialDays} days`}</span>
                 <span>{historicalFree ? "Historical only" : plan.isPublic ? "Public" : "Internal"}</span>
                 <span>Subscriptions: {plan.subscriptionCount}</span>
                 <span>Price versions: {plan.priceVersionCount}</span>
@@ -236,7 +237,7 @@ export default function PlatformPlansPage() {
               </div>
 
               {historicalFree ? (
-                <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Historical FREE is retained only so old subscription records remain valid. It cannot be edited, activated, published, assigned or deleted.</div>
+                <div className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Historical FREE is retained only so old subscription records remain valid. It cannot be edited, activated, published, assigned or deleted unless the backend free-plan flag is turned on.</div>
               ) : plan.code === "LEGACY" ? (
                 <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 flex-none" />Legacy migration plan is protected for grandfathered tenants and cannot be assigned as a new paid plan.</div>
               ) : hasBillingHistory ? (
@@ -246,16 +247,16 @@ export default function PlatformPlansPage() {
               ) : null}
 
               <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-slate-100 pt-5">
-                {canMutate && !protectedPlan ? (
+                {canEdit ? (
                   <Link href={`/platform-admin/plans/${plan.id}`} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Pencil className="h-4 w-4" />Edit</Link>
                 ) : null}
-                {canMutate && !protectedPlan ? (
+                {canToggle ? (
                   <button disabled={pending} onClick={() => void toggle(plan)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:text-slate-300"><Power className="h-4 w-4" />{plan.status === "ACTIVE" ? "Disable" : "Activate"}</button>
                 ) : null}
                 {canDelete ? (
                   <button disabled={pending} onClick={() => openDelete(plan)} className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" />Delete</button>
                 ) : null}
-                {protectedPlan ? <span className="text-xs font-semibold text-slate-400">Protected record</span> : null}
+                {historicalFree ? <span className="text-xs font-semibold text-slate-400">Protected record</span> : null}
               </div>
             </article>
           );

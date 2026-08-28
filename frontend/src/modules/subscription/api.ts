@@ -27,7 +27,7 @@ export type PublicSubscriptionPlan = {
   features: string[];
   sortOrder: number;
   isRecommended: boolean;
-  ctaMode: "START_TRIAL" | "CHOOSE_PLAN" | "TALK_TO_SALES";
+  ctaMode: "START_FREE" | "START_TRIAL" | "CHOOSE_PLAN" | "TALK_TO_SALES";
   annualSavingPercent: number;
   prices: Array<{ priceVersionId: string; version: number; billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM"; amount: number; currency: string; taxBehavior: string }>;
 };

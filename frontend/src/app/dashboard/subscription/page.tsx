@@ -204,7 +204,7 @@ export default function SubscriptionPage() {
   const { subscription, billingAccount, invoices, payments, plans } = data;
   const isHistoricalFreeTransition = subscription.plan.code === "FREE" && subscription.effectiveStatus === "TRIAL";
   const isTrial = subscription.effectiveStatus === "TRIAL" && !isHistoricalFreeTransition;
-  const isExpired = ["EXPIRED", "CANCELLED"].includes(subscription.effectiveStatus) || (subscription.plan.code === "FREE" && !isHistoricalFreeTransition);
+  const isExpired = ["EXPIRED", "CANCELLED"].includes(subscription.effectiveStatus);
   const recoveryRequired = subscription.paymentRecoveryRequired || ["PAST_DUE", "SUSPENDED"].includes(subscription.effectiveStatus);
   const pending = subscription.pendingChange;
   const planChangePending = pending && (pending.changeType === "UPGRADE" || pending.changeType === "DOWNGRADE");

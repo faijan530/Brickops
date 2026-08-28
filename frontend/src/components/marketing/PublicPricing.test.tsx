@@ -42,7 +42,7 @@ describe("P2A-03 PublicPricing", () => {
     expect(screen.getByText(/₹2,499/)).toBeInTheDocument();
   });
 
-  it("defensively filters historical FREE from public rendering", async () => {
+  it("renders an enabled free plan when the backend exposes it", async () => {
     mocks.fetchPublicPlans.mockResolvedValue([
       {
         id: "free",
@@ -54,7 +54,7 @@ describe("P2A-03 PublicPricing", () => {
         sortOrder: 0,
         isRecommended: false,
         trialDays: 0,
-        ctaMode: "CHOOSE_PLAN",
+        ctaMode: "START_FREE",
         annualSavingPercent: 0,
         prices: [{ priceVersionId: "f1", version: 1, billingCycle: "MONTHLY", amount: 0, currency: "INR", taxBehavior: "EXCLUSIVE" }]
       },
@@ -75,9 +75,10 @@ describe("P2A-03 PublicPricing", () => {
     ]);
 
     render(<PublicPricing />);
+    expect(await screen.findByText("Free")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Start Free/i })).toHaveAttribute("href", expect.stringContaining("plan=FREE"));
     expect(await screen.findByText("Pro")).toBeInTheDocument();
-    expect(screen.queryByText("Historical free feature")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Start Free/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Historical free feature")).toBeInTheDocument();
   });
 
   it("shows payment-required CTA when a paid plan has zero trial days", async () => {

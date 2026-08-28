@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { Clock3, IndianRupee, LockKeyhole, Plus } from "lucide-react";
+import { Clock3, IndianRupee, LockKeyhole, Plus, Power } from "lucide-react";
 import { PublicPlanFeatureEditor } from "@/components/platform-admin/PublicPlanFeatureEditor";
 import {
   createSaasPriceVersion,
   getSaasPlans,
+  setSaasPlanStatus,
   updateSaasPlan,
   type SaasPlan,
   type SaasPriceVersion
@@ -16,7 +17,6 @@ import { usePlatformAdminStore } from "@/store/platform-admin.store";
 import { getErrorMessage } from "@/utils/error";
 
 const featureKeys = ["advancedReports", "exports", "offlinePwa", "notifications", "transport"] as const;
-const protectedPlanCodes = new Set(["FREE", "LEGACY"]);
 
 type FormState = {
   name: string;
@@ -70,7 +70,7 @@ export default function EditSaasPlanPage() {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form || !plan || protectedPlanCodes.has(plan.code)) return;
+    if (!form || !plan || !plan.editable) return;
     setPending(true);
     setError(null);
     setSuccess(null);
@@ -96,7 +96,7 @@ export default function EditSaasPlanPage() {
 
   const addPrice = async (event: FormEvent) => {
     event.preventDefault();
-    if (!plan || protectedPlanCodes.has(plan.code)) return;
+    if (!plan || !plan.pricingEditable) return;
     setPending(true);
     setError(null);
     setSuccess(null);
@@ -117,13 +117,34 @@ export default function EditSaasPlanPage() {
     }
   };
 
+  const toggleStatus = async () => {
+    if (!plan || !plan.statusEditable) return;
+    setPending(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const activate = plan.status !== "ACTIVE";
+      await setSaasPlanStatus(
+        plan.id,
+        activate,
+        `${activate ? "Enabled" : "Disabled"} from platform administration`
+      );
+      await load();
+      setSuccess(`${plan.code === "FREE" ? "FREE" : plan.name} has been ${activate ? "enabled" : "disabled"}.`);
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to update plan status."));
+    } finally {
+      setPending(false);
+    }
+  };
+
   if (admin?.role !== "SUPER_ADMIN") {
     return <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 text-blue-800">Support Admin has read-only plan access.</div>;
   }
   if (error && !form) return <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700">{error}</div>;
   if (!form || !plan) return <div className="h-52 animate-pulse rounded-2xl bg-slate-200" />;
-  if (protectedPlanCodes.has(plan.code)) {
-    const isHistoricalFree = plan.code === "FREE";
+  const isHistoricalFree = plan.code === "FREE" && !plan.editable;
+  if (plan.code === "LEGACY" || isHistoricalFree) {
     return (
       <div className="space-y-4">
         <Link href="/platform-admin/plans" className="text-sm font-semibold text-orange-700">← Back to plans</Link>
@@ -152,7 +173,7 @@ export default function EditSaasPlanPage() {
       <div>
         <Link href="/platform-admin/plans" className="text-sm font-semibold text-orange-700">← Back to plans</Link>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">Manage {plan.name}</h1>
-        <p className="mt-1 text-sm text-slate-500">Plan code <strong>{plan.code}</strong> is immutable. Trial settings, catalogue settings and versioned billing prices are managed separately.</p>
+        <p className="mt-1 text-sm text-slate-500">Plan code <strong>{plan.code}</strong> is immutable. Trial settings and catalogue settings are managed separately, and billing prices remain versioned.</p>
       </div>
 
       <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
@@ -162,6 +183,19 @@ export default function EditSaasPlanPage() {
           <p className="mt-1 text-sm leading-6 text-amber-800">Changing <strong>Trial days</strong> affects future trial grants only. Existing trials keep their stored start/end timestamps. Pricing is versioned: adding a new monthly or yearly price closes the previous active price for that cycle without rewriting historical invoices or subscriptions.</p>
         </div>
       </div>
+
+      {plan.statusEditable ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Plan status</p>
+            <p className="mt-1 text-xs text-slate-500">Use this to enable or disable the plan without changing historical usage or price history.</p>
+          </div>
+          <button onClick={() => void toggleStatus()} disabled={pending} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:text-slate-300">
+            <Power className="h-4 w-4" />
+            {plan.status === "ACTIVE" ? "Disable" : "Activate"}
+          </button>
+        </div>
+      ) : null}
 
       {error ? <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div> : null}
       {success ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">{success}</div> : null}
@@ -192,7 +226,7 @@ export default function EditSaasPlanPage() {
         <button disabled={pending} className="mt-5 rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Saving..." : "Save configuration"}</button>
       </form>
 
-      <PublicPlanFeatureEditor planId={plan.id} />
+      <PublicPlanFeatureEditor planId={plan.id} editable={plan.editable} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -204,17 +238,23 @@ export default function EditSaasPlanPage() {
           {activePrices.length ? activePrices.map((price) => <PriceCard key={price.id} price={price} />) : <div className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">No active price version.</div>}
         </div>
 
-        <form onSubmit={addPrice} className="mt-5 rounded-2xl bg-slate-50 p-4">
-          <div className="flex items-center gap-2"><Plus className="h-4 w-4 text-orange-700" /><h3 className="text-sm font-semibold">Activate a new price version</h3></div>
-          <p className="mt-1 text-xs leading-5 text-slate-500">This is immediate for new billing activity. The previous active price for the selected cycle becomes historical; existing customers are not repriced automatically.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-sm font-medium">Billing cycle<select value={priceForm.billingCycle} onChange={(e) => setPriceForm({ ...priceForm, billingCycle: e.target.value as SaasPriceVersion["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
-            <Field label="Amount" type="number" min="0.01" step="0.01" value={priceForm.amount} onChange={(value) => setPriceForm({ ...priceForm, amount: value })} required />
-            <Field label="Currency" value={priceForm.currency} onChange={(value) => setPriceForm({ ...priceForm, currency: value.toUpperCase() })} required />
-            <Field label="Audit reason" value={priceForm.reason} onChange={(value) => setPriceForm({ ...priceForm, reason: value })} required />
+        {plan.pricingEditable ? (
+          <form onSubmit={addPrice} className="mt-5 rounded-2xl bg-slate-50 p-4">
+            <div className="flex items-center gap-2"><Plus className="h-4 w-4 text-orange-700" /><h3 className="text-sm font-semibold">Activate a new price version</h3></div>
+            <p className="mt-1 text-xs leading-5 text-slate-500">This is immediate for new billing activity. The previous active price for the selected cycle becomes historical; existing customers are not repriced automatically.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-sm font-medium">Billing cycle<select value={priceForm.billingCycle} onChange={(e) => setPriceForm({ ...priceForm, billingCycle: e.target.value as SaasPriceVersion["billingCycle"] })} className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option>MONTHLY</option><option>YEARLY</option><option>CUSTOM</option></select></label>
+              <Field label="Amount" type="number" min="0.01" step="0.01" value={priceForm.amount} onChange={(value) => setPriceForm({ ...priceForm, amount: value })} required />
+              <Field label="Currency" value={priceForm.currency} onChange={(value) => setPriceForm({ ...priceForm, currency: value.toUpperCase() })} required />
+              <Field label="Audit reason" value={priceForm.reason} onChange={(value) => setPriceForm({ ...priceForm, reason: value })} required />
+            </div>
+            <button disabled={pending || priceForm.amount === "" || priceForm.reason.trim().length < 3} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><IndianRupee className="h-4 w-4" />{pending ? "Saving..." : "Create price version"}</button>
+          </form>
+        ) : (
+          <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+            FREE pricing is intentionally fixed at zero and does not use price-version editing. Update entitlements and public feature copy instead.
           </div>
-          <button disabled={pending || priceForm.amount === "" || priceForm.reason.trim().length < 3} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"><IndianRupee className="h-4 w-4" />{pending ? "Saving..." : "Create price version"}</button>
-        </form>
+        )}
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

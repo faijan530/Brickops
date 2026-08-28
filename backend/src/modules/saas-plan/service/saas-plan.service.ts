@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { config } from "../../../core/config";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
@@ -85,6 +86,8 @@ function canHardDelete(plan: PlanRecord, usage: PlanBillingUsage, subscriptionCo
 function snapshot(plan: PlanRecord, prices: SaasPriceVersionRow[] = [], usage = emptyUsage(plan.id)) {
   const { _count, ...value } = plan;
   const subscriptionCount = _count?.subscriptions ?? usage.subscriptionCount;
+  const isLegacy = plan.code === "LEGACY";
+  const isRetiredFree = plan.code === "FREE" && !config.ENABLE_FREE_PLAN;
   return {
     ...value,
     price: Number(plan.price),
@@ -93,6 +96,9 @@ function snapshot(plan: PlanRecord, prices: SaasPriceVersionRow[] = [], usage = 
     providerMappedPriceCount: usage.providerMappedPriceCount,
     checkoutCount: usage.checkoutCount,
     changeRequestCount: usage.changeRequestCount,
+    editable: !isLegacy && !isRetiredFree,
+    pricingEditable: !isLegacy && plan.code !== "FREE",
+    statusEditable: !isLegacy && !isRetiredFree,
     deletable: canHardDelete(plan, usage, subscriptionCount),
     prices: prices.map(priceSnapshot)
   };
@@ -191,7 +197,7 @@ export class SaasPlanService {
           userMessage: "The Legacy migration plan is protected and cannot be edited."
         });
       }
-      if (existing.code === "FREE") {
+      if (existing.code === "FREE" && !config.ENABLE_FREE_PLAN) {
         throw new AppError("Retired FREE plan is protected", 409, "FREE_PLAN_RETIRED", {
           userMessage: "The historical FREE plan is retired and cannot be edited or republished. Configure trials on paid plans instead."
         });
@@ -294,7 +300,7 @@ export class SaasPlanService {
           userMessage: "The Legacy migration plan must remain available for grandfathered tenants."
         });
       }
-      if (existing.code === "FREE" && status === "ACTIVE") {
+      if (existing.code === "FREE" && !config.ENABLE_FREE_PLAN) {
         throw new AppError("Retired FREE plan cannot be activated", 409, "FREE_PLAN_RETIRED", {
           userMessage: "BrickOps no longer offers a permanent FREE plan. Keep this historical plan disabled and configure trial days on paid plans."
         });
