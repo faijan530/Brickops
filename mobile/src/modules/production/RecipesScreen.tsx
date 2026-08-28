@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Screen } from '@/design-system/components/Screen';
@@ -245,14 +246,15 @@ export function RecipesScreen() {
 
   return (
     <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
-      {/* 1. Reusable Screen Header without back button */}
+      {/* 1. Reusable Screen Header with back button */}
       <BrickScreenHeader
         title={t('production.recipes', { defaultValue: 'Recipes' })}
         subtitle={t('production.recipesDesc', {
           defaultValue: 'Manage brick recipes and raw\nmaterial formulas',
         })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
-        showBack={false}
+        showBack={true}
+        onBack={() => router.back()}
         delay={0}
       />
 
@@ -544,14 +546,20 @@ export function RecipesScreen() {
                   <View style={s.recipeFooterRow}>
                     <View style={s.footerMetaItem}>
                       <IconLockGreen size={15} color="#0B8F52" />
-                      <Text style={s.footerMetaText}>production.default</Text>
+                      <Text style={s.footerMetaText}>
+                        {r.isDefault
+                          ? t('production.default', { defaultValue: 'Default formula' })
+                          : t('production.standardRecipe', { defaultValue: 'Standard formula' })}
+                      </Text>
                     </View>
 
                     <View style={s.footerDividerPipe} />
 
                     <View style={s.footerMetaItem}>
                       <IconCalendarGreen size={15} color="#0B8F52" />
-                      <Text style={s.footerMetaText}>24 Aug 2026</Text>
+                      <Text style={s.footerMetaText}>
+                        v{r.version} · {t('common.active', { defaultValue: 'Active' })}
+                      </Text>
                     </View>
                   </View>
                 </View>

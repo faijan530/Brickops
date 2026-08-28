@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -148,7 +147,8 @@ export function DamageScreen() {
           defaultValue: 'Log broken or defective bricks\nand adjust inventory',
         })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
-        showBack={false}
+        showBack={true}
+        onBack={() => router.back()}
         delay={0}
       />
 

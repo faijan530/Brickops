@@ -51,7 +51,8 @@ export function LabourHistoryScreen() {
           defaultValue: 'Track labour work entries\nand daily wages',
         })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
-        showBack={false}
+        showBack={true}
+        onBack={() => router.back()}
         delay={0}
       />
 

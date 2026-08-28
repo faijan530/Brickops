@@ -231,6 +231,8 @@ export function ProductionHubScreen() {
         defaultValue: 'Track stock, production and daily\nplant activity in one place.',
       })}
       illustration={<ProductionHeaderIllustration width={118} height={104} />}
+      showBack={true}
+      onBack={() => router.back()}
       primaryAction={{
         label: t('production.record', { defaultValue: 'Record production' }),
         onPress: () => router.push('/production/new'),

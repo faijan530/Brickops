@@ -196,7 +196,8 @@ export function ProductionLedgerScreen() {
           defaultValue: 'Track brick stock movements\nand live balances',
         })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
-        showBack={false}
+        showBack={true}
+        onBack={() => router.back()}
         delay={0}
       />
 

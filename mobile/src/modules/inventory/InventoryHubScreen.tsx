@@ -247,6 +247,8 @@ export function InventoryHubScreen() {
         defaultValue: 'Manage raw materials, stock levels\nand supplier purchases in one place.',
       })}
       illustration={<InventoryHeaderIllustration width={118} height={104} />}
+      showBack={true}
+      onBack={() => router.back()}
       primaryAction={{
         label: t('inventory.newPurchase', { defaultValue: 'Record purchase' }),
         onPress: () => router.push('/inventory/purchase'),

@@ -193,7 +193,7 @@ export function AdjustmentScreen() {
     <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
       {/* 1. Header */}
       <BrickScreenHeader
-        title={t('inventory.adjust', { defaultValue: 'Adjust' })}
+        title={t('inventory.adjust', { defaultValue: 'Adjust stock' })}
         subtitle={t('inventory.adjustSubtitle', {
           defaultValue: 'Manually correct plant material balances with audit record',
         })}
