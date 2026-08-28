@@ -191,6 +191,9 @@ export class TenantLifecycleService {
       await tx.tenant.update({ where: { id: tenantId }, data: { businessName: `Deleted Tenant ${tenantId.slice(0, 8)}`, businessType: null, gstin: null, status: "INACTIVE", deletedAt: now } });
       await tx.platformAdminAuditLog.create({ data: { platformAdminId: meta.actorId, tenantId, action: "TENANT_PERMANENTLY_DELETED", entityType: "tenant", entityId: tenantId, oldValue: { lifecycleStatus: "DELETION_SCHEDULED", deletionEffectiveAt: lockedEffectiveAt.toISOString() }, newValue: { lifecycleStatus: "PERMANENTLY_DELETED", deletedAt: now.toISOString(), identifiersReleased: true, businessRowsDeleted: purgeManifest.total, rowCountManifest: purgeManifest } as never, reason: input.reason, correlationId: meta.correlationId, ipAddress: meta.ipAddress, userAgent: meta.userAgent } });
       return { alreadyFinalized: false as const, deletedAt: now, purgeManifest };
+    }, {
+      timeout: 30000,
+      maxWait: 10000
     });
 
     if (transactionResult.alreadyFinalized) return { tenantId, lifecycleStatus: "PERMANENTLY_DELETED" as const, deletedAt: transactionResult.deletedAt, alreadyFinalized: true, recoveryDays: this.recoveryDays };

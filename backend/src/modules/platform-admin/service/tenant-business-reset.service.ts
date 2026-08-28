@@ -260,6 +260,9 @@ export class TenantBusinessResetService {
         });
 
         return actualManifest;
+      }, {
+        timeout: 30000,
+        maxWait: 10000
       });
 
       const rows = await prisma.$queryRaw<ResetJobRow[]>(Prisma.sql`

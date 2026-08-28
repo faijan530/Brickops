@@ -43,9 +43,8 @@ export class TenantBusinessDataPurgeService {
     // The caller quiesces the tenant before entering this transaction. These table locks
     // additionally wait for already-in-flight writers to finish and prevent a late business
     // insert from racing after its table has been purged. Lock order is deterministic.
-    for (const table of BUSINESS_TABLE_DELETE_ORDER) {
-      await tx.$executeRawUnsafe(`LOCK TABLE ${quotedTable(table)} IN SHARE ROW EXCLUSIVE MODE`);
-    }
+    const allTables = BUSINESS_TABLE_DELETE_ORDER.map(quotedTable).join(", ");
+    await tx.$executeRawUnsafe(`LOCK TABLE ${allTables} IN SHARE ROW EXCLUSIVE MODE`);
 
     // Sessions are identity/security records and are preserved, but activePlantId has a Plant FK.
     // Detach it before the business Plant rows are removed. Callers revoke active sessions.
@@ -71,6 +70,9 @@ export class TenantBusinessDataPurgeService {
   }
 
   async purgeTenantBusinessData(tenantId: string, mode: TenantBusinessDataPurgeMode) {
-    return prisma.$transaction((tx) => this.purgeTenantBusinessDataTx(tx, tenantId, mode));
+    return prisma.$transaction((tx) => this.purgeTenantBusinessDataTx(tx, tenantId, mode), {
+      timeout: 30000,
+      maxWait: 10000
+    });
   }
 }
