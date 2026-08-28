@@ -23,6 +23,14 @@ import {
   IconShieldAlert,
   SalesHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
+import {
+  Banknote,
+  Building2,
+  FileCheck2,
+  QrCode,
+  Receipt,
+  Wallet,
+} from 'lucide-react-native';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
@@ -39,11 +47,15 @@ import { isValidCustomerPayment } from './model';
 
 const NO_CASHIER = '__NONE__';
 
-const PAYMENT_METHODS: { id: PaymentMethod; label: string; icon: string }[] = [
-  { id: 'CASH', label: 'Cash', icon: '💵' },
-  { id: 'UPI', label: 'UPI / QR', icon: '📱' },
-  { id: 'BANK_TRANSFER', label: 'Bank Transfer', icon: '🏦' },
-  { id: 'CHEQUE', label: 'Cheque', icon: '📝' },
+const PAYMENT_METHODS: {
+  id: PaymentMethod;
+  label: string;
+  IconComponent: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+}[] = [
+  { id: 'CASH', label: 'Cash', IconComponent: Banknote },
+  { id: 'UPI', label: 'UPI / QR', IconComponent: QrCode },
+  { id: 'BANK_TRANSFER', label: 'Bank Transfer', IconComponent: Building2 },
+  { id: 'CHEQUE', label: 'Cheque', IconComponent: FileCheck2 },
 ];
 
 export function CustomerPaymentScreen() {
@@ -254,10 +266,16 @@ export function CustomerPaymentScreen() {
                     onPress={() => setPurpose('AUTO')}
                   >
                     <View style={s.purposeCardTop}>
-                      <Text style={s.purposeCardIcon}>🧾</Text>
+                      <View style={[s.purposeIconBadge, purpose === 'AUTO' && s.purposeIconBadgeSelected]}>
+                        <Receipt
+                          size={17}
+                          color={purpose === 'AUTO' ? '#0D8A58' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
                       {purpose === 'AUTO' && (
                         <View style={s.selectedCheckBadge}>
-                          <IconCheck size={12} color="#FFFFFF" />
+                          <IconCheck size={11} color="#FFFFFF" />
                         </View>
                       )}
                     </View>
@@ -283,10 +301,16 @@ export function CustomerPaymentScreen() {
                     onPress={() => setPurpose('ADVANCE')}
                   >
                     <View style={s.purposeCardTop}>
-                      <Text style={s.purposeCardIcon}>💰</Text>
+                      <View style={[s.purposeIconBadge, purpose === 'ADVANCE' && s.purposeIconBadgeSelected]}>
+                        <Wallet
+                          size={17}
+                          color={purpose === 'ADVANCE' ? '#0D8A58' : '#64748B'}
+                          strokeWidth={2.2}
+                        />
+                      </View>
                       {purpose === 'ADVANCE' && (
                         <View style={s.selectedCheckBadge}>
-                          <IconCheck size={12} color="#FFFFFF" />
+                          <IconCheck size={11} color="#FFFFFF" />
                         </View>
                       )}
                     </View>
@@ -330,10 +354,10 @@ export function CustomerPaymentScreen() {
                   {dueAmount > 0 && (
                     <PressableMotion
                       scaleOnPress={0.96}
-                      style={s.quickAmountChip}
+                      style={s.fullDueChip}
                       onPress={() => setAmount(String(dueAmount))}
                     >
-                      <Text style={s.quickAmountChipText}>
+                      <Text style={s.fullDueChipText}>
                         Full Due ({formatCurrencyINR(dueAmount, locale)})
                       </Text>
                     </PressableMotion>
@@ -354,7 +378,7 @@ export function CustomerPaymentScreen() {
                   {amount.length > 0 && (
                     <PressableMotion
                       scaleOnPress={0.96}
-                      style={[s.quickAmountChip, s.clearAmountChip]}
+                      style={s.clearAmountChip}
                       onPress={() => setAmount('')}
                     >
                       <Text style={s.clearAmountChipText}>Clear</Text>
@@ -371,6 +395,7 @@ export function CustomerPaymentScreen() {
                 <View style={s.methodsGrid}>
                   {PAYMENT_METHODS.map((m) => {
                     const isSelected = method === m.id;
+                    const IconComp = m.IconComponent;
                     return (
                       <PressableMotion
                         key={m.id}
@@ -378,7 +403,13 @@ export function CustomerPaymentScreen() {
                         style={[s.methodChip, isSelected && s.methodChipSelected]}
                         onPress={() => setMethod(m.id)}
                       >
-                        <Text style={s.methodEmoji}>{m.icon}</Text>
+                        <View style={[s.methodIconBadge, isSelected && s.methodIconBadgeSelected]}>
+                          <IconComp
+                            size={16}
+                            color={isSelected ? '#0D8A58' : '#64748B'}
+                            strokeWidth={2.2}
+                          />
+                        </View>
                         <Text
                           style={[
                             s.methodChipText,
@@ -623,6 +654,8 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
     padding: 14,
+    minHeight: 120,
+    justifyContent: 'space-between',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.025,
@@ -639,8 +672,22 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 8,
   },
+  purposeIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  purposeIconBadgeSelected: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#A7F3D0',
+  },
   purposeCardIcon: {
-    fontSize: 20,
+    fontSize: 18,
   },
   selectedCheckBadge: {
     width: 18,
@@ -687,17 +734,17 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#0D8A58',
     paddingHorizontal: 16,
-    height: 60,
+    height: 56,
   },
   rupeeSymbol: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '900',
     color: '#0D8A58',
     marginRight: 6,
   },
   amountInput: {
     flex: 1,
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '900',
     color: '#07152F',
     letterSpacing: -0.5,
@@ -708,9 +755,24 @@ const s = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
+  fullDueChip: {
+    backgroundColor: '#E8F8F0',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  fullDueChipText: {
+    color: '#0D8A58',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
   quickAmountChip: {
     backgroundColor: '#F1F5F9',
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -721,6 +783,11 @@ const s = StyleSheet.create({
   },
   clearAmountChip: {
     backgroundColor: '#FEE2E2',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
   },
   clearAmountChipText: {
     color: '#DC2626',
@@ -745,14 +812,26 @@ const s = StyleSheet.create({
     borderColor: '#E2E8F0',
     paddingVertical: 10,
     paddingHorizontal: 12,
+    minHeight: 46,
     gap: 8,
   },
   methodChipSelected: {
     borderColor: '#0D8A58',
     backgroundColor: '#F0FDF4',
   },
-  methodEmoji: {
-    fontSize: 18,
+  methodIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  methodIconBadgeSelected: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#A7F3D0',
   },
   methodChipText: {
     color: '#475569',

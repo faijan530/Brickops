@@ -8,6 +8,14 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  BookOpen,
+  MapPin,
+  MessageSquare,
+  Pencil,
+  Phone,
+  RotateCcw,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import {
@@ -17,7 +25,6 @@ import {
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
   IconHandRupeePayment,
-  IconOpenBook,
   IconShieldAlert,
   PeopleHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
@@ -129,18 +136,24 @@ export function CustomerDetailScreen() {
                       <Text style={s.profileName} numberOfLines={1}>
                         {c.name}
                       </Text>
-                      <Text style={s.profileMobile}>
-                        {c.mobile ? `📞 ${c.mobile}` : t('customers.noMobile', { defaultValue: 'No mobile' })}
-                      </Text>
+                      {c.mobile ? (
+                        <View style={s.metaInfoRow}>
+                          <Phone size={12} color="#64748B" strokeWidth={2.2} />
+                          <Text style={s.profileMobile}>{c.mobile}</Text>
+                        </View>
+                      ) : null}
+                      {c.address || c.district ? (
+                        <View style={s.metaInfoRow}>
+                          <MapPin size={12} color="#64748B" strokeWidth={2.2} />
+                          <Text style={s.profileAddress} numberOfLines={2}>
+                            {[c.address, c.district].filter(Boolean).join(', ')}
+                          </Text>
+                        </View>
+                      ) : null}
                       {c.gstin ? (
                         <View style={s.gstinBadge}>
                           <Text style={s.gstinBadgeText}>GSTIN: {c.gstin}</Text>
                         </View>
-                      ) : null}
-                      {c.address ? (
-                        <Text style={s.profileAddress} numberOfLines={2}>
-                          📍 {c.address}
-                        </Text>
                       ) : null}
                     </View>
                   </View>
@@ -201,7 +214,7 @@ export function CustomerDetailScreen() {
                   >
                     <IconHandRupeePayment size={16} color="#FFFFFF" />
                     <Text style={s.primaryActionBtnText}>
-                      {t('customers.receive', { defaultValue: 'Receive Money' })}
+                      {t('customers.receive', { defaultValue: 'Receive money' })}
                     </Text>
                   </PressableMotion>
 
@@ -215,7 +228,7 @@ export function CustomerDetailScreen() {
                       })
                     }
                   >
-                    <IconOpenBook size={16} color="#0D8A58" />
+                    <BookOpen size={15} color="#0D8A58" strokeWidth={2.2} />
                     <Text style={s.secondaryActionBtnText}>
                       {t('customers.statement', { defaultValue: 'Statement' })}
                     </Text>
@@ -231,9 +244,9 @@ export function CustomerDetailScreen() {
                       })
                     }
                   >
-                    <Text style={{ fontSize: 13 }}>✏️</Text>
+                    <Pencil size={14} color="#475569" strokeWidth={2.2} />
                     <Text style={[s.secondaryActionBtnText, { color: '#475569' }]}>
-                      {t('customers.edit', { defaultValue: 'Edit' })}
+                      {t('customers.edit', { defaultValue: 'Edit customer' })}
                     </Text>
                   </PressableMotion>
                 </View>
@@ -257,7 +270,7 @@ export function CustomerDetailScreen() {
                           activeHistoryTab === 'PAYMENTS' && s.historyTabTextSelected,
                         ]}
                       >
-                        {t('customers.paymentHistory', { defaultValue: 'Payment Inflows' })} ({paymentRows.length})
+                        {t('customers.paymentHistory', { defaultValue: 'Payment history' })} ({paymentRows.length})
                       </Text>
                     </PressableMotion>
 
@@ -275,7 +288,7 @@ export function CustomerDetailScreen() {
                           activeHistoryTab === 'SETTLEMENTS' && s.historyTabTextSelected,
                         ]}
                       >
-                        {t('customers.settlementHistory', { defaultValue: 'Advance Applied' })} ({settlementRows.length})
+                        {t('customers.settlementHistory', { defaultValue: 'Advance settlement history' })} ({settlementRows.length})
                       </Text>
                     </PressableMotion>
                   </View>
@@ -301,9 +314,12 @@ export function CustomerDetailScreen() {
                                     {p.paymentMethod} · {formatDate(p.paymentDate, locale)}
                                   </Text>
                                   {p.notes ? (
-                                    <Text style={s.historyNotes} numberOfLines={2}>
-                                      💬 {p.notes}
-                                    </Text>
+                                    <View style={s.notesRow}>
+                                      <MessageSquare size={12} color="#94A3B8" strokeWidth={2} />
+                                      <Text style={s.historyNotes} numberOfLines={2}>
+                                        {p.notes}
+                                      </Text>
+                                    </View>
                                   ) : null}
                                 </View>
                                 <View
@@ -311,13 +327,13 @@ export function CustomerDetailScreen() {
                                     s.statusPill,
                                     isReversed
                                       ? { backgroundColor: '#FEE2E2' }
-                                      : { backgroundColor: '#E8F8F0' },
+                                      : { backgroundColor: '#DCFCE7' },
                                   ]}
                                 >
                                   <Text
                                     style={[
                                       s.statusPillText,
-                                      isReversed ? { color: '#DC2626' } : { color: '#0D8A58' },
+                                      isReversed ? { color: '#DC2626' } : { color: '#15803D' },
                                     ]}
                                   >
                                     {p.status}
@@ -340,8 +356,9 @@ export function CustomerDetailScreen() {
                                     })
                                   }
                                 >
+                                  <RotateCcw size={12} color="#DC2626" strokeWidth={2.2} />
                                   <Text style={s.reverseBtnText}>
-                                    {t('customers.reverse', { defaultValue: 'Reverse Entry' })}
+                                    {t('customers.reverse', { defaultValue: 'Reverse' })}
                                   </Text>
                                 </PressableMotion>
                               )}
@@ -376,13 +393,13 @@ export function CustomerDetailScreen() {
                                     s.statusPill,
                                     isReversed
                                       ? { backgroundColor: '#FEE2E2' }
-                                      : { backgroundColor: '#E8F8F0' },
+                                      : { backgroundColor: '#DCFCE7' },
                                   ]}
                                 >
                                   <Text
                                     style={[
                                       s.statusPillText,
-                                      isReversed ? { color: '#DC2626' } : { color: '#0D8A58' },
+                                      isReversed ? { color: '#DC2626' } : { color: '#15803D' },
                                     ]}
                                   >
                                     {x.status}
@@ -405,8 +422,9 @@ export function CustomerDetailScreen() {
                                     })
                                   }
                                 >
+                                  <RotateCcw size={12} color="#DC2626" strokeWidth={2.2} />
                                   <Text style={s.reverseBtnText}>
-                                    {t('customers.reverse', { defaultValue: 'Reverse Entry' })}
+                                    {t('customers.reverse', { defaultValue: 'Reverse' })}
                                   </Text>
                                 </PressableMotion>
                               )}
@@ -501,10 +519,16 @@ const s = StyleSheet.create({
     letterSpacing: -0.3,
     marginBottom: 2,
   },
+  metaInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
   profileMobile: {
     color: '#64748B',
     fontSize: 12.5,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   gstinBadge: {
     alignSelf: 'flex-start',
@@ -512,7 +536,7 @@ const s = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 4,
-    marginTop: 2,
+    marginTop: 4,
   },
   gstinBadgeText: {
     color: '#475569',
@@ -523,8 +547,8 @@ const s = StyleSheet.create({
   profileAddress: {
     color: '#64748B',
     fontSize: 12,
-    marginTop: 3,
     lineHeight: 16,
+    flex: 1,
   },
 
   /* Balances Row */
@@ -534,7 +558,7 @@ const s = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
@@ -572,18 +596,18 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#0D8A58',
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: 12,
+    paddingVertical: 11,
     gap: 6,
     shadowColor: '#0D8A58',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowRadius: 6,
+    elevation: 2.5,
   },
   primaryActionBtnText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '800',
   },
   secondaryActionBtn: {
@@ -592,15 +616,15 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    gap: 6,
+    paddingVertical: 11,
+    gap: 5,
   },
   secondaryActionBtnText: {
     color: '#0D8A58',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
 
@@ -610,25 +634,26 @@ const s = StyleSheet.create({
   },
   historyTabsRow: {
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#EEF2F6',
     borderRadius: 12,
     padding: 3,
-    gap: 4,
+    gap: 3,
   },
   historyTab: {
     flex: 1,
     paddingVertical: 8,
+    minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 9,
   },
   historyTabSelected: {
     backgroundColor: '#FFFFFF',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.05,
     shadowRadius: 4,
-    elevation: 1,
+    elevation: 1.5,
   },
   historyTabText: {
     color: '#64748B',
@@ -646,9 +671,14 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.07)',
+    borderColor: '#E2E8F0',
     padding: 12,
     gap: 8,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.025,
+    shadowRadius: 6,
+    elevation: 1,
   },
   historyCardTop: {
     flexDirection: 'row',
@@ -666,27 +696,39 @@ const s = StyleSheet.create({
     fontSize: 11.5,
     marginTop: 2,
   },
+  notesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+  },
   historyNotes: {
-    color: '#94A3B8',
-    fontSize: 11,
-    marginTop: 3,
+    color: '#64748B',
+    fontSize: 11.5,
+    flex: 1,
   },
   statusPill: {
     paddingVertical: 2,
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     borderRadius: 5,
   },
   statusPillText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '800',
     textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
   reverseBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     alignSelf: 'flex-start',
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 6,
     backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
   },
   reverseBtnText: {
     color: '#DC2626',
