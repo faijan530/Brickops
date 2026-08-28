@@ -194,7 +194,11 @@ export function DashboardHomeScreen() {
                         <IconCalendar size={14} color="#FFFFFF" />
                       </View>
                     )}
-                    <Text style={isSelected ? styles.filterTextSelected : styles.filterText}>
+                    <Text
+                      style={isSelected ? styles.filterTextSelected : styles.filterText}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
                       {label}
                     </Text>
                     {isSelected && query.isFetching && (
@@ -631,32 +635,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   filterSegmentCustom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
   },
   filterSegmentSelected: {
     backgroundColor: '#0D8A58',
   },
   segmentIcon: {
-    marginRight: 5,
+    marginRight: 4,
   },
   segmentIconRight: {
-    marginLeft: 5,
+    marginLeft: 4,
   },
   filterText: {
     color: '#334155',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
+    letterSpacing: -0.1,
   },
   filterTextSelected: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
   customContainer: {
     gap: 10,
