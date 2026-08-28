@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { ArrowRight, CheckCircle2, Gift, Headphones, MessageCircle, Settings, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
 import { readMarketingAttribution, submitPublicLead } from "@/modules/marketing/public-api";
 
@@ -19,7 +19,9 @@ const plantTypes = [
   "Fly Ash Brick",
   "Paver / Interlock",
   "Concrete Block",
-  "Red Brick",
+  "AAC Block",
+  "Hollow Block",
+  "Solid Block",
   "Multiple Products",
   "Other"
 ];
@@ -126,50 +128,48 @@ export function BookDemoFoundingForm() {
 
   return (
     <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-white shadow-[0_20px_50px_rgba(15,27,51,0.08)]">
-      {/* Top Gold Ribbon Banner */}
-      <div className="bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 px-4 py-2 text-center text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-950 shadow-inner flex items-center justify-center gap-1.5">
-        <span>🚀</span>
-        <span>FOUNDING 100 PLANTS PROGRAM</span>
+      {/* Industrial Machine & Factory Visual Header (Full Visibility) */}
+      <div className="relative isolate overflow-hidden bg-slate-950">
+        {/* Real brick plant machine photo - clear & vibrant */}
+        <div className="relative h-48 sm:h-56 md:h-60 w-full overflow-hidden">
+          <img
+            src="/marketing/factory-plant-hero.jpg"
+            alt="Brick manufacturing plant machinery, fly ash bricks and aggregate yard"
+            className="h-full w-full object-cover object-[center_42%] brightness-[1.02] contrast-[1.03]"
+          />
+          {/* Subtle gradient scrim only at the bottom and top edges so machine is 100% clearly visible */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A1120] via-black/20 to-black/40" />
+
+          {/* Bottom Title overlay */}
+          <div className="absolute bottom-2.5 left-3 right-3 sm:bottom-3.5 sm:left-4 sm:right-4 text-left">
+            <h2 className="text-lg sm:text-2xl font-black tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] leading-tight">
+              First 100 Verified Brick Plants <span className="text-[#34D399]">Get BrickOps FREE!</span>
+            </h2>
+            <p className="mt-0.5 text-[11px] sm:text-xs font-semibold text-slate-100 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+              Fly Ash Bricks • Paver Blocks • Concrete Blocks • AAC Blocks • Hollow Blocks
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="p-4 sm:p-6 lg:p-7">
-        {/* Headline */}
-        <div className="text-center">
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[#0F1B33]">
-            First 100 Verified Brick Plants
-          </h2>
-          <p className="mt-0.5 text-2xl sm:text-3xl font-black text-[#059669] tracking-tight">
-            Get BrickOps FREE!
-          </p>
-
-          {/* 4 Mini Perks in Row */}
-          <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-slate-50 border border-slate-100 p-2 text-center text-[11px]">
-            <div className="flex items-center justify-center gap-1 font-bold text-slate-700">
-              <Gift className="h-3.5 w-3.5 text-[#E9500E]" />
-              <span>FREE Software</span>
-            </div>
-            <div className="flex items-center justify-center gap-1 font-bold text-slate-700">
-              <Settings className="h-3.5 w-3.5 text-emerald-600" />
-              <span>FREE Setup</span>
-            </div>
-            <div className="flex items-center justify-center gap-1 font-bold text-slate-700">
-              <UserCheck className="h-3.5 w-3.5 text-blue-600" />
-              <span>FREE Training</span>
-            </div>
-            <div className="flex items-center justify-center gap-1 font-bold text-slate-700">
-              <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-              <span>WhatsApp Support</span>
-            </div>
+        {/* Fill Demo Form Header */}
+        <div className="mb-3.5 flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <div>
+            <h3 className="text-sm sm:text-base font-black tracking-tight text-[#0F1B33]">
+              Fill Demo Form
+            </h3>
+            <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
+              Fill the details below to claim your free setup & demo
+            </p>
           </div>
-
-          {/* Subline */}
-          <p className="mt-2 text-[10px] sm:text-[11px] font-semibold text-slate-500">
-            No credit card • No setup fee • Limited to 100 activated plants
-          </p>
+          <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-800">
+            100% Free
+          </span>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={submit} className="mt-5 space-y-3.5 sm:space-y-4">
+        <form onSubmit={submit} className="space-y-3.5 sm:space-y-4">
           {/* Your Name */}
           <div>
             <label className="block text-xs font-bold text-[#0F1B33]">
@@ -222,11 +222,10 @@ export function BookDemoFoundingForm() {
                     key={type}
                     type="button"
                     onClick={() => update("plantType", type)}
-                    className={`rounded-lg border px-2.5 py-2 text-center text-[11px] sm:text-xs font-bold transition-all ${
-                      isSelected
+                    className={`rounded-lg border px-2.5 py-2 text-center text-[11px] sm:text-xs font-bold transition-all ${isSelected
                         ? "border-[#E9500E] bg-[#FFF4EE] text-[#E9500E] shadow-xs"
                         : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                    }`}
+                      }`}
                   >
                     {type}
                   </button>
@@ -261,9 +260,8 @@ export function BookDemoFoundingForm() {
                 required
                 value={form.currentManagement}
                 onChange={(e) => update("currentManagement", e.target.value)}
-                className={`${inputClass} mt-0 appearance-none bg-none pr-9 cursor-pointer ${
-                  !form.currentManagement ? "text-slate-400 font-normal" : "text-slate-900 font-medium"
-                }`}
+                className={`${inputClass} mt-0 appearance-none bg-none pr-9 cursor-pointer ${!form.currentManagement ? "text-slate-400 font-normal" : "text-slate-900 font-medium"
+                  }`}
               >
                 <option value="" disabled hidden>
                   Select an option
