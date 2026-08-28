@@ -13,6 +13,21 @@ import {
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  FileText,
+  Layers,
+  MinusCircle,
+  Package,
+  PlusCircle,
+  Scale,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react-native';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { DEFAULT_LOCALE, formatNumber, isSupportedLocale, type SupportedLocale } from '@/core/i18n';
@@ -20,12 +35,9 @@ import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
-import { OptionChips } from '@/design-system/components/OptionChips';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
   IconCheck,
-  IconMaterialSilo,
-  IconScaleAdjust,
   IconShieldAlert,
   InventoryHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
@@ -103,6 +115,13 @@ export function AdjustmentScreen() {
       ? `${selectedPreset} - ${customReason.trim()}`
       : selectedPreset;
 
+  const isFormValid =
+    Boolean(plantId) &&
+    Boolean(materialId) &&
+    adjQtyNum > 0 &&
+    Boolean(effectiveReason) &&
+    !(adjustmentType === 'DECREMENT' && adjQtyNum > currentQtyNum && currentQtyNum > 0);
+
   const handleSave = async () => {
     if (!plantId || !user) return;
 
@@ -179,13 +198,14 @@ export function AdjustmentScreen() {
     <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
       {/* 1. Header */}
       <BrickScreenHeader
-        title={t('inventory.adjust', { defaultValue: 'Adjust stock' })}
+        title={t('inventory.adjust', { defaultValue: 'Adjust' })}
         subtitle={t('inventory.adjustSubtitle', {
           defaultValue: 'Manually correct plant material balances with audit record',
         })}
         illustration={<InventoryHeaderIllustration width={108} height={96} />}
         showBack={true}
         onBack={() => router.back()}
+        delay={0}
       />
 
       <KeyboardAvoidingView
@@ -196,6 +216,7 @@ export function AdjustmentScreen() {
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           {/* Status Alert Banner */}
           {statusMessage ? (
@@ -225,37 +246,99 @@ export function AdjustmentScreen() {
             </MotionView>
           ) : null}
 
-          <View style={styles.formCard}>
-            {/* Material Selection */}
-            <View style={styles.inputSection}>
-              <OptionChips
-                label={t('inventory.material', { defaultValue: 'Select raw material' })}
-                options={materials.data.map((m) => {
-                  const stockMatch = stocksQuery.data?.find((s) => s.materialId === m.id);
-                  const cur = stockMatch
-                    ? `${formatNumber(Number(stockMatch.currentQuantity || 0), locale, 0)} ${m.unit?.code ?? ''}`
-                    : undefined;
-                  return {
-                    id: m.id,
-                    label: m.name,
-                    meta: cur ?? m.unit?.code,
-                  };
-                })}
-                value={materialId}
-                onChange={(id) => {
-                  setStatusMessage(null);
-                  setMaterialId(id);
-                }}
-              />
-            </View>
+          {/* SECTION 1: Material Selection */}
+          <MotionView delay={30} duration={240} translateY={4}>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>
+                  {t('inventory.material', { defaultValue: 'Material' })}{' '}
+                  <Text style={styles.requiredAsterisk}>*</Text>
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  Choose the raw material to reconcile
+                </Text>
+              </View>
 
-            {/* Adjustment Type Selector (Increase vs Decrease) */}
-            <View style={styles.inputSection}>
-              <Text style={styles.fieldLabel}>
-                {t('inventory.adjustType', { defaultValue: 'Adjustment direction' })}
-              </Text>
+              <View style={styles.materialGrid}>
+                {materials.data.map((m) => {
+                  const isSelected = materialId === m.id;
+                  const stockMatch = stocksQuery.data?.find((s) => s.materialId === m.id);
+                  const currentStockFormatted = stockMatch
+                    ? `${formatNumber(Number(stockMatch.currentQuantity || 0), locale, 0)} ${m.unit?.code ?? ''}`
+                    : m.unit?.code ?? '0 TON';
+
+                  return (
+                    <PressableMotion
+                      key={m.id}
+                      scaleOnPress={0.96}
+                      style={[
+                        styles.materialCard,
+                        isSelected && styles.materialCardSelected,
+                      ]}
+                      onPress={() => {
+                        setStatusMessage(null);
+                        setMaterialId(m.id);
+                      }}
+                    >
+                      <View
+                        style={[
+                          styles.materialIconTile,
+                          isSelected && styles.materialIconTileSelected,
+                        ]}
+                      >
+                        <Layers
+                          size={16}
+                          color={isSelected ? '#0D8A58' : '#64748B'}
+                          strokeWidth={2}
+                        />
+                      </View>
+                      <View style={styles.materialTextCol}>
+                        <Text
+                          style={[
+                            styles.materialName,
+                            isSelected && styles.materialNameSelected,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {m.name}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.materialStock,
+                            isSelected && styles.materialStockSelected,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {currentStockFormatted}
+                        </Text>
+                      </View>
+                      {isSelected ? (
+                        <View style={styles.materialCheckBadge}>
+                          <Check size={11} color="#FFFFFF" strokeWidth={3} />
+                        </View>
+                      ) : null}
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+            </View>
+          </MotionView>
+
+          {/* SECTION 2: Adjustment Direction */}
+          <MotionView delay={50} duration={240} translateY={4}>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>
+                  {t('inventory.adjustType', { defaultValue: 'Adjustment type' })}{' '}
+                  <Text style={styles.requiredAsterisk}>*</Text>
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  Specify whether stock is being added or written off
+                </Text>
+              </View>
 
               <View style={styles.typeSelectorRow}>
+                {/* Increase Stock Button */}
                 <PressableMotion
                   scaleOnPress={0.97}
                   style={[
@@ -266,18 +349,15 @@ export function AdjustmentScreen() {
                 >
                   <View
                     style={[
-                      styles.typeIconCircle,
-                      adjustmentType === 'INCREMENT' && styles.typeIconCircleIncrement,
+                      styles.typeIconBox,
+                      adjustmentType === 'INCREMENT' && styles.typeIconBoxIncrement,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.typeSymbol,
-                        adjustmentType === 'INCREMENT' && styles.typeSymbolActive,
-                      ]}
-                    >
-                      +
-                    </Text>
+                    <PlusCircle
+                      size={18}
+                      color={adjustmentType === 'INCREMENT' ? '#FFFFFF' : '#0D8A58'}
+                      strokeWidth={2.4}
+                    />
                   </View>
                   <View style={styles.typeTextGroup}>
                     <Text
@@ -286,12 +366,13 @@ export function AdjustmentScreen() {
                         adjustmentType === 'INCREMENT' && styles.typeTitleIncrement,
                       ]}
                     >
-                      {t('inventory.increment', { defaultValue: 'Increase Stock (+)' })}
+                      {t('inventory.increment', { defaultValue: 'Increase stock' })}
                     </Text>
                     <Text style={styles.typeSubtitle}>Found stock, inward surplus</Text>
                   </View>
                 </PressableMotion>
 
+                {/* Decrease Stock Button */}
                 <PressableMotion
                   scaleOnPress={0.97}
                   style={[
@@ -302,18 +383,15 @@ export function AdjustmentScreen() {
                 >
                   <View
                     style={[
-                      styles.typeIconCircle,
-                      adjustmentType === 'DECREMENT' && styles.typeIconCircleDecrement,
+                      styles.typeIconBox,
+                      adjustmentType === 'DECREMENT' && styles.typeIconBoxDecrement,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.typeSymbol,
-                        adjustmentType === 'DECREMENT' && styles.typeSymbolActive,
-                      ]}
-                    >
-                      -
-                    </Text>
+                    <MinusCircle
+                      size={18}
+                      color={adjustmentType === 'DECREMENT' ? '#FFFFFF' : '#EA580C'}
+                      strokeWidth={2.4}
+                    />
                   </View>
                   <View style={styles.typeTextGroup}>
                     <Text
@@ -322,75 +400,114 @@ export function AdjustmentScreen() {
                         adjustmentType === 'DECREMENT' && styles.typeTitleDecrement,
                       ]}
                     >
-                      {t('inventory.decrement', { defaultValue: 'Decrease Stock (-)' })}
+                      {t('inventory.decrement', { defaultValue: 'Decrease stock' })}
                     </Text>
                     <Text style={styles.typeSubtitle}>Spillage, wastage, recount</Text>
                   </View>
                 </PressableMotion>
               </View>
             </View>
+          </MotionView>
 
-            {/* Quantity Input */}
-            <View style={styles.inputSection}>
-              <Text style={styles.fieldLabel}>
-                {t('inventory.quantity', { defaultValue: 'Adjustment quantity' })}{' '}
-                <Text style={styles.unitBadge}>({unitCode})</Text>
-              </Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="0.00"
-                placeholderTextColor="#94A3B8"
-                value={quantity}
-                onChangeText={(v) => {
-                  setStatusMessage(null);
-                  setQuantity(v);
-                }}
-                keyboardType="decimal-pad"
-              />
-            </View>
+          {/* SECTION 3: Quantity Input & Impact */}
+          <MotionView delay={70} duration={240} translateY={4}>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>
+                  {t('inventory.quantity', { defaultValue: 'Quantity' })}{' '}
+                  <Text style={styles.unitBadge}>({unitCode})</Text>{' '}
+                  <Text style={styles.requiredAsterisk}>*</Text>
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  Enter the exact quantity to adjust
+                </Text>
+              </View>
 
-            {/* Live Stock Delta Preview Card */}
-            {materialId ? (
-              <View style={styles.impactCard}>
-                <View style={styles.impactHeader}>
-                  <IconScaleAdjust size={18} color="#0D8A58" />
-                  <Text style={styles.impactTitle}>Calculated balance impact</Text>
-                </View>
-
-                <View style={styles.impactFlowRow}>
-                  <View style={styles.impactCol}>
-                    <Text style={styles.impactLabel}>Current Stock</Text>
-                    <Text style={styles.impactValue}>
-                      {formatNumber(currentQtyNum, locale, 0)} {unitCode}
-                    </Text>
-                  </View>
-
-                  <View style={styles.impactArrowCol}>
-                    <Text
-                      style={[
-                        styles.impactDeltaText,
-                        adjustmentType === 'INCREMENT' ? styles.deltaPositive : styles.deltaNegative,
-                      ]}
-                    >
-                      {adjustmentType === 'INCREMENT' ? `+${adjQtyNum}` : `-${adjQtyNum}`}
-                    </Text>
-                  </View>
-
-                  <View style={styles.impactCol}>
-                    <Text style={styles.impactLabel}>New Balance</Text>
-                    <Text style={[styles.impactValue, { color: '#07152F' }]}>
-                      {formatNumber(newExpectedQty, locale, 0)} {unitCode}
-                    </Text>
-                  </View>
+              <View style={styles.quantityInputWrapper}>
+                <TextInput
+                  style={styles.quantityInput}
+                  placeholder="0.00"
+                  placeholderTextColor="#94A3B8"
+                  value={quantity}
+                  onChangeText={(v) => {
+                    setStatusMessage(null);
+                    setQuantity(v);
+                  }}
+                  keyboardType="decimal-pad"
+                  autoFocus={false}
+                />
+                <View style={styles.unitPill}>
+                  <Text style={styles.unitPillText}>{unitCode}</Text>
                 </View>
               </View>
-            ) : null}
 
-            {/* Reason Presets */}
-            <View style={styles.inputSection}>
-              <Text style={styles.fieldLabel}>
-                {t('inventory.reason', { defaultValue: 'Reason for adjustment' })}
-              </Text>
+              {/* Calculated Balance Impact Card */}
+              {materialId ? (
+                <View style={styles.impactCard}>
+                  <View style={styles.impactHeader}>
+                    <Scale size={15} color="#0D8A58" strokeWidth={2.2} />
+                    <Text style={styles.impactTitle}>Calculated balance impact</Text>
+                  </View>
+
+                  <View style={styles.impactFlowRow}>
+                    {/* Current */}
+                    <View style={styles.impactCol}>
+                      <Text style={styles.impactLabel}>Current stock</Text>
+                      <Text style={styles.impactValue}>
+                        {formatNumber(currentQtyNum, locale, 0)} {unitCode}
+                      </Text>
+                    </View>
+
+                    {/* Delta Indicator */}
+                    <View style={styles.impactArrowCol}>
+                      <View
+                        style={[
+                          styles.deltaBadge,
+                          adjustmentType === 'INCREMENT' ? styles.deltaBadgeInc : styles.deltaBadgeDec,
+                        ]}
+                      >
+                        {adjustmentType === 'INCREMENT' ? (
+                          <ArrowUpRight size={13} color="#0D8A58" strokeWidth={2.4} />
+                        ) : (
+                          <ArrowDownRight size={13} color="#EA580C" strokeWidth={2.4} />
+                        )}
+                        <Text
+                          style={[
+                            styles.impactDeltaText,
+                            adjustmentType === 'INCREMENT' ? styles.deltaPositive : styles.deltaNegative,
+                          ]}
+                        >
+                          {adjustmentType === 'INCREMENT' ? `+${adjQtyNum}` : `-${adjQtyNum}`}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* New Expected */}
+                    <View style={styles.impactCol}>
+                      <Text style={styles.impactLabel}>New balance</Text>
+                      <Text style={[styles.impactValue, styles.impactValueNew]}>
+                        {formatNumber(newExpectedQty, locale, 0)} {unitCode}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          </MotionView>
+
+          {/* SECTION 4: Reason for Adjustment */}
+          <MotionView delay={90} duration={240} translateY={4}>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>
+                  {t('inventory.reason', { defaultValue: 'Reason' })}{' '}
+                  <Text style={styles.requiredAsterisk}>*</Text>
+                </Text>
+                <Text style={styles.sectionSubtitle}>
+                  Choose the audit classification for accounting records
+                </Text>
+              </View>
+
               <View style={styles.presetChipsWrap}>
                 {REASON_PRESETS.map((preset) => {
                   const isSelected = selectedPreset === preset;
@@ -410,49 +527,79 @@ export function AdjustmentScreen() {
                   );
                 })}
               </View>
-            </View>
 
-            {/* Custom Reason / Notes Input */}
-            <View style={styles.inputSection}>
-              <Text style={styles.fieldLabel}>
-                {selectedPreset === 'Other'
-                  ? t('inventory.specificReason', { defaultValue: 'Specify reason in detail *' })
-                  : t('production.notes', { defaultValue: 'Additional details / remarks' })}
-              </Text>
+              {/* If "Other" chosen, show required detail input */}
+              {selectedPreset === 'Other' ? (
+                <View style={styles.otherReasonWrap}>
+                  <Text style={styles.subFieldLabel}>
+                    {t('inventory.specificReason', { defaultValue: 'Specify reason in detail' })}{' '}
+                    <Text style={styles.requiredAsterisk}>*</Text>
+                  </Text>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="Enter detailed audit reason…"
+                    placeholderTextColor="#94A3B8"
+                    value={customReason}
+                    onChangeText={setCustomReason}
+                    autoFocus
+                  />
+                </View>
+              ) : null}
+            </View>
+          </MotionView>
+
+          {/* SECTION 5: Notes & Remarks */}
+          <MotionView delay={110} duration={240} translateY={4}>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.notesHeaderTitleGroup}>
+                  <FileText size={15} color="#64748B" style={{ marginRight: 6 }} />
+                  <Text style={styles.sectionTitle}>
+                    {t('production.notes', { defaultValue: 'Notes (Optional)' })}
+                  </Text>
+                </View>
+                <Text style={styles.sectionSubtitle}>
+                  Audit reference, store manager sign-off, or additional details
+                </Text>
+              </View>
+
               <TextInput
                 style={[styles.textInput, styles.notesInput]}
-                placeholder={
-                  selectedPreset === 'Other'
-                    ? 'Enter detailed audit reason...'
-                    : 'e.g. Verified during monthly physical stock audit by store manager'
-                }
+                placeholder="e.g. Verified during monthly physical stock audit by store manager"
                 placeholderTextColor="#94A3B8"
-                value={selectedPreset === 'Other' ? customReason : notes}
-                onChangeText={selectedPreset === 'Other' ? setCustomReason : setNotes}
+                value={notes}
+                onChangeText={setNotes}
                 multiline
-                numberOfLines={2}
+                numberOfLines={3}
               />
             </View>
+          </MotionView>
 
-            {/* Primary Submit Button */}
+          {/* SECTION 6: Submit CTA */}
+          <MotionView delay={130} duration={240} translateY={4}>
             <PressableMotion
               scaleOnPress={0.98}
-              style={[styles.submitButton, busy && styles.submitButtonDisabled]}
+              style={[
+                styles.submitButton,
+                (!isFormValid || busy) && styles.submitButtonDisabled,
+              ]}
               onPress={() => void handleSave()}
-              disabled={busy}
+              disabled={!isFormValid || busy}
             >
               {busy ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <>
-                  <IconScaleAdjust size={18} color="#FFFFFF" />
+                  <Scale size={18} color="#FFFFFF" strokeWidth={2.4} />
                   <Text style={styles.submitButtonText}>
                     {t('inventory.saveAdjustment', { defaultValue: 'Save stock adjustment' })}
                   </Text>
                 </>
               )}
             </PressableMotion>
-          </View>
+          </MotionView>
+
+          <View style={styles.bottomSpacer} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -465,7 +612,7 @@ const styles = StyleSheet.create({
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
   },
   keyboardContainer: {
@@ -475,18 +622,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 40,
   },
 
+  // Alert Banner
   alertBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
     gap: 10,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   alertSuccess: {
     backgroundColor: '#E8F8F0',
@@ -500,8 +649,8 @@ const styles = StyleSheet.create({
   },
   alertText: {
     flex: 1,
-    fontSize: 13.5,
-    fontWeight: '500',
+    fontSize: 13,
+    fontWeight: '600',
   },
   alertTextSuccess: {
     color: '#065F46',
@@ -510,48 +659,120 @@ const styles = StyleSheet.create({
     color: '#991B1B',
   },
 
-  formCard: {
+  // Section Cards
+  sectionCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 18,
-    gap: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    borderColor: '#E2E8F0',
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
-    shadowRadius: 6,
+    shadowRadius: 4,
     elevation: 1,
   },
-  inputSection: {
-    gap: 6,
+  sectionHeaderRow: {
+    marginBottom: 10,
   },
-  fieldLabel: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#334155',
+  notesHeaderTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  sectionTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  sectionSubtitle: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  requiredAsterisk: {
+    color: '#DC2626',
+    fontWeight: '700',
   },
   unitBadge: {
     color: '#0D8A58',
     fontWeight: '700',
   },
-  textInput: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    fontSize: 15,
-    color: '#0F172A',
-    fontWeight: '500',
-  },
-  notesInput: {
-    height: 64,
-    textAlignVertical: 'top',
+  subFieldLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
   },
 
-  /* Type Selector */
+  // Material Selection Grid
+  materialGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  materialCard: {
+    position: 'relative',
+    width: '48.5%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  materialCardSelected: {
+    borderColor: '#0D8A58',
+    backgroundColor: '#F0FDF4',
+  },
+  materialIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  materialIconTileSelected: {
+    backgroundColor: '#DCFCE7',
+  },
+  materialTextCol: {
+    flex: 1,
+  },
+  materialName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  materialNameSelected: {
+    color: '#0D8A58',
+  },
+  materialStock: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  materialStockSelected: {
+    color: '#047857',
+  },
+  materialCheckBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#0D8A58',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Adjustment Type Selector
   typeSelectorRow: {
     flexDirection: 'row',
     gap: 10,
@@ -561,41 +782,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
     gap: 8,
   },
   typeButtonIncrementActive: {
-    backgroundColor: '#E8F8F0',
+    backgroundColor: '#F0FDF4',
     borderColor: '#0D8A58',
   },
   typeButtonDecrementActive: {
-    backgroundColor: '#FFF4EC',
+    backgroundColor: '#FFF7ED',
     borderColor: '#EA580C',
   },
-  typeIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#E2E8F0',
+  typeIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  typeIconCircleIncrement: {
+  typeIconBoxIncrement: {
     backgroundColor: '#0D8A58',
   },
-  typeIconCircleDecrement: {
+  typeIconBoxDecrement: {
     backgroundColor: '#EA580C',
-  },
-  typeSymbol: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#64748B',
-  },
-  typeSymbolActive: {
-    color: '#FFFFFF',
   },
   typeTextGroup: {
     flex: 1,
@@ -614,27 +828,64 @@ const styles = StyleSheet.create({
   typeSubtitle: {
     fontSize: 10.5,
     color: '#94A3B8',
-    marginTop: 1,
+    marginTop: 2,
+    lineHeight: 14,
   },
 
-  /* Stock Impact Card */
+  // Quantity Input
+  quantityInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 14,
+    height: 54,
+  },
+  quantityInput: {
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  unitPill: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  unitPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0D8A58',
+    textTransform: 'uppercase',
+  },
+
+  // Impact Card
   impactCard: {
     backgroundColor: '#F8FAFC',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 14,
-    gap: 10,
+    padding: 12,
+    marginTop: 12,
+    gap: 8,
   },
   impactHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   impactTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
   },
   impactFlowRow: {
     flexDirection: 'row',
@@ -646,21 +897,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   impactLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#64748B',
+    fontWeight: '600',
     marginBottom: 2,
   },
   impactValue: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
+    color: '#334155',
+  },
+  impactValueNew: {
     color: '#0D8A58',
+    fontWeight: '800',
   },
   impactArrowCol: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     alignItems: 'center',
   },
+  deltaBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  deltaBadgeInc: {
+    backgroundColor: '#DCFCE7',
+  },
+  deltaBadgeDec: {
+    backgroundColor: '#FFEDD5',
+  },
   impactDeltaText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
   },
   deltaPositive: {
@@ -670,57 +940,85 @@ const styles = StyleSheet.create({
     color: '#EA580C',
   },
 
-  /* Preset Chips */
+  // Preset Reason Chips
   presetChipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   presetChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#F8FAFC',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
   },
   presetChipActive: {
-    backgroundColor: '#E8F8F0',
+    backgroundColor: '#F0FDF4',
     borderColor: '#0D8A58',
   },
   presetChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#475569',
   },
   presetChipTextActive: {
     color: '#0D8A58',
     fontWeight: '700',
   },
+  otherReasonWrap: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
 
-  /* Submit Button */
+  // Inputs
+  textInput: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    color: '#0F172A',
+  },
+  notesInput: {
+    height: 70,
+    textAlignVertical: 'top',
+  },
+
+  // Submit Button
   submitButton: {
-    backgroundColor: '#079447',
-    height: 50,
-    borderRadius: 14,
+    backgroundColor: '#0D8A58',
+    height: 52,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#079447',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
     elevation: 3,
     marginTop: 4,
   },
   submitButtonDisabled: {
-    opacity: 0.7,
+    opacity: 0.5,
+    backgroundColor: '#94A3B8',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   submitButtonText: {
     color: '#FFFFFF',
     fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  bottomSpacer: {
+    height: 32,
   },
 });

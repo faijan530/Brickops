@@ -28,6 +28,7 @@ import {
 } from '@/design-system/components/BrickIcons';
 import { expensesApi } from './api';
 import { getCategoryVisual, getPaymentMethodInfo } from './model';
+import { CategoryLucideIcon, PaymentMethodLucideIcon } from './ExpenseIcons';
 
 export function ExpenseDetailScreen() {
   const { t } = useTranslation();
@@ -171,7 +172,7 @@ export function ExpenseDetailScreen() {
                 <View style={[s.heroCard, isCancelled && s.heroCardCancelled]}>
                   <View style={s.heroTopRow}>
                     <View style={[s.categoryIconTile, { backgroundColor: visual.bgColor }]}>
-                      <Text style={s.categoryEmoji}>{visual.icon}</Text>
+                      <CategoryLucideIcon iconName={visual.iconName} size={22} color={visual.textColor} strokeWidth={2} />
                     </View>
                     <View style={s.heroMetaCol}>
                       <Text style={s.categoryTitle} numberOfLines={1}>
@@ -231,7 +232,7 @@ export function ExpenseDetailScreen() {
                   <View style={s.detailRow}>
                     <Text style={s.detailLabel}>Payment Method</Text>
                     <View style={s.methodBadge}>
-                      <Text style={s.methodBadgeEmoji}>{methodInfo.icon}</Text>
+                      <PaymentMethodLucideIcon iconName={methodInfo.iconName} size={14} color="#64748B" strokeWidth={2} />
                       <Text style={s.methodBadgeText}>{methodInfo.label}</Text>
                     </View>
                   </View>
