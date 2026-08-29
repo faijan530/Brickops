@@ -123,7 +123,7 @@ async function repairMissing(rows: ExpectedSource[], periodStart: Date, periodEn
           AND existing."quotaCode" = ${row.quotaCode}
           AND existing."sourceId" = ${row.sourceId}::uuid
       )
-      ON CONFLICT ("tenantId", "quotaCode", "idempotencyKey") DO NOTHING
+      ON CONFLICT DO NOTHING
     `);
     inserted += result;
   }
