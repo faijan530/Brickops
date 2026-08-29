@@ -21,6 +21,13 @@ export type TenantUsageSummary = {
   modules: Array<{ moduleCode: string; actions: number; lastUsedAt: string }>;
   planUsage: PlanUsage;
 };
+export type PlanUsageRuntime = {
+  meteringEnabled: boolean;
+  periodQuotaEnforcementEnabled: boolean;
+  analyticsEnabled: boolean;
+  tenantUsagePageEnabled: boolean;
+  updatedAt?: string;
+};
 
 export async function fetchPlanUsage() { const response = await apiClient.get<ApiResponse<PlanUsage>>("/subscription/me/usage"); return response.data.data; }
 export async function fetchTenantUsage(period = "30D") { const response = await apiClient.get<ApiResponse<TenantUsageSummary>>("/usage/me", { params: { period } }); return response.data.data; }
@@ -41,4 +48,10 @@ export async function savePlanQuotas(planId: string, quotas: Array<{ quotaCode: 
   const response = await platformAdminClient.put<ApiResponse<any>>(`/platform-admin/plans/${planId}/quotas`, { quotas, reason, confirmActiveSubscribers });
   return response.data.data;
 }
-export async function validatePlanPublish(planId: string) { const response = await platformAdminClient.post<ApiResponse<any>>(`/platform-admin/plans/${planId}/publish-validation`); return response.data.data; }
+export async function validatePlanPublish(planId: string) { const response = await platformAdminClient.post<ApiResponse<any>>(`/platform-admin/plans/${planId}/publish-validation`, {}); return response.data.data; }
+export async function fetchPlanPublicPreview(planId: string) { const response = await platformAdminClient.get<ApiResponse<any>>(`/platform-admin/plans/${planId}/public-preview`); return response.data.data; }
+export async function fetchPlanUsageRuntime() { const response = await platformAdminClient.get<ApiResponse<PlanUsageRuntime>>("/platform-admin/plans/runtime"); return response.data.data; }
+export async function savePlanUsageRuntime(runtime: PlanUsageRuntime, reason: string) {
+  const response = await platformAdminClient.put<ApiResponse<PlanUsageRuntime>>("/platform-admin/plans/runtime", { ...runtime, reason });
+  return response.data.data;
+}
