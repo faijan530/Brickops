@@ -864,9 +864,12 @@ export function ExpenseFormScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowCategoryModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={s.modalBackdrop} onPress={() => setShowCategoryModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={s.modalBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCategoryModal(false)} />
             <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
               <View style={s.sheetHandleBar} />
 
@@ -925,6 +928,7 @@ export function ExpenseFormScreen() {
                 style={s.sheetList}
                 contentContainerStyle={s.sheetListContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
               >
                 {filteredCategories.map((c) => {
                   const isSelected = activeCategoryId === c.id;
@@ -985,7 +989,7 @@ export function ExpenseFormScreen() {
                 )}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -996,9 +1000,12 @@ export function ExpenseFormScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowMethodModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={s.modalBackdrop} onPress={() => setShowMethodModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={s.modalBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowMethodModal(false)} />
             <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
               <View style={s.sheetHandleBar} />
 
@@ -1025,6 +1032,7 @@ export function ExpenseFormScreen() {
                 style={s.sheetList}
                 contentContainerStyle={s.sheetListContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
               >
                 {(['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE'] as PaymentMethod[]).map((pmKey) => {
                   const opt = METHOD_DETAILS[pmKey];
@@ -1081,7 +1089,7 @@ export function ExpenseFormScreen() {
                 })}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -1092,9 +1100,12 @@ export function ExpenseFormScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowCashierModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={s.modalBackdrop} onPress={() => setShowCashierModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={s.modalBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCashierModal(false)} />
             <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
               <View style={s.sheetHandleBar} />
 
@@ -1121,6 +1132,7 @@ export function ExpenseFormScreen() {
                 style={s.sheetList}
                 contentContainerStyle={s.sheetListContent}
                 showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
               >
                 {cashierRows
                   .filter((x) => x.isActive)
@@ -1176,7 +1188,7 @@ export function ExpenseFormScreen() {
                 )}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -1193,23 +1205,27 @@ export function ExpenseFormScreen() {
         }}
       />
 
-      {/* Plant Switcher Modal */}
+      {/* Plant Switcher Modal (Bottom Sheet) */}
       {showPlantModal ? (
         <Modal
           visible={showPlantModal}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={() => setShowPlantModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={s.modalBackdrop} onPress={() => setShowPlantModal(false)}>
-            <Pressable style={s.modalCard} onPress={(e) => e.stopPropagation()}>
-              <View style={s.modalHeader}>
-                <View style={s.modalHeaderTitleRow}>
-                  <View style={s.modalHeaderIconTile}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={s.modalBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPlantModal(false)} />
+            <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
+              <View style={s.sheetHandleBar} />
+              <View style={s.sheetHeader}>
+                <View style={s.sheetHeaderTitleRow}>
+                  <View style={s.sheetHeaderIconTile}>
                     <Factory size={18} color="#0D8A58" />
                   </View>
-                  <Text style={s.modalHeaderTitle}>
+                  <Text style={s.sheetTitle}>
                     {t('management.selectPlant', { defaultValue: 'Select Plant' })}
                   </Text>
                 </View>
@@ -1222,7 +1238,7 @@ export function ExpenseFormScreen() {
                 </Pressable>
               </View>
 
-              <ScrollView style={s.plantOptionsList}>
+              <ScrollView style={s.sheetList} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {plantsList.map((pl) => {
                   const isSelected = pl.id === effectivePlantId;
                   return (
@@ -1255,29 +1271,37 @@ export function ExpenseFormScreen() {
                 })}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
-      {/* + Add Category Modal */}
+      {/* + Add Category Modal (Bottom Sheet) */}
       {showAddCategoryModal ? (
         <Modal
           visible={showAddCategoryModal}
           transparent
-          animationType="fade"
+          animationType="slide"
           onRequestClose={() => setShowAddCategoryModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={s.modalBackdrop} onPress={() => setShowAddCategoryModal(false)}>
-            <Pressable style={s.modalCard} onPress={(e) => e.stopPropagation()}>
-              <View style={s.modalHeader}>
-                <View style={s.modalHeaderTitleRow}>
-                  <View style={s.modalHeaderIconTile}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={s.modalBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAddCategoryModal(false)} />
+            <Pressable style={s.sheetCard} onPress={(e) => e.stopPropagation()}>
+              <View style={s.sheetHandleBar} />
+
+              <View style={s.sheetHeader}>
+                <View style={s.sheetHeaderTitleRow}>
+                  <View style={s.sheetHeaderIconTile}>
                     <Plus size={18} color="#0D8A58" strokeWidth={2.5} />
                   </View>
-                  <Text style={s.modalHeaderTitle}>
-                    {t('expenses.newCategory', { defaultValue: 'Add Category' })}
-                  </Text>
+                  <View>
+                    <Text style={s.sheetTitle}>
+                      {t('expenses.newCategory', { defaultValue: 'Add Category' })}
+                    </Text>
+                    <Text style={s.sheetSub}>Create an operational expense category</Text>
+                  </View>
                 </View>
                 <Pressable
                   style={s.modalCloseBtn}
@@ -1336,7 +1360,7 @@ export function ExpenseFormScreen() {
                 </PressableMotion>
               </View>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
     </View>

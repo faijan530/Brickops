@@ -1863,9 +1863,12 @@ export function PurchaseScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowVendorModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowVendorModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowVendorModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2010,7 +2013,7 @@ export function PurchaseScreen() {
               )}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 2. Material Selection Bottom Sheet Modal (slides up from bottom) */}
@@ -2019,9 +2022,12 @@ export function PurchaseScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowMaterialModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowMaterialModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowMaterialModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2139,7 +2145,7 @@ export function PurchaseScreen() {
               )}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 3. Payment Status Bottom Sheet Modal (slides up from bottom) */}
@@ -2148,9 +2154,12 @@ export function PurchaseScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowPaymentStatusModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentStatusModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentStatusModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2179,7 +2188,7 @@ export function PurchaseScreen() {
               </Pressable>
             </View>
 
-            <View style={styles.sheetListScroll}>
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Option 1: PAID */}
               <PressableMotion
                 scaleOnPress={0.98}
@@ -2305,9 +2314,9 @@ export function PurchaseScreen() {
                   </View>
                 ) : null}
               </PressableMotion>
-            </View>
+            </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 4. Payment Method Bottom Sheet Modal (slides up from bottom) */}
@@ -2316,9 +2325,12 @@ export function PurchaseScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowPaymentMethodModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentMethodModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentMethodModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2347,7 +2359,7 @@ export function PurchaseScreen() {
               </Pressable>
             </View>
 
-            <View style={styles.sheetListScroll}>
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {PAYMENT_METHODS.map((m) => {
                 const isSelected = form.paymentMethod === m.id;
                 return (
@@ -2403,9 +2415,9 @@ export function PurchaseScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 5. Cashier Selection Bottom Sheet Modal (slides up from bottom) */}
@@ -2414,9 +2426,12 @@ export function PurchaseScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowCashierModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCashierModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCashierModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2548,7 +2563,7 @@ export function PurchaseScreen() {
               )}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Quick Add Vendor Modal */}
@@ -2558,7 +2573,10 @@ export function PurchaseScreen() {
         animationType="fade"
         onRequestClose={() => setShowAddVendorModal(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
               <View>
@@ -2649,7 +2667,7 @@ export function PurchaseScreen() {
               </PressableMotion>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   );

@@ -681,9 +681,12 @@ export function AdjustmentScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowMaterialModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowMaterialModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowMaterialModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -806,7 +809,7 @@ export function AdjustmentScreen() {
               )}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 2. Reason Selection Bottom Sheet Modal (slides up from bottom) */}
@@ -815,9 +818,12 @@ export function AdjustmentScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowReasonModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowReasonModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowReasonModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -902,7 +908,7 @@ export function AdjustmentScreen() {
               })}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   );

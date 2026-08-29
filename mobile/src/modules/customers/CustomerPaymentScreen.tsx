@@ -805,9 +805,11 @@ export function CustomerPaymentScreen() {
         transparent={true}
         animationType="slide"
         onRequestClose={() => setMethodModalVisible(false)}
-        statusBarTranslucent
       >
-        <View style={s.sheetBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={s.sheetBackdrop}
+        >
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
@@ -876,7 +878,7 @@ export function CustomerPaymentScreen() {
               })}
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================
@@ -887,9 +889,11 @@ export function CustomerPaymentScreen() {
         transparent={true}
         animationType="slide"
         onRequestClose={() => setCashierModalVisible(false)}
-        statusBarTranslucent
       >
-        <View style={s.sheetBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={s.sheetBackdrop}
+        >
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
@@ -955,7 +959,7 @@ export function CustomerPaymentScreen() {
               })}
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================

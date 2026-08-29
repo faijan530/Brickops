@@ -998,9 +998,12 @@ export function LabourPaymentScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowPlantModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowPlantModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPlantModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -1024,7 +1027,7 @@ export function LabourPaymentScreen() {
                 </Pressable>
               </View>
 
-              <ScrollView style={styles.sheetListScroll}>
+              <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
                 {plantsList.map((pl) => {
                   const isSelected = pl.id === effectivePlant.id;
                   return (
@@ -1064,7 +1067,7 @@ export function LabourPaymentScreen() {
                 })}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -1077,9 +1080,12 @@ export function LabourPaymentScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowLabourModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowLabourModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowLabourModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -1112,6 +1118,7 @@ export function LabourPaymentScreen() {
                   placeholderTextColor="#94A3B8"
                   value={labourSearch}
                   onChangeText={setLabourSearch}
+                  autoFocus
                 />
                 {labourSearch ? (
                   <Pressable onPress={() => setLabourSearch('')} hitSlop={8}>
@@ -1120,7 +1127,7 @@ export function LabourPaymentScreen() {
                 ) : null}
               </View>
 
-              <ScrollView style={styles.sheetListScroll}>
+              <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
                 {filteredLabours.map((item) => {
                   const isSelected = item.id === labourId;
                   const itemBal = labourBalance(
@@ -1211,7 +1218,7 @@ export function LabourPaymentScreen() {
                 ) : null}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -1224,9 +1231,12 @@ export function LabourPaymentScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowPaymentMethodModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentMethodModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentMethodModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -1255,7 +1265,7 @@ export function LabourPaymentScreen() {
                 </Pressable>
               </View>
 
-              <ScrollView style={styles.sheetListScroll}>
+              <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
                 {PAYMENT_METHODS.map((m) => {
                   const isSelected = method === m.id;
                   const IconComp = m.renderIcon;
@@ -1320,7 +1330,7 @@ export function LabourPaymentScreen() {
                 })}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -1333,9 +1343,12 @@ export function LabourPaymentScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowCashierModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowCashierModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCashierModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -1378,7 +1391,7 @@ export function LabourPaymentScreen() {
                 </View>
               ) : null}
 
-              <ScrollView style={styles.sheetListScroll}>
+              <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
                 {filteredCashiers.map((c) => {
                   const isSelected = cashier === c.id;
                   return (
@@ -1437,7 +1450,7 @@ export function LabourPaymentScreen() {
                 ) : null}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
