@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LOCALE_OPTIONS, type SupportedLocale } from '@/core/i18n/locale-registry';
 import { radius, spacing } from '@/design-system/tokens';
 import { MotionView, PressableMotion } from '@/design-system/motion';
@@ -68,12 +69,14 @@ export function LanguagePicker({
   saveError = false,
 }: Props) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const isFirstLaunch = mode === 'first-launch';
   const title = isFirstLaunch ? t('language.chooseTitle') : t('language.changeTitle');
   const subtitle = isFirstLaunch ? t('language.chooseSubtitle') : t('language.changeSubtitle');
+  const bottomPadding = Math.max(insets.bottom, 20) + 12;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: bottomPadding }]}>
       {/* Top Header / Hero Area */}
       <MotionView delay={0} duration={260} translateY={-6}>
         {isFirstLaunch ? (

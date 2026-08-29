@@ -17,6 +17,7 @@ type Props = PropsWithChildren<{
   refreshing?: boolean;
   onRefresh?: () => void | Promise<void>;
   refreshControl?: React.ReactElement;
+  edges?: readonly ('top' | 'right' | 'bottom' | 'left')[];
 }>;
 
 export function Screen({
@@ -27,6 +28,7 @@ export function Screen({
   refreshing = false,
   onRefresh,
   refreshControl,
+  edges,
 }: Props) {
   const content = <View style={[styles.content, contentStyle]}>{children}</View>;
 
@@ -41,7 +43,7 @@ export function Screen({
   ) : undefined;
 
   return (
-    <SafeAreaView style={[styles.safeArea, style]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.safeArea, style]} edges={edges ?? ['top', 'left', 'right']}>
       {scroll ? (
         <ScrollView
           style={styles.scrollView}

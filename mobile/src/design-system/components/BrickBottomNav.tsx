@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableMotion } from '../motion';
 import {
   IconHome,
@@ -20,6 +21,8 @@ export interface BrickBottomNavProps {
 
 export function BrickBottomNav({ activeTab = 'home', style }: BrickBottomNavProps) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const bottomInset = insets.bottom;
 
   const tabs: { key: TabKey; labelKey: string; defaultLabel: string; route: string; icon: (props: { size: number; color: string }) => React.ReactElement }[] = [
     {
@@ -60,37 +63,41 @@ export function BrickBottomNav({ activeTab = 'home', style }: BrickBottomNavProp
   ];
 
   return (
-    <>
-      <View style={[styles.bottomTabContainer, style]}>
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.key;
-          const IconComp = tab.icon;
-          const label = t(tab.labelKey, { defaultValue: tab.defaultLabel });
-          const color = isActive ? '#0D8A58' : '#64748B';
+    <View
+      style={[
+        styles.bottomTabContainer,
+        {
+          height: 60 + bottomInset,
+          paddingBottom: Math.max(bottomInset, 8),
+        },
+        style,
+      ]}
+    >
+      {tabs.map((tab) => {
+        const isActive = activeTab === tab.key;
+        const IconComp = tab.icon;
+        const label = t(tab.labelKey, { defaultValue: tab.defaultLabel });
+        const color = isActive ? '#0D8A58' : '#64748B';
 
-          return (
-            <PressableMotion
-              key={tab.key}
-              style={styles.tabItem}
-              scaleOnPress={0.95}
-              onPress={() => router.push(tab.route as any)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={label}
-            >
-              {isActive && <View style={styles.activeTabTopBar} />}
-              <IconComp size={22} color={color} />
-              <Text style={isActive ? styles.activeTabLabel : styles.inactiveTabLabel}>
-                {label}
-              </Text>
-            </PressableMotion>
-          );
-        })}
-      </View>
-      <View style={styles.homeIndicatorWrapper}>
-        <View style={styles.homeIndicatorBar} />
-      </View>
-    </>
+        return (
+          <PressableMotion
+            key={tab.key}
+            style={styles.tabItem}
+            scaleOnPress={0.95}
+            onPress={() => router.push(tab.route as any)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={label}
+          >
+            {isActive && <View style={styles.activeTabTopBar} />}
+            <IconComp size={22} color={color} />
+            <Text style={isActive ? styles.activeTabLabel : styles.inactiveTabLabel}>
+              {label}
+            </Text>
+          </PressableMotion>
+        );
+      })}
+    </View>
   );
 }
 
@@ -100,7 +107,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 68,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#F0F2F5',
@@ -109,13 +115,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingBottom: 10,
     paddingTop: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.03,
     shadowRadius: 6,
     elevation: 3,
+    zIndex: 999,
   },
   tabItem: {
     flex: 1,
@@ -142,19 +148,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#64748B',
     marginTop: 2,
-  },
-  homeIndicatorWrapper: {
-    position: 'absolute',
-    bottom: 4,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  homeIndicatorBar: {
-    width: 134,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#0F172A',
-    opacity: 0.2,
   },
 });

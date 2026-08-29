@@ -54,6 +54,30 @@ function cleanIdentifierInput(value: string): string {
   return value.replace(/[)!#$%\^&*(]/g, (char) => shiftMap[char] ?? char);
 }
 
+const DEFAULT_PLANS: PublicPlan[] = [
+  {
+    id: '00000000-0000-4000-8000-0000000000f0',
+    code: 'FREE',
+    name: 'Free',
+    trialDays: 0,
+    isRecommended: false,
+    prices: [{ priceVersionId: '00000000-0000-4000-8100-000000000001', billingCycle: 'MONTHLY', amount: 0, currency: 'INR' }],
+    ctaMode: 'START_FREE',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000002',
+    code: 'STARTER',
+    name: 'Starter',
+    trialDays: 14,
+    isRecommended: true,
+    prices: [
+      { priceVersionId: '11c84783-459e-409f-99e9-693caafaa1c6', billingCycle: 'MONTHLY', amount: 499, currency: 'INR' },
+      { priceVersionId: 'da9e5014-398f-4a03-bb59-949e76468831', billingCycle: 'YEARLY', amount: 4000, currency: 'INR' },
+    ],
+    ctaMode: 'START_TRIAL',
+  },
+];
+
 export function RegisterScreen() {
   const { t } = useTranslation();
   const [businessName, setBusinessName] = useState('');
@@ -63,8 +87,8 @@ export function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [gstin, setGstin] = useState('');
-  const [plans, setPlans] = useState<PublicPlan[]>([]);
-  const [planCode, setPlanCode] = useState('');
+  const [plans, setPlans] = useState<PublicPlan[]>(DEFAULT_PLANS);
+  const [planCode, setPlanCode] = useState('FREE');
   const [cycle, setCycle] = useState<'MONTHLY' | 'YEARLY'>('YEARLY');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,13 +97,17 @@ export function RegisterScreen() {
     void authApi
       .publicPlans()
       .then((items) => {
-        setPlans(items);
-        const preferred =
-          items.find((item) => item.isRecommended && item.ctaMode !== 'TALK_TO_SALES') ??
-          items.find((item) => item.ctaMode !== 'TALK_TO_SALES');
-        if (preferred) setPlanCode(preferred.code);
+        if (Array.isArray(items) && items.length > 0) {
+          setPlans(items);
+          const preferred =
+            items.find((item) => item.isRecommended && item.ctaMode !== 'TALK_TO_SALES') ??
+            items.find((item) => item.ctaMode !== 'TALK_TO_SALES');
+          if (preferred) setPlanCode(preferred.code);
+        }
       })
-      .catch(() => setError(t('auth.planLoadFailed', { defaultValue: 'Could not load subscription plans.' })));
+      .catch(() => {
+        // Fallback plans are already active
+      });
   }, [t]);
 
   const selectedPlan = useMemo(
@@ -388,7 +416,14 @@ export function RegisterScreen() {
               .filter((plan) => plan.ctaMode !== 'TALK_TO_SALES')
               .map((plan) => {
                 const isSelected = plan.code === planCode;
-                const price = plan.prices.find((item) => item.billingCycle === cycle);
+                const price =
+                  plan.prices.find((item) => item.billingCycle === cycle) ??
+                  plan.prices[0];
+                const isFree = !price || price.amount === 0;
+                const priceText = isFree ? 'Free (₹0)' : formatCurrencyINR(price.amount);
+                const cycleSub = isFree
+                  ? ''
+                  : `/${cycle === 'YEARLY' && price.billingCycle === 'YEARLY' ? 'yr' : 'mo'}`;
 
                 return (
                   <PressableMotion
@@ -413,10 +448,8 @@ export function RegisterScreen() {
                           ) : null}
                         </View>
                         <Text style={styles.planPriceText}>
-                          {price ? formatCurrencyINR(price.amount) : t('auth.priceUnavailable')}
-                          <Text style={styles.planCycleSub}>
-                            /{cycle === 'YEARLY' ? 'yr' : 'mo'}
-                          </Text>
+                          {priceText}
+                          <Text style={styles.planCycleSub}>{cycleSub}</Text>
                         </Text>
                       </View>
 

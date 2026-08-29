@@ -27,7 +27,9 @@ let cachedConfig: AppConfig | null = null;
 export function getAppConfig(): AppConfig {
   if (cachedConfig) return cachedConfig;
   cachedConfig = schema.parse({
-    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://api.example.invalid/api/v1'
+    apiBaseUrl:
+      process.env.EXPO_PUBLIC_API_BASE_URL ||
+      'https://brick-ops-backend-release-phase-2.onrender.com/api/v1'
   });
   return cachedConfig;
 }
