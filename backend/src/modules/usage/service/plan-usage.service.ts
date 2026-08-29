@@ -32,7 +32,19 @@ function quotaState(used: number, limit: number | null) {
 }
 
 export class PlanUsageService {
-  async current(tenantId: string) {
+  async assertTenantUsagePageEnabled() {
+    const rows = await prisma.$queryRaw<Array<{ tenantUsagePageEnabled: boolean }>>(Prisma.sql`
+      SELECT "tenantUsagePageEnabled" FROM public."PlanUsageRuntimeConfig" WHERE "id"='GLOBAL'
+    `);
+    if (!rows[0]?.tenantUsagePageEnabled) {
+      throw new AppError("Tenant usage page is disabled", 503, "TENANT_USAGE_PAGE_DISABLED", {
+        userMessage: "Plan usage is temporarily unavailable. Please try again later."
+      });
+    }
+  }
+
+  async current(tenantId: string, requireTenantPageEnabled = false) {
+    if (requireTenantPageEnabled) await this.assertTenantUsagePageEnabled();
     const subscription = await prisma.tenantSubscription.findUnique({
       where: { tenantId },
       include: { plan: true }
