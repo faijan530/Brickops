@@ -11,6 +11,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:check": "prisma validate && prisma migrate status",
     "platform-admin:bootstrap": "tsx src/scripts/create-platform-admin.ts",
+    "plan-usage:reconcile": "tsx src/scripts/reconcile-plan-usage.ts",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test:unit": "tsx --test tests/unit/index.test.ts",
     "test:integration": "tsx --test tests/integration/index.test.ts",
