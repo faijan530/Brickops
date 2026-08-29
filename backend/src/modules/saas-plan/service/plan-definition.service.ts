@@ -2,10 +2,10 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { FEATURE_DEFINITIONS, isLiveFeatureCode, isQuotaCode, QUOTA_DEFINITIONS, type QuotaCode } from "../../../core/subscription/plan-registry";
+import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
 
 type Meta = { actorId: string; reason: string; correlationId?: string; ipAddress?: string; userAgent?: string; confirmActiveSubscribers?: boolean };
 type QuotaInput = { quotaCode: string; limitValue: number | null; enforcementEnabled: boolean; publicVisible: boolean; sortOrder?: number };
-
 type RawQuota = { id: string; planId: string; quotaCode: QuotaCode; measurementType: "GAUGE" | "PERIOD_COUNT"; limitValue: number | null; resetPolicy: "NONE" | "CALENDAR_DAY" | "CALENDAR_MONTH"; enforcementEnabled: boolean; publicVisible: boolean; sortOrder: number; createdAt: Date; updatedAt: Date };
 
 function mapFeatures(value: Prisma.JsonValue): Record<string, boolean> {
@@ -13,28 +13,32 @@ function mapFeatures(value: Prisma.JsonValue): Record<string, boolean> {
   return Object.fromEntries(Object.entries(value).filter((x): x is [string, boolean] => typeof x[1] === "boolean"));
 }
 
+function asAuditJson(value: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value ?? null)) as Prisma.InputJsonValue;
+}
+
 export class PlanDefinitionService {
+  private readonly auditRepo = new PlatformAdminAuditRepository();
+
   private async plan(planId: string, tx: Prisma.TransactionClient | typeof prisma = prisma) {
     const plan = await tx.saasPlan.findUnique({ where: { id: planId }, include: { _count: { select: { subscriptions: true } } } });
     if (!plan) throw new AppError("Plan not found", 404, "SAAS_PLAN_NOT_FOUND");
     return plan;
   }
 
-  private async audit(tx: Prisma.TransactionClient, planId: string, meta: Meta, action: string, oldValue: unknown, newValue: unknown) {
-    await tx.platformAdminAuditLog.create({
-      data: {
-        platformAdminId: meta.actorId,
-        action,
-        entityType: "saas_plan",
-        entityId: planId,
-        oldValue: oldValue as Prisma.InputJsonValue,
-        newValue: newValue as Prisma.InputJsonValue,
-        reason: meta.reason,
-        correlationId: meta.correlationId,
-        ipAddress: meta.ipAddress,
-        userAgent: meta.userAgent
-      }
-    });
+  private audit(tx: Prisma.TransactionClient, planId: string, meta: Meta, action: string, oldValue: unknown, newValue: unknown) {
+    return this.auditRepo.create({
+      platformAdminId: meta.actorId,
+      action,
+      entityType: "saas_plan",
+      entityId: planId,
+      oldValue: asAuditJson(oldValue),
+      newValue: asAuditJson(newValue),
+      reason: meta.reason,
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent
+    }, tx);
   }
 
   private assertImpactConfirmed(subscriptionCount: number, meta: Meta) {
@@ -73,9 +77,7 @@ export class PlanDefinitionService {
 
   async quotas(planId: string) {
     const plan = await this.plan(planId);
-    const rows = await prisma.$queryRaw<RawQuota[]>(Prisma.sql`
-      SELECT * FROM public."SaasPlanQuota" WHERE "planId" = ${planId}::uuid ORDER BY "sortOrder", "quotaCode"
-    `);
+    const rows = await prisma.$queryRaw<RawQuota[]>(Prisma.sql`SELECT * FROM public."SaasPlanQuota" WHERE "planId" = ${planId}::uuid ORDER BY "sortOrder", "quotaCode"`);
     return { planId, subscriptionCount: plan._count.subscriptions, quotas: rows.map((row) => ({ ...row, definition: QUOTA_DEFINITIONS[row.quotaCode] ?? null })) };
   }
 
@@ -97,23 +99,17 @@ export class PlanDefinitionService {
         const q = quotas[index];
         const def = QUOTA_DEFINITIONS[q.quotaCode as QuotaCode];
         await tx.$executeRaw(Prisma.sql`
-          INSERT INTO public."SaasPlanQuota" (
-            "id", "planId", "quotaCode", "measurementType", "limitValue", "resetPolicy", "enforcementEnabled", "publicVisible", "sortOrder", "createdAt", "updatedAt"
-          ) VALUES (
-            md5(${planId} || ':' || ${q.quotaCode})::uuid, ${planId}::uuid, ${q.quotaCode}, ${def.measurementType}, ${q.limitValue}, ${def.resetPolicy}, ${q.enforcementEnabled}, ${q.publicVisible}, ${q.sortOrder ?? (index + 1) * 10}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-          ) ON CONFLICT ("planId", "quotaCode") DO UPDATE SET
-            "measurementType" = EXCLUDED."measurementType", "limitValue" = EXCLUDED."limitValue", "resetPolicy" = EXCLUDED."resetPolicy",
-            "enforcementEnabled" = EXCLUDED."enforcementEnabled", "publicVisible" = EXCLUDED."publicVisible", "sortOrder" = EXCLUDED."sortOrder", "updatedAt" = CURRENT_TIMESTAMP
+          INSERT INTO public."SaasPlanQuota" ("id", "planId", "quotaCode", "measurementType", "limitValue", "resetPolicy", "enforcementEnabled", "publicVisible", "sortOrder", "createdAt", "updatedAt")
+          VALUES (md5(${planId} || ':' || ${q.quotaCode})::uuid, ${planId}::uuid, ${q.quotaCode}, ${def.measurementType}, ${q.limitValue}, ${def.resetPolicy}, ${q.enforcementEnabled}, ${q.publicVisible}, ${q.sortOrder ?? (index + 1) * 10}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+          ON CONFLICT ("planId", "quotaCode") DO UPDATE SET "measurementType"=EXCLUDED."measurementType", "limitValue"=EXCLUDED."limitValue", "resetPolicy"=EXCLUDED."resetPolicy", "enforcementEnabled"=EXCLUDED."enforcementEnabled", "publicVisible"=EXCLUDED."publicVisible", "sortOrder"=EXCLUDED."sortOrder", "updatedAt"=CURRENT_TIMESTAMP
         `);
       }
       if (quotas.length) {
-        await tx.$executeRaw(Prisma.sql`
-          DELETE FROM public."SaasPlanQuota" WHERE "planId" = ${planId}::uuid AND "quotaCode" NOT IN (${Prisma.join(quotas.map((q) => q.quotaCode))})
-        `);
+        await tx.$executeRaw(Prisma.sql`DELETE FROM public."SaasPlanQuota" WHERE "planId"=${planId}::uuid AND "quotaCode" NOT IN (${Prisma.join(quotas.map((q) => q.quotaCode))})`);
       } else {
-        await tx.$executeRaw(Prisma.sql`DELETE FROM public."SaasPlanQuota" WHERE "planId" = ${planId}::uuid`);
+        await tx.$executeRaw(Prisma.sql`DELETE FROM public."SaasPlanQuota" WHERE "planId"=${planId}::uuid`);
       }
-      const after = await tx.$queryRaw<RawQuota[]>(Prisma.sql`SELECT * FROM public."SaasPlanQuota" WHERE "planId" = ${planId}::uuid ORDER BY "sortOrder", "quotaCode"`);
+      const after = await tx.$queryRaw<RawQuota[]>(Prisma.sql`SELECT * FROM public."SaasPlanQuota" WHERE "planId"=${planId}::uuid ORDER BY "sortOrder", "quotaCode"`);
       await this.audit(tx, planId, meta, "SAAS_PLAN_QUOTAS_UPDATED", before, after);
       return { planId, subscriptionCount: plan._count.subscriptions, quotas: after };
     });
@@ -139,26 +135,18 @@ export class PlanDefinitionService {
   async publicPreview(planId: string) {
     const plan = await this.plan(planId);
     const quotaState = await this.quotas(planId);
-    const features = Object.entries(mapFeatures(plan.features))
-      .filter(([code, enabled]) => enabled && isLiveFeatureCode(code))
-      .map(([code]) => ({ code, label: FEATURE_DEFINITIONS[code as keyof typeof FEATURE_DEFINITIONS].publicLabel }));
-    return {
-      id: plan.id, code: plan.code, name: plan.name, trialDays: plan.trialDays,
-      features,
-      quotas: quotaState.quotas.filter((q) => q.publicVisible).map((q) => ({ code: q.quotaCode, label: QUOTA_DEFINITIONS[q.quotaCode].label, limit: q.limitValue, unit: QUOTA_DEFINITIONS[q.quotaCode].publicDisplayUnit, resetPolicy: q.resetPolicy }))
-    };
+    const features = Object.entries(mapFeatures(plan.features)).filter(([code, enabled]) => enabled && isLiveFeatureCode(code)).map(([code]) => ({ code, label: FEATURE_DEFINITIONS[code as keyof typeof FEATURE_DEFINITIONS].publicLabel }));
+    return { id: plan.id, code: plan.code, name: plan.name, trialDays: plan.trialDays, features, quotas: quotaState.quotas.filter((q) => q.publicVisible).map((q) => ({ code: q.quotaCode, label: QUOTA_DEFINITIONS[q.quotaCode].label, limit: q.limitValue, unit: QUOTA_DEFINITIONS[q.quotaCode].publicDisplayUnit, resetPolicy: q.resetPolicy })) };
   }
 
   async runtime() {
-    const rows = await prisma.$queryRaw<Array<{ meteringEnabled: boolean; periodQuotaEnforcementEnabled: boolean; analyticsEnabled: boolean; tenantUsagePageEnabled: boolean; updatedAt: Date }>>(Prisma.sql`
-      SELECT "meteringEnabled", "periodQuotaEnforcementEnabled", "analyticsEnabled", "tenantUsagePageEnabled", "updatedAt" FROM public."PlanUsageRuntimeConfig" WHERE "id" = 'GLOBAL'
-    `);
+    const rows = await prisma.$queryRaw<Array<{ meteringEnabled: boolean; periodQuotaEnforcementEnabled: boolean; analyticsEnabled: boolean; tenantUsagePageEnabled: boolean; updatedAt: Date }>>(Prisma.sql`SELECT "meteringEnabled", "periodQuotaEnforcementEnabled", "analyticsEnabled", "tenantUsagePageEnabled", "updatedAt" FROM public."PlanUsageRuntimeConfig" WHERE "id"='GLOBAL'`);
     return rows[0];
   }
 
   async updateRuntime(input: Partial<{ meteringEnabled: boolean; periodQuotaEnforcementEnabled: boolean; analyticsEnabled: boolean; tenantUsagePageEnabled: boolean }> & Meta) {
     return prisma.$transaction(async (tx) => {
-      const beforeRows = await tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`SELECT * FROM public."PlanUsageRuntimeConfig" WHERE "id" = 'GLOBAL' FOR UPDATE`);
+      const beforeRows = await tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`SELECT * FROM public."PlanUsageRuntimeConfig" WHERE "id"='GLOBAL' FOR UPDATE`);
       const before = beforeRows[0] ?? {};
       const next = {
         meteringEnabled: input.meteringEnabled ?? Boolean(before.meteringEnabled),
@@ -166,10 +154,8 @@ export class PlanDefinitionService {
         analyticsEnabled: input.analyticsEnabled ?? Boolean(before.analyticsEnabled),
         tenantUsagePageEnabled: input.tenantUsagePageEnabled ?? Boolean(before.tenantUsagePageEnabled)
       };
-      await tx.$executeRaw(Prisma.sql`
-        UPDATE public."PlanUsageRuntimeConfig" SET "meteringEnabled"=${next.meteringEnabled}, "periodQuotaEnforcementEnabled"=${next.periodQuotaEnforcementEnabled}, "analyticsEnabled"=${next.analyticsEnabled}, "tenantUsagePageEnabled"=${next.tenantUsagePageEnabled}, "updatedAt"=CURRENT_TIMESTAMP WHERE "id"='GLOBAL'
-      `);
-      await tx.platformAdminAuditLog.create({ data: { platformAdminId: input.actorId, action: "PLAN_USAGE_RUNTIME_UPDATED", entityType: "plan_usage_runtime", entityId: "GLOBAL", oldValue: before as Prisma.InputJsonValue, newValue: next as Prisma.InputJsonValue, reason: input.reason, correlationId: input.correlationId, ipAddress: input.ipAddress, userAgent: input.userAgent } });
+      await tx.$executeRaw(Prisma.sql`UPDATE public."PlanUsageRuntimeConfig" SET "meteringEnabled"=${next.meteringEnabled}, "periodQuotaEnforcementEnabled"=${next.periodQuotaEnforcementEnabled}, "analyticsEnabled"=${next.analyticsEnabled}, "tenantUsagePageEnabled"=${next.tenantUsagePageEnabled}, "updatedAt"=CURRENT_TIMESTAMP WHERE "id"='GLOBAL'`);
+      await this.auditRepo.create({ platformAdminId: input.actorId, action: "PLAN_USAGE_RUNTIME_UPDATED", entityType: "plan_usage_runtime", entityId: "GLOBAL", oldValue: asAuditJson(before), newValue: asAuditJson(next), reason: input.reason, correlationId: input.correlationId, ipAddress: input.ipAddress, userAgent: input.userAgent }, tx);
       return next;
     });
   }
