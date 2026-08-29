@@ -52,6 +52,12 @@ export async function validatePlanPublish(planId: string) { const response = awa
 export async function fetchPlanPublicPreview(planId: string) { const response = await platformAdminClient.get<ApiResponse<any>>(`/platform-admin/plans/${planId}/public-preview`); return response.data.data; }
 export async function fetchPlanUsageRuntime() { const response = await platformAdminClient.get<ApiResponse<PlanUsageRuntime>>("/platform-admin/plans/runtime"); return response.data.data; }
 export async function savePlanUsageRuntime(runtime: PlanUsageRuntime, reason: string) {
-  const response = await platformAdminClient.put<ApiResponse<PlanUsageRuntime>>("/platform-admin/plans/runtime", { ...runtime, reason });
+  const response = await platformAdminClient.put<ApiResponse<PlanUsageRuntime>>("/platform-admin/plans/runtime", {
+    meteringEnabled: runtime.meteringEnabled,
+    periodQuotaEnforcementEnabled: runtime.periodQuotaEnforcementEnabled,
+    analyticsEnabled: runtime.analyticsEnabled,
+    tenantUsagePageEnabled: runtime.tenantUsagePageEnabled,
+    reason
+  });
   return response.data.data;
 }
