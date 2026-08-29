@@ -173,37 +173,41 @@ export function CashierListScreen() {
             </PressableMotion>
           )}
 
-          {/* Quick Metrics Bar */}
+          {/* Quick Metrics Cards */}
           <View style={styles.metricsContainer}>
-            <View style={styles.metricCard}>
-              <View style={styles.metricIconWrap}>
-                <IconWallet size={15} color="#0D8A58" />
-              </View>
-              <View style={styles.metricTextWrap}>
+            <View style={[styles.metricCard, styles.metricCardCash]}>
+              <View style={styles.metricCardHeader}>
                 <Text style={styles.metricLabel}>
                   {t('cashier.totalCash', { defaultValue: 'Cash in Hand' })}
                 </Text>
-                <Text style={styles.metricValue} numberOfLines={1}>
-                  {formatCurrencyINR(stats.totalBalance, locale)}
-                </Text>
+                <View style={styles.metricIconWrap}>
+                  <IconWallet size={16} color="#0D8A58" />
+                </View>
               </View>
+              <Text style={styles.metricValue} numberOfLines={1}>
+                {formatCurrencyINR(stats.totalBalance, locale)}
+              </Text>
+              <Text style={styles.metricHelpText}>
+                {t('cashier.totalCashDesc', { defaultValue: 'Total plant accountability' })}
+              </Text>
             </View>
 
-            <View style={styles.metricDivider} />
-
-            <View style={styles.metricCard}>
-              <View style={[styles.metricIconWrap, { backgroundColor: '#F3E8FF' }]}>
-                <IconUser size={15} color="#7C3AED" />
-              </View>
-              <View style={styles.metricTextWrap}>
-                <Text style={styles.metricLabel}>
+            <View style={[styles.metricCard, styles.metricCardCashiers]}>
+              <View style={styles.metricCardHeader}>
+                <Text style={[styles.metricLabel, { color: '#6D28D9' }]}>
                   {t('cashier.activeCashiers', { defaultValue: 'Active Cashiers' })}
                 </Text>
-                <Text style={styles.metricValue}>
-                  {stats.activeCount}
-                  <Text style={styles.metricSub}> / {stats.totalCount}</Text>
-                </Text>
+                <View style={[styles.metricIconWrap, { backgroundColor: '#EDE9FE' }]}>
+                  <IconUser size={16} color="#7C3AED" />
+                </View>
               </View>
+              <Text style={[styles.metricValue, { color: '#7C3AED' }]}>
+                {stats.activeCount}
+                <Text style={styles.metricSub}> / {stats.totalCount}</Text>
+              </Text>
+              <Text style={[styles.metricHelpText, { color: '#7C3AED' }]}>
+                {t('cashier.assignedDesks', { defaultValue: 'Configured desk cashiers' })}
+              </Text>
             </View>
           </View>
 
@@ -572,55 +576,68 @@ const styles = StyleSheet.create({
   },
   metricsContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 14,
   },
   metricCard: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    minHeight: 106,
+    justifyContent: 'space-between',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  metricCardCash: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  metricCardCashiers: {
+    backgroundColor: '#FAF5FF',
+    borderColor: '#E9D5FF',
+  },
+  metricCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 4,
   },
   metricIconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: '#E8F8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  metricTextWrap: {
-    flex: 1,
-  },
   metricLabel: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
+    fontWeight: '800',
+    color: '#065F46',
     textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
   metricValue: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '900',
     color: '#0F172A',
-    marginTop: 1,
   },
   metricSub: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#94A3B8',
   },
-  metricDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 8,
+  metricHelpText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#047857',
+    marginTop: 2,
   },
   searchRow: {
     marginBottom: 10,

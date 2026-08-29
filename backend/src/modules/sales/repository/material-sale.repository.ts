@@ -667,7 +667,7 @@ export class MaterialSaleRepository {
       });
 
       return { saleId: sale.id, reused: false };
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     const sale = await prisma.sale.findFirstOrThrow({
       where: { tenantId: input.tenantId, id: txResult.saleId },
@@ -798,7 +798,7 @@ export class MaterialSaleRepository {
         }
       });
       return { saleId: sale.id };
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     if (!txResult) return null;
     const sale = await prisma.sale.findFirst({

@@ -1,8 +1,25 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  AlertTriangle,
+  Building2,
+  Calendar,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  HardHat,
+  Layers,
+  Lightbulb,
+  ListFilter,
+  Package,
+  Store,
+  TrendingUp,
+  User,
+} from 'lucide-react-native';
 import { useAppStore } from '@/core/state/app-store';
 import { Screen } from '@/design-system/components/Screen';
 import { ActionCentreSkeleton } from '@/design-system/components/BrickSkeleton';
@@ -10,28 +27,32 @@ import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion'
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickBrandFooter } from '@/design-system/components/BrickBrandFooter';
 import { BrickBottomNav } from '@/design-system/components/BrickBottomNav';
-import { formatCurrencyINR, formatNumber } from '@/core/i18n';
-import {
-  ActionCentreIllustration,
-  IconCalendar,
-  IconCalendarCheck,
-  IconChevronRight,
-  IconClock,
-  IconCustomerEntity,
-  IconFactory,
-  IconLightbulb,
-  IconList,
-  IconStore,
-  IconTarget,
-  IconUsers,
-} from '@/design-system/components/BrickIcons';
+import { formatCurrencyINR, formatDate, formatNumber, type SupportedLocale } from '@/core/i18n';
+import { ActionCentreIllustration } from '@/design-system/components/BrickIcons';
 import { dashboardApi } from './api';
+import { customersApi } from '../customers/api';
+import { vendorsApi } from '../vendors/api';
+import { classifyDateStatus, resolveActionCenterDestination } from './action-navigation';
 
 type FilterType = 'ALL' | 'OVERDUE' | 'TODAY' | 'UPCOMING';
 
 interface ActionItem {
   id: string;
-  category: 'customerDue' | 'vendorPayable' | 'labourOutstanding' | 'lowStock' | 'alert';
+  category:
+    | 'customerDue'
+    | 'vendorPayable'
+    | 'labourOutstanding'
+    | 'lowStock'
+    | 'alert'
+    | 'recentSales'
+    | 'recentPurchases'
+    | 'recentCollections'
+    | 'recentVendorPayments';
+  entityId?: string;
+  customerId?: string;
+  vendorId?: string;
+  labourId?: string;
+  saleId?: string;
   title: string;
   actionType: string;
   amountText: string;
@@ -39,46 +60,78 @@ interface ActionItem {
   dateText: string;
   statusLabel: string;
   statusType: 'overdue' | 'today' | 'upcoming' | 'critical';
-  route: string;
 }
 
 const ACTION_FILTERS: {
   type: FilterType;
   labelKey: string;
   defaultLabel: string;
-  icon: (props: { size: number; color: string }) => React.ReactElement;
+  icon: React.ComponentType<{ size: number; color: string; strokeWidth?: number }>;
 }[] = [
-  { type: 'ALL', labelKey: 'dashboard.filterAll', defaultLabel: 'All', icon: IconList },
-  { type: 'OVERDUE', labelKey: 'dashboard.filterOverdue', defaultLabel: 'Overdue', icon: IconClock },
-  { type: 'TODAY', labelKey: 'dashboard.filterToday', defaultLabel: 'Today', icon: IconCalendar },
-  { type: 'UPCOMING', labelKey: 'dashboard.filterUpcoming', defaultLabel: 'Upcoming', icon: IconCalendarCheck },
+  { type: 'ALL', labelKey: 'dashboard.filterAll', defaultLabel: 'All', icon: ListFilter },
+  { type: 'OVERDUE', labelKey: 'dashboard.filterOverdue', defaultLabel: 'Overdue', icon: Clock },
+  { type: 'TODAY', labelKey: 'dashboard.filterToday', defaultLabel: 'Today', icon: Calendar },
+  { type: 'UPCOMING', labelKey: 'dashboard.filterUpcoming', defaultLabel: 'Upcoming', icon: CalendarDays },
 ];
 
 function getCategoryTheme(category: ActionItem['category']) {
   switch (category) {
     case 'customerDue':
-      return { icon: '#0D8A58', bg: '#E8F8F0' };
+      return { icon: '#0D8A58', bg: '#DCFCE7', border: '#BBF7D0' };
     case 'vendorPayable':
-      return { icon: '#2563EB', bg: '#EFF6FF' };
+      return { icon: '#2563EB', bg: '#DBEAFE', border: '#BFDBFE' };
     case 'labourOutstanding':
-      return { icon: '#0D9488', bg: '#E6FAF8' };
+      return { icon: '#0D9488', bg: '#CCFBF1', border: '#99F6E4' };
     case 'lowStock':
-      return { icon: '#EA580C', bg: '#FFF4EC' };
+      return { icon: '#EA580C', bg: '#FFEDD5', border: '#FED7AA' };
     case 'alert':
-      return { icon: '#E11D48', bg: '#FFF1F2' };
+      return { icon: '#E11D48', bg: '#FFE4E6', border: '#FECDD3' };
+    case 'recentSales':
+      return { icon: '#0D8A58', bg: '#DCFCE7', border: '#BBF7D0' };
+    case 'recentPurchases':
+      return { icon: '#EA580C', bg: '#FFEDD5', border: '#FED7AA' };
+    case 'recentCollections':
+      return { icon: '#0D8A58', bg: '#DCFCE7', border: '#BBF7D0' };
+    case 'recentVendorPayments':
+      return { icon: '#2563EB', bg: '#DBEAFE', border: '#BFDBFE' };
+    default:
+      return { icon: '#64748B', bg: '#F1F5F9', border: '#E2E8F0' };
   }
 }
 
 function getStatusTheme(statusType: ActionItem['statusType']) {
   switch (statusType) {
     case 'overdue':
-      return { bg: '#FEF2F2', dot: '#DC2626', text: '#DC2626' };
+      return { bg: '#FEF2F2', border: '#FECACA', dot: '#DC2626', text: '#DC2626' };
     case 'today':
-      return { bg: '#E8F8F0', dot: '#0D8A58', text: '#0D8A58' };
+      return { bg: '#F0FDF4', border: '#BBF7D0', dot: '#0D8A58', text: '#0D8A58' };
     case 'critical':
-      return { bg: '#FFF1F2', dot: '#E11D48', text: '#E11D48' };
+      return { bg: '#FFF1F2', border: '#FECDD3', dot: '#E11D48', text: '#E11D48' };
     case 'upcoming':
-      return { bg: '#EFF6FF', dot: '#2563EB', text: '#2563EB' };
+      return { bg: '#EFF6FF', border: '#BFDBFE', dot: '#2563EB', text: '#2563EB' };
+  }
+}
+
+function ActionCategoryIcon({ category, size = 18, color }: { category: ActionItem['category']; size?: number; color: string }) {
+  switch (category) {
+    case 'customerDue':
+    case 'recentCollections':
+      return <User size={size} color={color} strokeWidth={2.2} />;
+    case 'vendorPayable':
+    case 'recentVendorPayments':
+      return <Store size={size} color={color} strokeWidth={2.2} />;
+    case 'labourOutstanding':
+      return <HardHat size={size} color={color} strokeWidth={2.2} />;
+    case 'lowStock':
+      return <Layers size={size} color={color} strokeWidth={2.2} />;
+    case 'alert':
+      return <AlertTriangle size={size} color={color} strokeWidth={2.2} />;
+    case 'recentSales':
+      return <TrendingUp size={size} color={color} strokeWidth={2.2} />;
+    case 'recentPurchases':
+      return <Package size={size} color={color} strokeWidth={2.2} />;
+    default:
+      return <Building2 size={size} color={color} strokeWidth={2.2} />;
   }
 }
 
@@ -86,7 +139,7 @@ export function ActionCentreScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const plantId = useAppStore((s) => s.activePlantId);
-  const locale = useAppStore((s) => s.locale) ?? 'en-IN';
+  const locale = (useAppStore((s) => s.locale) ?? 'en-IN') as SupportedLocale;
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -95,11 +148,31 @@ export function ActionCentreScreen() {
     queryFn: () => dashboardApi.actionItems({ ...(plantId ? { plantId } : {}), period: 'TODAY' }),
   });
 
+  const vendorSyncQuery = useQuery({
+    queryKey: ['vendors', 'sync'],
+    queryFn: () => vendorsApi.sync(),
+  });
+
+  const customerSyncQuery = useQuery({
+    queryKey: ['customers', 'sync'],
+    queryFn: () => customersApi.sync(),
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      void query.refetch();
+      void vendorSyncQuery.refetch();
+      void customerSyncQuery.refetch();
+    }, [query, vendorSyncQuery, customerSyncQuery])
+  );
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       await Promise.allSettled([
         query.refetch(),
+        vendorSyncQuery.refetch(),
+        customerSyncQuery.refetch(),
         qc.invalidateQueries({ queryKey: ['dashboard', 'actions'] }),
       ]);
     } catch {
@@ -107,7 +180,7 @@ export function ActionCentreScreen() {
     } finally {
       setTimeout(() => setRefreshing(false), 450);
     }
-  }, [query, qc]);
+  }, [query, vendorSyncQuery, customerSyncQuery, qc]);
 
   const rawData = query.data;
 
@@ -116,51 +189,90 @@ export function ActionCentreScreen() {
     if (!rawData) return [];
     const items: ActionItem[] = [];
 
-    // 1. Customer Dues
+    // 1. Customer Dues (only positive authoritative outstanding balances)
     rawData.customerDue.forEach((c) => {
+      const custSummary = customerSyncQuery.data?.summaries?.find((s) => s.customerId === c.customer.id);
+      const effectiveAmount = custSummary ? Math.min(c.amount, Number(custSummary.currentOutstanding)) : c.amount;
+      if (effectiveAmount <= 0) return; // Exclude settled dues (e.g. Ajmal)
+
+      const { statusType } = classifyDateStatus(c.dueDate);
+      const dateText = c.dueDate ? formatDate(c.dueDate, locale) : t('dashboard.asOfToday', { defaultValue: 'Pending' });
+      const statusLabel =
+        statusType === 'overdue'
+          ? t('dashboard.overdue', { defaultValue: 'Overdue' })
+          : statusType === 'today'
+          ? t('dashboard.dueToday', { defaultValue: 'Due today' })
+          : t('dashboard.upcoming', { defaultValue: 'Upcoming' });
+
       items.push({
         id: `c-${c.customer.id}`,
         category: 'customerDue',
+        entityId: c.customer.id,
+        customerId: c.customer.id,
         title: c.customer.name,
         actionType: t('dashboard.customerDue', { defaultValue: 'Customer due' }),
-        amountText: formatCurrencyINR(c.amount, locale),
+        amountText: formatCurrencyINR(effectiveAmount, locale),
         amountLabel: t('dashboard.dueAmount', { defaultValue: 'Due amount' }),
-        dateText: '15 May 2024',
-        statusLabel: t('dashboard.overdue', { defaultValue: 'Overdue' }),
-        statusType: 'overdue',
-        route: '/(tabs)/accounts',
+        dateText,
+        statusLabel,
+        statusType,
       });
     });
 
-    // 2. Vendor Payables
+    // 2. Vendor Payables (only positive authoritative outstanding balances)
     rawData.vendorPayable.forEach((v) => {
+      const vendSummary = vendorSyncQuery.data?.summaries?.find((s) => s.vendorId === v.vendor.id);
+      const effectiveAmount = vendSummary ? Math.min(v.amount, Number(vendSummary.currentOutstanding)) : v.amount;
+      if (effectiveAmount <= 0) return; // Exclude settled payables (e.g. MD IRFAN)
+
+      const { statusType } = classifyDateStatus(v.dueDate);
+      const dateText = v.dueDate ? formatDate(v.dueDate, locale) : t('dashboard.asOfToday', { defaultValue: 'Pending' });
+      const statusLabel =
+        statusType === 'overdue'
+          ? t('dashboard.overdue', { defaultValue: 'Overdue' })
+          : statusType === 'today'
+          ? t('dashboard.dueToday', { defaultValue: 'Due today' })
+          : t('dashboard.upcoming', { defaultValue: 'Upcoming' });
+
       items.push({
         id: `v-${v.vendor.id}`,
         category: 'vendorPayable',
+        entityId: v.vendor.id,
+        vendorId: v.vendor.id,
         title: v.vendor.name,
         actionType: t('dashboard.vendorPayable', { defaultValue: 'Vendor payable' }),
-        amountText: formatCurrencyINR(v.amount, locale),
+        amountText: formatCurrencyINR(effectiveAmount, locale),
         amountLabel: t('dashboard.dueAmount', { defaultValue: 'Due amount' }),
-        dateText: '18 May 2024',
-        statusLabel: t('dashboard.overdue', { defaultValue: 'Overdue' }),
-        statusType: 'overdue',
-        route: '/(tabs)/accounts',
+        dateText,
+        statusLabel,
+        statusType,
       });
     });
 
-    // 3. Labour Outstanding
+    // 3. Labour Outstanding (only positive outstanding balances)
     rawData.labourOutstanding.forEach((l) => {
+      if (l.currentOutstanding <= 0) return;
+      const { statusType } = classifyDateStatus(l.dueDate ?? l.updatedAt);
+      const dateText = l.dueDate ? formatDate(l.dueDate, locale) : 'Today';
+      const statusLabel =
+        statusType === 'overdue'
+          ? t('dashboard.overdue', { defaultValue: 'Overdue' })
+          : statusType === 'today'
+          ? t('dashboard.dueToday', { defaultValue: 'Due today' })
+          : t('dashboard.upcoming', { defaultValue: 'Upcoming' });
+
       items.push({
         id: `l-${l.labour.id}-${l.plant.id}`,
         category: 'labourOutstanding',
+        entityId: l.labour.id,
+        labourId: l.labour.id,
         title: l.labour.name,
         actionType: t('dashboard.labourOutstanding', { defaultValue: 'Labour outstanding' }),
         amountText: formatCurrencyINR(l.currentOutstanding, locale),
         amountLabel: t('dashboard.outstanding', { defaultValue: 'Outstanding' }),
-        dateText: 'Today',
-        statusLabel: t('dashboard.dueToday', { defaultValue: 'Due today' }),
-        statusType: 'today',
-        route: '/(tabs)/people',
+        dateText,
+        statusLabel,
+        statusType,
       });
     });
 
@@ -169,6 +281,7 @@ export function ActionCentreScreen() {
       items.push({
         id: `s-${s.id}`,
         category: 'lowStock',
+        entityId: s.id,
         title: s.material.name,
         actionType: t('dashboard.lowStock', { defaultValue: 'Low raw material' }),
         amountText: `${formatNumber(s.currentQuantity, locale)} ${s.unit.code}`,
@@ -176,7 +289,6 @@ export function ActionCentreScreen() {
         dateText: 'Immediate',
         statusLabel: t('dashboard.reorder', { defaultValue: 'Reorder' }),
         statusType: 'critical',
-        route: '/(tabs)/operations',
       });
     });
 
@@ -185,6 +297,7 @@ export function ActionCentreScreen() {
       items.push({
         id: `a-${a.id}`,
         category: 'alert',
+        entityId: a.id,
         title: a.message,
         actionType: t('dashboard.attention', { defaultValue: 'System alert' }),
         amountText: a.severity,
@@ -192,12 +305,11 @@ export function ActionCentreScreen() {
         dateText: 'Active',
         statusLabel: a.severity === 'CRITICAL' ? 'Critical' : 'Attention',
         statusType: 'critical',
-        route: '/(tabs)/operations',
       });
     });
 
     return items;
-  }, [rawData, locale, t]);
+  }, [rawData, customerSyncQuery.data?.summaries, vendorSyncQuery.data?.summaries, locale, t]);
 
   // Filter items based on active tab
   const filteredItems = useMemo(() => {
@@ -209,6 +321,20 @@ export function ActionCentreScreen() {
   }, [allItems, activeFilter]);
 
   const itemCountText = `${filteredItems.length} ${filteredItems.length === 1 ? 'item' : 'items'}`;
+
+  const handleItemPress = useCallback((item: ActionItem) => {
+    const destination = resolveActionCenterDestination({
+      category: item.category,
+      entityId: item.entityId,
+      customerId: item.customerId,
+      vendorId: item.vendorId,
+      labourId: item.labourId,
+      saleId: item.saleId,
+    });
+    if (destination) {
+      router.push(destination.pathname as any);
+    }
+  }, []);
 
   if (!rawData && query.isLoading) {
     return (
@@ -235,7 +361,7 @@ export function ActionCentreScreen() {
         <BrickScreenHeader
           title={t('dashboard.actionCentre', { defaultValue: 'Action centre' })}
           subtitle={t('dashboard.actionCentreDesc', {
-            defaultValue: 'Track and manage important tasks\nthat need your attention.',
+            defaultValue: 'Track and manage important tasks that need your attention.',
           })}
           illustration={<ActionCentreIllustration width={108} height={98} />}
           delay={0}
@@ -243,8 +369,8 @@ export function ActionCentreScreen() {
 
         {/* 2. Main Body Container */}
         <View style={styles.bodyContainer}>
-          {/* 4-Segment Capsule Filter Navigation Bar Matching Dashboard Control */}
-          <MotionView delay={40} duration={260} translateY={8}>
+          {/* 4-Segment Capsule Filter Navigation Bar */}
+          <MotionView delay={30} duration={240} translateY={4}>
             <View style={styles.filterContainer}>
               {ACTION_FILTERS.map((item, index) => {
                 const isSelected = activeFilter === item.type;
@@ -257,7 +383,7 @@ export function ActionCentreScreen() {
                     )}
                     <PressableMotion
                       onPress={() => setActiveFilter(item.type)}
-                      scaleOnPress={0.98}
+                      scaleOnPress={0.97}
                       style={[
                         styles.filterSegment,
                         isSelected && styles.filterSegmentSelected,
@@ -266,11 +392,16 @@ export function ActionCentreScreen() {
                       accessibilityState={{ selected: isSelected }}
                       accessibilityLabel={label}
                     >
-                      <View style={styles.segmentIcon}>
-                        <IconComp size={14} color={isSelected ? '#FFFFFF' : '#64748B'} />
-                      </View>
+                      <IconComp
+                        size={13}
+                        color={isSelected ? '#FFFFFF' : '#64748B'}
+                        strokeWidth={isSelected ? 2.5 : 2}
+                      />
                       <Text
-                        style={isSelected ? styles.filterTextSelected : styles.filterText}
+                        style={[
+                          styles.filterText,
+                          isSelected && styles.filterTextSelected,
+                        ]}
                         numberOfLines={1}
                       >
                         {label}
@@ -283,7 +414,7 @@ export function ActionCentreScreen() {
           </MotionView>
 
           {/* Dynamic Status / Count Header */}
-          <MotionView delay={80} duration={260} translateY={8}>
+          <MotionView delay={50} duration={240} translateY={4}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeading}>
                 {activeFilter === 'ALL' && (t('dashboard.pendingActions', { defaultValue: 'All pending tasks' }))}
@@ -298,9 +429,13 @@ export function ActionCentreScreen() {
           </MotionView>
 
           {/* Action Items List */}
-          <MotionView delay={120} duration={260} translateY={8}>
+          <MotionView delay={70} duration={240} translateY={4}>
             {filteredItems.length === 0 ? (
               <View style={styles.emptyCard}>
+                <View style={styles.emptyIconTile}>
+                  <CheckCircle2 size={24} color="#0D8A58" strokeWidth={2.2} />
+                </View>
+                <Text style={styles.emptyTitle}>All Caught Up!</Text>
                 <Text style={styles.emptyText}>
                   {t('dashboard.noAttention', { defaultValue: 'No pending actions in this view.' })}
                 </Text>
@@ -310,47 +445,94 @@ export function ActionCentreScreen() {
                 {filteredItems.map((item) => {
                   const catTheme = getCategoryTheme(item.category);
                   const statusTheme = getStatusTheme(item.statusType);
+
                   return (
                     <PressableMotion
                       key={item.id}
                       style={styles.actionCard}
-                      scaleOnPress={0.985}
-                      onPress={() => router.push(item.route as any)}
+                      scaleOnPress={0.98}
+                      onPress={() => handleItemPress(item)}
                     >
+                      {/* Card Top: Icon + Title + Amount */}
                       <View style={styles.cardTopRow}>
                         <View style={styles.cardTopLeft}>
-                          <View style={[styles.entityIconTile, { backgroundColor: catTheme.bg }]}>
-                            {item.category === 'customerDue' && <IconCustomerEntity size={24} color={catTheme.icon} />}
-                            {item.category === 'vendorPayable' && <IconStore size={24} color={catTheme.icon} />}
-                            {item.category === 'labourOutstanding' && <IconUsers size={24} color={catTheme.icon} />}
-                            {item.category === 'lowStock' && <IconFactory size={24} color={catTheme.icon} />}
-                            {item.category === 'alert' && <IconTarget size={24} color={catTheme.icon} />}
+                          <View
+                            style={[
+                              styles.entityIconTile,
+                              { backgroundColor: catTheme.bg, borderColor: catTheme.border },
+                            ]}
+                          >
+                            <ActionCategoryIcon
+                              category={item.category}
+                              size={18}
+                              color={catTheme.icon}
+                            />
                           </View>
                           <View style={styles.entityTitleCol}>
-                            <Text style={styles.entityName} numberOfLines={1}>{item.title}</Text>
-                            <Text style={styles.actionType} numberOfLines={1}>{item.actionType}</Text>
+                            <Text style={styles.entityName} numberOfLines={1}>
+                              {item.title}
+                            </Text>
+                            <Text style={styles.actionType} numberOfLines={1}>
+                              {item.actionType}
+                            </Text>
                           </View>
                         </View>
+
                         <View style={styles.cardTopRight}>
-                          <Text style={styles.amountText} numberOfLines={1}>{item.amountText}</Text>
-                          <Text style={styles.amountLabel} numberOfLines={1}>{item.amountLabel}</Text>
+                          <Text style={styles.amountText} numberOfLines={1}>
+                            {item.amountText}
+                          </Text>
+                          <Text style={styles.amountLabel} numberOfLines={1}>
+                            {item.amountLabel}
+                          </Text>
                         </View>
                       </View>
+
+                      {/* Divider */}
                       <View style={styles.cardDivider} />
+
+                      {/* Card Bottom: Due Date + Status Pill + Action Chevron */}
                       <View style={styles.cardBottomRow}>
                         <View style={styles.dateBlock}>
-                          <View style={styles.calendarTile}><IconCalendar size={18} color="#475569" /></View>
+                          <View style={styles.calendarTile}>
+                            <Calendar size={13} color="#64748B" strokeWidth={2} />
+                          </View>
                           <View style={styles.dateCol}>
-                            <Text style={styles.dueOnLabel}>{t('dashboard.dueOn', { defaultValue: 'Due on' })}</Text>
-                            <Text style={styles.dueDateText}>{item.dateText}</Text>
+                            <Text style={styles.dueOnLabel}>
+                              {t('dashboard.dueOn', { defaultValue: 'Due on' })}
+                            </Text>
+                            <Text style={styles.dueDateText}>
+                              {item.dateText}
+                            </Text>
                           </View>
                         </View>
+
                         <View style={styles.cardBottomRight}>
-                          <View style={[styles.statusPill, { backgroundColor: statusTheme.bg }]}>
-                            <View style={[styles.statusDot, { backgroundColor: statusTheme.dot }]} />
-                            <Text style={[styles.statusText, { color: statusTheme.text }]}>{item.statusLabel}</Text>
+                          <View
+                            style={[
+                              styles.statusPill,
+                              { backgroundColor: statusTheme.bg, borderColor: statusTheme.border },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.statusDot,
+                                { backgroundColor: statusTheme.dot },
+                              ]}
+                            />
+                            <Text
+                              style={[
+                                styles.statusText,
+                                { color: statusTheme.text },
+                              ]}
+                            >
+                              {item.statusLabel}
+                            </Text>
                           </View>
-                          <View style={styles.chevronWrapper}><IconChevronRight size={16} color="#0D8A58" /></View>
+
+                          <View style={styles.chevronWrapper}>
+                            <ChevronRight size={16} color="#0D8A58" strokeWidth={2.4} />
+                          </View>
                         </View>
                       </View>
                     </PressableMotion>
@@ -361,10 +543,10 @@ export function ActionCentreScreen() {
           </MotionView>
 
           {/* Proactive Tip / Summary Card Banner */}
-          <MotionView delay={160} duration={260} translateY={8}>
+          <MotionView delay={90} duration={240} translateY={4}>
             <View style={styles.infoBanner}>
               <View style={styles.bannerIconTile}>
-                <IconLightbulb size={22} color="#0D8A58" />
+                <Lightbulb size={20} color="#0D8A58" strokeWidth={2.2} />
               </View>
               <View style={styles.bannerTextCol}>
                 <Text style={styles.bannerTitle}>
@@ -372,18 +554,18 @@ export function ActionCentreScreen() {
                 </Text>
                 <Text style={styles.bannerSubtitle}>
                   {t('dashboard.stayOnTopDesc', {
-                    defaultValue: 'Keep track of dues, follow-ups and\nimportant tasks in one place.',
+                    defaultValue: 'Keep track of dues, follow-ups and important tasks in one place.',
                   })}
                 </Text>
               </View>
               <View style={styles.bannerChevronWrapper}>
-                <IconChevronRight size={16} color="#0D8A58" />
+                <ChevronRight size={16} color="#0D8A58" strokeWidth={2.4} />
               </View>
             </View>
           </MotionView>
 
           {/* 3. Reusable BrickOps Bottom Brand Section */}
-          <BrickBrandFooter delay={200} />
+          <BrickBrandFooter delay={110} />
         </View>
       </Screen>
 
@@ -396,35 +578,35 @@ export function ActionCentreScreen() {
 const styles = StyleSheet.create({
   outerContainer: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8FAFC',
   },
   screenSafeArea: {
     backgroundColor: '#C8EAD9',
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
-    gap: 0,
   },
   bodyContainer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 0,
+    paddingBottom: 24,
     flexGrow: 1,
     gap: 12,
   },
-  /* 4-Segment Capsule Filter Navigation Bar Matching Dashboard */
+
+  /* 4-Segment Capsule Filter Navigation Bar */
   filterContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    padding: 4,
-    height: 44,
-    shadowColor: '#000',
+    padding: 3,
+    height: 42,
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -438,7 +620,7 @@ const styles = StyleSheet.create({
   },
   filterDivider: {
     width: 1,
-    height: 16,
+    height: 14,
     backgroundColor: '#E2E8F0',
   },
   filterSegment: {
@@ -453,20 +635,21 @@ const styles = StyleSheet.create({
   },
   filterSegmentSelected: {
     backgroundColor: '#0D8A58',
-  },
-  segmentIcon: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   filterText: {
-    color: '#334155',
-    fontSize: 12.5,
-    fontWeight: '600',
+    color: '#475569',
+    fontSize: 12,
+    fontWeight: '700',
   },
   filterTextSelected: {
     color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
   },
 
   /* Section Header */
@@ -478,20 +661,22 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     color: '#0F172A',
-    fontSize: 18.5,
+    fontSize: 17,
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   itemCountBadge: {
-    backgroundColor: '#E8F8F0',
-    paddingHorizontal: 10,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: 10,
   },
   itemCountText: {
     color: '#0D8A58',
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
 
   /* Action Card Component */
@@ -501,14 +686,14 @@ const styles = StyleSheet.create({
   actionCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
     padding: 14,
-    shadowColor: '#000',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -518,13 +703,15 @@ const styles = StyleSheet.create({
   cardTopLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
+    marginRight: 8,
   },
   entityIconTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -534,15 +721,15 @@ const styles = StyleSheet.create({
   },
   entityName: {
     color: '#0F172A',
-    fontSize: 16.5,
+    fontSize: 15.5,
     fontWeight: '800',
     letterSpacing: -0.2,
   },
   actionType: {
     color: '#64748B',
-    fontSize: 13.5,
-    fontWeight: '500',
-    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 1,
   },
   cardTopRight: {
     alignItems: 'flex-end',
@@ -550,20 +737,20 @@ const styles = StyleSheet.create({
   },
   amountText: {
     color: '#0F172A',
-    fontSize: 18.5,
-    fontWeight: '800',
+    fontSize: 17,
+    fontWeight: '900',
     letterSpacing: -0.3,
   },
   amountLabel: {
     color: '#64748B',
-    fontSize: 12.5,
-    fontWeight: '500',
-    marginTop: 2,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
   },
   cardDivider: {
     height: 1,
     backgroundColor: '#F1F5F9',
-    marginVertical: 12,
+    marginVertical: 10,
   },
   cardBottomRow: {
     flexDirection: 'row',
@@ -573,13 +760,15 @@ const styles = StyleSheet.create({
   dateBlock: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   calendarTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -588,61 +777,84 @@ const styles = StyleSheet.create({
   },
   dueOnLabel: {
     color: '#64748B',
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   dueDateText: {
     color: '#0F172A',
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   cardBottomRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   statusPill: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   statusText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   chevronWrapper: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F0FDF4',
     alignItems: 'center',
     justifyContent: 'center',
   },
+
+  /* Empty State */
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 24,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingVertical: 32,
+    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emptyIconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
   emptyText: {
     color: '#64748B',
-    fontSize: 14,
+    fontSize: 13,
     textAlign: 'center',
   },
 
   /* Informational Banner */
   infoBanner: {
     backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
+    borderRadius: 16,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -650,10 +862,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bannerIconTile: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#E8F8F0',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -662,16 +874,20 @@ const styles = StyleSheet.create({
   },
   bannerTitle: {
     color: '#0F172A',
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '800',
   },
   bannerSubtitle: {
-    color: '#64748B',
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginTop: 2,
+    color: '#475569',
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 1,
   },
   bannerChevronWrapper: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },

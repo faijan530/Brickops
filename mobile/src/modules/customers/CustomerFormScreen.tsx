@@ -200,7 +200,7 @@ export function CustomerFormScreen({ edit = false }: { edit?: boolean }) {
         {/* 1. Branded Header */}
         <BrickScreenHeader
           title={edit ? t('customers.edit', { defaultValue: 'Edit Customer' }) : t('customers.add', { defaultValue: 'Add Customer' })}
-          subtitle={edit ? 'Update account info, address and credit limit' : 'Register a new customer account and ledger'}
+          subtitle={edit ? 'Update customer contact details and address' : 'Create a buyer record for billing and sales workflows'}
           illustration={<PeopleHeaderIllustration width={120} height={96} />}
           showBack={true}
           onBack={() => router.back()}
@@ -310,34 +310,19 @@ export function CustomerFormScreen({ edit = false }: { edit?: boolean }) {
               </View>
             </MotionView>
 
-            {/* Section 3: Commercial & Credit Limit */}
-            <MotionView delay={70} duration={240} translateY={4}>
-              <View style={s.formCard}>
-                <Text style={s.cardSectionTitle}>Credit & Commercial Terms</Text>
-
-                <View style={s.inputGroup}>
-                  <Text style={s.inputLabel}>Credit Limit (₹)</Text>
-                  <View style={s.currencyInputRow}>
-                    <Text style={s.currencyPrefix}>₹</Text>
-                    <TextInput
-                      style={s.currencyInput}
-                      placeholder="0.00"
-                      placeholderTextColor="#94A3B8"
-                      value={form.creditLimit}
-                      onChangeText={(v) => patch({ creditLimit: v })}
-                      keyboardType="decimal-pad"
-                    />
-                  </View>
-                  <Text style={s.fieldHint}>Maximum allowable dues before blocking sales</Text>
-                </View>
-              </View>
-            </MotionView>
-
-            {/* Section 4: Opening Balance (Create mode only) */}
+            {/* Section 3: Opening Balance (Create mode only) */}
             {!edit && (
-              <MotionView delay={90} duration={240} translateY={4}>
+              <MotionView delay={70} duration={240} translateY={4}>
                 <View style={s.formCard}>
-                  <Text style={s.cardSectionTitle}>Opening Balance (Optional)</Text>
+                  <View style={s.cardHeaderRow}>
+                    <Text style={s.cardSectionTitle}>Opening Balance (Optional)</Text>
+                    <View style={s.optionalPill}>
+                      <Text style={s.optionalPillText}>Optional</Text>
+                    </View>
+                  </View>
+                  <Text style={s.sectionSubtitle}>
+                    Record previous ledger dues or advance held before using BrickOps.
+                  </Text>
 
                   <View style={s.inputGroup}>
                     <Text style={s.inputLabel}>Opening Amount (₹)</Text>
@@ -354,54 +339,82 @@ export function CustomerFormScreen({ edit = false }: { edit?: boolean }) {
                     </View>
                   </View>
 
-                  {Number(form.openingAmount) > 0 && (
-                    <View style={s.inputGroup}>
-                      <Text style={s.inputLabel}>Balance Type</Text>
-                      <View style={s.openingTypeRow}>
-                        <PressableMotion
-                          scaleOnPress={0.96}
-                          style={[
-                            s.typeOption,
-                            form.openingType === 'CUSTOMER_OWES' && s.typeOptionSelected,
-                          ]}
-                          onPress={() => patch({ openingType: 'CUSTOMER_OWES' })}
-                        >
-                          <Text
+                  <View style={s.inputGroup}>
+                    <Text style={s.inputLabel}>Balance Type</Text>
+                    <View style={s.openingTypeGrid}>
+                      <PressableMotion
+                        scaleOnPress={0.97}
+                        style={[
+                          s.typeCard,
+                          form.openingType === 'CUSTOMER_OWES' && s.typeCardSelectedOwes,
+                        ]}
+                        onPress={() => patch({ openingType: 'CUSTOMER_OWES' })}
+                      >
+                        <View style={s.typeCardTop}>
+                          <View
                             style={[
-                              s.typeOptionText,
-                              form.openingType === 'CUSTOMER_OWES' && s.typeOptionTextSelected,
+                              s.typeRadioCircle,
+                              form.openingType === 'CUSTOMER_OWES' && s.typeRadioCircleSelectedOwes,
                             ]}
                           >
-                            Customer Owes Dues (₹)
+                            {form.openingType === 'CUSTOMER_OWES' && (
+                              <View style={s.typeRadioInnerOwes} />
+                            )}
+                          </View>
+                          <Text
+                            style={[
+                              s.typeCardTitle,
+                              form.openingType === 'CUSTOMER_OWES' && s.typeCardTitleSelectedOwes,
+                            ]}
+                          >
+                            Customer Owes Us (Receivable)
                           </Text>
-                        </PressableMotion>
+                        </View>
+                        <Text style={s.typeCardDesc}>
+                          Existing dues the customer needs to pay
+                        </Text>
+                      </PressableMotion>
 
-                        <PressableMotion
-                          scaleOnPress={0.96}
-                          style={[
-                            s.typeOption,
-                            form.openingType === 'ADVANCE' && s.typeOptionSelected,
-                          ]}
-                          onPress={() => patch({ openingType: 'ADVANCE' })}
-                        >
-                          <Text
+                      <PressableMotion
+                        scaleOnPress={0.97}
+                        style={[
+                          s.typeCard,
+                          form.openingType === 'ADVANCE' && s.typeCardSelectedAdvance,
+                        ]}
+                        onPress={() => patch({ openingType: 'ADVANCE' })}
+                      >
+                        <View style={s.typeCardTop}>
+                          <View
                             style={[
-                              s.typeOptionText,
-                              form.openingType === 'ADVANCE' && s.typeOptionTextSelected,
+                              s.typeRadioCircle,
+                              form.openingType === 'ADVANCE' && s.typeRadioCircleSelectedAdvance,
                             ]}
                           >
-                            Advance Deposit Held (₹)
+                            {form.openingType === 'ADVANCE' && (
+                              <View style={s.typeRadioInnerAdvance} />
+                            )}
+                          </View>
+                          <Text
+                            style={[
+                              s.typeCardTitle,
+                              form.openingType === 'ADVANCE' && s.typeCardTitleSelectedAdvance,
+                            ]}
+                          >
+                            Customer Has Advance
                           </Text>
-                        </PressableMotion>
-                      </View>
+                        </View>
+                        <Text style={s.typeCardDesc}>
+                          Advance deposit already received from customer
+                        </Text>
+                      </PressableMotion>
                     </View>
-                  )}
+                  </View>
                 </View>
               </MotionView>
             )}
 
-            {/* Section 5: Additional Notes */}
-            <MotionView delay={110} duration={240} translateY={4}>
+            {/* Section 4: Additional Notes */}
+            <MotionView delay={90} duration={240} translateY={4}>
               <View style={s.formCard}>
                 <Text style={s.cardSectionTitle}>Notes & Remarks</Text>
                 <TextInput
@@ -512,6 +525,31 @@ const s = StyleSheet.create({
     marginBottom: 2,
   },
 
+  /* Card Header Row & Subtitle */
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  optionalPill: {
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 2,
+    paddingHorizontal: 7,
+    borderRadius: 6,
+  },
+  optionalPillText: {
+    color: '#64748B',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  sectionSubtitle: {
+    color: '#64748B',
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: -4,
+    marginBottom: 4,
+  },
+
   /* Input Groups */
   inputGroup: {
     gap: 6,
@@ -601,34 +639,75 @@ const s = StyleSheet.create({
   },
 
   /* Opening Type Selector */
-  openingTypeRow: {
-    flexDirection: 'row',
+  openingTypeGrid: {
     gap: 8,
   },
-  typeOption: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 10,
+  typeCard: {
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
   },
-  typeOptionSelected: {
+  typeCardSelectedOwes: {
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
+  },
+  typeCardSelectedAdvance: {
     borderColor: '#0D8A58',
     backgroundColor: '#F0FDF4',
   },
-  typeOptionText: {
-    color: '#475569',
-    fontSize: 11.5,
-    fontWeight: '700',
-    textAlign: 'center',
+  typeCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  typeOptionTextSelected: {
-    color: '#0D8A58',
+  typeRadioCircle: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#94A3B8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  typeRadioCircleSelectedOwes: {
+    borderColor: '#DC2626',
+  },
+  typeRadioCircleSelectedAdvance: {
+    borderColor: '#0D8A58',
+  },
+  typeRadioInnerOwes: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#DC2626',
+  },
+  typeRadioInnerAdvance: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#0D8A58',
+  },
+  typeCardTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  typeCardTitleSelectedOwes: {
+    color: '#991B1B',
     fontWeight: '800',
+  },
+  typeCardTitleSelectedAdvance: {
+    color: '#065F46',
+    fontWeight: '800',
+  },
+  typeCardDesc: {
+    fontSize: 11.5,
+    color: '#64748B',
+    paddingLeft: 24,
   },
 
   /* Feedback Message Banner */

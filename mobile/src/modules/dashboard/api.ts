@@ -25,11 +25,15 @@ export type DashboardOverview = {
   };
 };
 export type DashboardActionItems = {
-  lowStock: { id: string; currentQuantity: number; lowStockThreshold: number; material: { id: string; name: string }; unit: { code: string }; plant: { id: string; name: string } }[];
-  alerts: { id: string; message: string; severity: 'HIGH' | 'CRITICAL'; plant?: { name: string } | null }[];
-  labourOutstanding: { currentOutstanding: number; labour: { id: string; name: string }; plant: { id: string; name: string } }[];
-  customerDue: { customer: { id: string; name: string }; amount: number }[];
-  vendorPayable: { vendor: { id: string; name: string }; amount: number }[];
+  lowStock: { id: string; currentQuantity: number; lowStockThreshold: number; material: { id: string; name: string }; unit: { id?: string; code: string }; plant: { id: string; name: string }; updatedAt?: string }[];
+  alerts: { id: string; alertType?: string; message: string; severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'; createdAt?: string; plant?: { id?: string; name: string } | null }[];
+  labourOutstanding: { currentOutstanding: number; labour: { id: string; name: string; mobile?: string | null }; plant: { id: string; name: string }; dueDate?: string | null; updatedAt?: string }[];
+  customerDue: { customer: { id: string; name: string; mobile?: string | null }; amount: number; availableAdvance?: number | null; dueDate?: string | null; basis?: string }[];
+  vendorPayable: { vendor: { id: string; name: string; mobile?: string | null }; amount: number; availableAdvance?: number | null; dueDate?: string | null; basis?: string }[];
+  recentSales?: { id: string; invoiceNumber?: string | null; salesDate: string; totalAmount: number; dueAmount: number; customer: { id: string; name: string }; plant: { id: string; name: string } }[];
+  recentPurchases?: { id: string; purchaseDate: string; totalAmount: number; dueAmount: number; vendor: { id: string; name: string }; material: { id: string; name: string }; plant: { id: string; name: string } }[];
+  recentCollections?: { id: string; paymentDate: string; amount: number; paymentMethod: string; purpose: string; customer: { id: string; name: string }; plant?: { id: string; name: string } | null }[];
+  recentVendorPayments?: { id: string; paymentDate: string; amount: number; paymentMethod: string; purpose: string; vendor: { id: string; name: string }; plant?: { id: string; name: string } | null }[];
 };
 
 function query(params: DashboardParams): string {

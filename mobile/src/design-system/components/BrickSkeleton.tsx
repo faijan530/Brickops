@@ -218,6 +218,8 @@ export function QuickActionsSkeleton() {
         <QuickActionCardSkeleton />
         <QuickActionCardSkeleton />
         <QuickActionCardSkeleton />
+        <QuickActionCardSkeleton />
+        <QuickActionCardSkeleton />
       </View>
     </View>
   );

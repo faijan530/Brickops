@@ -44,6 +44,7 @@ import {
 } from '@/core/i18n';
 import { expensesApi, type Expense, type ExpenseSync } from './api';
 import { getCategoryVisual, getPaymentMethodInfo } from './model';
+import { CategoryLucideIcon, PaymentMethodLucideIcon } from './ExpenseIcons';
 
 type StatusFilterTab = 'ALL' | 'ACTIVE' | 'CANCELLED';
 
@@ -347,7 +348,7 @@ export function ExpenseListScreen() {
                       setSelectedCategory(isSelected ? null : c.id)
                     }
                   >
-                    <Text style={s.categoryChipEmoji}>{visual.icon}</Text>
+                    <CategoryLucideIcon iconName={visual.iconName} size={13} color={isSelected ? '#0D8A58' : visual.textColor} />
                     <Text
                       style={[
                         s.categoryChipText,
@@ -492,7 +493,7 @@ export function ExpenseListScreen() {
           <View style={s.cardTopRow}>
             {/* Category Icon Tile */}
             <View style={[s.categoryIconTile, { backgroundColor: visual.bgColor }]}>
-              <Text style={s.categoryEmoji}>{visual.icon}</Text>
+              <CategoryLucideIcon iconName={visual.iconName} size={18} color={visual.textColor} strokeWidth={2} />
             </View>
 
             {/* Title & Metadata */}
@@ -517,7 +518,7 @@ export function ExpenseListScreen() {
                 </Text>
                 <Text style={s.metaDot}>•</Text>
                 <View style={s.methodBadge}>
-                  <Text style={s.methodBadgeEmoji}>{methodInfo.icon}</Text>
+                  <PaymentMethodLucideIcon iconName={methodInfo.iconName} size={12} color="#64748B" strokeWidth={2} />
                   <Text style={s.methodBadgeText}>{methodInfo.label}</Text>
                 </View>
               </View>

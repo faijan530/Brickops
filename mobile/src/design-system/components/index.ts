@@ -1,5 +1,6 @@
 export * from './BrickBottomNav';
 export * from './BrickBrandFooter';
+export * from './BrickConfirmModal';
 export * from './BrickDatePickerModal';
 export * from './BrickIcons';
 export * from './BrickLoadingSpinner';

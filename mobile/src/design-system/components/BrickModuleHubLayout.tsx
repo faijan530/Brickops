@@ -11,19 +11,37 @@ export interface ToolItemConfig {
   description: string;
   onPress: () => void;
   icon: (props: { size: number; color: string }) => React.ReactElement;
+  accentColor?: string;
+  tileBg?: string;
+  tileBorder?: string;
+  badgeText?: string;
 }
 
 export interface SummaryCardStat {
   value: string;
   label: string;
   color?: string;
+  subLabel?: string;
 }
 
 export interface SummaryCardItem {
   id?: string | undefined;
   icon?: ((props: { size: number; color: string }) => React.ReactElement) | undefined;
+  iconColor?: string | undefined;
+  iconBg?: string | undefined;
+  iconBorder?: string | undefined;
   title: string;
   subtitle?: string | undefined;
+  tag?: string | undefined;
+  tagColor?: string | undefined;
+  tagBg?: string | undefined;
+  tagBorder?: string | undefined;
+  healthRatio?: {
+    goodPercent: number;
+    damagedPercent: number;
+    goodLabel?: string | undefined;
+    damagedLabel?: string | undefined;
+  } | undefined;
   leftStat: SummaryCardStat;
   rightStat: SummaryCardStat | { dateText: string; label: string; icon?: React.ReactNode };
   onPress?: (() => void) | undefined;
@@ -32,6 +50,7 @@ export interface SummaryCardItem {
 export interface SummarySectionConfig {
   heading: string;
   subtitle?: string;
+  badge?: string;
   actionText?: string;
   onActionPress?: () => void;
   defaultIcon?: (props: { size: number; color: string }) => React.ReactElement;
@@ -57,8 +76,8 @@ export interface BrickModuleHubLayoutProps {
   };
   toolsHeading: string;
   tools: ToolItemConfig[];
-  stockSection: SummarySectionConfig;
-  recentSection: SummarySectionConfig;
+  stockSection?: SummarySectionConfig;
+  recentSection?: SummarySectionConfig;
   refreshing?: boolean;
   onRefresh?: () => void;
 }
@@ -126,33 +145,37 @@ export function BrickModuleHubLayout({
           <View style={styles.toolsGrid}>
             {tools.map((tool) => {
               const ToolIcon = tool.icon;
+              const accentColor = tool.accentColor ?? '#079447';
+              const tileBg = tool.tileBg ?? '#E8F8F0';
+              const tileBorder = tool.tileBorder ?? '#DCFCE7';
+
               return (
                 <PressableMotion
                   key={tool.id}
-                  scaleOnPress={0.98}
+                  scaleOnPress={0.97}
                   style={styles.toolCard}
                   onPress={tool.onPress}
                   accessibilityRole="button"
                   accessibilityLabel={`${tool.title}. ${tool.description.replace('\n', ' ')}`}
                 >
-                  {/* Pale Mint Icon Tile */}
-                  <View style={styles.toolIconTile}>
-                    <ToolIcon size={26} color="#079447" />
+                  {/* Top Row: Icon Tile + Subtle Chevron Circle */}
+                  <View style={styles.toolCardTopRow}>
+                    <View style={[styles.toolIconTile, { backgroundColor: tileBg, borderColor: tileBorder }]}>
+                      <ToolIcon size={17} color={accentColor} />
+                    </View>
+                    <View style={styles.toolActionPill}>
+                      <IconChevronRight size={10} color={accentColor} />
+                    </View>
                   </View>
 
                   {/* Title & Description */}
                   <View style={styles.toolTextContainer}>
-                    <Text style={styles.toolTitle} numberOfLines={2}>
+                    <Text style={styles.toolTitle} numberOfLines={1}>
                       {tool.title}
                     </Text>
                     <Text style={styles.toolDescription} numberOfLines={2}>
                       {tool.description}
                     </Text>
-                  </View>
-
-                  {/* Green Chevron */}
-                  <View style={styles.toolChevronWrapper}>
-                    <IconChevronRight size={16} color="#079447" />
                   </View>
                 </PressableMotion>
               );
@@ -161,14 +184,18 @@ export function BrickModuleHubLayout({
         </MotionView>
 
         {/* 4. First Section (Stock / Inventory) */}
-        <MotionView delay={70} duration={260} translateY={8}>
-          {renderSummarySection(stockSection)}
-        </MotionView>
+        {stockSection ? (
+          <MotionView delay={70} duration={260} translateY={8}>
+            {renderSummarySection(stockSection)}
+          </MotionView>
+        ) : null}
 
         {/* 5. Second Section (Recent Activity / Purchases) */}
-        <MotionView delay={100} duration={280} translateY={10}>
-          {renderSummarySection(recentSection)}
-        </MotionView>
+        {recentSection ? (
+          <MotionView delay={100} duration={280} translateY={10}>
+            {renderSummarySection(recentSection)}
+          </MotionView>
+        ) : null}
       </View>
     </Screen>
   );
@@ -194,9 +221,18 @@ function renderSummarySection(section: SummarySectionConfig) {
     <View style={styles.sectionWrapper}>
       <View style={styles.sectionHeaderBlock}>
         <View style={styles.sectionHeadingRow}>
-          <Text style={styles.sectionHeading}>{section.heading}</Text>
+          <View style={styles.headingTitleWithBadge}>
+            <Text style={styles.sectionHeading}>{section.heading}</Text>
+            {section.badge ? (
+              <View style={styles.headingBadge}>
+                <View style={styles.liveIndicatorDot} />
+                <Text style={styles.headingBadgeText}>{section.badge}</Text>
+              </View>
+            ) : null}
+          </View>
+
           {section.actionText && section.onActionPress ? (
-            <PressableMotion scaleOnPress={0.96} onPress={section.onActionPress}>
+            <PressableMotion scaleOnPress={0.96} onPress={section.onActionPress} style={styles.sectionActionBtn}>
               <Text style={styles.sectionActionText}>{section.actionText}</Text>
             </PressableMotion>
           ) : null}
@@ -221,60 +257,133 @@ function renderSummarySection(section: SummarySectionConfig) {
                 style={styles.summaryCard}
                 {...wrapperProps}
               >
-                {IconRenderer ? (
-                  <View style={styles.summaryIconTile}>
-                    {IconRenderer({ size: 34, color: '#079447' })}
+                {/* Header of the Card: Icon + Title/Subtitle + Tag */}
+                <View style={styles.summaryCardHeader}>
+                  {IconRenderer ? (
+                    <View
+                      style={[
+                        styles.summaryIconTile,
+                        item.iconBg ? { backgroundColor: item.iconBg } : undefined,
+                        item.iconBorder ? { borderColor: item.iconBorder } : undefined,
+                      ]}
+                    >
+                      {IconRenderer({ size: 18, color: item.iconColor ?? '#059669' })}
+                    </View>
+                  ) : null}
+
+                  <View style={styles.summaryTitleCol}>
+                    <Text style={styles.summaryBrickName} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    {item.subtitle ? (
+                      <Text style={styles.summaryBrickSubtitle} numberOfLines={1}>
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
                   </View>
-                ) : null}
 
-                <View style={styles.summaryContentArea}>
-                  <Text style={styles.summaryBrickName} numberOfLines={1}>
-                    {item.title}
-                  </Text>
+                  <View style={styles.cardHeaderRightRow}>
+                    {item.tag ? (
+                      <View
+                        style={[
+                          styles.summaryTagBadge,
+                          item.tagBg ? { backgroundColor: item.tagBg } : undefined,
+                          item.tagBorder ? { borderColor: item.tagBorder, borderWidth: 1 } : undefined,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.summaryTagText,
+                            item.tagColor ? { color: item.tagColor } : undefined,
+                          ]}
+                        >
+                          {item.tag}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {item.onPress ? (
+                      <View style={styles.cardChevronWrapper}>
+                        <IconChevronRight size={12} color="#94A3B8" />
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
 
-                  <View style={styles.summaryStatsRow}>
-                    {/* Left Stat */}
+                {/* Key Metrics Row */}
+                <View style={styles.summaryStatsRow}>
+                  {/* Left Stat */}
+                  <View style={styles.statColumn}>
+                    <Text
+                      style={[
+                        styles.statNumber,
+                        { color: item.leftStat.color ?? '#059669' },
+                      ]}
+                    >
+                      {item.leftStat.value}
+                    </Text>
+                    <Text style={styles.statLabel}>{item.leftStat.label}</Text>
+                  </View>
+
+                  {/* Vertical Divider */}
+                  <View style={styles.statDivider} />
+
+                  {/* Right Stat */}
+                  {'dateText' in item.rightStat ? (
+                    <View style={styles.statColumn}>
+                      <View style={styles.dateHeaderRow}>
+                        {item.rightStat.icon}
+                        <Text style={styles.recordedDateText}>
+                          {item.rightStat.dateText}
+                        </Text>
+                      </View>
+                      <Text style={styles.statLabel}>{item.rightStat.label}</Text>
+                    </View>
+                  ) : (
                     <View style={styles.statColumn}>
                       <Text
                         style={[
                           styles.statNumber,
-                          { color: item.leftStat.color ?? '#079447' },
+                          { color: item.rightStat.color ?? '#EA580C' },
                         ]}
                       >
-                        {item.leftStat.value}
+                        {item.rightStat.value}
                       </Text>
-                      <Text style={styles.statLabel}>{item.leftStat.label}</Text>
+                      <Text style={styles.statLabel}>{item.rightStat.label}</Text>
                     </View>
-
-                    {/* Vertical Divider */}
-                    <View style={styles.statDivider} />
-
-                    {/* Right Stat */}
-                    {'dateText' in item.rightStat ? (
-                      <View style={styles.statColumn}>
-                        <View style={styles.dateHeaderRow}>
-                          {item.rightStat.icon}
-                          <Text style={styles.recordedDateText}>
-                            {item.rightStat.dateText}
-                          </Text>
-                        </View>
-                        <Text style={styles.statLabel}>{item.rightStat.label}</Text>
-                      </View>
-                    ) : (
-                      <View style={styles.statColumn}>
-                        <Text
-                          style={[
-                            styles.statNumber,
-                            { color: item.rightStat.color ?? '#EA580C' },
-                          ]}
-                        >
-                          {item.rightStat.value}
-                        </Text>
-                        <Text style={styles.statLabel}>{item.rightStat.label}</Text>
-                      </View>
-                    )}
-                  </View>
+                  )}
                 </View>
+
+                {/* Quality / Health Ratio Progress Bar (if provided) */}
+                {item.healthRatio ? (
+                  <View style={styles.healthBarContainer}>
+                    <View style={styles.healthBarTrack}>
+                      <View
+                        style={[
+                          styles.healthBarGood,
+                          { width: `${Math.max(4, Math.min(100, item.healthRatio.goodPercent))}%` },
+                        ]}
+                      />
+                      {item.healthRatio.damagedPercent > 0 ? (
+                        <View
+                          style={[
+                            styles.healthBarDamaged,
+                            { width: `${Math.max(2, Math.min(100, item.healthRatio.damagedPercent))}%` },
+                          ]}
+                        />
+                      ) : null}
+                    </View>
+                    <View style={styles.healthLabelsRow}>
+                      <Text style={styles.healthGoodText}>
+                        {item.healthRatio.goodLabel ?? `${item.healthRatio.goodPercent.toFixed(1)}% Good`}
+                      </Text>
+                      {item.healthRatio.damagedPercent > 0 ? (
+                        <Text style={styles.healthDamageText}>
+                          {item.healthRatio.damagedLabel ?? `${item.healthRatio.damagedPercent.toFixed(1)}% Breakage`}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null}
               </CardWrapper>
             );
           })}
@@ -296,244 +405,363 @@ const styles = StyleSheet.create({
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
     gap: 0,
   },
   bodyContainer: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 32,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 24,
     flexGrow: 1,
   },
 
   /* Primary Action Button */
   recordButton: {
-    backgroundColor: '#079447',
-    height: 48,
-    borderRadius: 14,
+    backgroundColor: '#059669',
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#047857',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
     gap: 8,
-    shadowColor: '#079447',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
     elevation: 2,
-    marginBottom: 4,
+    marginBottom: 0,
   },
   recordPlusCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 1.5,
+    elevation: 1,
   },
   plusIconH: {
     position: 'absolute',
-    width: 11,
-    height: 2.2,
-    borderRadius: 1.1,
-    backgroundColor: '#079447',
+    width: 9,
+    height: 1.8,
+    borderRadius: 0.9,
+    backgroundColor: '#059669',
   },
   plusIconV: {
     position: 'absolute',
-    width: 2.2,
-    height: 11,
-    borderRadius: 1.1,
-    backgroundColor: '#079447',
+    width: 1.8,
+    height: 9,
+    borderRadius: 0.9,
+    backgroundColor: '#059669',
   },
   recordButtonText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
 
   /* Headings */
   sectionWrapper: {
-    marginTop: 20,
+    marginTop: 12,
   },
   sectionHeaderSpacing: {
-    marginTop: 18,
-    marginBottom: 12,
+    marginTop: 11,
+    marginBottom: 6,
   },
   sectionHeaderBlock: {
-    marginBottom: 12,
+    marginBottom: 6,
   },
   sectionHeadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headingTitleWithBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   sectionHeading: {
-    fontSize: 18,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  headingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    gap: 4,
+  },
+  liveIndicatorDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#10B981',
+  },
+  headingBadgeText: {
+    fontSize: 10,
     fontWeight: '700',
-    color: '#07152F',
-    letterSpacing: -0.2,
+    color: '#059669',
+  },
+  sectionActionBtn: {
+    paddingVertical: 2,
+    paddingHorizontal: 4,
   },
   sectionActionText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#079447',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#059669',
   },
   sectionSubtitle: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '400',
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
 
   /* 2x2 Tools Grid */
   toolsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 8,
   },
   toolCard: {
-    width: '48.1%',
+    width: '48.6%',
     flexGrow: 1,
-    minHeight: 138,
+    minHeight: 80,
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 14,
+    borderColor: '#E2E8F0',
+    padding: 10,
     justifyContent: 'space-between',
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1.5 },
     shadowOpacity: 0.03,
-    shadowRadius: 6,
+    shadowRadius: 4,
     elevation: 1,
   },
+  toolCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   toolIconTile: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: '#E8F8F0',
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolActionPill: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   toolTextContainer: {
-    marginTop: 10,
-    flex: 1,
-    justifyContent: 'center',
+    marginTop: 5,
   },
   toolTitle: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#07152F',
-    letterSpacing: -0.1,
-    lineHeight: 19,
-    marginBottom: 3,
+    color: '#0F172A',
+    letterSpacing: -0.2,
+    marginBottom: 1,
   },
   toolDescription: {
-    fontSize: 12.5,
+    fontSize: 10,
     fontWeight: '400',
     color: '#64748B',
-    lineHeight: 16.5,
-  },
-  toolChevronWrapper: {
-    position: 'absolute',
-    right: 12,
-    bottom: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    lineHeight: 13.5,
   },
 
   /* Summary Cards Stack */
   cardsStack: {
-    gap: 12,
+    gap: 7,
   },
   summaryCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ECEEF2',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    minHeight: 104,
-    flexDirection: 'row',
-    alignItems: 'center',
-    position: 'relative',
-    shadowColor: '#000',
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
-    shadowRadius: 6,
+    shadowRadius: 5,
     elevation: 1,
   },
+  summaryCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   summaryIconTile: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: '#E8F8F0',
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
+    marginRight: 9,
   },
-  summaryContentArea: {
+  summaryTitleCol: {
     flex: 1,
     justifyContent: 'center',
   },
   summaryBrickName: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
     letterSpacing: -0.2,
-    marginBottom: 6,
+  },
+  summaryBrickSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  cardHeaderRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  summaryTagBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  summaryTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  cardChevronWrapper: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#EDF2F7',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   summaryStatsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 6.5,
   },
   statColumn: {
+    flex: 1,
     justifyContent: 'center',
   },
   statNumber: {
-    fontSize: 24,
+    fontSize: 15.5,
     fontWeight: '800',
-    letterSpacing: -0.3,
-    lineHeight: 27,
+    letterSpacing: -0.2,
+    lineHeight: 19,
   },
   statLabel: {
-    fontSize: 13,
-    fontWeight: '400',
+    fontSize: 10.5,
+    fontWeight: '500',
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
   statDivider: {
     width: 1,
-    height: 34,
+    height: 20,
     backgroundColor: '#E2E8F0',
-    marginHorizontal: 24,
+    marginHorizontal: 8,
   },
   dateHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 4,
   },
   recordedDateText: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#07152F',
+    color: '#0F172A',
     letterSpacing: -0.1,
+  },
+  healthBarContainer: {
+    marginTop: 6,
+    gap: 3,
+  },
+  healthBarTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#F1F5F9',
+    flexDirection: 'row',
+    overflow: 'hidden',
+  },
+  healthBarGood: {
+    height: '100%',
+    backgroundColor: '#10B981',
+    borderRadius: 2,
+  },
+  healthBarDamaged: {
+    height: '100%',
+    backgroundColor: '#F59E0B',
+    borderRadius: 2,
+  },
+  healthLabelsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  healthGoodText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  healthDamageText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#D97706',
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ECEEF2',
-    padding: 20,
+    borderColor: '#E2E8F0',
+    padding: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyCardText: {
-    fontSize: 13.5,
+    fontSize: 12,
     color: '#94A3B8',
     fontWeight: '500',
   },

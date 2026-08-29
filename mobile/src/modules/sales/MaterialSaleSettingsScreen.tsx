@@ -5,6 +5,12 @@ import { router } from 'expo-router';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { PrimaryButton } from '@/design-system/components/PrimaryButton';
+import { SkeletonBox } from '@/design-system/components/BrickSkeleton';
+import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
+import {
+  IconLayers,
+  SalesHeaderIllustration
+} from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { formatCurrencyINR, formatNumber } from '@/core/i18n';
@@ -52,8 +58,6 @@ export function MaterialSaleSettingsScreen() {
   });
 
   const rows = materials.data ?? [];
-  const selected = useMemo(() => rows.find((row) => row.materialId === selectedId) ?? null, [rows, selectedId]);
-  const draft = selected ? (drafts[selected.materialId] ?? fromRow(selected)) : null;
 
   const patch = (material: SaleMaterialOption, next: Partial<Draft>) => {
     setDrafts((current) => ({
@@ -75,12 +79,15 @@ export function MaterialSaleSettingsScreen() {
     const defaultSaleRate = d.defaultSaleRate.trim() ? Number(d.defaultSaleRate) : null;
     const defaultGstRate = d.defaultGstRate.trim() ? Number(d.defaultGstRate) : null;
     if (defaultSaleRate !== null && (!Number.isFinite(defaultSaleRate) || defaultSaleRate < 0)) {
-      setMessage({ type: 'error', text: 'Default selling rate must be zero or greater.' }); return;
+      setMessage({ type: 'error', text: 'Default selling rate must be zero or greater.' });
+      return;
     }
     if (defaultGstRate !== null && (!Number.isFinite(defaultGstRate) || defaultGstRate < 0 || defaultGstRate > 100)) {
-      setMessage({ type: 'error', text: 'GST rate must be between 0 and 100.' }); return;
+      setMessage({ type: 'error', text: 'GST rate must be between 0 and 100.' });
+      return;
     }
-    setBusyId(material.materialId); setMessage(null);
+    setBusyId(material.materialId);
+    setMessage(null);
     try {
       await salesApi.updateMaterialConfig(material.materialId, {
         isSellable: d.isSellable,
@@ -93,81 +100,494 @@ export function MaterialSaleSettingsScreen() {
       setMessage({ type: 'success', text: `${material.name} sale settings saved.` });
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.userMessage ?? err?.message ?? 'Could not save material settings.' });
-    } finally { setBusyId(null); }
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const saveBaseline = async (material: SaleMaterialOption) => {
     const d = drafts[material.materialId] ?? fromRow(material);
     const unitCost = Number(d.baselineCost);
     if (!Number.isFinite(unitCost) || unitCost < 0) {
-      setMessage({ type: 'error', text: 'Enter a valid inventory unit cost.' }); return;
+      setMessage({ type: 'error', text: 'Enter a valid inventory unit cost.' });
+      return;
     }
     if (d.baselineReason.trim().length < 3) {
-      setMessage({ type: 'error', text: 'Enter a reason for the valuation baseline.' }); return;
+      setMessage({ type: 'error', text: 'Enter a reason for the valuation baseline (min 3 chars).' });
+      return;
     }
     if (!plantId) return;
-    setBusyId(material.materialId); setMessage(null);
+    setBusyId(material.materialId);
+    setMessage(null);
     try {
       await salesApi.setMaterialValuationBaseline(material.materialId, { plantId, unitCost, reason: d.baselineReason.trim() });
       await refresh();
       setMessage({ type: 'success', text: `${material.name} inventory cost baseline confirmed.` });
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.userMessage ?? err?.message ?? 'Could not confirm valuation baseline.' });
-    } finally { setBusyId(null); }
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
     <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>
-      <BrickScreenHeader title="Material Sale Settings" subtitle="Choose sellable materials and confirm stock cost" showBack={true} onBack={() => router.back()} delay={0} />
+      <BrickScreenHeader
+        title="Material Sale Settings"
+        subtitle="Choose materials you can sell & cost baseline"
+        illustration={<SalesHeaderIllustration width={100} height={88} />}
+        showBack={true}
+        onBack={() => router.back()}
+        delay={0}
+      />
       <View style={styles.body}>
-        <View style={styles.notice}><Text style={styles.noticeText}>Direct purchased-material sale is Non-GST only in this release. HSN/GST fields may be stored for future item-level GST invoicing, but GST material invoices remain blocked.</Text></View>
-        {onlineRequired ? <View style={styles.errorBox}><Text style={styles.errorText}>Internet is required to change sellability or inventory valuation.</Text></View> : null}
-        {message ? <View style={[styles.message, message.type === 'error' ? styles.errorBox : styles.successBox]}><Text style={message.type === 'error' ? styles.errorText : styles.successText}>{message.text}</Text></View> : null}
-        {!plantId ? <Text style={styles.muted}>Select an active plant first.</Text> : null}
-        {materials.isLoading ? <Text style={styles.muted}>Loading material settings…</Text> : null}
+        {/* Compact Guidance Banner */}
+        <View style={styles.notice}>
+          <Text style={styles.noticeText}>
+            Material sales are currently Non-GST in this release. HSN & GST fields are stored for future item-level GST invoicing.
+          </Text>
+        </View>
 
-        {rows.map((row) => {
-          const d = drafts[row.materialId] ?? fromRow(row);
-          const open = selectedId === row.materialId;
-          return <View key={row.materialId} style={styles.card}>
-            <Pressable onPress={() => setSelectedId(open ? null : row.materialId)}>
-              <View style={styles.rowBetween}><View style={styles.flex}><Text style={styles.name}>{row.name}</Text><Text style={styles.muted}>{formatNumber(Number(row.currentQuantity ?? 0), locale)} {row.unitCode} in stock</Text></View><Text style={[styles.badge, row.isSellable ? styles.badgeOn : styles.badgeOff]}>{row.isSellable ? 'SELLABLE' : 'NOT SELLABLE'}</Text></View>
-              <Text style={styles.costText}>{row.costStatus === 'TRUSTED' ? `Trusted avg cost: ${formatCurrencyINR(Number(row.averageUnitCost ?? 0), locale)} / ${row.unitCode}` : 'Inventory cost baseline needs confirmation before direct sale.'}</Text>
-            </Pressable>
-            {open ? <View style={styles.editor}>
-              <Pressable style={styles.toggleRow} onPress={() => patch(row, { isSellable: !d.isSellable })}><View style={[styles.toggle, d.isSellable && styles.toggleOn]}><View style={[styles.knob, d.isSellable && styles.knobOn]} /></View><Text style={styles.label}>Allow direct sale from purchased-material stock</Text></Pressable>
-              <Field label="Default selling rate" value={d.defaultSaleRate} onChangeText={(value) => patch(row, { defaultSaleRate: value })} keyboardType="decimal-pad" />
-              <Field label="Sales description (optional)" value={d.salesDescription} onChangeText={(value) => patch(row, { salesDescription: value })} />
-              <Field label="HSN (stored for future GST engine)" value={d.hsnCode} onChangeText={(value) => patch(row, { hsnCode: value })} />
-              <Field label="GST rate % (stored, not applied yet)" value={d.defaultGstRate} onChangeText={(value) => patch(row, { defaultGstRate: value })} keyboardType="decimal-pad" />
-              <PrimaryButton label={busyId === row.materialId ? 'Saving…' : 'Save Sale Settings'} onPress={() => void saveConfig(row)} disabled={Boolean(busyId) || onlineRequired} />
+        {onlineRequired ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>Internet is required to change sellability or confirm inventory valuation.</Text>
+          </View>
+        ) : null}
 
-              {row.costStatus !== 'TRUSTED' ? <View style={styles.baselineBox}>
-                <Text style={styles.baselineTitle}>Confirm inventory valuation baseline</Text>
-                <Text style={styles.muted}>Use the current average cost per {row.unitCode}. This is required once for legacy/untrusted stock before material resale.</Text>
-                <Field label={`Unit cost per ${row.unitCode}`} value={d.baselineCost} onChangeText={(value) => patch(row, { baselineCost: value })} keyboardType="decimal-pad" />
-                <Field label="Reason" value={d.baselineReason} onChangeText={(value) => patch(row, { baselineReason: value })} />
-                <PrimaryButton label={busyId === row.materialId ? 'Saving…' : 'Confirm Cost Baseline'} onPress={() => void saveBaseline(row)} disabled={Boolean(busyId) || onlineRequired} />
-              </View> : null}
-            </View> : null}
-          </View>;
-        })}
-        {!materials.isLoading && rows.length === 0 && plantId && !onlineRequired ? <Text style={styles.muted}>No active materials found for this plant.</Text> : null}
+        {message ? (
+          <View style={[styles.message, message.type === 'error' ? styles.errorBox : styles.successBox]}>
+            <Text style={message.type === 'error' ? styles.errorText : styles.successText}>{message.text}</Text>
+          </View>
+        ) : null}
+
+        {!plantId ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>Please select an active plant first.</Text>
+          </View>
+        ) : null}
+
+        {/* LOADING STATE */}
+        {materials.isLoading ? (
+          <View style={styles.loadingContainer}>
+            <SkeletonBox height={110} borderRadius={16} />
+            <SkeletonBox height={110} borderRadius={16} />
+            <SkeletonBox height={110} borderRadius={16} />
+          </View>
+        ) : null}
+
+        {/* ERROR STATE */}
+        {materials.isError ? (
+          <View style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Unable to load material settings</Text>
+            <Text style={styles.errorSub}>Please check your network connection and try again.</Text>
+            <PressableMotion style={styles.retryBtn} onPress={() => void materials.refetch()}>
+              <Text style={styles.retryBtnText}>Retry Loading</Text>
+            </PressableMotion>
+          </View>
+        ) : null}
+
+        {/* EMPTY STATE */}
+        {!materials.isLoading && !materials.isError && rows.length === 0 && plantId && !onlineRequired ? (
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIconWrap}>
+              <IconLayers size={28} color="#0D8A58" />
+            </View>
+            <Text style={styles.emptyTitle}>No Materials Available for Sale</Text>
+            <Text style={styles.emptyDesc}>
+              Add raw materials in Master Data or record raw material purchases before configuring material sales.
+            </Text>
+            <PressableMotion
+              style={styles.emptyAction}
+              scaleOnPress={0.98}
+              onPress={() => router.push('/masters')}
+            >
+              <Text style={styles.emptyActionText}>Manage Masters →</Text>
+            </PressableMotion>
+          </View>
+        ) : null}
+
+        {/* LOADED STATE */}
+        {!materials.isLoading && !materials.isError && rows.length > 0 ? (
+          <View style={styles.materialsList}>
+            <Text style={styles.sectionHeader}>Plant Raw Materials ({rows.length})</Text>
+            {rows.map((row, index) => {
+              const d = drafts[row.materialId] ?? fromRow(row);
+              const open = selectedId === row.materialId;
+              const isTrusted = row.costStatus === 'TRUSTED';
+              const inStockQty = Number(row.currentQuantity ?? 0);
+
+              return (
+                <MotionView key={row.materialId} delay={index * 30} duration={240} translateY={6}>
+                  <View style={[styles.card, open && styles.cardActive]}>
+                    <Pressable
+                      style={styles.cardHeaderPressable}
+                      onPress={() => setSelectedId(open ? null : row.materialId)}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View style={styles.flex}>
+                          <Text style={styles.name}>{row.name}</Text>
+                          <Text style={styles.stockText}>
+                            {formatNumber(inStockQty, locale)} {row.unitCode} in stock
+                          </Text>
+                        </View>
+                        <View style={styles.badgesCol}>
+                          <Text style={[styles.badge, d.isSellable ? styles.badgeOn : styles.badgeOff]}>
+                            {d.isSellable ? 'SELLABLE' : 'DISABLED'}
+                          </Text>
+                          <Text style={[styles.costBadge, isTrusted ? styles.costBadgeTrusted : styles.costBadgeWarn]}>
+                            {isTrusted ? 'TRUSTED WAC' : 'COST BASELINE NEEDED'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.cardFooterHint}>
+                        <Text style={styles.costText}>
+                          {isTrusted
+                            ? `Avg cost: ${formatCurrencyINR(Number(row.averageUnitCost ?? 0), locale)} / ${row.unitCode}`
+                            : 'Baseline confirmation required before sale'}
+                        </Text>
+                        <Text style={styles.chevron}>{open ? '▲ Collapse' : '▼ Configure'}</Text>
+                      </View>
+                    </Pressable>
+
+                    {open ? (
+                      <View style={styles.editor}>
+                        <View style={styles.divider} />
+
+                        {/* Sellable Toggle */}
+                        <Pressable
+                          style={styles.toggleRow}
+                          onPress={() => patch(row, { isSellable: !d.isSellable })}
+                        >
+                          <View style={[styles.toggle, d.isSellable && styles.toggleOn]}>
+                            <View style={[styles.knob, d.isSellable && styles.knobOn]} />
+                          </View>
+                          <View style={styles.toggleLabelWrap}>
+                            <Text style={styles.toggleTitle}>Allow Direct Resale</Text>
+                            <Text style={styles.toggleSubtitle}>
+                              Enable this raw material to be sold directly from stock
+                            </Text>
+                          </View>
+                        </Pressable>
+
+                        <Field
+                          label={`Default Selling Rate (₹ per ${row.unitCode})`}
+                          value={d.defaultSaleRate}
+                          onChangeText={(value) => patch(row, { defaultSaleRate: value })}
+                          keyboardType="decimal-pad"
+                          placeholder="e.g. 380"
+                        />
+
+                        <Field
+                          label="Sales Description (optional)"
+                          value={d.salesDescription}
+                          onChangeText={(value) => patch(row, { salesDescription: value })}
+                          placeholder="e.g. Grade 53 OPC Cement bags"
+                        />
+
+                        <View style={styles.taxFieldsRow}>
+                          <View style={styles.taxCol}>
+                            <Field
+                              label="HSN Code"
+                              value={d.hsnCode}
+                              onChangeText={(value) => patch(row, { hsnCode: value })}
+                              placeholder="e.g. 2523"
+                            />
+                          </View>
+                          <View style={styles.taxCol}>
+                            <Field
+                              label="GST Rate (%)"
+                              value={d.defaultGstRate}
+                              onChangeText={(value) => patch(row, { defaultGstRate: value })}
+                              keyboardType="decimal-pad"
+                              placeholder="e.g. 18"
+                            />
+                          </View>
+                        </View>
+
+                        <PrimaryButton
+                          label={busyId === row.materialId ? 'Saving settings…' : 'Save Sale Settings'}
+                          onPress={() => void saveConfig(row)}
+                          disabled={Boolean(busyId) || onlineRequired}
+                        />
+
+                        {/* Baseline Valuation Confirmation if Untrusted */}
+                        {!isTrusted ? (
+                          <View style={styles.baselineBox}>
+                            <View style={styles.baselineHeader}>
+                              <Text style={styles.baselineTitle}>Confirm Inventory Cost Baseline</Text>
+                              <Text style={styles.baselineSubtitle}>
+                                Required once for unverified stock to establish accurate COGS & gross margin tracking.
+                              </Text>
+                            </View>
+                            <Field
+                              label={`Unit Cost (₹ per ${row.unitCode})`}
+                              value={d.baselineCost}
+                              onChangeText={(value) => patch(row, { baselineCost: value })}
+                              keyboardType="decimal-pad"
+                              placeholder="e.g. 320"
+                            />
+                            <Field
+                              label="Reason for Baseline Confirmation"
+                              value={d.baselineReason}
+                              onChangeText={(value) => patch(row, { baselineReason: value })}
+                              placeholder="e.g. Initial verified physical stock intake"
+                            />
+                            <PrimaryButton
+                              label={busyId === row.materialId ? 'Confirming…' : 'Confirm Valuation Baseline'}
+                              onPress={() => void saveBaseline(row)}
+                              disabled={Boolean(busyId) || onlineRequired}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                </MotionView>
+              );
+            })}
+          </View>
+        ) : null}
       </View>
     </Screen>
   );
 }
 
-function Field({ label, value, onChangeText, keyboardType = 'default' }: { label: string; value: string; onChangeText: (value: string) => void; keyboardType?: 'default' | 'decimal-pad' }) {
-  return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput style={styles.input} value={value} onChangeText={onChangeText} keyboardType={keyboardType} placeholderTextColor="#94A3B8" /></View>;
+function Field({
+  label,
+  value,
+  onChangeText,
+  keyboardType = 'default',
+  placeholder = ''
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  keyboardType?: 'default' | 'decimal-pad';
+  placeholder?: string;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        placeholder={placeholder}
+        placeholderTextColor="#94A3B8"
+      />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  safe: { backgroundColor: '#F8FAFC' }, content: { paddingBottom: 40 }, body: { padding: 16, gap: 12 },
-  notice: { borderWidth: 1, borderColor: '#FBBF24', backgroundColor: '#FFFBEB', borderRadius: 14, padding: 12 }, noticeText: { color: '#92400E', fontSize: 12, lineHeight: 18 },
-  message: { borderRadius: 12, padding: 11 }, errorBox: { borderWidth: 1, borderColor: '#FCA5A5', backgroundColor: '#FEF2F2', borderRadius: 12, padding: 11 }, errorText: { color: '#B91C1C', fontSize: 12 }, successBox: { borderWidth: 1, borderColor: '#86EFAC', backgroundColor: '#F0FDF4', borderRadius: 12, padding: 11 }, successText: { color: '#166534', fontSize: 12 },
-  card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 16, padding: 14, gap: 8 }, rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }, flex: { flex: 1 }, name: { color: '#0F172A', fontWeight: '700', fontSize: 16 }, muted: { color: '#64748B', fontSize: 12, lineHeight: 18 }, costText: { color: '#475569', fontSize: 12 }, badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' }, badgeOn: { color: '#166534', backgroundColor: '#DCFCE7' }, badgeOff: { color: '#475569', backgroundColor: '#F1F5F9' },
-  editor: { borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 12, gap: 10 }, field: { gap: 5 }, label: { color: '#334155', fontWeight: '600', fontSize: 12, flex: 1 }, input: { minHeight: 44, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, paddingHorizontal: 12, color: '#0F172A', backgroundColor: '#FFFFFF' },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }, toggle: { width: 44, height: 24, borderRadius: 12, backgroundColor: '#CBD5E1', padding: 2 }, toggleOn: { backgroundColor: '#16A34A' }, knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' }, knobOn: { marginLeft: 20 },
-  baselineBox: { marginTop: 4, borderWidth: 1, borderColor: '#FED7AA', backgroundColor: '#FFF7ED', borderRadius: 14, padding: 12, gap: 9 }, baselineTitle: { color: '#9A3412', fontWeight: '700', fontSize: 14 }
+  safe: { backgroundColor: '#C8EAD9' },
+  content: { padding: 0, backgroundColor: '#F8F9FA', flexGrow: 1 },
+  body: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 14 },
+  notice: {
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+    padding: 12
+  },
+  noticeText: {
+    color: '#92400E',
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: '600'
+  },
+  message: { borderRadius: 12, padding: 12 },
+  errorBox: {
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    padding: 12
+  },
+  errorText: { color: '#B91C1C', fontSize: 13, fontWeight: '600' },
+  successBox: {
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    backgroundColor: '#ECFDF5',
+    borderRadius: 12,
+    padding: 12
+  },
+  successText: { color: '#065F46', fontSize: 13, fontWeight: '700' },
+  loadingContainer: { gap: 12 },
+  errorCard: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    gap: 8
+  },
+  errorTitle: { color: '#991B1B', fontSize: 16, fontWeight: '800' },
+  errorSub: { color: '#B91C1C', fontSize: 13, textAlign: 'center' },
+  retryBtn: {
+    marginTop: 8,
+    backgroundColor: '#B91C1C',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 10
+  },
+  retryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 18,
+    padding: 28,
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1
+  },
+  emptyIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4
+  },
+  emptyTitle: { color: '#0F172A', fontSize: 17, fontWeight: '800' },
+  emptyDesc: {
+    color: '#64748B',
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    maxWidth: 280
+  },
+  emptyAction: {
+    marginTop: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8
+  },
+  emptyActionText: { color: '#0D8A58', fontSize: 13.5, fontWeight: '800' },
+  sectionHeader: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#334155',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2
+  },
+  materialsList: { gap: 12 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    padding: 16,
+    gap: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 5,
+    elevation: 1
+  },
+  cardActive: {
+    borderColor: '#0D8A58',
+    backgroundColor: '#FCFDFD'
+  },
+  cardHeaderPressable: { gap: 8 },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10
+  },
+  flex: { flex: 1 },
+  name: { color: '#0F172A', fontWeight: '800', fontSize: 16.5 },
+  stockText: { color: '#047857', fontSize: 12.5, fontWeight: '700', marginTop: 2 },
+  badgesCol: { alignItems: 'flex-end', gap: 4 },
+  badge: {
+    fontSize: 10,
+    fontWeight: '800',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    overflow: 'hidden'
+  },
+  badgeOn: { color: '#065F46', backgroundColor: '#D1FAE5' },
+  badgeOff: { color: '#64748B', backgroundColor: '#F1F5F9' },
+  costBadge: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    overflow: 'hidden'
+  },
+  costBadgeTrusted: { color: '#047857', backgroundColor: '#ECFDF5' },
+  costBadgeWarn: { color: '#B45309', backgroundColor: '#FFFBEB' },
+  cardFooterHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 4
+  },
+  costText: { color: '#64748B', fontSize: 12, fontWeight: '500' },
+  chevron: { color: '#0D8A58', fontSize: 12, fontWeight: '700' },
+  divider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 4 },
+  editor: { gap: 12 },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+  toggle: {
+    width: 44,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#CBD5E1',
+    padding: 2
+  },
+  toggleOn: { backgroundColor: '#0D8A58' },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  knobOn: { marginLeft: 20 },
+  toggleLabelWrap: { flex: 1 },
+  toggleTitle: { fontSize: 13.5, fontWeight: '700', color: '#0F172A' },
+  toggleSubtitle: { fontSize: 11.5, color: '#64748B', marginTop: 1 },
+  field: { gap: 5 },
+  label: { color: '#334155', fontWeight: '700', fontSize: 12 },
+  input: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF'
+  },
+  taxFieldsRow: { flexDirection: 'row', gap: 10 },
+  taxCol: { flex: 1 },
+  baselineBox: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: '#FDBA74',
+    backgroundColor: '#FFF7ED',
+    borderRadius: 14,
+    padding: 14,
+    gap: 10
+  },
+  baselineHeader: { gap: 2 },
+  baselineTitle: { color: '#9A3412', fontWeight: '800', fontSize: 14 },
+  baselineSubtitle: { color: '#C2410C', fontSize: 12, lineHeight: 17 }
 });
+
