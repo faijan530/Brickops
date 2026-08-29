@@ -22,22 +22,10 @@ export type TenantUsageSummary = {
   planUsage: PlanUsage;
 };
 
-export async function fetchPlanUsage() {
-  const response = await apiClient.get<ApiResponse<PlanUsage>>("/subscription/me/usage");
-  return response.data.data;
-}
-export async function fetchTenantUsage(period = "30D") {
-  const response = await apiClient.get<ApiResponse<TenantUsageSummary>>("/usage/me", { params: { period } });
-  return response.data.data;
-}
-export async function fetchPlatformUsageOverview(period = "30D") {
-  const response = await platformAdminClient.get<ApiResponse<any>>("/platform-admin/usage/overview", { params: { period } });
-  return response.data.data;
-}
-export async function fetchPlatformTenantUsage(period = "30D", params: Record<string, string> = {}) {
-  const response = await platformAdminClient.get<ApiResponse<any[]>>("/platform-admin/usage/tenants", { params: { period, ...params } });
-  return response.data.data;
-}
+export async function fetchPlanUsage() { const response = await apiClient.get<ApiResponse<PlanUsage>>("/subscription/me/usage"); return response.data.data; }
+export async function fetchTenantUsage(period = "30D") { const response = await apiClient.get<ApiResponse<TenantUsageSummary>>("/usage/me", { params: { period } }); return response.data.data; }
+export async function fetchPlatformUsageOverview(period = "30D") { const response = await platformAdminClient.get<ApiResponse<any>>("/platform-admin/usage/overview", { params: { period } }); return response.data.data; }
+export async function fetchPlatformTenantUsage(period = "30D", params: Record<string, string> = {}) { const response = await platformAdminClient.get<ApiResponse<any[]>>("/platform-admin/usage/tenants", { params: { period, ...params } }); return response.data.data; }
 export async function fetchPlanDefinition(planId: string) {
   const [entitlements, quotas] = await Promise.all([
     platformAdminClient.get<ApiResponse<any>>(`/platform-admin/plans/${planId}/entitlements`),
@@ -45,3 +33,12 @@ export async function fetchPlanDefinition(planId: string) {
   ]);
   return { entitlements: entitlements.data.data, quotas: quotas.data.data };
 }
+export async function savePlanEntitlements(planId: string, features: Record<string, boolean>, reason: string, confirmActiveSubscribers: boolean) {
+  const response = await platformAdminClient.put<ApiResponse<any>>(`/platform-admin/plans/${planId}/entitlements`, { features, reason, confirmActiveSubscribers });
+  return response.data.data;
+}
+export async function savePlanQuotas(planId: string, quotas: Array<{ quotaCode: string; limitValue: number | null; enforcementEnabled: boolean; publicVisible: boolean; sortOrder?: number }>, reason: string, confirmActiveSubscribers: boolean) {
+  const response = await platformAdminClient.put<ApiResponse<any>>(`/platform-admin/plans/${planId}/quotas`, { quotas, reason, confirmActiveSubscribers });
+  return response.data.data;
+}
+export async function validatePlanPublish(planId: string) { const response = await platformAdminClient.post<ApiResponse<any>>(`/platform-admin/plans/${planId}/publish-validation`); return response.data.data; }
