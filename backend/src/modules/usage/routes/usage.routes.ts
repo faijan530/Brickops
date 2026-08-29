@@ -5,8 +5,10 @@ import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
 import { platformAdminAuthMiddleware } from "../../platform-admin-auth/middleware/platform-admin-auth.middleware";
 import { requirePlatformRoles } from "../../platform-admin-auth/middleware/platform-admin-role.middleware";
 import { UsageController } from "../controller/usage.controller";
+import { PlanUsageService } from "../service/plan-usage.service";
 
 const controller = new UsageController();
+const planUsage = new PlanUsageService();
 
 function requireUsageOwner(req: Request, _res: Response, next: NextFunction) {
   if (req.auth?.roleName !== "Owner") {
@@ -19,8 +21,13 @@ function requireUsageOwner(req: Request, _res: Response, next: NextFunction) {
 
 const tenantUsageRoutes = Router();
 tenantUsageRoutes.use(jwtAuthMiddleware);
-tenantUsageRoutes.get("/me", requireUsageOwner, asyncHandler(controller.myUsage));
-tenantUsageRoutes.get("/me/users", requireUsageOwner, asyncHandler(controller.myUsers));
+tenantUsageRoutes.use(requireUsageOwner);
+tenantUsageRoutes.use(asyncHandler(async (_req: Request, _res: Response, next: NextFunction) => {
+  await planUsage.assertTenantUsagePageEnabled();
+  next();
+}));
+tenantUsageRoutes.get("/me", asyncHandler(controller.myUsage));
+tenantUsageRoutes.get("/me/users", asyncHandler(controller.myUsers));
 
 const platformUsageRoutes = Router();
 platformUsageRoutes.use(platformAdminAuthMiddleware);
