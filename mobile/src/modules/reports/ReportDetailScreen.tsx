@@ -22,6 +22,8 @@ import {
   SkeletonBox,
 } from '@/design-system/components/BrickSkeleton';
 import { MotionView, PressableMotion } from '@/design-system/motion';
+import { Sparkles } from 'lucide-react-native';
+import { ApiRequestError } from '@/core/api/client';
 import {
   IconCalendar,
   IconCalendarGreen,
@@ -107,6 +109,19 @@ export function ReportDetailScreen() {
           : undefined
       ),
   });
+
+  const isPlanUpgradeRequired = useMemo(() => {
+    if (!query.error) return false;
+    if (query.error instanceof ApiRequestError) {
+      return (
+        query.error.detail.status === 403 ||
+        query.error.detail.code === 'PLAN_FEATURE_NOT_AVAILABLE' ||
+        query.error.detail.message?.includes('not included in the current plan') ||
+        query.error.detail.message?.includes('advancedReports')
+      );
+    }
+    return false;
+  }, [query.error]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -718,29 +733,59 @@ export function ReportDetailScreen() {
               </View>
             </ShimmerProvider>
           ) : query.isError ? (
-            /* Error State Card */
-            <View style={s.errorCard}>
-              <View style={s.errorIconCircle}>
-                <IconShieldAlert size={28} color="#DC2626" />
-              </View>
-              <Text style={s.errorTitle}>
-                {t('reports.loadFailed', { defaultValue: 'Could not load report' })}
-              </Text>
-              <Text style={s.errorDesc}>
-                {t('reports.errorCheckConnection', {
-                  defaultValue: 'Please check your connection and plant access permissions.',
-                })}
-              </Text>
-              <PressableMotion
-                scaleOnPress={0.96}
-                style={s.retryButton}
-                onPress={() => void query.refetch()}
-              >
-                <Text style={s.retryButtonText}>
-                  {t('common.retry', { defaultValue: 'Retry' })}
+            isPlanUpgradeRequired ? (
+              /* Plan Upgrade / Feature Locked Card */
+              <View style={s.upgradeCard}>
+                <View style={s.upgradeIconCircle}>
+                  <Sparkles size={28} color="#D97706" />
+                </View>
+                <View style={s.upgradeBadgePill}>
+                  <Text style={s.upgradeBadgeText}>PRO FEATURE</Text>
+                </View>
+                <Text style={s.upgradeTitle}>
+                  {t('reports.proFeatureTitle', { defaultValue: 'Advanced Analytics & Reports' })}
                 </Text>
-              </PressableMotion>
-            </View>
+                <Text style={s.upgradeDesc}>
+                  {t('reports.proFeatureDesc', {
+                    defaultValue:
+                      'Detailed batch economics, shift breakdowns, and exportable financial reports are included with upgraded BrickOps plans.',
+                  })}
+                </Text>
+                <PressableMotion
+                  scaleOnPress={0.96}
+                  style={s.upgradeButton}
+                  onPress={() => router.push('/subscription')}
+                >
+                  <Text style={s.upgradeButtonText}>
+                    {t('subscription.viewPlans', { defaultValue: 'View Plans & Upgrade' })}
+                  </Text>
+                </PressableMotion>
+              </View>
+            ) : (
+              /* Error State Card */
+              <View style={s.errorCard}>
+                <View style={s.errorIconCircle}>
+                  <IconShieldAlert size={28} color="#DC2626" />
+                </View>
+                <Text style={s.errorTitle}>
+                  {t('reports.loadFailed', { defaultValue: 'Could not load report' })}
+                </Text>
+                <Text style={s.errorDesc}>
+                  {t('reports.errorCheckConnection', {
+                    defaultValue: 'Please check your connection and plant access permissions.',
+                  })}
+                </Text>
+                <PressableMotion
+                  scaleOnPress={0.96}
+                  style={s.retryButton}
+                  onPress={() => void query.refetch()}
+                >
+                  <Text style={s.retryButtonText}>
+                    {t('common.retry', { defaultValue: 'Retry' })}
+                  </Text>
+                </PressableMotion>
+              </View>
+            )
           ) : reportType === 'production' ? (
             /* Production Specific Rich Batch Cards */
             filteredProductionRows.length === 0 ? (
@@ -2366,6 +2411,83 @@ const s = StyleSheet.create({
     color: '#0D8A58',
     fontSize: 13,
     fontWeight: '700',
+  },
+
+  /* Upgrade / Pro Feature State */
+  upgradeCard: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 16,
+    shadowColor: '#D97706',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  upgradeIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  upgradeBadgePill: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    marginBottom: 8,
+  },
+  upgradeBadgeText: {
+    color: '#B45309',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  upgradeTitle: {
+    color: '#78350F',
+    fontSize: 17,
+    fontWeight: '800',
+    marginBottom: 6,
+    textAlign: 'center',
+    letterSpacing: -0.2,
+  },
+  upgradeDesc: {
+    color: '#92400E',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18.5,
+    marginBottom: 18,
+    maxWidth: 290,
+    fontWeight: '500',
+  },
+  upgradeButton: {
+    backgroundColor: '#D97706',
+    paddingVertical: 12,
+    paddingHorizontal: 22,
+    borderRadius: 12,
+    shadowColor: '#D97706',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  upgradeButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 
   /* Error State */
