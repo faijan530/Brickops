@@ -12,7 +12,7 @@ export class TenantSubscriptionController {
   };
 
   currentUsage = async (req: Request, res: Response) => {
-    successResponse(res, "Plan usage fetched", await this.usage.current(req.auth!.tenantId));
+    successResponse(res, "Plan usage fetched", await this.usage.current(req.auth!.tenantId, true));
   };
 
   publicPlans = async (_req: Request, res: Response) => {
