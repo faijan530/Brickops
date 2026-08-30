@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
-import { FEATURE_DEFINITIONS, isLiveFeatureCode, isQuotaCode, QUOTA_DEFINITIONS, type QuotaCode } from "../../../core/subscription/plan-registry";
+import { canonicalFeatureList, featureEnabled, FEATURE_DEFINITIONS, isLiveFeatureCode, isQuotaCode, QUOTA_DEFINITIONS, resolveFeatureCode, type QuotaCode } from "../../../core/subscription/plan-registry";
 import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
 
 type Meta = { actorId: string; reason: string; correlationId?: string; ipAddress?: string; userAgent?: string; confirmActiveSubscribers?: boolean };
@@ -44,8 +44,7 @@ export class PlanDefinitionService {
   private assertImpactConfirmed(subscriptionCount: number, meta: Meta) {
     if (subscriptionCount > 0 && !meta.confirmActiveSubscribers) {
       throw new AppError("Active subscribers are affected", 409, "PLAN_CHANGE_CONFIRMATION_REQUIRED", {
-        userMessage: `This change affects ${subscriptionCount} subscribed tenant${subscriptionCount === 1 ? "" : "s"}. Review the impact and confirm before saving.`,
-        subscriptionCount
+        userMessage: `This change affects ${subscriptionCount} subscribed tenant${subscriptionCount === 1 ? "" : "s"}. Review the impact and confirm before saving.`
       });
     }
   }
@@ -56,8 +55,8 @@ export class PlanDefinitionService {
     return {
       planId,
       subscriptionCount: plan._count.subscriptions,
-      entitlements: Object.entries(FEATURE_DEFINITIONS).map(([code, definition]) => ({ code, ...definition, enabled: isLiveFeatureCode(code) && stored[code] === true })),
-      unknownStoredKeys: Object.keys(stored).filter((code) => !isLiveFeatureCode(code))
+      entitlements: Object.entries(FEATURE_DEFINITIONS).map(([code, definition]) => ({ code, ...definition, enabled: isLiveFeatureCode(code) && featureEnabled(stored, code) })),
+      unknownStoredKeys: Object.keys(stored).filter((code) => resolveFeatureCode(code) === null)
     };
   }
 
@@ -118,15 +117,15 @@ export class PlanDefinitionService {
   async publishValidation(planId: string) {
     const plan = await this.plan(planId);
     const featureState = mapFeatures(plan.features);
-    const unknownFeatureKeys = Object.keys(featureState).filter((code) => !isLiveFeatureCode(code));
+    const unknownFeatureKeys = Object.keys(featureState).filter((code) => resolveFeatureCode(code) === null);
     const quotaState = await this.quotas(planId);
     const errors: string[] = [];
-    if (unknownFeatureKeys.length) errors.push(`Unknown/non-live feature keys: ${unknownFeatureKeys.join(", ")}`);
+    if (unknownFeatureKeys.length) errors.push(`Unknown feature keys: ${unknownFeatureKeys.join(", ")}`);
     for (const q of quotaState.quotas) {
       if (!isQuotaCode(q.quotaCode)) errors.push(`Unknown quota code: ${q.quotaCode}`);
       if (q.publicVisible && q.limitValue !== null && !q.enforcementEnabled) errors.push(`${q.quotaCode}: public numerical quota is not enforced`);
       const required = QUOTA_DEFINITIONS[q.quotaCode]?.requiredFeature;
-      if (required && featureState[required] !== true && q.publicVisible) errors.push(`${q.quotaCode}: requires feature ${required}`);
+      if (required && !featureEnabled(featureState, required) && q.publicVisible) errors.push(`${q.quotaCode}: requires feature ${required}`);
     }
     if (plan.isPublic && quotaState.quotas.length === 0) errors.push("Public plan has no canonical quota configuration");
     return { valid: errors.length === 0, errors, subscriptionCount: plan._count.subscriptions };
@@ -135,7 +134,7 @@ export class PlanDefinitionService {
   async publicPreview(planId: string) {
     const plan = await this.plan(planId);
     const quotaState = await this.quotas(planId);
-    const features = Object.entries(mapFeatures(plan.features)).filter(([code, enabled]) => enabled && isLiveFeatureCode(code)).map(([code]) => ({ code, label: FEATURE_DEFINITIONS[code as keyof typeof FEATURE_DEFINITIONS].publicLabel }));
+    const features = canonicalFeatureList(mapFeatures(plan.features));
     return { id: plan.id, code: plan.code, name: plan.name, trialDays: plan.trialDays, features, quotas: quotaState.quotas.filter((q) => q.publicVisible).map((q) => ({ code: q.quotaCode, label: QUOTA_DEFINITIONS[q.quotaCode].label, limit: q.limitValue, unit: QUOTA_DEFINITIONS[q.quotaCode].publicDisplayUnit, resetPolicy: q.resetPolicy })) };
   }
 
