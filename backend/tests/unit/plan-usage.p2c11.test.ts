@@ -10,6 +10,7 @@ import {
   isQuotaCode,
   resolveFeatureCode
 } from "../../src/core/subscription/plan-registry";
+import { isCanonicalPeriodQuotaPublicClaim } from "../../src/modules/saas-plan/service/saas-plan-public-feature.service";
 import {
   replacePlanEntitlementsSchema,
   replacePlanQuotasSchema,
@@ -58,6 +59,15 @@ test("P2C-11 quota registry keeps gauge and periodic quota semantics canonical",
   assert.equal(QUOTA_DEFINITIONS.SALES_ENTRIES.resetPolicy, "CALENDAR_MONTH");
   assert.equal(QUOTA_DEFINITIONS.SALES_ENTRIES.requiredFeature, "SALES_BILLING");
   assert.equal(QUOTA_DEFINITIONS.PRODUCTION_ENTRIES.requiredFeature, "PRODUCTION");
+});
+
+test("P2C-11 legacy public feature editor cannot redefine canonical period quotas", () => {
+  assert.equal(isCanonicalPeriodQuotaPublicClaim("100 Sales Entries/month"), true);
+  assert.equal(isCanonicalPeriodQuotaPublicClaim(" 250 production entries / month "), true);
+  assert.equal(isCanonicalPeriodQuotaPublicClaim("Unlimited Sales Entries"), true);
+  assert.equal(isCanonicalPeriodQuotaPublicClaim("Unlimited Production Entries/month"), true);
+  assert.equal(isCanonicalPeriodQuotaPublicClaim("Sales & Billing"), false);
+  assert.equal(isCanonicalPeriodQuotaPublicClaim("Advanced Reports"), false);
 });
 
 test("P2C-11 plan policy writes require an explicit audit reason", () => {
