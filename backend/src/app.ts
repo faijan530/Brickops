@@ -15,9 +15,11 @@ import { billingWebhookRoutes } from "./modules/billing/routes/billing-webhook.r
 import { platformAdminAuthRoutes } from "./modules/platform-admin-auth/routes/platform-admin-auth.routes";
 import { platformAdminRoutes } from "./modules/platform-admin/routes/platform-admin.routes";
 import { saasPlanRoutes } from "./modules/saas-plan/routes/saas-plan.routes";
+import { planDefinitionRoutes } from "./modules/saas-plan/routes/plan-definition.routes";
 import { subscriptionAdminRoutes } from "./modules/subscription-admin/routes/subscription-admin.routes";
 import { subscriptionPaymentRoutes } from "./modules/subscription-payment/routes/subscription-payment.routes";
 import { tenantSubscriptionRoutes } from "./modules/subscription/routes/tenant-subscription.routes";
+import { tenantUsageRoutes, platformUsageRoutes } from "./modules/usage/routes/usage.routes";
 import { publicLeadRoutes } from "./modules/public-lead/routes/public-lead.routes";
 import { tenantRoutes } from "./modules/tenant/routes/tenant.routes";
 import { plantRoutes } from "./modules/plant/routes/plant.routes";
@@ -105,13 +107,17 @@ app.use(sanitizeRequest);
 app.use("/api/v1/auth", authRoutes);
 
 app.use("/api/v1/platform-admin/auth", platformAdminAuthRoutes);
+app.use("/api/v1/platform-admin/plans", planDefinitionRoutes);
 app.use("/api/v1/platform-admin/plans", saasPlanRoutes);
+app.use("/api/v1/platform-admin/usage", platformUsageRoutes);
+app.use("/api/v1/platform/usage", platformUsageRoutes);
 app.use("/api/v1/platform-admin/tenants/:tenantId/subscription", subscriptionAdminRoutes);
 app.use("/api/v1/platform-admin/tenants/:tenantId/payments", subscriptionPaymentRoutes);
 app.use("/api/v1/platform-admin", platformAdminRoutes);
 
 app.use("/api/v1/public", publicLeadRoutes);
 app.use("/api/v1/subscription", tenantSubscriptionRoutes);
+app.use("/api/v1/usage", tenantUsageRoutes);
 
 app.use("/api/v1/tenants", tenantRoutes);
 app.use("/api/v1/plants", plantRoutes);

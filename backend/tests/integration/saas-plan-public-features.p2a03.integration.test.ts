@@ -51,8 +51,20 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
     assert.equal(catalogue.status, 200, JSON.stringify(catalogue.body));
     const publicPlan = catalogue.body.data.find((row: { id: string }) => row.id === plan.id);
     assert.ok(publicPlan);
-    assert.deepEqual(publicPlan.features, ["Production and stock", "Customer/vendor accounts"]);
+    assert.deepEqual(
+      publicPlan.features,
+      ["Production and stock", "Customer/vendor accounts", "1 Plants", "5 Users"],
+      "public catalogue keeps admin marketing copy and appends canonical public quota claims"
+    );
     assert.equal(publicPlan.features.includes("advancedReports"), false);
+    assert.deepEqual(
+      publicPlan.quotas.map((quota: { code: string; limit: number | null }) => ({ code: quota.code, limit: quota.limit })),
+      [
+        { code: "ACTIVE_PLANTS", limit: 1 },
+        { code: "ACTIVE_USERS", limit: 5 }
+      ],
+      "canonical quota metadata is exposed alongside synthesized public labels"
+    );
   } finally {
     await prisma.saasPlan.delete({ where: { id: plan.id } });
     await prisma.platformAdminAuditLog.deleteMany({ where: { platformAdminId: session.admin.id } });

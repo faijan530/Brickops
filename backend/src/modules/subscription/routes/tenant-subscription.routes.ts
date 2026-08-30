@@ -37,6 +37,7 @@ function requireBillingOwner(req: Request, _res: Response, next: NextFunction) {
 
 router.get("/plans/public", asyncHandler(controller.publicPlans));
 router.get("/me", jwtAuthMiddleware, asyncHandler(controller.current));
+router.get("/me/usage", jwtAuthMiddleware, requireBillingOwner, asyncHandler(controller.currentUsage));
 router.get("/billing-account", jwtAuthMiddleware, requireBillingOwner, asyncHandler(billingController.getBillingAccount));
 router.patch("/billing-account", jwtAuthMiddleware, requireBillingOwner, validateRequest(billingAccountUpdateSchema), asyncHandler(billingController.updateBillingAccount));
 router.post("/checkout", jwtAuthMiddleware, requireBillingOwner, validateRequest(checkoutCreateSchema), asyncHandler(billingController.createCheckout));

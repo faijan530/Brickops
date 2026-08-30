@@ -6,6 +6,26 @@ import { ValidationError } from "../exceptions/validation-error";
 import { ConflictError } from "../exceptions/conflict-error";
 import { DatabaseError } from "../exceptions/database-error";
 
+function quotaError(err: Error) {
+  const marker = "PLAN_QUOTA_EXCEEDED|";
+  const index = err.message.indexOf(marker);
+  if (index < 0) return null;
+  const raw = err.message.slice(index + marker.length);
+  const end = raw.lastIndexOf("\n");
+  const candidate = (end >= 0 ? raw.slice(0, end) : raw).trim().replace(/^['"]|['"]$/g, "");
+  try {
+    const details = JSON.parse(candidate);
+    return new AppError("Plan quota exceeded", 403, "PLAN_QUOTA_EXCEEDED", {
+      userMessage: "You have reached this plan allowance for the current period. Upgrade your plan or wait for the allowance to reset.",
+      ...details
+    });
+  } catch {
+    return new AppError("Plan quota exceeded", 403, "PLAN_QUOTA_EXCEEDED", {
+      userMessage: "You have reached this plan allowance for the current period."
+    });
+  }
+}
+
 export const errorHandler = (err: Error, req: Request, res: Response, _next: NextFunction): void => {
   const isProd = process.env.NODE_ENV === "production";
 
@@ -19,6 +39,13 @@ export const errorHandler = (err: Error, req: Request, res: Response, _next: Nex
   if (err instanceof AppError) {
     res.locals.errorCode = err.code;
     errorResponse(res, err);
+    return;
+  }
+
+  const planQuotaError = quotaError(err);
+  if (planQuotaError) {
+    res.locals.errorCode = planQuotaError.code;
+    errorResponse(res, planQuotaError);
     return;
   }
 
