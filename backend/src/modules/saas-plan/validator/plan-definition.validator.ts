@@ -1,8 +1,21 @@
 import { z } from "zod";
+import { isLiveFeatureCode } from "../../../core/subscription/plan-registry";
 
 const empty = z.object({});
 const reason = z.string().trim().min(3).max(500);
 const planId = z.string().uuid();
+
+const canonicalEntitlements = z.record(z.boolean()).superRefine((features, ctx) => {
+  for (const featureCode of Object.keys(features)) {
+    if (!isLiveFeatureCode(featureCode)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [featureCode],
+        message: "Feature code must be a canonical live feature code"
+      });
+    }
+  }
+});
 
 export const planDefinitionReadSchema = z.object({
   body: empty,
@@ -12,7 +25,7 @@ export const planDefinitionReadSchema = z.object({
 
 export const replacePlanEntitlementsSchema = z.object({
   body: z.object({
-    features: z.record(z.boolean()),
+    features: canonicalEntitlements,
     reason,
     confirmActiveSubscribers: z.boolean().default(false)
   }),
