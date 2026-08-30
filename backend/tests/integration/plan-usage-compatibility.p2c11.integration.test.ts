@@ -85,3 +85,18 @@ test("P2C-11 compatibility: legacy public feature editor cannot redefine canonic
     await cleanup(plan.id);
   }
 });
+
+test("P2C-11 compatibility: canonical gauge rows do not break existing unused-plan deletion", async () => {
+  const plan = await createPlan(1, 2);
+  const limits = await gaugeLimits(plan.id);
+  assert.equal(limits.size, 2, "compatibility trigger created gauge quota children");
+
+  await prisma.saasPlan.delete({ where: { id: plan.id } });
+
+  const remainingPlan = await prisma.saasPlan.findUnique({ where: { id: plan.id } });
+  const remainingQuotaRows = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+    SELECT COUNT(*)::bigint AS count FROM public."SaasPlanQuota" WHERE "planId"=${plan.id}::uuid
+  `);
+  assert.equal(remainingPlan, null);
+  assert.equal(Number(remainingQuotaRows[0]?.count ?? 0n), 0, "quota children are removed before parent hard delete");
+});
