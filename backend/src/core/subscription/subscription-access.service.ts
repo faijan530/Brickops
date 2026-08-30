@@ -2,7 +2,7 @@ import { Prisma, type SubscriptionStatus } from "@prisma/client";
 import { config } from "../config";
 import { AppError } from "../exceptions/app-error";
 import { prisma } from "../prisma/client";
-import { isLiveFeatureCode } from "./plan-registry";
+import { featureEnabled } from "./plan-registry";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -70,7 +70,7 @@ export class SubscriptionAccessService {
   async assertFeature(tenantId: string, feature: string, tx?: Prisma.TransactionClient) {
     const subscription = await this.assertTenantOperationalAccess(tenantId, tx);
     if (subscription.plan.code === "LEGACY") return subscription;
-    if (!isLiveFeatureCode(feature) || subscription.features[feature] !== true) {
+    if (!featureEnabled(subscription.features, feature)) {
       throw new AppError(`Feature '${feature}' is not included in the current plan`, 403, "PLAN_FEATURE_NOT_AVAILABLE", {
         userMessage: "This feature is not included in your current plan. Please upgrade your plan to access it."
       });
