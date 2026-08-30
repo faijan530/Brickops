@@ -4,9 +4,11 @@ import {
   FEATURE_DEFINITIONS,
   QUOTA_DEFINITIONS,
   canonicalFeatureList,
+  featureEnabled,
   isFeatureCode,
   isLiveFeatureCode,
-  isQuotaCode
+  isQuotaCode,
+  resolveFeatureCode
 } from "../../src/core/subscription/plan-registry";
 import {
   replacePlanEntitlementsSchema,
@@ -26,6 +28,24 @@ test("P2C-11 registry is fail-closed for unknown and planned feature codes", () 
 
   const canonical = canonicalFeatureList({ SALES_BILLING: true, NOTIFICATIONS: true, NOT_A_FEATURE: true });
   assert.deepEqual(canonical.map((row) => row.code), ["SALES_BILLING"]);
+});
+
+test("P2C-11 reads historical feature aliases without weakening canonical writes", () => {
+  assert.equal(resolveFeatureCode("advancedReports"), "REPORTS_ADVANCED");
+  assert.equal(resolveFeatureCode("offlinePwa"), "OFFLINE_ANDROID");
+  assert.equal(resolveFeatureCode("NOT_A_FEATURE"), null);
+  assert.equal(featureEnabled({ advancedReports: true }, "advancedReports"), true);
+  assert.equal(featureEnabled({ advancedReports: true }, "REPORTS_ADVANCED"), true);
+  assert.equal(featureEnabled({ exports: true }, "EXPORTS"), true);
+  assert.equal(featureEnabled({ notifications: true }, "NOTIFICATIONS"), false, "planned legacy aliases remain fail-closed");
+  assert.deepEqual(canonicalFeatureList({ advancedReports: true, exports: true }).map((row) => row.code), ["REPORTS_ADVANCED", "EXPORTS"]);
+
+  const legacyWrite = replacePlanEntitlementsSchema.safeParse({
+    body: { features: { advancedReports: true }, reason: "Legacy aliases are read-only compatibility" },
+    params: { planId },
+    query: {}
+  });
+  assert.equal(legacyWrite.success, false, "Plan Policy writes remain canonical-only");
 });
 
 test("P2C-11 quota registry keeps gauge and periodic quota semantics canonical", () => {
