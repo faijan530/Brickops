@@ -13,6 +13,12 @@ type AuditMeta = {
   userAgent?: string;
 };
 
+const CANONICAL_PERIOD_QUOTA_CLAIM = /^\s*(?:\d+|unlimited)\s+(sales|production)\s+entries(?:\s*\/\s*month)?\s*$/i;
+
+export function isCanonicalPeriodQuotaPublicClaim(label: string) {
+  return CANONICAL_PERIOD_QUOTA_CLAIM.test(label.trim());
+}
+
 function normalize(labels: string[]) {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -53,6 +59,13 @@ export class SaasPlanPublicFeatureService {
 
       const before = await this.repository.publicFeaturesForPlan(planId, tx);
       const features = normalize(labels);
+      const managedQuotaClaims = features.filter(isCanonicalPeriodQuotaPublicClaim);
+      if (managedQuotaClaims.length) {
+        throw new AppError("Sales and Production quota claims are managed by Plan Policy", 422, "SAAS_PLAN_PUBLIC_QUOTA_CLAIM_MANAGED", {
+          userMessage: "Sales and Production entry limits are managed from Plan Policy. Remove numerical/unlimited quota labels from Public Features and update the canonical quota there instead."
+        });
+      }
+
       await this.repository.replacePublicFeatures(planId, features, tx);
 
       await this.audit.create({
