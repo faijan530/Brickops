@@ -12,6 +12,7 @@
     "prisma:check": "prisma validate && prisma migrate status",
     "platform-admin:bootstrap": "tsx src/scripts/create-platform-admin.ts",
     "plan-usage:reconcile": "tsx src/scripts/reconcile-plan-usage.ts",
+    "plan-usage:evaluate-status": "tsx src/scripts/evaluate-tenant-usage-status.ts",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test:unit": "tsx --test tests/unit/index.test.ts",
     "test:integration": "tsx --test tests/integration/index.test.ts",
@@ -38,7 +39,7 @@
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
-    "@types/cors": "^2.8.17",
+    "@types/cors": "^2.4.6",
     "@types/express": "^5.0.0",
     "@types/hpp": "^0.2.6",
     "@types/jsonwebtoken": "^9.0.8",
