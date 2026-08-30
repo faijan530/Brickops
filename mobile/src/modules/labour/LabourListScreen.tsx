@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -10,31 +11,68 @@ import {
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  AlertCircle,
+  Banknote,
+  Boxes,
+  Building2,
+  Calendar,
+  Check,
+  ChevronRight,
+  Clock,
+  HardHat,
+  History,
+  Layers,
+  PeopleHeaderIllustration,
+  Phone,
+  Plus,
+  Receipt,
+  Search,
+  Sparkles,
+  TrendingUp,
+  UserPlus,
+  Users,
+  Wallet,
+  Wrench,
+  X,
+  Zap,
+} from '@/design-system/components/BrickIcons';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
-import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
-import {
-  IconCalendar,
-  IconChevronRight,
-  IconHardHat,
-  IconLabourWorkerOutline,
-  IconOpenBook,
-  IconTrendLine,
-  IconWallet,
-  PeopleHeaderIllustration,
-} from '@/design-system/components/BrickIcons';
+import { MotionView, PressableMotion } from '@/design-system/motion';
 import { useAppStore } from '@/core/state/app-store';
 import { formatCurrencyINR } from '@/core/i18n';
+import { managementApi, type PlantOption } from '@/modules/management/api';
+import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { labourApi } from './api';
 import { labourBalance } from './model';
 import { useLabourOptions } from './useLabourOptions';
 
 type FilterTab = 'ALL' | 'ACTIVE' | 'DUE' | 'ADVANCE' | 'SETTLED';
 
+function capitalizeName(name?: string | null): string {
+  if (!name) return 'Worker';
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
+function getInitials(name?: string | null): string {
+  if (!name) return 'LB';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'LB';
+  const first = parts[0] ? parts[0].charAt(0) : '';
+  const second = parts.length > 1 && parts[1] ? parts[1].charAt(0) : (parts[0] ? parts[0].charAt(1) : '');
+  return (first + second).toUpperCase() || 'LB';
+}
+
 export function LabourListScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const activePlantId = useAppStore((s) => s.activePlantId);
+  const syncSummary = useAppStore((s) => s.sync);
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
 
   const { labours, categories } = useLabourOptions();
@@ -42,7 +80,17 @@ export function LabourListScreen() {
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  // TanStack Query for live overview analytics
+  // Durable plant options for plant context
+  const plantOptions = useDurableOptions<PlantOption[]>({
+    namespace: 'production:plants',
+    queryKey: ['masters', 'plants'],
+    queryFn: managementApi.plants,
+    empty: [],
+  });
+  const activePlants = plantOptions.data ?? [];
+  const currentPlant = activePlants.find((p) => p.id === activePlantId);
+
+  // Live overview analytics query
   const overviewQuery = useQuery({
     queryKey: ['labour', 'overview', activePlantId],
     queryFn: () => labourApi.overview(activePlantId ?? undefined),
@@ -54,13 +102,14 @@ export function LabourListScreen() {
       await Promise.allSettled([
         qc.invalidateQueries({ queryKey: ['labour'] }),
         qc.invalidateQueries({ queryKey: ['production', 'labour'] }),
+        overviewQuery.refetch(),
       ]);
     } catch {
       // Graceful offline fallback
     } finally {
       setTimeout(() => setRefreshing(false), 400);
     }
-  }, [qc]);
+  }, [qc, overviewQuery]);
 
   // Derived financial metrics
   const activeLabourCount = useMemo(
@@ -75,7 +124,16 @@ export function LabourListScreen() {
     }, 0);
   }, [labours]);
 
+  const totalAdvancePaid = useMemo(() => {
+    return labours.reduce((acc, l) => {
+      const b = labourBalance(Number(l.accountSummary?.currentOutstanding ?? l.openingBalance ?? 0));
+      return b.kind === 'ADVANCE' ? acc + b.amount : acc;
+    }, 0);
+  }, [labours]);
+
   const todayWorkAmount = overviewQuery.data?.todayWorkAmount ?? 0;
+  const todayWorkedCount = overviewQuery.data?.todayWorkedCount ?? 0;
+  const todayPaymentsAmount = overviewQuery.data?.todayPaymentsAmount ?? 0;
 
   // Filtered labour directory
   const filteredLabours = useMemo(() => {
@@ -131,22 +189,13 @@ export function LabourListScreen() {
     return { all: labours.length, active: act, due, advance: adv, settled: setl };
   }, [labours]);
 
-  // Labourer initial helper
-  const getInitials = (name: string) => {
-    if (!name) return 'LB';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length === 1 && parts[0]) return parts[0].slice(0, 2).toUpperCase();
-    if (parts[0] && parts[1]) return ((parts[0][0] ?? '') + (parts[1][0] ?? '')).toUpperCase();
-    return parts[0]?.slice(0, 2).toUpperCase() || 'LB';
-  };
-
   return (
     <Screen style={s.screenSafeArea} contentStyle={s.screenContent} scroll={false}>
-      {/* 1. Curved Mint Header */}
+      {/* 1. Curved Mint Screen Header */}
       <BrickScreenHeader
         title={t('labour.title', { defaultValue: 'Labour' })}
         subtitle={t('people.labourDescription', {
-          defaultValue: 'Workforce directory, daily wages & settlements',
+          defaultValue: 'Manage labour, shifts and wage ledger',
         })}
         illustration={<PeopleHeaderIllustration width={130} height={98} />}
         showBack={true}
@@ -164,73 +213,147 @@ export function LabourListScreen() {
         contentContainerStyle={s.listContent}
         ListHeaderComponent={
           <View style={s.headerSection}>
-            {/* 2. Top KPI Metric Summary Bar */}
-            <MotionView delay={30} duration={260} translateY={6}>
-              <View style={s.kpiCard}>
-                <View style={s.kpiItem}>
-                  <View style={s.kpiIconWrapper}>
-                    <IconHardHat size={18} color="#078A45" />
+            {/* 2. Top Sync / Status Bar */}
+            <MotionView delay={15} duration={240} translateY={4}>
+              <View style={s.syncStatusBar}>
+                {currentPlant ? (
+                  <View style={s.plantContextBadge}>
+                    <Building2 size={12} color="#059669" strokeWidth={2.2} />
+                    <Text style={s.plantContextText} numberOfLines={1}>
+                      {currentPlant.name}
+                    </Text>
                   </View>
-                  <Text style={s.kpiLabel}>
-                    {t('labour.activeLabour', { defaultValue: 'Active Workers' })}
-                  </Text>
-                  <Text style={s.kpiValue}>
-                    {activeLabourCount}{' '}
-                    <Text style={s.kpiValueSub}>/ {labours.length}</Text>
-                  </Text>
-                </View>
-
-                <View style={s.kpiDivider} />
-
-                <View style={s.kpiItem}>
-                  <View style={[s.kpiIconWrapper, { backgroundColor: '#E0F2FE' }]}>
-                    <IconCalendar size={18} color="#0284C7" />
+                ) : (
+                  <View style={s.syncHealthPill}>
+                    <View style={s.syncPulseDot} />
+                    <Text style={s.syncStatusHealthText}>
+                      Sync: <Text style={s.syncBold}>Healthy</Text>
+                    </Text>
                   </View>
-                  <Text style={s.kpiLabel}>
-                    {t('labour.todayWork', { defaultValue: 'Today Wages' })}
-                  </Text>
-                  <Text style={[s.kpiValue, { color: '#0284C7' }]}>
-                    {formatCurrencyINR(todayWorkAmount, locale)}
-                  </Text>
-                </View>
+                )}
 
-                <View style={s.kpiDivider} />
-
-                <View style={s.kpiItem}>
-                  <View style={[s.kpiIconWrapper, { backgroundColor: '#FEE2E2' }]}>
-                    <IconWallet size={18} color="#DC2626" />
-                  </View>
-                  <Text style={s.kpiLabel}>
-                    {t('labour.totalOutstanding', { defaultValue: 'Total Due' })}
-                  </Text>
-                  <Text style={[s.kpiValue, { color: totalOutstandingDue > 0 ? '#DC2626' : '#078A45' }]}>
-                    {formatCurrencyINR(totalOutstandingDue, locale)}
+                <View style={s.syncCountersRow}>
+                  <View style={s.syncPulseDot} />
+                  <Text style={s.syncCounterText}>
+                    {syncSummary.pending > 0 ? (
+                      <>Queued: <Text style={s.syncBold}>{syncSummary.pending}</Text> • </>
+                    ) : null}
+                    Synced: <Text style={s.syncBold}>Live</Text>
                   </Text>
                 </View>
               </View>
             </MotionView>
 
-            {/* 3. Quick Action Hub (Sleek SaaS 2x2 Grid) */}
-            <MotionView delay={60} duration={260} translateY={6}>
+            {/* 3. Top KPI Metric Summary Grid (Admin Parity) */}
+            <MotionView delay={30} duration={260} translateY={6}>
+              <View style={s.kpiGridCard}>
+                <View style={s.kpiRow}>
+                  {/* Metric 1: Active Labour */}
+                  <View style={s.kpiItem}>
+                    <View style={[s.kpiIconWrapper, { backgroundColor: '#F3E8FF' }]}>
+                      <Users size={16} color="#7E22CE" strokeWidth={2.2} />
+                    </View>
+                    <Text style={s.kpiLabel}>
+                      {t('labour.activeLabour', { defaultValue: 'Active Labour' })}
+                    </Text>
+                    <Text style={s.kpiValue}>
+                      {activeLabourCount}{' '}
+                      <Text style={s.kpiValueSub}>/ {labours.length}</Text>
+                    </Text>
+                  </View>
+
+                  <View style={s.kpiDividerVertical} />
+
+                  {/* Metric 2: Today Worked */}
+                  <View style={s.kpiItem}>
+                    <View style={[s.kpiIconWrapper, { backgroundColor: '#E0F2FE' }]}>
+                      <Clock size={16} color="#0284C7" strokeWidth={2.2} />
+                    </View>
+                    <Text style={s.kpiLabel}>
+                      {t('labour.todayWorked', { defaultValue: 'Today Worked' })}
+                    </Text>
+                    <Text style={[s.kpiValue, { color: '#0284C7' }]}>
+                      {todayWorkedCount} <Text style={s.kpiValueSub}>workers</Text>
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={s.kpiDividerHorizontal} />
+
+                <View style={s.kpiRow}>
+                  {/* Metric 3: Today Work Cost */}
+                  <View style={s.kpiItem}>
+                    <View style={[s.kpiIconWrapper, { backgroundColor: '#DCFCE7' }]}>
+                      <Receipt size={16} color="#059669" strokeWidth={2.2} />
+                    </View>
+                    <Text style={s.kpiLabel}>
+                      {t('labour.todayWork', { defaultValue: "Today's Work Cost" })}
+                    </Text>
+                    <Text style={[s.kpiValue, { color: '#059669' }]}>
+                      {formatCurrencyINR(todayWorkAmount, locale)}
+                    </Text>
+                  </View>
+
+                  <View style={s.kpiDividerVertical} />
+
+                  {/* Metric 4: Total Outstanding / Advance */}
+                  <View style={s.kpiItem}>
+                    <View
+                      style={[
+                        s.kpiIconWrapper,
+                        { backgroundColor: totalOutstandingDue > 0 ? '#FEE2E2' : '#DCFCE7' },
+                      ]}
+                    >
+                      {totalOutstandingDue > 0 ? (
+                        <AlertCircle size={16} color="#DC2626" strokeWidth={2.2} />
+                      ) : (
+                        <Wallet size={16} color="#059669" strokeWidth={2.2} />
+                      )}
+                    </View>
+                    <Text style={s.kpiLabel}>
+                      {totalOutstandingDue > 0
+                        ? t('labour.totalOutstanding', { defaultValue: 'Total Due' })
+                        : t('labour.totalAdvance', { defaultValue: 'Total Advance' })}
+                    </Text>
+                    <Text
+                      style={[
+                        s.kpiValue,
+                        { color: totalOutstandingDue > 0 ? '#DC2626' : '#059669' },
+                      ]}
+                    >
+                      {formatCurrencyINR(
+                        totalOutstandingDue > 0 ? totalOutstandingDue : totalAdvancePaid,
+                        locale
+                      )}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </MotionView>
+
+            {/* 4. Quick Action Hub (Without Labour Reports Link) */}
+            <MotionView delay={50} duration={260} translateY={6}>
               <View style={s.sectionHeaderRow}>
                 <Text style={s.sectionTitle}>
                   {t('labour.quickActions', { defaultValue: 'Quick actions' })}
                 </Text>
+                {/* Work Log Shortcut Link (Admin Parity) */}
                 <PressableMotion
                   scaleOnPress={0.94}
-                  onPress={() => router.push('/labour/reports')}
-                  style={s.reportsLinkBtn}
+                  onPress={() => router.push('/production/labour')}
+                  style={s.historyLinkBtn}
                   accessibilityRole="button"
                 >
-                  <IconTrendLine size={14} color="#078A45" />
-                  <Text style={s.reportsLinkText}>
-                    {t('labour.reports', { defaultValue: 'Reports' })}
+                  <History size={13} color="#078A45" strokeWidth={2.2} />
+                  <Text style={s.historyLinkText}>
+                    {t('labour.workHistory', { defaultValue: 'Work logs' })}
                   </Text>
+                  <ChevronRight size={13} color="#078A45" strokeWidth={2.2} />
                 </PressableMotion>
               </View>
 
               <View style={s.actionGrid}>
-                {/* Hero CTA: Record Work */}
+                {/* CTA 1: Record Work */}
                 <PressableMotion
                   scaleOnPress={0.97}
                   style={[s.actionCard, s.actionCardHero]}
@@ -240,7 +363,7 @@ export function LabourListScreen() {
                 >
                   <View style={s.actionCardTop}>
                     <View style={[s.actionIconBox, s.actionIconBoxHero]}>
-                      <IconHardHat size={22} color="#FFFFFF" />
+                      <HardHat size={20} color="#FFFFFF" strokeWidth={2.2} />
                     </View>
                     <View style={s.badgePill}>
                       <Text style={s.badgePillText}>+ Shift</Text>
@@ -264,10 +387,10 @@ export function LabourListScreen() {
                 >
                   <View style={s.actionCardTop}>
                     <View style={[s.actionIconBox, { backgroundColor: '#E8F8F0' }]}>
-                      <IconLabourWorkerOutline size={22} color="#078A45" />
+                      <UserPlus size={20} color="#078A45" strokeWidth={2.2} />
                     </View>
                     <View style={s.chevronBox}>
-                      <IconChevronRight size={14} color="#94A3B8" />
+                      <ChevronRight size={14} color="#94A3B8" strokeWidth={2.2} />
                     </View>
                   </View>
                   <Text style={s.actionCardTitle}>
@@ -288,10 +411,10 @@ export function LabourListScreen() {
                 >
                   <View style={s.actionCardTop}>
                     <View style={[s.actionIconBox, { backgroundColor: '#FFF4EC' }]}>
-                      <IconWallet size={22} color="#EA580C" />
+                      <Wallet size={20} color="#EA580C" strokeWidth={2.2} />
                     </View>
                     <View style={s.chevronBox}>
-                      <IconChevronRight size={14} color="#94A3B8" />
+                      <ChevronRight size={14} color="#94A3B8" strokeWidth={2.2} />
                     </View>
                   </View>
                   <Text style={s.actionCardTitle}>
@@ -312,10 +435,10 @@ export function LabourListScreen() {
                 >
                   <View style={s.actionCardTop}>
                     <View style={[s.actionIconBox, { backgroundColor: '#F5F3FF' }]}>
-                      <IconOpenBook size={22} color="#7C3AED" />
+                      <Layers size={20} color="#7C3AED" strokeWidth={2.2} />
                     </View>
                     <View style={s.chevronBox}>
-                      <IconChevronRight size={14} color="#94A3B8" />
+                      <ChevronRight size={14} color="#94A3B8" strokeWidth={2.2} />
                     </View>
                   </View>
                   <Text style={s.actionCardTitle}>
@@ -328,9 +451,9 @@ export function LabourListScreen() {
               </View>
             </MotionView>
 
-            {/* 4. Directory Search & Filters */}
-            <MotionView delay={90} duration={260} translateY={6}>
-              <View style={[s.sectionHeaderRow, { marginTop: 22 }]}>
+            {/* 5. Directory Search & Filters (Zero Emojis, Pure Lucide) */}
+            <MotionView delay={70} duration={260} translateY={6}>
+              <View style={[s.sectionHeaderRow, { marginTop: 18 }]}>
                 <Text style={s.sectionTitle}>
                   {t('labour.directory', { defaultValue: 'Workforce Directory' })}
                 </Text>
@@ -341,12 +464,14 @@ export function LabourListScreen() {
 
               {/* Search Bar Input */}
               <View style={s.searchBarWrapper}>
-                <Text style={s.searchIcon}>🔍</Text>
+                <Search size={15} color="#64748B" strokeWidth={2.2} />
                 <TextInput
                   style={s.searchInput}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder={t('labour.searchPlaceholder', { defaultValue: 'Search worker name, phone or skill…' })}
+                  placeholder={t('labour.searchPlaceholder', {
+                    defaultValue: 'Search worker name, phone or skill…',
+                  })}
                   placeholderTextColor="#94A3B8"
                   clearButtonMode="while-editing"
                 />
@@ -357,70 +482,54 @@ export function LabourListScreen() {
                     style={s.clearSearchBtn}
                     accessibilityRole="button"
                   >
-                    <Text style={s.clearSearchText}>✕</Text>
+                    <X size={13} color="#64748B" strokeWidth={2.2} />
                   </PressableMotion>
                 ) : null}
               </View>
 
-              {/* Status Filter Tabs */}
-              <View style={s.tabsRow}>
-                <PressableMotion
-                  scaleOnPress={0.95}
-                  style={[s.tabPill, activeTab === 'ALL' && s.tabPillActive]}
-                  onPress={() => setActiveTab('ALL')}
-                >
-                  <Text style={[s.tabPillText, activeTab === 'ALL' && s.tabPillTextActive]}>
-                    {t('common.all', { defaultValue: 'All' })} ({tabCounts.all})
-                  </Text>
-                </PressableMotion>
-
-                <PressableMotion
-                  scaleOnPress={0.95}
-                  style={[s.tabPill, activeTab === 'ACTIVE' && s.tabPillActive]}
-                  onPress={() => setActiveTab('ACTIVE')}
-                >
-                  <Text style={[s.tabPillText, activeTab === 'ACTIVE' && s.tabPillTextActive]}>
-                    {t('labour.active', { defaultValue: 'Active' })} ({tabCounts.active})
-                  </Text>
-                </PressableMotion>
-
-                <PressableMotion
-                  scaleOnPress={0.95}
-                  style={[s.tabPill, activeTab === 'DUE' && s.tabPillActive]}
-                  onPress={() => setActiveTab('DUE')}
-                >
-                  <Text style={[s.tabPillText, activeTab === 'DUE' && s.tabPillTextActive]}>
-                    {t('labour.due', { defaultValue: 'With Due' })} ({tabCounts.due})
-                  </Text>
-                </PressableMotion>
-
-                <PressableMotion
-                  scaleOnPress={0.95}
-                  style={[s.tabPill, activeTab === 'ADVANCE' && s.tabPillActive]}
-                  onPress={() => setActiveTab('ADVANCE')}
-                >
-                  <Text style={[s.tabPillText, activeTab === 'ADVANCE' && s.tabPillTextActive]}>
-                    {t('labour.advance', { defaultValue: 'Advance' })} ({tabCounts.advance})
-                  </Text>
-                </PressableMotion>
-
-                <PressableMotion
-                  scaleOnPress={0.95}
-                  style={[s.tabPill, activeTab === 'SETTLED' && s.tabPillActive]}
-                  onPress={() => setActiveTab('SETTLED')}
-                >
-                  <Text style={[s.tabPillText, activeTab === 'SETTLED' && s.tabPillTextActive]}>
-                    {t('labour.settled', { defaultValue: 'Settled' })} ({tabCounts.settled})
-                  </Text>
-                </PressableMotion>
-              </View>
+              {/* Status Filter Tabs (Horizontal Scroll with Clean Count Badges) */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.tabsScrollContent}
+                style={s.tabsScrollView}
+              >
+                {[
+                  { key: 'ALL' as const, label: t('common.all', { defaultValue: 'All' }), count: tabCounts.all },
+                  { key: 'ACTIVE' as const, label: t('labour.active', { defaultValue: 'Active' }), count: tabCounts.active },
+                  { key: 'DUE' as const, label: t('labour.due', { defaultValue: 'Labour due' }), count: tabCounts.due },
+                  { key: 'ADVANCE' as const, label: t('labour.advance', { defaultValue: 'Advance' }), count: tabCounts.advance },
+                  { key: 'SETTLED' as const, label: t('labour.settled', { defaultValue: 'Settled' }), count: tabCounts.settled },
+                ].map((tab) => {
+                  const isSelected = activeTab === tab.key;
+                  return (
+                    <PressableMotion
+                      key={tab.key}
+                      scaleOnPress={0.94}
+                      style={[s.tabPill, isSelected && s.tabPillActive]}
+                      onPress={() => setActiveTab(tab.key)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                    >
+                      <Text style={[s.tabPillText, isSelected && s.tabPillTextActive]}>
+                        {tab.label}
+                      </Text>
+                      <View style={[s.tabCountBadge, isSelected && s.tabCountBadgeActive]}>
+                        <Text style={[s.tabCountText, isSelected && s.tabCountTextActive]}>
+                          {tab.count}
+                        </Text>
+                      </View>
+                    </PressableMotion>
+                  );
+                })}
+              </ScrollView>
             </MotionView>
           </View>
         }
         ListEmptyComponent={
           <View style={s.emptyContainer}>
             <View style={s.emptyIconCircle}>
-              <IconLabourWorkerOutline size={36} color="#078A45" />
+              <HardHat size={32} color="#078A45" strokeWidth={2.2} />
             </View>
             <Text style={s.emptyTitle}>
               {searchQuery
@@ -429,8 +538,12 @@ export function LabourListScreen() {
             </Text>
             <Text style={s.emptyDesc}>
               {searchQuery
-                ? t('labour.tryChangingSearch', { defaultValue: 'Try changing keywords or clearing the filter.' })
-                : t('labour.addFirstLabourerDesc', { defaultValue: 'Add your workforce to track attendance, piece rates and wage ledgers.' })}
+                ? t('labour.tryChangingSearch', {
+                    defaultValue: 'Try changing keywords or clearing the filter.',
+                  })
+                : t('labour.addFirstLabourerDesc', {
+                    defaultValue: 'Add your workforce to track attendance, piece rates and wage ledgers.',
+                  })}
             </Text>
             {!searchQuery ? (
               <PressableMotion
@@ -439,8 +552,9 @@ export function LabourListScreen() {
                 onPress={() => router.push('/labour/new')}
                 accessibilityRole="button"
               >
+                <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
                 <Text style={s.emptyAddBtnText}>
-                  + {t('labour.add', { defaultValue: 'Add labourer' })}
+                  {t('labour.add', { defaultValue: 'Add labourer' })}
                 </Text>
               </PressableMotion>
             ) : null}
@@ -475,7 +589,7 @@ export function LabourListScreen() {
                     <View style={s.workerInfoCol}>
                       <View style={s.nameWithStatusRow}>
                         <Text style={s.workerName} numberOfLines={1}>
-                          {item.name}
+                          {capitalizeName(item.name)}
                         </Text>
                         {item.status === 'INACTIVE' ? (
                           <View style={s.inactiveBadge}>
@@ -483,10 +597,20 @@ export function LabourListScreen() {
                           </View>
                         ) : null}
                       </View>
-                      <Text style={s.workerSubText} numberOfLines={1}>
-                        {item.defaultLabourCategory?.name || t('labour.generalWork', { defaultValue: 'General Labour' })}
-                        {item.mobile ? ` · 📞 ${item.mobile}` : ''}
-                      </Text>
+
+                      <View style={s.workerMetaRow}>
+                        <Text style={s.workerCategoryText} numberOfLines={1}>
+                          {item.defaultLabourCategory?.name ||
+                            t('labour.generalWork', { defaultValue: 'General Labour' })}
+                        </Text>
+                        {item.mobile ? (
+                          <View style={s.workerPhoneRow}>
+                            <View style={s.metaBullet} />
+                            <Phone size={11} color="#64748B" strokeWidth={2} />
+                            <Text style={s.workerPhoneText}>{item.mobile}</Text>
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
                   </View>
 
@@ -528,13 +652,13 @@ export function LabourListScreen() {
                           ? t('labour.settled', { defaultValue: 'Settled' })
                           : isAdvance
                           ? t('labour.advance', { defaultValue: 'Advance' })
-                          : t('labour.due', { defaultValue: 'Due' })}
+                          : t('labour.due', { defaultValue: 'Labour due' })}
                       </Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Card Footer: Quick Actions Bar */}
+                {/* Card Footer: Rate & Quick Actions */}
                 <View style={s.cardFooterRow}>
                   {item.defaultDailyRate != null ? (
                     <View style={s.ratePill}>
@@ -544,7 +668,7 @@ export function LabourListScreen() {
                     </View>
                   ) : (
                     <View style={s.ratePill}>
-                      <Text style={s.ratePillText}>Custom Rate</Text>
+                      <Text style={s.ratePillText}>Piece-rate</Text>
                     </View>
                   )}
 
@@ -563,7 +687,8 @@ export function LabourListScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Record work for ${item.name}`}
                     >
-                      <Text style={s.cardActionBtnPrimaryText}>+ Work</Text>
+                      <Plus size={11} color="#078A45" strokeWidth={2.5} />
+                      <Text style={s.cardActionBtnPrimaryText}>Work</Text>
                     </PressableMotion>
 
                     {/* Pay Button Shortcut */}
@@ -580,11 +705,12 @@ export function LabourListScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Record payment for ${item.name}`}
                     >
-                      <Text style={s.cardActionBtnSecondaryText}>₹ Pay</Text>
+                      <Banknote size={11} color="#D97706" strokeWidth={2.2} />
+                      <Text style={s.cardActionBtnSecondaryText}>Pay</Text>
                     </PressableMotion>
 
                     <View style={s.cardArrow}>
-                      <IconChevronRight size={16} color="#94A3B8" />
+                      <ChevronRight size={14} color="#94A3B8" strokeWidth={2.2} />
                     </View>
                   </View>
                 </View>
@@ -610,30 +736,92 @@ const s = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 48,
-    gap: 12,
+    gap: 10,
   },
   headerSection: {
-    paddingTop: 14,
-    paddingBottom: 6,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
 
-  /* 2. Top KPI Summary Card */
-  kpiCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+  /* 2. Top Sync / Status Bar */
+  syncStatusBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginBottom: 10,
+    gap: 8,
+  },
+  plantContextBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    flexShrink: 1,
+  },
+  plantContextText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  syncHealthPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  syncStatusHealthText: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  syncBold: {
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  syncCountersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  syncCounterText: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  syncPulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
+
+  /* 3. Top KPI Metric Summary Grid (Admin Parity) */
+  kpiGridCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#ECEEF2',
+    padding: 12,
+    marginBottom: 14,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
-    marginBottom: 16,
+    gap: 10,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   kpiItem: {
     flex: 1,
@@ -641,10 +829,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   kpiIconWrapper: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E8F8F0',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -666,58 +853,62 @@ const s = StyleSheet.create({
     fontWeight: '500',
     color: '#94A3B8',
   },
-  kpiDivider: {
+  kpiDividerVertical: {
     width: 1,
-    height: 36,
-    backgroundColor: '#E2E8F0',
+    height: 34,
+    backgroundColor: '#F1F5F9',
+  },
+  kpiDividerHorizontal: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
   },
 
-  /* Section Title Row */
+  /* Section Header */
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 8,
     paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
   sectionCountBadge: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#64748B',
   },
-  reportsLinkBtn: {
+  historyLinkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: '#E8F8F0',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: '#ECFDF5',
   },
-  reportsLinkText: {
-    fontSize: 12,
+  historyLinkText: {
+    fontSize: 11,
     fontWeight: '700',
     color: '#078A45',
   },
 
-  /* 3. Quick Action Hub (2x2 Grid) */
+  /* Quick Actions Grid */
   actionGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   actionCard: {
     width: '48.5%',
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#ECEEF2',
     padding: 12,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
@@ -728,21 +919,17 @@ const s = StyleSheet.create({
   actionCardHero: {
     backgroundColor: '#078A45',
     borderColor: '#078A45',
-    shadowColor: '#078A45',
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 2,
   },
   actionCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   actionIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -750,15 +937,15 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   badgePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
   },
   badgePillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
     color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
   },
   chevronBox: {
     width: 22,
@@ -769,68 +956,71 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   actionCardTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#0F172A',
     marginBottom: 2,
   },
   actionCardTitleHero: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
     marginBottom: 2,
   },
   actionCardDesc: {
-    fontSize: 11,
+    fontSize: 10.5,
+    fontWeight: '500',
     color: '#64748B',
-    lineHeight: 14,
   },
   actionCardDescHero: {
-    fontSize: 11,
-    color: '#C8EAD9',
-    lineHeight: 14,
+    fontSize: 10.5,
+    fontWeight: '500',
+    color: '#E8F8F0',
   },
 
-  /* 4. Search & Filters */
+  /* Search & Filters */
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 12,
-    height: 44,
-    marginBottom: 10,
-  },
-  searchIcon: {
-    fontSize: 14,
-    marginRight: 6,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 38,
+    marginBottom: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 12.5,
     color: '#0F172A',
-    fontWeight: '600',
+    paddingVertical: 0,
   },
   clearSearchBtn: {
-    padding: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  clearSearchText: {
-    fontSize: 12,
-    color: '#94A3B8',
-    fontWeight: '800',
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+  tabsScrollView: {
     marginBottom: 8,
+    marginHorizontal: -16,
+  },
+  tabsScrollContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+    alignItems: 'center',
   },
   tabPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -838,59 +1028,84 @@ const s = StyleSheet.create({
   tabPillActive: {
     backgroundColor: '#078A45',
     borderColor: '#078A45',
+    shadowColor: '#078A45',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 2,
   },
   tabPillText: {
     fontSize: 11.5,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  tabPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  tabCountBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 5.5,
+    paddingVertical: 1,
+    borderRadius: 8,
+    minWidth: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabCountBadgeActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  tabCountText: {
+    fontSize: 10,
     fontWeight: '700',
     color: '#64748B',
   },
-  tabPillTextActive: {
+  tabCountTextActive: {
     color: '#FFFFFF',
   },
 
   /* Labour Card */
   labourCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 14,
+    borderColor: '#ECEEF2',
+    padding: 12,
+    gap: 10,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
   },
   cardTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 10,
   },
   workerAvatarRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
     flex: 1,
-    paddingRight: 8,
   },
   avatarCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#E8F8F0',
-    borderWidth: 1.5,
-    borderColor: '#C8EAD9',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
   },
   avatarText: {
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: '800',
-    color: '#078A45',
-    letterSpacing: -0.2,
+    color: '#059669',
   },
   workerInfoCol: {
     flex: 1,
+    gap: 2,
   },
   nameWithStatusRow: {
     flexDirection: 'row',
@@ -898,79 +1113,94 @@ const s = StyleSheet.create({
     gap: 6,
   },
   workerName: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.2,
   },
   inactiveBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
     backgroundColor: '#F1F5F9',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 3,
   },
   inactiveBadgeText: {
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: '700',
-    color: '#94A3B8',
-  },
-  workerSubText: {
-    fontSize: 12,
     color: '#64748B',
-    marginTop: 2,
+  },
+  workerMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  workerCategoryText: {
+    fontSize: 11,
     fontWeight: '500',
+    color: '#64748B',
+  },
+  metaBullet: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: '#CBD5E1',
+  },
+  workerPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  workerPhoneText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
   },
 
-  /* Balance Badge */
+  /* Balance Col */
   balanceCol: {
     alignItems: 'flex-end',
   },
   balanceBadge: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
-    alignItems: 'flex-end',
-    borderWidth: 1,
-  },
-  balanceBadgeSettled: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
-  },
-  balanceBadgeAdvance: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
+    alignItems: 'center',
   },
   balanceBadgeDue: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: '#FEE2E2',
+  },
+  balanceBadgeAdvance: {
+    backgroundColor: '#E0E7FF',
+  },
+  balanceBadgeSettled: {
+    backgroundColor: '#F1F5F9',
   },
   balanceBadgeAmount: {
-    fontSize: 13.5,
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: -0.2,
   },
-  balanceTextSettled: {
-    color: '#15803D',
-  },
-  balanceTextAdvance: {
-    color: '#1D4ED8',
+  balanceBadgeLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    marginTop: 1,
   },
   balanceTextDue: {
     color: '#DC2626',
   },
-  balanceBadgeLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    marginTop: 1,
+  balanceLabelDue: {
+    color: '#DC2626',
   },
-  balanceLabelSettled: {
-    color: '#16A34A',
+  balanceTextAdvance: {
+    color: '#4338CA',
   },
   balanceLabelAdvance: {
-    color: '#2563EB',
+    color: '#4338CA',
   },
-  balanceLabelDue: {
-    color: '#EF4444',
+  balanceTextSettled: {
+    color: '#64748B',
+  },
+  balanceLabelSettled: {
+    color: '#64748B',
   },
 
   /* Card Footer */
@@ -978,57 +1208,66 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F8FAFC',
+    paddingTop: 8,
   },
   ratePill: {
-    paddingHorizontal: 8,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#ECEEF2',
   },
   ratePillText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10.5,
+    fontWeight: '600',
     color: '#475569',
   },
   cardActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   cardActionBtnPrimary: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: '#E8F8F0',
-    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 0.8,
     borderColor: '#A7F3D0',
   },
   cardActionBtnPrimaryText: {
-    fontSize: 11.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#078A45',
   },
   cardActionBtnSecondary: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: '#FFF4EC',
-    borderWidth: 1,
-    borderColor: '#FED7AA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 0.8,
+    borderColor: '#FDE68A',
   },
   cardActionBtnSecondaryText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#EA580C',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#D97706',
   },
   cardArrow: {
-    marginLeft: 2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   /* Empty State */
@@ -1039,38 +1278,39 @@ const s = StyleSheet.create({
     paddingHorizontal: 20,
   },
   emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#E8F8F0',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#0F172A',
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   emptyDesc: {
-    fontSize: 13,
+    fontSize: 11.5,
     color: '#64748B',
     textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   emptyAddBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: '#078A45',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   emptyAddBtnText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 12,
     fontWeight: '700',
   },
 });

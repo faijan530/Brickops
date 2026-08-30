@@ -1,23 +1,25 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import {
+  BarChart3,
+  Building2,
+  ChevronRight,
+  Globe,
+  Layers,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  User,
+} from 'lucide-react-native';
 import { useAppStore } from '@/core/state/app-store';
 import { DEFAULT_LOCALE, LOCALE_OPTIONS } from '@/core/i18n/locale-registry';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { MotionView, PressableMotion } from '@/design-system/motion';
-import {
-  IconBarChart,
-  IconChevronRight,
-  IconFactory,
-  IconGlobe,
-  IconLayers,
-  IconLogout,
-  IconSync,
-  IconUser,
-  MoreHeaderIllustration,
-} from '@/design-system/components/BrickIcons';
+import { MoreHeaderIllustration } from '@/design-system/components/BrickIcons';
 import { logoutCurrentAccount } from '@/modules/auth/logout';
 
 export default function MoreScreen() {
@@ -27,34 +29,24 @@ export default function MoreScreen() {
 
   const sync = useAppStore((state) => state.sync);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const unsynced = sync.pending + sync.needsAttention;
 
   const performLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
     await logoutCurrentAccount();
+    setShowLogoutModal(false);
     router.replace('/login');
   };
 
-  const logout = () => {
-    if (unsynced === 0) {
-      void performLogout();
-      return;
-    }
-    Alert.alert(
-      t('syncCenter.logoutPendingTitle'),
-      t('syncCenter.logoutPendingBody', { count: unsynced }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('syncCenter.syncBeforeLogout'), onPress: () => router.push('/sync-status') },
-        { text: t('syncCenter.logoutAnyway'), style: 'destructive', onPress: () => void performLogout() },
-      ]
-    );
+  const openLogoutConfirm = () => {
+    setShowLogoutModal(true);
   };
 
   return (
     <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
-      {/* 1. Reusable Mint Screen Header */}
+      {/* 1. Mint Screen Header */}
       <BrickScreenHeader
         title={t('navigation.more', { defaultValue: 'More' })}
         subtitle={t('navigation.moreSubtitle', {
@@ -66,8 +58,9 @@ export default function MoreScreen() {
 
       {/* 2. Main Body Content */}
       <View style={styles.bodyContainer}>
-        <MotionView delay={40} duration={260} translateY={8}>
-          {/* Main Navigation Card */}
+        {/* Section 1: System & Preferences */}
+        <MotionView delay={30} duration={240} translateY={6}>
+          <Text style={styles.sectionHeaderTitle}>PREFERENCES & SYSTEM</Text>
           <View style={styles.navCard}>
             {/* Language Selection Row */}
             <PressableMotion
@@ -78,15 +71,16 @@ export default function MoreScreen() {
               accessibilityLabel={`Language, ${currentLanguageLabel}`}
             >
               <View style={[styles.iconTile, styles.slateTile]}>
-                <IconGlobe size={22} color="#475569" />
+                <Globe size={20} color="#475569" />
               </View>
-              <View style={styles.labelWithBadge}>
-                <Text style={styles.rowLabel}>{t('language.title', { defaultValue: 'Language' })}</Text>
-                <View style={styles.languageBadge}>
-                  <Text style={styles.languageBadgeText}>{currentLanguageLabel}</Text>
-                </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>{t('language.title', { defaultValue: 'Language' })}</Text>
+                <Text style={styles.rowSub}>App display language</Text>
               </View>
-              <IconChevronRight size={18} color="#07833F" />
+              <View style={styles.languageBadge}>
+                <Text style={styles.languageBadgeText}>{currentLanguageLabel}</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
             </PressableMotion>
 
             <View style={styles.divider} />
@@ -100,15 +94,18 @@ export default function MoreScreen() {
               accessibilityLabel={`${t('syncCenter.title')}, ${unsynced}`}
             >
               <View style={[styles.iconTile, styles.mintTile]}>
-                <IconSync size={22} color="#07833F" />
+                <RefreshCw size={20} color="#07833F" />
               </View>
-              <View style={styles.labelWithBadge}>
-                <Text style={styles.rowLabel}>{t('syncCenter.title')}</Text>
-                <View style={styles.countBadge}>
-                  <Text style={styles.countText}>{unsynced}</Text>
-                </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>{t('syncCenter.title', { defaultValue: 'Sync status' })}</Text>
+                <Text style={styles.rowSub}>Offline queue & cloud sync</Text>
               </View>
-              <IconChevronRight size={18} color="#07833F" />
+              <View style={[styles.countBadge, unsynced > 0 && styles.countBadgeWarning]}>
+                <Text style={[styles.countText, unsynced > 0 && styles.countTextWarning]}>
+                  {unsynced > 0 ? `${unsynced} Pending` : 'Synced'}
+                </Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
             </PressableMotion>
 
             <View style={styles.divider} />
@@ -122,14 +119,21 @@ export default function MoreScreen() {
               accessibilityLabel={t('management.activePlant')}
             >
               <View style={[styles.iconTile, styles.mintTile]}>
-                <IconFactory size={22} color="#07833F" />
+                <Building2 size={20} color="#07833F" />
               </View>
-              <Text style={styles.rowLabelOnly}>{t('management.activePlant')}</Text>
-              <IconChevronRight size={18} color="#07833F" />
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>{t('management.activePlant', { defaultValue: 'Active plant' })}</Text>
+                <Text style={styles.rowSub}>Switch or view plant details</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
             </PressableMotion>
+          </View>
+        </MotionView>
 
-            <View style={styles.divider} />
-
+        {/* Section 2: Management & Insights */}
+        <MotionView delay={60} duration={240} translateY={6}>
+          <Text style={styles.sectionHeaderTitle}>MANAGEMENT & INSIGHTS</Text>
+          <View style={styles.navCard}>
             {/* Masters Row */}
             <PressableMotion
               scaleOnPress={0.98}
@@ -139,10 +143,13 @@ export default function MoreScreen() {
               accessibilityLabel={t('management.masters')}
             >
               <View style={[styles.iconTile, styles.blueTile]}>
-                <IconLayers size={22} color="#1473E6" />
+                <Layers size={20} color="#1473E6" />
               </View>
-              <Text style={styles.rowLabelOnly}>{t('management.masters')}</Text>
-              <IconChevronRight size={18} color="#07833F" />
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>{t('management.masters', { defaultValue: 'Masters' })}</Text>
+                <Text style={styles.rowSub}>Bricks, units, materials, expenses</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
             </PressableMotion>
 
             <View style={styles.divider} />
@@ -156,21 +163,33 @@ export default function MoreScreen() {
               accessibilityLabel={t('reports.title')}
             >
               <View style={[styles.iconTile, styles.orangeTile]}>
-                <IconBarChart size={22} color="#F97316" />
+                <BarChart3 size={20} color="#F97316" />
               </View>
-              <Text style={styles.rowLabelOnly}>{t('reports.title')}</Text>
-              <IconChevronRight size={18} color="#07833F" />
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>{t('reports.title', { defaultValue: 'Reports' })}</Text>
+                <Text style={styles.rowSub}>Sales, production, cashflow & P&L</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
             </PressableMotion>
           </View>
+        </MotionView>
 
-          {/* Account & Logout Card */}
+        {/* Section 3: Account & Red Danger Logout */}
+        <MotionView delay={90} duration={240} translateY={6}>
+          <Text style={styles.sectionHeaderTitle}>ACCOUNT & SESSION</Text>
           <View style={styles.accountCard}>
             <View style={styles.accountHeaderRow}>
-              <View style={[styles.iconTile, styles.mintTile]}>
-                <IconUser size={22} color="#07833F" />
+              <View style={styles.avatarTile}>
+                <User size={20} color="#4F46E5" />
               </View>
               <View style={styles.accountTextCol}>
-                <Text style={styles.accountHeading}>{t('auth.account', { defaultValue: 'Account' })}</Text>
+                <View style={styles.accountTitleRow}>
+                  <Text style={styles.accountHeading}>{t('auth.account', { defaultValue: 'Account' })}</Text>
+                  <View style={styles.activeBadge}>
+                    <ShieldCheck size={11} color="#07833F" style={{ marginRight: 3 }} />
+                    <Text style={styles.activeBadgeText}>Signed In</Text>
+                  </View>
+                </View>
                 <Text style={styles.accountBody}>
                   {t('auth.accountSignOutDesc', {
                     defaultValue: 'Sign out from this phone. Confirmed offline records are never silently deleted.',
@@ -179,25 +198,65 @@ export default function MoreScreen() {
               </View>
             </View>
 
-            <Pressable
-              onPress={logout}
+            {/* Red Danger Logout CTA Button */}
+            <PressableMotion
+              scaleOnPress={0.97}
+              onPress={openLogoutConfirm}
               disabled={loggingOut}
               accessibilityRole="button"
               accessibilityLabel={loggingOut ? t('auth.loggingOut') : t('auth.logout')}
-              style={({ pressed }) => [
-                styles.logoutButton,
-                pressed && !loggingOut && styles.logoutButtonPressed,
+              style={[
+                styles.logoutDangerButton,
                 loggingOut && styles.logoutButtonDisabled,
               ]}
             >
-              <IconLogout size={22} color="#FFFFFF" />
+              <LogOut size={18} color="#FFFFFF" strokeWidth={2.2} />
               <Text style={styles.logoutButtonText}>
-                {loggingOut ? t('auth.loggingOut') : t('auth.logout')}
+                {loggingOut ? t('auth.loggingOut', { defaultValue: 'Signing out...' }) : t('auth.logout', { defaultValue: 'Logout' })}
               </Text>
-            </Pressable>
+            </PressableMotion>
           </View>
         </MotionView>
       </View>
+
+      {/* Enterprise SaaS Logout Confirmation Modal */}
+      <BrickConfirmModal
+        visible={showLogoutModal}
+        onClose={() => setShowLogoutModal(false)}
+        onConfirm={performLogout}
+        title={t('auth.logoutConfirmTitle', { defaultValue: 'Sign Out of BrickOps?' })}
+        subtitle="Active Session & Offline Protection"
+        variant="danger"
+        icon={<LogOut size={22} color="#E11D48" strokeWidth={2.2} />}
+        confirmText={t('auth.logout', { defaultValue: 'Sign Out' })}
+        confirmIcon={<LogOut size={16} color="#FFFFFF" strokeWidth={2.2} />}
+        cancelText={t('common.cancel', { defaultValue: 'Stay Signed In' })}
+        loading={loggingOut}
+        highlightBadge={unsynced > 0 ? `${unsynced} Unsynced Records` : 'Safe to Sign Out'}
+        highlightLabel="Plant Device Status"
+        highlightRows={[
+          {
+            label: 'Current Session',
+            value: 'Plant Manager / Operator',
+          },
+          {
+            label: 'Offline Data State',
+            value: unsynced > 0 ? `${unsynced} pending sync` : '100% Synchronized',
+            color: unsynced > 0 ? '#D97706' : '#07833F',
+          },
+        ]}
+        noticeText={
+          unsynced > 0
+            ? t('syncCenter.logoutPendingBody', {
+                count: unsynced,
+                defaultValue: `You have ${unsynced} unsynced change(s). Offline records are preserved, but syncing before signout is strongly recommended.`,
+              })
+            : t('auth.accountSignOutDesc', {
+                defaultValue: 'Your plant records and confirmed offline vouchers will remain securely preserved on this phone.',
+              })
+        }
+        noticeType={unsynced > 0 ? 'warning' : 'security'}
+      />
     </Screen>
   );
 }
@@ -208,157 +267,213 @@ const styles = StyleSheet.create({
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
     gap: 0,
-    paddingBottom: 88,
+    paddingBottom: 96,
   },
   bodyContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 24,
-    flexGrow: 1,
+    gap: 18,
   },
-  languageBadge: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 12,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  languageBadgeText: {
-    color: '#334155',
-    fontSize: 14,
-    fontWeight: '600',
+  sectionHeaderTitle: {
+    color: '#64748B',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+    marginLeft: 4,
   },
   navCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.04)',
+    borderColor: '#E2E8F0',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 2,
-    paddingHorizontal: 18,
-    marginBottom: 20,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 1.5,
+    paddingHorizontal: 16,
   },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 76,
+    paddingVertical: 14,
+    gap: 12,
   },
   iconTile: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mintTile: {
     backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
   },
   blueTile: {
     backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
   },
   orangeTile: {
     backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FFEDD5',
   },
   slateTile: {
     backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  labelWithBadge: {
+  rowContent: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 16,
-    gap: 12,
+    gap: 2,
   },
-  rowLabelOnly: {
-    flex: 1,
-    marginLeft: 16,
-    color: '#07152F',
-    fontSize: 17,
+  rowTitle: {
+    color: '#0F172A',
+    fontSize: 15,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  rowLabel: {
-    color: '#07152F',
-    fontSize: 17,
+  rowSub: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  languageBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginRight: 4,
+  },
+  languageBadgeText: {
+    color: '#334155',
+    fontSize: 12,
     fontWeight: '700',
   },
   countBadge: {
     backgroundColor: '#ECFDF5',
-    paddingHorizontal: 14,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    marginRight: 4,
+  },
+  countBadgeWarning: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
   },
   countText: {
     color: '#07833F',
-    fontSize: 15,
+    fontSize: 12,
     fontWeight: '700',
+  },
+  countTextWarning: {
+    color: '#D97706',
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(100, 116, 139, 0.10)',
-    marginLeft: 64,
+    backgroundColor: '#F1F5F9',
+    marginLeft: 54,
   },
   accountCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.04)',
+    borderColor: '#E2E8F0',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 2,
-    padding: 20,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 1.5,
+    padding: 16,
+    gap: 14,
   },
   accountHeaderRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    gap: 12,
+  },
+  avatarTile: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#E0E7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   accountTextCol: {
     flex: 1,
-    marginLeft: 16,
+    gap: 3,
+  },
+  accountTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   accountHeading: {
-    color: '#07152F',
-    fontSize: 19,
+    color: '#0F172A',
+    fontSize: 15.5,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  activeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  activeBadgeText: {
+    color: '#07833F',
+    fontSize: 10.5,
     fontWeight: '700',
-    marginBottom: 4,
   },
   accountBody: {
     color: '#64748B',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 12,
+    lineHeight: 17,
     fontWeight: '400',
   },
-  logoutButton: {
-    backgroundColor: '#07833F',
-    height: 56,
-    borderRadius: 14,
+  logoutDangerButton: {
+    backgroundColor: '#E11D48',
+    height: 48,
+    borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginTop: 18,
-  },
-  logoutButtonPressed: {
-    backgroundColor: '#066B33',
+    gap: 8,
+    shadowColor: '#E11D48',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 2,
   },
   logoutButtonDisabled: {
     opacity: 0.6,
   },
   logoutButtonText: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '700',
+    letterSpacing: -0.1,
   },
 });

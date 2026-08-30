@@ -71,6 +71,8 @@ export interface PurchasePayload {
   notes?: string;
   idempotencyKey: string;
   cashierId?: string;
+  useAdvance?: boolean;
+  advanceApplyAmount?: number;
 }
 
 export interface MaterialLedgerEntry {
@@ -108,7 +110,7 @@ export interface CashierOption {
   id: string;
   plantId: string;
   isActive: boolean;
-  user: { id?: string; fullName: string };
+  user: { id?: string; fullName: string; mobile?: string; phone?: string };
   currentBalance: string;
 }
 

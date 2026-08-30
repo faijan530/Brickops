@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
+  ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -17,6 +17,7 @@ import { formatCurrencyINR, formatDate, type SupportedLocale } from '@/core/i18n
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickBrandFooter } from '@/design-system/components/BrickBrandFooter';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import {
   ShimmerProvider,
   SkeletonBox,
@@ -24,6 +25,7 @@ import {
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import {
   AccountsHeaderIllustration,
+  IconCheck,
   IconClock,
   IconIndianRupee,
   IconReceivePayment,
@@ -31,6 +33,8 @@ import {
   IconWallet,
 } from '@/design-system/components/BrickIcons';
 import { cashierApi, type CashierLedger } from './api';
+
+const PAGE_SIZE = 15;
 
 type TypeFilter =
   | 'ALL'
@@ -146,6 +150,8 @@ export function CashierDetailScreen() {
   const [showReversed, setShowReversed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   // Queries
   const summaryQuery = useQuery({
@@ -182,43 +188,30 @@ export function CashierDetailScreen() {
     }
   }, [qc, id]);
 
-  const toggleStatus = async () => {
+  const toggleStatus = () => {
+    if (!cashier) return;
+    setStatusError(null);
+    setShowStatusModal(true);
+  };
+
+  const handleExecuteStatusToggle = async () => {
     if (!cashier) return;
     const newStatus = !cashier.isActive;
-    const actionLabel = newStatus
-      ? t('cashier.activate', { defaultValue: 'Activate cashier' })
-      : t('cashier.deactivate', { defaultValue: 'Deactivate cashier' });
-
-    Alert.alert(
-      actionLabel,
-      newStatus
-        ? t('cashier.activateConfirm', { defaultValue: 'Are you sure you want to activate this cashier account?' })
-        : t('cashier.deactivateConfirm', { defaultValue: 'Are you sure you want to deactivate this cashier account?' }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: actionLabel,
-          style: newStatus ? 'default' : 'destructive',
-          onPress: async () => {
-            setToggling(true);
-            try {
-              await cashierApi.update(cashier.id, newStatus);
-              await Promise.allSettled([
-                qc.invalidateQueries({ queryKey: ['cashiers'] }),
-                qc.invalidateQueries({ queryKey: ['cashier-summary', id] }),
-              ]);
-            } catch {
-              Alert.alert(
-                t('common.error', { defaultValue: 'Error' }),
-                t('cashier.statusUpdateFailed', { defaultValue: 'Failed to update cashier status.' })
-              );
-            } finally {
-              setToggling(false);
-            }
-          },
-        },
-      ]
-    );
+    setToggling(true);
+    try {
+      await cashierApi.update(cashier.id, newStatus);
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: ['cashiers'] }),
+        qc.invalidateQueries({ queryKey: ['cashier-summary', id] }),
+      ]);
+      setShowStatusModal(false);
+    } catch {
+      setStatusError(
+        t('cashier.statusUpdateFailed', { defaultValue: 'Failed to update cashier status.' })
+      );
+    } finally {
+      setToggling(false);
+    }
   };
 
   // Filter ledger rows
@@ -249,6 +242,61 @@ export function CashierDetailScreen() {
       return true;
     });
   }, [ledgerQuery.data?.rows, showReversed, typeFilter, search]);
+
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const visibleRows = useMemo(
+    () => filteredRows.slice(0, visibleCount),
+    [filteredRows, visibleCount]
+  );
+  const hasMore = visibleCount < filteredRows.length;
+
+  const handleLoadMore = useCallback(() => {
+    if (loadingMore || !hasMore || ledgerQuery.isLoading) return;
+    setLoadingMore(true);
+    setTimeout(() => {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredRows.length));
+      setLoadingMore(false);
+    }, 350);
+  }, [loadingMore, hasMore, ledgerQuery.isLoading, filteredRows.length]);
+
+  const renderFooter = useCallback(() => {
+    if (ledgerQuery.isLoading) return null;
+
+    if (loadingMore || (hasMore && filteredRows.length > PAGE_SIZE)) {
+      return (
+        <View style={styles.loadingFooter}>
+          <ActivityIndicator size="small" color="#0D8A58" />
+          <Text style={styles.loadingFooterText}>
+            {t('common.loadingMore', {
+              defaultValue: `Loading more transactions (${visibleRows.length}/${filteredRows.length})…`,
+            })}
+          </Text>
+        </View>
+      );
+    }
+
+    if (filteredRows.length > 0) {
+      return (
+        <>
+          <View style={styles.endOfListContainer}>
+            <View style={styles.endOfListCheckCircle}>
+              <IconCheck size={12} color="#0D8A58" />
+            </View>
+            <Text style={styles.endOfListText}>
+              {t('cashier.allLoaded', {
+                defaultValue: `All ${filteredRows.length} transactions loaded`,
+              })}
+            </Text>
+          </View>
+          <BrickBrandFooter delay={100} />
+        </>
+      );
+    }
+
+    return <BrickBrandFooter delay={100} />;
+  }, [ledgerQuery.isLoading, loadingMore, hasMore, filteredRows.length, visibleRows.length, t]);
 
   const summary = summaryQuery.data ?? {
     openingBalance: cashier?.openingBalance ?? '0',
@@ -290,10 +338,15 @@ export function CashierDetailScreen() {
       {/* 2. Main Body */}
       <View style={styles.bodyContainer}>
         <FlatList
-          data={filteredRows}
+          data={visibleRows}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.3}
+          initialNumToRender={PAGE_SIZE}
+          maxToRenderPerBatch={PAGE_SIZE}
+          windowSize={5}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -490,15 +543,20 @@ export function CashierDetailScreen() {
               <View style={styles.ledgerHeaderSection}>
                 <View style={styles.ledgerTitleRow}>
                   <Text style={styles.ledgerSectionTitle}>
-                    {t('cashier.ledger', { defaultValue: 'Cashier Ledger' })}
+                    {t('cashier.ledger', { defaultValue: 'Cashier ledger' })}
                   </Text>
+
+                  {/* Show / Hide Reversed Vouchers Toggle */}
                   <PressableMotion
                     style={[
                       styles.reversedToggleBtn,
                       showReversed && styles.reversedToggleBtnActive,
                     ]}
                     scaleOnPress={0.96}
-                    onPress={() => setShowReversed(!showReversed)}
+                    onPress={() => {
+                      setShowReversed(!showReversed);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
                   >
                     <IconClock size={13} color={showReversed ? '#7C3AED' : '#64748B'} />
                     <Text
@@ -524,7 +582,10 @@ export function CashierDetailScreen() {
                     })}
                     placeholderTextColor="#94A3B8"
                     value={search}
-                    onChangeText={setSearch}
+                    onChangeText={(text) => {
+                      setSearch(text);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
                     autoCorrect={false}
                     clearButtonMode="while-editing"
                   />
@@ -551,7 +612,10 @@ export function CashierDetailScreen() {
                           isSelected && styles.filterPillSelected,
                         ]}
                         scaleOnPress={0.96}
-                        onPress={() => setTypeFilter(filterItem.key)}
+                        onPress={() => {
+                          setTypeFilter(filterItem.key);
+                          setVisibleCount(PAGE_SIZE);
+                        }}
                       >
                         <Text
                           style={[
@@ -594,9 +658,64 @@ export function CashierDetailScreen() {
           renderItem={({ item, index }) => (
             <LedgerRowItem item={item} locale={locale} index={index} t={t} />
           )}
-          ListFooterComponent={<BrickBrandFooter delay={100} />}
+          ListFooterComponent={renderFooter}
         />
       </View>
+
+      {/* Reusable Confirm Status Modal */}
+      <BrickConfirmModal
+        visible={showStatusModal}
+        onClose={() => setShowStatusModal(false)}
+        onConfirm={handleExecuteStatusToggle}
+        variant={cashier?.isActive ? 'danger' : 'success'}
+        title={
+          cashier?.isActive
+            ? t('cashier.deactivate', { defaultValue: 'Deactivate Cashier' })
+            : t('cashier.activate', { defaultValue: 'Activate Cashier' })
+        }
+        subtitle={t('cashier.statusSubtitle', { defaultValue: 'Cashier Account Status' })}
+        message={
+          cashier?.isActive
+            ? t('cashier.deactivateConfirm', {
+                defaultValue: 'Are you sure you want to deactivate this cashier account?',
+              })
+            : t('cashier.activateConfirm', {
+                defaultValue: 'Are you sure you want to activate this cashier account?',
+              })
+        }
+        highlightLabel="CASHIER ACCOUNT"
+        highlightAmount={formatCurrencyINR(Number(summaryQuery.data?.currentBalance ?? 0), locale)}
+        highlightBadge={cashier?.isActive ? 'Status: Active' : 'Status: Inactive'}
+        highlightRows={[
+          {
+            label: t('cashier.user', { defaultValue: 'Staff Member' }),
+            value: cashier?.user?.fullName ?? 'Cashier Staff',
+          },
+          {
+            label: t('management.plant', { defaultValue: 'Plant' }),
+            value: cashier?.plant?.name ?? 'Assigned Plant',
+          },
+        ]}
+        noticeText={
+          statusError
+            ? statusError
+            : cashier?.isActive
+            ? t('cashier.deactivateNotice', {
+                defaultValue: 'Deactivating will prevent this cashier from recording new vouchers or receiving funds.',
+              })
+            : t('cashier.activateNotice', {
+                defaultValue: 'Activating will allow this cashier to manage cash and handle plant vouchers.',
+              })
+        }
+        noticeType={statusError || cashier?.isActive ? 'warning' : 'info'}
+        confirmText={
+          cashier?.isActive
+            ? t('cashier.deactivate', { defaultValue: 'Deactivate' })
+            : t('cashier.activate', { defaultValue: 'Activate' })
+        }
+        cancelText={t('common.cancel', { defaultValue: 'Cancel' })}
+        loading={toggling}
+      />
     </Screen>
   );
 }
@@ -1163,5 +1282,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     textAlign: 'center',
+  },
+  loadingFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 18,
+  },
+  loadingFooterText: {
+    fontSize: 12,
+    color: '#0D8A58',
+    fontWeight: '700',
+  },
+  endOfListContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 16,
+  },
+  endOfListCheckCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#E8F8F0',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  endOfListText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
   },
 });

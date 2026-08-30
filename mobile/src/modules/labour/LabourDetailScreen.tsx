@@ -11,26 +11,42 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  Banknote,
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronRight,
+  Clock,
+  HardHat,
+  IndianRupee,
+  Layers,
+  PeopleHeaderIllustration,
+  Phone,
+  RotateCcw,
+  ShieldAlert,
+  Tag,
+  User,
+  Wallet,
+} from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
 import { formatCurrencyINR, formatDate, type SupportedLocale } from '@/core/i18n';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
-import {
-  IconCalendar,
-  IconChevronRight,
-  IconHardHat,
-  IconIndianRupee,
-  IconLabourWorkerOutline,
-  IconOpenBook,
-  IconRotateCcw,
-  IconWallet,
-  PeopleHeaderIllustration,
-} from '@/design-system/components/BrickIcons';
 import { labourApi } from './api';
 import { labourBalance } from './model';
 
 type DetailTab = 'WORK' | 'PAYMENTS' | 'LEDGER';
+
+function capitalizeName(name?: string | null): string {
+  if (!name) return 'Worker';
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
 
 export function LabourDetailScreen() {
   const { t } = useTranslation();
@@ -96,7 +112,7 @@ export function LabourDetailScreen() {
       <Screen scroll={false} style={styles.screenSafeArea} contentStyle={styles.screenContent}>
         {/* 1. Header */}
         <BrickScreenHeader
-          title={labour?.name ?? t('labour.labourer', { defaultValue: 'Labour Profile' })}
+          title={capitalizeName(labour?.name) || t('labour.labourer', { defaultValue: 'Labour Profile' })}
           subtitle={
             labour?.mobile
               ? `${labour.mobile} • ${labour.defaultLabourCategory?.name ?? 'General'}`
@@ -126,7 +142,7 @@ export function LabourDetailScreen() {
             <View style={styles.heroCard}>
               <View style={styles.heroHeaderRow}>
                 <View style={styles.heroBadgeRow}>
-                  <IconWallet
+                  <Wallet
                     size={16}
                     color={
                       balance.kind === 'DUE'
@@ -135,6 +151,7 @@ export function LabourDetailScreen() {
                         ? '#0D8A58'
                         : '#64748B'
                     }
+                    strokeWidth={2.2}
                   />
                   <Text style={styles.heroLabel}>
                     {t(`labour.${balance.kind.toLowerCase()}`, { defaultValue: balance.kind })}
@@ -224,7 +241,7 @@ export function LabourDetailScreen() {
                 style={styles.actionBtnSecondary}
               >
                 <View style={styles.actionIconCircleMint}>
-                  <IconHardHat size={20} color="#0D8A58" />
+                  <HardHat size={20} color="#0D8A58" strokeWidth={2.2} />
                 </View>
                 <View style={styles.actionTextCol}>
                   <Text style={styles.actionTitlePrimary}>
@@ -245,7 +262,7 @@ export function LabourDetailScreen() {
                 style={styles.actionBtnPrimary}
               >
                 <View style={styles.actionIconCircleDark}>
-                  <IconIndianRupee size={20} color="#FFFFFF" />
+                  <IndianRupee size={20} color="#FFFFFF" strokeWidth={2.2} />
                 </View>
                 <View style={styles.actionTextCol}>
                   <Text style={styles.actionTitleWhite}>
@@ -309,7 +326,7 @@ export function LabourDetailScreen() {
                   <ActivityIndicator size="small" color="#0D8A58" style={styles.loader} />
                 ) : workItems.length === 0 ? (
                   <View style={styles.emptyCard}>
-                    <IconHardHat size={32} color="#94A3B8" />
+                    <HardHat size={32} color="#94A3B8" strokeWidth={2} />
                     <Text style={styles.emptyText}>No work entries recorded yet.</Text>
                   </View>
                 ) : (
@@ -366,7 +383,7 @@ export function LabourDetailScreen() {
                           }
                           style={styles.reverseActionRow}
                         >
-                          <IconRotateCcw size={14} color="#DC2626" />
+                          <RotateCcw size={13} color="#DC2626" strokeWidth={2.2} />
                           <Text style={styles.reverseActionText}>
                             {t('labour.reverse', { defaultValue: 'Reverse Entry' })}
                           </Text>
@@ -384,7 +401,7 @@ export function LabourDetailScreen() {
                   <ActivityIndicator size="small" color="#0D8A58" style={styles.loader} />
                 ) : paymentItems.length === 0 ? (
                   <View style={styles.emptyCard}>
-                    <IconIndianRupee size={32} color="#94A3B8" />
+                    <IndianRupee size={32} color="#94A3B8" strokeWidth={2} />
                     <Text style={styles.emptyText}>No payments recorded yet.</Text>
                   </View>
                 ) : (
@@ -443,7 +460,7 @@ export function LabourDetailScreen() {
                           }
                           style={styles.reverseActionRow}
                         >
-                          <IconRotateCcw size={14} color="#DC2626" />
+                          <RotateCcw size={13} color="#DC2626" strokeWidth={2.2} />
                           <Text style={styles.reverseActionText}>
                             {t('labour.reverse', { defaultValue: 'Reverse Payment' })}
                           </Text>
@@ -461,7 +478,7 @@ export function LabourDetailScreen() {
                   <ActivityIndicator size="small" color="#0D8A58" style={styles.loader} />
                 ) : ledgerItems.length === 0 ? (
                   <View style={styles.emptyCard}>
-                    <IconOpenBook size={32} color="#94A3B8" />
+                    <BookOpen size={32} color="#94A3B8" strokeWidth={2} />
                     <Text style={styles.emptyText}>No ledger entries available.</Text>
                   </View>
                 ) : (
@@ -535,27 +552,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 32,
-    gap: 12,
+    gap: 14,
   },
 
-  // Hero Card
+  // Hero Balance Card
   heroCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 16,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowRadius: 8,
     elevation: 2,
+    gap: 8,
   },
   heroHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
   heroBadgeRow: {
     flexDirection: 'row',
@@ -563,17 +580,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroLabel: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#334155',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 12,
   },
   statusBadgeActive: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#DCFCE7',
   },
   statusBadgeInactive: {
     backgroundColor: '#F1F5F9',
@@ -583,15 +602,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statusBadgeTextActive: {
-    color: '#0D8A58',
+    color: '#15803D',
   },
   statusBadgeTextInactive: {
     color: '#64748B',
   },
   heroAmount: {
     fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.6,
+    fontWeight: '800',
+    letterSpacing: -0.5,
     marginVertical: 4,
   },
   amountDue: {
@@ -603,25 +622,26 @@ const styles = StyleSheet.create({
   amountSettled: {
     color: '#0F172A',
   },
+
+  // Sub Metrics Grid
   metricsGrid: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#F8FAFC',
     borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginTop: 10,
+    padding: 10,
+    marginTop: 6,
   },
   metricItem: {
     flex: 1,
     alignItems: 'center',
+    gap: 2,
   },
   metricLabel: {
     fontSize: 10.5,
-    fontWeight: '600',
     color: '#64748B',
-    marginBottom: 2,
+    fontWeight: '500',
   },
   metricValue: {
     fontSize: 12.5,
@@ -634,46 +654,46 @@ const styles = StyleSheet.create({
     backgroundColor: '#E2E8F0',
   },
 
-  // Actions Row
+  // Action Shortcuts
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  actionBtnSecondary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    padding: 12,
-    gap: 10,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
-  },
   actionBtnPrimary: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#0D8A58',
     borderRadius: 14,
     padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     shadowColor: '#0D8A58',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 2,
+  },
+  actionBtnSecondary: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
   actionIconCircleMint: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#E8F8F0',
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -681,32 +701,31 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionTextCol: {
     flex: 1,
+    gap: 1,
   },
   actionTitlePrimary: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
   },
   actionTitleWhite: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   actionSubtext: {
     fontSize: 10.5,
     color: '#64748B',
-    marginTop: 1,
   },
   actionSubtextWhite: {
     fontSize: 10.5,
-    color: 'rgba(255, 255, 255, 0.8)',
-    marginTop: 1,
+    color: '#DCFCE7',
   },
 
   // Tabs
@@ -715,18 +734,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#E2E8F0',
     borderRadius: 12,
     padding: 3,
-    gap: 4,
   },
   tabButton: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 10,
   },
   tabButtonActive: {
     backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 2,
@@ -738,30 +756,30 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   tabButtonTextActive: {
-    color: '#0F172A',
+    color: '#0D8A58',
     fontWeight: '700',
   },
 
-  // List Section
+  // List Sections
   listSection: {
     gap: 10,
   },
   loader: {
-    marginVertical: 20,
+    paddingVertical: 24,
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 30,
+    padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   emptyText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '500',
   },
 
@@ -769,35 +787,35 @@ const styles = StyleSheet.create({
   entryCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 12,
-    gap: 6,
+    gap: 8,
   },
   entryTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
   },
   entryTitleCol: {
     flex: 1,
+    gap: 2,
   },
   entryTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   entryDate: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#64748B',
-    marginTop: 2,
   },
   entryAmountCol: {
     alignItems: 'flex-end',
-    gap: 3,
+    gap: 4,
   },
   entryAmount: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#0F172A',
   },
@@ -807,43 +825,41 @@ const styles = StyleSheet.create({
   statusPill: {
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 4,
   },
   statusPillActive: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#DCFCE7',
   },
   statusPillReversed: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FEE2E2',
   },
   statusPillText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   statusPillTextActive: {
-    color: '#0D8A58',
+    color: '#15803D',
   },
   statusPillTextReversed: {
     color: '#DC2626',
   },
   entryRemarks: {
     fontSize: 11.5,
-    color: '#64748B',
-    fontStyle: 'italic',
-    marginTop: 2,
+    color: '#475569',
+    backgroundColor: '#F8FAFC',
+    padding: 6,
+    borderRadius: 6,
   },
   reverseActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 6,
     alignSelf: 'flex-start',
-    paddingVertical: 3,
-    paddingHorizontal: 6,
-    borderRadius: 6,
-    backgroundColor: '#FEF2F2',
+    marginTop: 2,
   },
   reverseActionText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#DC2626',
   },
@@ -852,63 +868,62 @@ const styles = StyleSheet.create({
   ledgerCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 12,
     gap: 6,
   },
   ledgerHeaderRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
   },
   ledgerTypeBox: {
     flex: 1,
+    gap: 2,
   },
   ledgerTypeText: {
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   ledgerDate: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#64748B',
-    marginTop: 2,
   },
   ledgerBalanceBox: {
     alignItems: 'flex-end',
+    gap: 1,
   },
   ledgerBalanceLabel: {
     fontSize: 10,
     color: '#64748B',
-    fontWeight: '600',
+    fontWeight: '500',
   },
   ledgerBalanceValue: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#0F172A',
   },
   ledgerFlowRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 2,
+    gap: 10,
   },
   ledgerWorkDebit: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#DC2626',
   },
   ledgerPaidCredit: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#0D8A58',
   },
   ledgerRemarks: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#64748B',
     fontStyle: 'italic',
   },
-
   bottomSpacer: {
     height: 20,
   },

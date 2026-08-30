@@ -12,6 +12,7 @@ import {
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Search } from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickBottomNav } from '@/design-system/components/BrickBottomNav';
@@ -181,7 +182,7 @@ export function CustomerListScreen() {
         delay={0}
       />
 
-      {/* 2. Top Action Bar: Add Customer CTA + Offline Indicator */}
+      {/* 2. Top Action Bar: Add Customer CTA + Offline/Status Indicator */}
       <View style={s.topActionsBar}>
         <PressableMotion
           scaleOnPress={0.97}
@@ -191,17 +192,23 @@ export function CustomerListScreen() {
           accessibilityLabel="Add new customer"
         >
           <View style={s.addIconCircle}>
-            <IconPlus size={16} color="#FFFFFF" />
+            <IconPlus size={15} color="#FFFFFF" />
           </View>
           <Text style={s.addCustomerBtnText}>
             {t('customers.add', { defaultValue: 'Add customer' })}
           </Text>
         </PressableMotion>
 
-        {!query.data && cached && (
+        {!query.data && cached ? (
           <View style={s.offlineBadge}>
             <Text style={s.offlineBadgeText}>
               {t('sync.offline', { defaultValue: 'Offline Cache' })}
+            </Text>
+          </View>
+        ) : (
+          <View style={s.topStatsPill}>
+            <Text style={s.topStatsPillText}>
+              {stats.totalCustomers} {stats.totalCustomers === 1 ? 'account' : 'accounts'}
             </Text>
           </View>
         )}
@@ -224,7 +231,9 @@ export function CustomerListScreen() {
             >
               {formatCurrencyINR(stats.totalDue, locale)}
             </Text>
-            <Text style={s.kpiSub}>{stats.dueCount} with dues</Text>
+            <Text style={s.kpiSub}>
+              {stats.dueCount > 0 ? `${stats.dueCount} with dues` : 'All dues settled'}
+            </Text>
           </View>
 
           {/* Total Active Customers */}
@@ -264,6 +273,7 @@ export function CustomerListScreen() {
       <MotionView delay={50} duration={240} translateY={4}>
         <View style={s.searchFilterSection}>
           <View style={s.searchContainer}>
+            <Search size={16} color="#64748B" strokeWidth={2.2} />
             <TextInput
               style={s.searchInput}
               placeholder="Search name, mobile, district, GSTIN…"
@@ -279,21 +289,21 @@ export function CustomerListScreen() {
             )}
           </View>
 
-          {/* Segmented Filter Tabs */}
-          <View style={s.filterTabsRow}>
+          {/* Segmented Filter Control */}
+          <View style={s.segmentedControlWrapper}>
             {tabs.map((tab) => {
               const isSelected = activeTab === tab.id;
               return (
                 <PressableMotion
                   key={tab.id}
                   scaleOnPress={0.96}
-                  style={[s.filterTab, isSelected && s.filterTabSelected]}
+                  style={[s.segmentedTab, isSelected && s.segmentedTabSelected]}
                   onPress={() => setActiveTab(tab.id)}
                 >
                   <Text
                     style={[
-                      s.filterTabText,
-                      isSelected && s.filterTabTextSelected,
+                      s.segmentedTabText,
+                      isSelected && s.segmentedTabTextSelected,
                     ]}
                   >
                     {tab.label}
@@ -636,39 +646,50 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#0D8A58',
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    gap: 8,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 15,
+    gap: 7,
     shadowColor: '#0D8A58',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 2.5,
   },
   addIconCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   addCustomerBtnText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '800',
     letterSpacing: -0.1,
   },
   offlineBadge: {
     backgroundColor: '#FEF3C7',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
   },
   offlineBadgeText: {
     color: '#B45309',
     fontSize: 11,
+    fontWeight: '700',
+  },
+  topStatsPill: {
+    backgroundColor: '#E8F8F0',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  topStatsPillText: {
+    color: '#0D8A58',
+    fontSize: 11.5,
     fontWeight: '700',
   },
 
@@ -688,41 +709,43 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.06)',
-    padding: 12,
+    borderColor: '#E2E8F0',
+    padding: 13,
+    minHeight: 112,
+    justifyContent: 'space-between',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
-    shadowRadius: 10,
+    shadowRadius: 8,
     elevation: 1,
   },
   kpiIconWrapper: {
-    width: 30,
-    height: 30,
+    width: 28,
+    height: 28,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   kpiLabel: {
     color: '#64748B',
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
     marginBottom: 2,
   },
   kpiValue: {
     color: '#07152F',
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: '900',
     letterSpacing: -0.3,
-    marginBottom: 1,
+    marginBottom: 2,
   },
   kpiSub: {
     color: '#94A3B8',
     fontSize: 10.5,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 
   /* Search & Filter Section */
@@ -733,21 +756,22 @@ const s = StyleSheet.create({
     maxWidth: 620,
     width: '100%',
     alignSelf: 'center',
-    gap: 10,
+    gap: 8,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 14,
-    height: 48,
+    paddingHorizontal: 12,
+    height: 46,
+    gap: 8,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.025,
-    shadowRadius: 8,
+    shadowRadius: 6,
     elevation: 1,
   },
   searchInput: {
@@ -761,34 +785,40 @@ const s = StyleSheet.create({
   },
   clearSearchText: {
     color: '#94A3B8',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
-  filterTabsRow: {
+  segmentedControlWrapper: {
     flexDirection: 'row',
-    gap: 6,
+    backgroundColor: '#EEF2F6',
+    borderRadius: 12,
+    padding: 3,
+    gap: 3,
   },
-  filterTab: {
+  segmentedTab: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 7,
+    minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderRadius: 9,
   },
-  filterTabSelected: {
+  segmentedTabSelected: {
     backgroundColor: '#0D8A58',
-    borderColor: '#0D8A58',
+    shadowColor: '#0D8A58',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  filterTabText: {
-    color: '#64748B',
+  segmentedTabText: {
+    color: '#475569',
     fontSize: 12,
     fontWeight: '700',
   },
-  filterTabTextSelected: {
+  segmentedTabTextSelected: {
     color: '#FFFFFF',
+    fontWeight: '800',
   },
 
   /* Section Header */
@@ -797,15 +827,15 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 10,
+    paddingBottom: 6,
     maxWidth: 620,
     width: '100%',
     alignSelf: 'center',
   },
   sectionHeaderTitle: {
     color: '#07152F',
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
     letterSpacing: -0.2,
   },
@@ -833,14 +863,14 @@ const s = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(15, 23, 42, 0.07)',
+    borderColor: '#E2E8F0',
     padding: 14,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
-    shadowRadius: 10,
-    elevation: 2,
-    gap: 12,
+    shadowRadius: 8,
+    elevation: 1.5,
+    gap: 11,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -848,14 +878,14 @@ const s = StyleSheet.create({
     gap: 10,
   },
   avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '900',
     letterSpacing: 0.2,
   },
@@ -864,7 +894,7 @@ const s = StyleSheet.create({
   },
   customerName: {
     color: '#07152F',
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
     letterSpacing: -0.2,
     marginBottom: 2,

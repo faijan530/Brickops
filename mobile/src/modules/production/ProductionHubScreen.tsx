@@ -2,9 +2,16 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  BookOpen,
+  ClipboardList,
+  HardHat,
+  Layers,
+  ShieldAlert,
+} from 'lucide-react-native';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
-import { formatDate, formatNumber } from '@/core/i18n';
+import { formatNumber } from '@/core/i18n';
 import { refreshOfflineProfile } from '@/core/sync/offline-profile';
 import { refreshSyncSummary } from '@/core/sync/outbox';
 import {
@@ -12,16 +19,9 @@ import {
   type SummaryCardItem,
 } from '@/design-system/components/BrickModuleHubLayout';
 import {
-  IconCalendarGreen,
-  IconClipboardCheck,
-  IconHardHat,
-  IconIsometricBricksStack,
-  IconOpenBook,
-  IconProductionPlantGraph,
-  IconShieldAlert,
   ProductionHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
-import { productionApi, type Production } from '@/modules/production/api';
+import { productionApi } from '@/modules/production/api';
 
 interface ToolItem {
   id: string;
@@ -30,6 +30,9 @@ interface ToolItem {
   descriptionKey: string;
   defaultDescription: string;
   route: '/production/recipes' | '/production/ledger' | '/production/damage' | '/production/labour';
+  accentColor: string;
+  tileBg: string;
+  tileBorder: string;
   icon: (props: { size: number; color: string }) => React.ReactElement;
 }
 
@@ -39,36 +42,48 @@ const PRODUCTION_TOOLS: ToolItem[] = [
     titleKey: 'production.recipes',
     defaultTitle: 'Recipes',
     descriptionKey: 'production.recipesDesc',
-    defaultDescription: 'Manage brick\nrecipes',
+    defaultDescription: 'Manage mix formulas & materials',
     route: '/production/recipes',
-    icon: (props) => <IconOpenBook {...props} />,
+    accentColor: '#4F46E5',
+    tileBg: '#EEF2FF',
+    tileBorder: '#E0E7FF',
+    icon: ({ size, color }) => <BookOpen size={size} color={color} strokeWidth={2.2} />,
   },
   {
     id: 'ledger',
     titleKey: 'production.ledger',
     defaultTitle: 'Production ledger',
     descriptionKey: 'production.ledgerDesc',
-    defaultDescription: 'View production\nrecords',
+    defaultDescription: 'Track live movements & logs',
     route: '/production/ledger',
-    icon: (props) => <IconClipboardCheck {...props} />,
+    accentColor: '#059669',
+    tileBg: '#ECFDF5',
+    tileBorder: '#D1FAE5',
+    icon: ({ size, color }) => <ClipboardList size={size} color={color} strokeWidth={2.2} />,
   },
   {
     id: 'damage',
     titleKey: 'production.damage',
     defaultTitle: 'Damage / breakage',
     descriptionKey: 'production.damageDesc',
-    defaultDescription: 'Record damaged\nstock',
+    defaultDescription: 'Log breakage & defect entries',
     route: '/production/damage',
-    icon: (props) => <IconShieldAlert {...props} />,
+    accentColor: '#E11D48',
+    tileBg: '#FFF1F2',
+    tileBorder: '#FFE4E6',
+    icon: ({ size, color }) => <ShieldAlert size={size} color={color} strokeWidth={2.2} />,
   },
   {
     id: 'labour',
     titleKey: 'production.labour',
     defaultTitle: 'Production labour',
     descriptionKey: 'production.labourDesc',
-    defaultDescription: 'Track labour\nentries',
+    defaultDescription: 'Track work entries & wages',
     route: '/production/labour',
-    icon: (props) => <IconHardHat {...props} />,
+    accentColor: '#D97706',
+    tileBg: '#FFFBEB',
+    tileBorder: '#FEF3C7',
+    icon: ({ size, color }) => <HardHat size={size} color={color} strokeWidth={2.2} />,
   },
 ];
 
@@ -80,15 +95,10 @@ export function ProductionHubScreen() {
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
   const [refreshing, setRefreshing] = useState(false);
 
-  // TanStack Queries for live dynamic stock & production history
+  // TanStack Query for live finished goods inventory
   const stockQuery = useQuery({
     queryKey: ['production', 'stock', plantId],
     queryFn: () => productionApi.finished(plantId ?? undefined),
-  });
-
-  const historyQuery = useQuery({
-    queryKey: ['production', 'history', plantId],
-    queryFn: () => productionApi.list(plantId ?? undefined),
   });
 
   const handleRefresh = useCallback(async () => {
@@ -96,6 +106,7 @@ export function ProductionHubScreen() {
     try {
       const tasks: Promise<unknown>[] = [
         qc.invalidateQueries({ queryKey: ['production'] }),
+        qc.invalidateQueries({ queryKey: ['finished-stock'] }),
       ];
       if (user?.tenantId && user?.id) {
         tasks.push(refreshSyncSummary(user.tenantId, user.id));
@@ -117,28 +128,39 @@ export function ProductionHubScreen() {
     }
   }, [qc, user, plantId]);
 
-  // List of all Finished Stock items
+  // List of all Finished Stock items with live health calculation
   const stockItems: SummaryCardItem[] = useMemo(() => {
     if (stockQuery.data && stockQuery.data.length > 0) {
       return stockQuery.data.map((stock: any) => {
         const brickName = stock.brickSize?.name ?? stock.brickSizeId ?? '8 Inch Brick';
-        const availQty =
-          stock.availableQuantity != null
-            ? formatNumber(Number(stock.availableQuantity), locale, 0)
-            : '150';
-        const dmgQty =
-          stock.damagedQuantity != null
-            ? formatNumber(Number(stock.damagedQuantity), locale, 0)
-            : '50';
+        const availRaw = Number(stock.availableQuantity ?? 0);
+        const dmgRaw = Number(stock.damagedQuantity ?? 0);
+        const total = availRaw + dmgRaw;
+
+        const goodPct = total > 0 ? (availRaw / total) * 100 : 100;
+        const dmgPct = total > 0 ? (dmgRaw / total) * 100 : 0;
+
+        const availQty = formatNumber(availRaw, locale, 0);
+        const dmgQty = formatNumber(dmgRaw, locale, 0);
 
         return {
           id: stock.id,
           title: brickName,
-          icon: (props: { size: number; color: string }) => <IconIsometricBricksStack {...props} />,
+          subtitle: stock.brickSize?.dimensions ? `${stock.brickSize.dimensions} • Tap for ledger` : 'Tap to view stock ledger',
+          tag: availRaw > 0 ? 'In Stock' : 'Low Stock',
+          healthRatio: {
+            goodPercent: goodPct,
+            damagedPercent: dmgPct,
+            goodLabel: `${goodPct.toFixed(1)}% Good stock`,
+            damagedLabel: `${dmgPct.toFixed(1)}% Breakage`,
+          },
+          icon: ({ size, color }: { size: number; color: string }) => (
+            <Layers size={size} color={color} strokeWidth={2.2} />
+          ),
           leftStat: {
             value: availQty,
             label: t('production.available', { defaultValue: 'Available' }),
-            color: '#079447',
+            color: '#059669',
           },
           rightStat: {
             value: dmgQty,
@@ -154,15 +176,25 @@ export function ProductionHubScreen() {
     return [
       {
         id: 'default-stock',
-        title: '8 Inch Brick',
-        icon: (props: { size: number; color: string }) => <IconIsometricBricksStack {...props} />,
+        title: 'Standard Brick',
+        subtitle: '8 Inch Standard • Tap for ledger',
+        tag: 'Initial Stock',
+        healthRatio: {
+          goodPercent: 100,
+          damagedPercent: 0,
+          goodLabel: '100% Quality rating',
+          damagedLabel: '0% Breakage',
+        },
+        icon: ({ size, color }: { size: number; color: string }) => (
+          <Layers size={size} color={color} strokeWidth={2.2} />
+        ),
         leftStat: {
-          value: '150',
+          value: '0',
           label: t('production.available', { defaultValue: 'Available' }),
-          color: '#079447',
+          color: '#059669',
         },
         rightStat: {
-          value: '50',
+          value: '0',
           label: t('production.damaged', { defaultValue: 'Damaged' }),
           color: '#EA580C',
         },
@@ -171,59 +203,6 @@ export function ProductionHubScreen() {
     ];
   }, [stockQuery.data, locale, t]);
 
-  // List of all Recent Production items
-  const recentProductionItems: SummaryCardItem[] = useMemo(() => {
-    if (historyQuery.data && historyQuery.data.length > 0) {
-      return historyQuery.data.map((prod: Production) => {
-        const brickName = prod.brickSize?.name ?? prod.brickSizeId ?? '8 Inch Brick';
-        const producedQty =
-          prod.quantityProduced != null
-            ? formatNumber(Number(prod.quantityProduced), locale, 0)
-            : '500';
-        const dateFormatted = prod.productionDate
-          ? formatDate(prod.productionDate, locale)
-          : '24 Aug 2026';
-
-        return {
-          id: prod.id,
-          title: brickName,
-          icon: (props: { size: number; color: string }) => <IconProductionPlantGraph {...props} />,
-          leftStat: {
-            value: producedQty,
-            label: t('production.bricksProduced', { defaultValue: 'Bricks produced' }),
-            color: '#079447',
-          },
-          rightStat: {
-            dateText: dateFormatted,
-            label: t('production.recordedOn', { defaultValue: 'Recorded on' }),
-            icon: <IconCalendarGreen size={17} color="#079447" />,
-          },
-          onPress: () => router.push('/production/ledger'),
-        };
-      });
-    }
-
-    // Default fallback item
-    return [
-      {
-        id: 'default-prod',
-        title: '8 Inch Brick',
-        icon: (props: { size: number; color: string }) => <IconProductionPlantGraph {...props} />,
-        leftStat: {
-          value: '500',
-          label: t('production.bricksProduced', { defaultValue: 'Bricks produced' }),
-          color: '#079447',
-        },
-        rightStat: {
-          dateText: '24 Aug 2026',
-          label: t('production.recordedOn', { defaultValue: 'Recorded on' }),
-          icon: <IconCalendarGreen size={17} color="#079447" />,
-        },
-        onPress: () => router.push('/production/ledger'),
-      },
-    ];
-  }, [historyQuery.data, locale, t]);
-
   return (
     <BrickModuleHubLayout
       title={t('production.title', { defaultValue: 'Production' })}
@@ -231,6 +210,8 @@ export function ProductionHubScreen() {
         defaultValue: 'Track stock, production and daily\nplant activity in one place.',
       })}
       illustration={<ProductionHeaderIllustration width={118} height={104} />}
+      showBack={true}
+      onBack={() => router.back()}
       primaryAction={{
         label: t('production.record', { defaultValue: 'Record production' }),
         onPress: () => router.push('/production/new'),
@@ -242,20 +223,19 @@ export function ProductionHubScreen() {
         description: t(tool.descriptionKey, { defaultValue: tool.defaultDescription }),
         onPress: () => router.push(tool.route),
         icon: tool.icon,
+        accentColor: tool.accentColor,
+        tileBg: tool.tileBg,
+        tileBorder: tool.tileBorder,
       }))}
       stockSection={{
         heading: t('production.finishedStock', { defaultValue: 'Finished stock' }),
-        subtitle: t('production.finishedStockSubtitle', { defaultValue: 'Current finished inventory' }),
+        subtitle: t('production.finishedStockSubtitle', { defaultValue: 'Live finished inventory & quality health' }),
+        badge: 'Live Stock',
+        actionText: 'Ledger →',
+        onActionPress: () => router.push('/production/ledger'),
         items: stockItems,
-        defaultIcon: (props) => <IconIsometricBricksStack {...props} />,
+        defaultIcon: ({ size, color }) => <Layers size={size} color={color} strokeWidth={2.2} />,
         emptyText: t('production.noStock', { defaultValue: 'No finished stock recorded' }),
-      }}
-      recentSection={{
-        heading: t('production.history', { defaultValue: 'Recent production' }),
-        subtitle: t('production.historySubtitle', { defaultValue: 'Latest production recorded' }),
-        items: recentProductionItems,
-        defaultIcon: (props) => <IconProductionPlantGraph {...props} />,
-        emptyText: t('production.noHistory', { defaultValue: 'No production records found' }),
       }}
       refreshing={refreshing}
       onRefresh={handleRefresh}

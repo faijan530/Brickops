@@ -10,10 +10,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import {
+  AlertCircle,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Coins,
+  Factory,
+  Layers,
+  Sparkles,
+  Sun,
+} from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
+import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
   IconCementSack,
@@ -32,35 +47,65 @@ import { useAuthAccessStore } from '@/core/auth/access-state';
 import { readLatestDraft, saveDraft, deleteDraft } from '@/core/storage/drafts';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
-import { formatNumber } from '@/core/i18n';
-import { managementApi, type MasterRow } from '@/modules/management/api';
+import { formatDate, formatNumber } from '@/core/i18n';
+import { managementApi, type MasterRow, type PlantOption } from '@/modules/management/api';
 import {
   productionApi,
   normalizeRecipes,
+  type CostPreviewResponse,
   type MaterialConsumption,
   type ProductionPayload,
   type Recipe,
 } from './api';
 
 type Draft = {
+  plantId?: string | undefined;
   brickSizeId: string;
   recipeId?: string | undefined;
   quantity: string;
   shift: string;
   notes: string;
+  productionDate?: string | undefined;
   materialConsumptions: MaterialConsumption[];
 };
 
 const SHIFTS = ['Morning', 'Evening', 'Night', 'Full Day'];
 const QUICK_QUANTITIES = [1000, 2500, 5000, 10000];
 
+function isToday(d: Date): boolean {
+  const today = new Date();
+  return (
+    d.getDate() === today.getDate() &&
+    d.getMonth() === today.getMonth() &&
+    d.getFullYear() === today.getFullYear()
+  );
+}
+
+function isYesterday(d: Date): boolean {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return (
+    d.getDate() === yesterday.getDate() &&
+    d.getMonth() === yesterday.getMonth() &&
+    d.getFullYear() === yesterday.getFullYear()
+  );
+}
+
 export function ProductionEntryScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const plantId = useAppStore((s) => s.activePlantId);
+  const globalPlantId = useAppStore((s) => s.activePlantId);
+  const setGlobalPlantId = useAppStore((s) => s.setActivePlantId);
   const user = useAuthAccessStore((s) => s.user);
   const access = useAuthAccessStore((s) => s.mode);
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
+
+  const plantOptions = useDurableOptions<PlantOption[]>({
+    namespace: 'production:plants',
+    queryKey: ['masters', 'plants'],
+    queryFn: managementApi.plants,
+    empty: [],
+  });
 
   const brickOptions = useDurableOptions<MasterRow[]>({
     namespace: 'production:bricks',
@@ -91,21 +136,47 @@ export function ProductionEntryScreen() {
   });
 
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [selectedPlantId, setSelectedPlantId] = useState<string>(globalPlantId ?? '');
+  const [showPlantSwitcher, setShowPlantSwitcher] = useState(false);
   const [brickSizeId, setBrickSizeId] = useState('');
   const [recipeId, setRecipeId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [shift, setShift] = useState('Morning');
   const [notes, setNotes] = useState('');
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [materials, setMaterials] = useState<MaterialConsumption[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [isCalculating, setIsCalculating] = useState(false);
+  const [costPreview, setCostPreview] = useState<CostPreviewResponse | null>(null);
+  const [isCostLoading, setIsCostLoading] = useState(false);
 
   // Manual material add modal state
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedAddMaterialId, setSelectedAddMaterialId] = useState('');
   const [addMaterialQty, setAddMaterialQty] = useState('');
   const [addMaterialError, setAddMaterialError] = useState<string | null>(null);
+
+  const effectivePlantId = selectedPlantId || globalPlantId || '';
+  const currentPlantName = useMemo(
+    () => plantOptions.data.find((p) => p.id === effectivePlantId)?.name || 'Main Manufacturing Plant',
+    [plantOptions.data, effectivePlantId]
+  );
+
+  // Auto-select initial plant if none set
+  useEffect(() => {
+    if (!selectedPlantId) {
+      const fallback = globalPlantId || plantOptions.data[0]?.id || '';
+      if (fallback) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSelectedPlantId(fallback);
+        if (!globalPlantId) {
+          setGlobalPlantId(fallback);
+        }
+      }
+    }
+  }, [plantOptions.data, globalPlantId, selectedPlantId, setGlobalPlantId]);
 
   const activeRecipes = useMemo(
     () =>
@@ -146,10 +217,21 @@ export function ProductionEntryScreen() {
   // When brickSizeId changes, auto-select its default recipe
   const handleSelectBrick = (bId: string) => {
     setBrickSizeId(bId);
-    const defaultRec = normalizeRecipes(recipeOptions.data).find(
-      (r) => r.brickSizeId === bId && r.isDefault
-    ) ?? normalizeRecipes(recipeOptions.data).find((r) => r.brickSizeId === bId);
+    const defaultRec =
+      normalizeRecipes(recipeOptions.data).find((r) => r.brickSizeId === bId && r.isDefault) ??
+      normalizeRecipes(recipeOptions.data).find((r) => r.brickSizeId === bId);
     setRecipeId(defaultRec ? defaultRec.id : '');
+  };
+
+  // Date selection shortcuts
+  const handleSetToday = () => {
+    setSelectedDate(new Date());
+  };
+
+  const handleSetYesterday = () => {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    setSelectedDate(y);
   };
 
   // Load existing draft on initial mount
@@ -158,44 +240,55 @@ export function ProductionEntryScreen() {
     void readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_DRAFT').then((row) => {
       if (!row) return;
       setDraftId(row.id);
+      if (row.payload.plantId) {
+        setSelectedPlantId(row.payload.plantId);
+      }
       setBrickSizeId(row.payload.brickSizeId);
       setRecipeId(row.payload.recipeId ?? '');
       setQuantity(row.payload.quantity);
       setShift(row.payload.shift || 'Morning');
       setNotes(row.payload.notes || '');
+      if (row.payload.productionDate) {
+        const parsed = new Date(row.payload.productionDate);
+        if (!Number.isNaN(parsed.getTime())) {
+          setSelectedDate(parsed);
+        }
+      }
       setMaterials(row.payload.materialConsumptions || []);
     });
   }, [user]);
 
   const draft: Draft = useMemo(
     () => ({
+      plantId: effectivePlantId || undefined,
       brickSizeId,
       recipeId: recipeId || undefined,
       quantity,
       shift,
       notes,
+      productionDate: selectedDate.toISOString(),
       materialConsumptions: materials,
     }),
-    [brickSizeId, recipeId, quantity, shift, notes, materials]
+    [effectivePlantId, brickSizeId, recipeId, quantity, shift, notes, selectedDate, materials]
   );
 
   // Auto-save draft debounce
   useEffect(() => {
-    if (!user || !plantId || (!brickSizeId && !quantity && !notes)) return;
+    if (!user || !effectivePlantId || (!brickSizeId && !quantity && !notes)) return;
     const timer = setTimeout(
       () =>
         void saveDraft({
           id: draftId ?? undefined,
           tenantId: user.tenantId,
           userId: user.id,
-          plantId,
+          plantId: effectivePlantId,
           type: 'PRODUCTION_DRAFT',
           payload: draft,
         }).then((id) => setDraftId(id)),
       500
     );
     return () => clearTimeout(timer);
-  }, [draft, user, plantId, draftId, brickSizeId, quantity, notes]);
+  }, [draft, user, effectivePlantId, draftId, brickSizeId, quantity, notes]);
 
   // Live Auto-Calculation whenever brickSizeId, recipeId, or quantity changes
   const materialsRef = useRef(materials);
@@ -206,7 +299,6 @@ export function ProductionEntryScreen() {
   useEffect(() => {
     const qty = Number(quantity);
     if (!brickSizeId || !Number.isFinite(qty) || qty <= 0) {
-      // If quantity is cleared or 0, only keep manually added materials without calculatedQuantity
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setMaterials((prev) => prev.filter((m) => typeof m.calculatedQuantity !== 'number'));
       return;
@@ -262,7 +354,6 @@ export function ProductionEntryScreen() {
       const updatedRecipeList: MaterialConsumption[] = recipeCalculations.map((calcItem) => {
         const existing = prevMap.get(calcItem.materialId);
         if (existing) {
-          // If user previously modified this row
           const wasOverridden =
             existing.isOverridden ||
             (typeof existing.calculatedQuantity === 'number' &&
@@ -305,6 +396,46 @@ export function ProductionEntryScreen() {
     };
   }, [brickSizeId, recipeId, quantity, activeRecipes, access]);
 
+  // Live Cost Preview calculation when online
+  useEffect(() => {
+    const qty = Number(quantity);
+    if (
+      !effectivePlantId ||
+      !Number.isFinite(qty) ||
+      qty <= 0 ||
+      materials.length === 0 ||
+      access !== 'OPERATIONAL'
+    ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCostPreview(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setIsCostLoading(true);
+        const res = await productionApi.previewCost({
+          plantId: effectivePlantId,
+          quantityProduced: qty,
+          materialConsumptions: materials.map((m) => ({
+            materialId: m.materialId,
+            quantityConsumed: m.quantityConsumed,
+            calculatedQuantity: m.calculatedQuantity,
+            isOverridden: m.isOverridden,
+            overrideReason: m.overrideReason,
+          })),
+        });
+        setCostPreview(res);
+      } catch {
+        setCostPreview(null);
+      } finally {
+        setIsCostLoading(false);
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [effectivePlantId, quantity, materials, access]);
+
   // Quick Quantity Addition
   const handleQuickAddQty = (amt: number) => {
     const curr = parseInt(quantity, 10) || 0;
@@ -317,14 +448,29 @@ export function ProductionEntryScreen() {
     if (!user) return;
     const row = await readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_LAST');
     if (row) {
-      setBrickSizeId(row.payload.brickSizeId);
-      setRecipeId(row.payload.recipeId ?? '');
-      setShift(row.payload.shift || 'Morning');
-      setQuantity(row.payload.quantity || '');
-      setMaterials(row.payload.materialConsumptions || []);
+      if (row.payload.plantId) {
+        setSelectedPlantId(row.payload.plantId);
+        setGlobalPlantId(row.payload.plantId);
+      }
+      if (row.payload.brickSizeId) setBrickSizeId(row.payload.brickSizeId);
+      if (row.payload.recipeId) setRecipeId(row.payload.recipeId);
+      if (row.payload.shift) setShift(row.payload.shift);
+      if (row.payload.quantity) setQuantity(row.payload.quantity);
+      if (row.payload.notes) setNotes(row.payload.notes);
+      if (row.payload.productionDate) {
+        const parsedDate = new Date(row.payload.productionDate);
+        if (!Number.isNaN(parsedDate.getTime()) && parsedDate.getTime() <= Date.now()) {
+          setSelectedDate(parsedDate);
+        }
+      }
+      if (row.payload.materialConsumptions?.length) {
+        setMaterials(row.payload.materialConsumptions);
+      }
       setFeedback({
         type: 'info',
-        message: t('production.lastLoaded', { defaultValue: 'Loaded configuration from last production batch.' }),
+        message: t('production.lastLoaded', {
+          defaultValue: 'Loaded configuration from last production batch.',
+        }),
       });
     }
   };
@@ -460,15 +606,28 @@ export function ProductionEntryScreen() {
 
   // Submit production entry
   const submit = async () => {
-    if (!user || !plantId) return;
+    if (!user) return;
     setBusy(true);
     setFeedback(null);
+
+    if (!effectivePlantId) {
+      setFeedback({
+        type: 'error',
+        message: t('production.selectPlant', {
+          defaultValue: 'Please select a manufacturing plant.',
+        }),
+      });
+      setBusy(false);
+      return;
+    }
 
     const qty = Number(quantity);
     if (!brickSizeId || !Number.isFinite(qty) || qty <= 0) {
       setFeedback({
         type: 'error',
-        message: t('production.validation', { defaultValue: 'Please select a brick size and enter produced quantity.' }),
+        message: t('production.validation', {
+          defaultValue: 'Please select a brick size and enter produced quantity.',
+        }),
       });
       setBusy(false);
       return;
@@ -477,7 +636,19 @@ export function ProductionEntryScreen() {
     if (materials.length === 0) {
       setFeedback({
         type: 'error',
-        message: t('production.noMaterials', { defaultValue: 'At least one material consumption entry is required.' }),
+        message: t('production.noMaterials', {
+          defaultValue: 'At least one material consumption entry is required.',
+        }),
+      });
+      setBusy(false);
+      return;
+    }
+
+    // Validate future date
+    if (selectedDate.getTime() > Date.now() + 60000) {
+      setFeedback({
+        type: 'error',
+        message: 'Production date cannot be in the future.',
       });
       setBusy(false);
       return;
@@ -495,7 +666,9 @@ export function ProductionEntryScreen() {
           const matObj = materialOptions.data.find((x) => x.id === m.materialId);
           setFeedback({
             type: 'error',
-            message: `Please enter an override reason (min 3 chars) for "${matObj?.name ?? 'overridden material'}".`,
+            message: `Please enter an override reason (min 3 chars) for "${
+              matObj?.name ?? 'overridden material'
+            }".`,
           });
           setBusy(false);
           return;
@@ -506,9 +679,9 @@ export function ProductionEntryScreen() {
     const recipe = activeRecipes.find((r) => r.id === recipeId);
     const key = Crypto.randomUUID();
     const payload: ProductionPayload = {
-      plantId,
+      plantId: effectivePlantId,
       brickSizeId,
-      productionDate: new Date().toISOString(),
+      productionDate: selectedDate.toISOString(),
       quantityProduced: qty,
       idempotencyKey: key,
       materialConsumptions: materials.map((m) => {
@@ -540,19 +713,23 @@ export function ProductionEntryScreen() {
           operation: 'PRODUCTION_CREATE',
           tenantId: user.tenantId,
           userId: user.id,
-          plantId,
+          plantId: effectivePlantId,
           payload,
-          aggregateKey: `production:${plantId}`,
+          aggregateKey: `production:${effectivePlantId}`,
         });
         setFeedback({
           type: 'success',
-          message: t('sync.savedOnPhone', { defaultValue: 'Batch saved offline. Will sync when online.' }),
+          message: t('sync.savedOnPhone', {
+            defaultValue: 'Batch saved offline. Will sync when online.',
+          }),
         });
       } else {
         await productionApi.create(payload);
         setFeedback({
           type: 'success',
-          message: t('sync.savedToBrickOps', { defaultValue: 'Production batch recorded successfully!' }),
+          message: t('sync.savedToBrickOps', {
+            defaultValue: 'Production batch recorded successfully!',
+          }),
         });
         await Promise.all([
           qc.invalidateQueries({ queryKey: ['production'] }),
@@ -565,12 +742,16 @@ export function ProductionEntryScreen() {
       await saveDraft({
         tenantId: user.tenantId,
         userId: user.id,
-        plantId,
+        plantId: effectivePlantId,
         type: 'PRODUCTION_LAST',
         payload: {
-          ...draft,
-          quantity: '',
-          notes: '',
+          plantId: effectivePlantId,
+          brickSizeId,
+          recipeId: recipeId || undefined,
+          quantity,
+          shift,
+          notes,
+          productionDate: selectedDate.toISOString(),
           materialConsumptions: materials,
         },
       });
@@ -579,8 +760,10 @@ export function ProductionEntryScreen() {
       setQuantity('');
       setNotes('');
       setMaterials([]);
+      setCostPreview(null);
     } catch (err: any) {
-      const errMsg = err?.response?.data?.message || err?.message || 'Failed to record production batch.';
+      const errMsg =
+        err?.response?.data?.message || err?.message || 'Failed to record production batch.';
       setFeedback({
         type: 'error',
         message: errMsg,
@@ -592,27 +775,56 @@ export function ProductionEntryScreen() {
 
   return (
     <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
-      {/* 1. Reusable Mint Screen Header */}
+      {/* 1. Mint Screen Header */}
       <BrickScreenHeader
         title={t('production.record', { defaultValue: 'Record production' })}
         subtitle={t('production.recordDesc', {
           defaultValue: 'Log daily brick production\nand auto-calculate materials',
         })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
-        showBack={false}
+        showBack={true}
+        onBack={() => router.back()}
         delay={0}
       />
 
       <View style={s.bodyContainer}>
-        {/* 2. Top Action Bar: Repeat Last Batch */}
+        {/* 2. Top Action Bar: Plant Context & Use last values */}
         <MotionView delay={30} duration={260} translateY={6}>
           <View style={s.topActionBar}>
-            <View style={s.topActionLeft}>
-              <IconIsometricBricksStack size={22} color="#078A45" />
-              <Text style={s.topActionTitle}>
-                {t('production.newBatch', { defaultValue: 'New Production Batch' })}
-              </Text>
-            </View>
+            {/* Left: Interactive Plant Switcher Pill */}
+            <PressableMotion
+              scaleOnPress={0.96}
+              style={s.plantBadgeButton}
+              onPress={() => {
+                if (plantOptions.data.length > 1) {
+                  setShowPlantSwitcher((prev) => !prev);
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Select Manufacturing Plant"
+            >
+              <View style={s.plantIconTile}>
+                <Factory size={15} color="#078A45" />
+              </View>
+              <View style={s.plantTextCol}>
+                <Text style={s.plantSubtitle}>Plant</Text>
+                <Text style={s.plantNameText} numberOfLines={1}>
+                  {currentPlantName}
+                </Text>
+              </View>
+              {plantOptions.data.length > 1 ? (
+                <ChevronDown
+                  size={14}
+                  color="#64748B"
+                  style={{
+                    marginLeft: 4,
+                    transform: [{ rotate: showPlantSwitcher ? '180deg' : '0deg' }],
+                  }}
+                />
+              ) : null}
+            </PressableMotion>
+
+            {/* Right: Use Last Values Button */}
             <PressableMotion
               scaleOnPress={0.94}
               style={s.useLastBtn}
@@ -620,170 +832,318 @@ export function ProductionEntryScreen() {
               accessibilityRole="button"
               accessibilityLabel="Use last production setup"
             >
+              <Clock size={12} color="#078A45" style={{ marginRight: 4 }} />
               <Text style={s.useLastBtnText}>
-                ⏱️ {t('production.useLast', { defaultValue: 'Repeat Last' })}
+                {t('production.useLast', { defaultValue: 'Use last' })}
               </Text>
             </PressableMotion>
           </View>
+
+          {/* Collapsible Plant Options Dropdown */}
+          {showPlantSwitcher && plantOptions.data.length > 1 ? (
+            <View style={s.plantDropdownContainer}>
+              <Text style={s.plantDropdownTitle}>Select Manufacturing Plant</Text>
+              <View style={s.plantDropdownList}>
+                {plantOptions.data.map((p) => {
+                  const isSelected = effectivePlantId === p.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      style={[
+                        s.plantOptionRow,
+                        isSelected && s.plantOptionRowSelected,
+                      ]}
+                      onPress={() => {
+                        setSelectedPlantId(p.id);
+                        setGlobalPlantId(p.id);
+                        setShowPlantSwitcher(false);
+                      }}
+                    >
+                      <Factory size={16} color={isSelected ? '#078A45' : '#64748B'} />
+                      <Text
+                        style={[
+                          s.plantOptionText,
+                          isSelected && s.plantOptionTextSelected,
+                        ]}
+                      >
+                        {p.name}
+                      </Text>
+                      {isSelected ? (
+                        <Check size={16} color="#078A45" style={{ marginLeft: 'auto' }} />
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
         </MotionView>
 
         {/* 3. Form Container */}
         <MotionView delay={40} duration={260} translateY={6}>
           <View style={s.formContainer}>
-            {/* Field: Brick Size Selection */}
-            <Text style={s.fieldLabel}>
-              {t('production.brick', { defaultValue: 'Brick Type & Size' })}
-            </Text>
-            <View style={s.brickChipsRow}>
-              {brickOptions.data.map((b) => {
-                const isSelected = brickSizeId === b.id;
-                return (
-                  <PressableMotion
-                    key={b.id}
-                    scaleOnPress={0.96}
-                    style={[
-                      s.brickChip,
-                      isSelected ? s.brickChipSelected : s.brickChipUnselected,
-                    ]}
-                    onPress={() => handleSelectBrick(b.id)}
-                    accessibilityRole="button"
-                  >
-                    <Text
+            {/* 3A. UNIFIED BRICK & RECIPE SELECTION CARD */}
+            <View style={s.sectionCard}>
+              <View style={s.sectionCardHeader}>
+                <View style={s.sectionHeaderIconTile}>
+                  <Layers size={16} color="#0B8F52" />
+                </View>
+                <Text style={s.sectionTitle}>
+                  {t('production.brick', { defaultValue: 'Brick / size' })}
+                </Text>
+              </View>
+
+              {/* Brick Cards Grid */}
+              <View style={s.brickCardsGrid}>
+                {brickOptions.data.map((b) => {
+                  const isSelected = brickSizeId === b.id;
+                  return (
+                    <PressableMotion
+                      key={b.id}
+                      scaleOnPress={0.96}
                       style={[
-                        s.brickChipName,
-                        isSelected ? s.brickChipNameSelected : s.brickChipNameUnselected,
+                        s.brickProductCard,
+                        isSelected ? s.brickProductCardSelected : s.brickProductCardUnselected,
                       ]}
+                      onPress={() => handleSelectBrick(b.id)}
+                      accessibilityRole="button"
                     >
-                      {b.name}
-                    </Text>
-                    {b.sizeLabel ? (
+                      <View style={s.brickCardTopRow}>
+                        <View
+                          style={[
+                            s.brickCardIconTile,
+                            isSelected ? s.brickCardIconTileSelected : s.brickCardIconTileUnselected,
+                          ]}
+                        >
+                          <IconIsometricBricksStack size={18} color={isSelected ? '#078A45' : '#64748B'} />
+                        </View>
+                        {isSelected ? (
+                          <View style={s.selectedCheckDot}>
+                            <Check size={10} color="#FFFFFF" strokeWidth={3} />
+                          </View>
+                        ) : null}
+                      </View>
+
                       <Text
                         style={[
-                          s.brickChipSize,
-                          isSelected ? s.brickChipSizeSelected : s.brickChipSizeUnselected,
+                          s.brickProductName,
+                          isSelected ? s.brickProductNameSelected : s.brickProductNameUnselected,
                         ]}
+                        numberOfLines={1}
                       >
-                        {b.sizeLabel}
+                        {b.name}
                       </Text>
-                    ) : null}
-                  </PressableMotion>
-                );
-              })}
-            </View>
 
-            {/* Field: Recipe Selection */}
-            {activeRecipes.length > 0 ? (
-              <>
-                <Text style={[s.fieldLabel, { marginTop: 16 }]}>
-                  {t('production.recipe', { defaultValue: 'Recipe / Formula' })}
-                </Text>
-                <View style={s.recipeChipsRow}>
-                  {activeRecipes.map((r) => {
-                    const isSelected = recipeId === r.id;
-                    return (
-                      <PressableMotion
-                        key={r.id}
-                        scaleOnPress={0.96}
-                        style={[
-                          s.recipeChip,
-                          isSelected ? s.recipeChipSelected : s.recipeChipUnselected,
-                        ]}
-                        onPress={() => setRecipeId(r.id)}
-                        accessibilityRole="button"
-                      >
-                        <Text
+                      {b.sizeLabel ? (
+                        <View
                           style={[
-                            s.recipeChipName,
-                            isSelected ? s.recipeChipNameSelected : s.recipeChipNameUnselected,
+                            s.brickSizeBadge,
+                            isSelected ? s.brickSizeBadgeSelected : s.brickSizeBadgeUnselected,
                           ]}
                         >
-                          {r.name}
-                        </Text>
-                        <Text
+                          <Text
+                            style={[
+                              s.brickSizeBadgeText,
+                              isSelected ? s.brickSizeBadgeTextSelected : s.brickSizeBadgeTextUnselected,
+                            ]}
+                          >
+                            {b.sizeLabel}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+
+              {/* Linked Recipe Formula Bar */}
+              {activeRecipes.length > 0 ? (
+                <View style={s.recipeBarContainer}>
+                  <Text style={s.recipeBarLabel}>
+                    {t('production.recipe', { defaultValue: 'Recipe' })}:
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.recipePillsRow}>
+                    {activeRecipes.map((r) => {
+                      const isSelected = recipeId === r.id;
+                      return (
+                        <PressableMotion
+                          key={r.id}
+                          scaleOnPress={0.95}
                           style={[
-                            s.recipeChipVersion,
-                            isSelected ? s.recipeChipVersionSelected : s.recipeChipVersionUnselected,
+                            s.recipePill,
+                            isSelected ? s.recipePillSelected : s.recipePillUnselected,
                           ]}
+                          onPress={() => setRecipeId(r.id)}
+                          accessibilityRole="button"
                         >
-                          v{r.version} {r.isDefault ? '★' : ''}
-                        </Text>
-                      </PressableMotion>
-                    );
-                  })}
+                          <Text
+                            style={[
+                              s.recipePillName,
+                              isSelected ? s.recipePillNameSelected : s.recipePillNameUnselected,
+                            ]}
+                          >
+                            {r.name}
+                          </Text>
+                          <View
+                            style={[
+                              s.recipeVersionTag,
+                              isSelected ? s.recipeVersionTagSelected : s.recipeVersionTagUnselected,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                s.recipeVersionTagText,
+                                isSelected ? s.recipeVersionTagTextSelected : s.recipeVersionTagTextUnselected,
+                              ]}
+                            >
+                              v{r.version} {r.isDefault ? '★' : ''}
+                            </Text>
+                          </View>
+                        </PressableMotion>
+                      );
+                    })}
+                  </ScrollView>
                 </View>
-              </>
-            ) : null}
-
-            {/* Field: Quantity Produced */}
-            <Text style={[s.fieldLabel, { marginTop: 16 }]}>
-              {t('production.quantity', { defaultValue: 'Produced Quantity (pieces)' })}
-            </Text>
-            <View style={s.qtyInputRow}>
-              <TextInput
-                style={s.qtyInput}
-                value={quantity}
-                onChangeText={setQuantity}
-                placeholder="0"
-                placeholderTextColor="#94A3B8"
-                keyboardType="decimal-pad"
-              />
-              <Text style={s.qtyUnitText}>pcs</Text>
+              ) : null}
             </View>
 
-            {/* Quick Add Steppers */}
-            <View style={s.quickQtyRow}>
-              {QUICK_QUANTITIES.map((amt) => (
-                <PressableMotion
-                  key={amt}
-                  scaleOnPress={0.92}
-                  style={s.quickQtyChip}
-                  onPress={() => handleQuickAddQty(amt)}
-                  accessibilityRole="button"
-                >
-                  <Text style={s.quickQtyText}>+{formatNumber(amt, locale)}</Text>
-                </PressableMotion>
-              ))}
-            </View>
+            {/* 3B. QUANTITY PRODUCED CARD */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              <Text style={s.sectionTitle}>
+                {t('production.quantity', { defaultValue: 'Quantity produced' })}
+              </Text>
+              <View style={s.qtyInputRow}>
+                <TextInput
+                  style={s.qtyInput}
+                  value={quantity}
+                  onChangeText={setQuantity}
+                  placeholder="0"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                />
+                <View style={s.qtyUnitBadge}>
+                  <Text style={s.qtyUnitText}>pcs</Text>
+                </View>
+              </View>
 
-            {/* Field: Shift Selector */}
-            <Text style={[s.fieldLabel, { marginTop: 16 }]}>
-              {t('production.shift', { defaultValue: 'Working Shift' })}
-            </Text>
-            <View style={s.shiftsRow}>
-              {SHIFTS.map((sh) => {
-                const isSelected = shift === sh;
-                return (
+              {/* Quick Add Steppers */}
+              <View style={s.quickQtyRow}>
+                {QUICK_QUANTITIES.map((amt) => (
                   <PressableMotion
-                    key={sh}
-                    scaleOnPress={0.95}
-                    style={[
-                      s.shiftChip,
-                      isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
-                    ]}
-                    onPress={() => setShift(sh)}
+                    key={amt}
+                    scaleOnPress={0.92}
+                    style={s.quickQtyChip}
+                    onPress={() => handleQuickAddQty(amt)}
                     accessibilityRole="button"
                   >
-                    <Text
-                      style={[
-                        s.shiftChipText,
-                        isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
-                      ]}
-                    >
-                      {sh}
-                    </Text>
+                    <Text style={s.quickQtyText}>+{formatNumber(amt, locale)}</Text>
                   </PressableMotion>
-                );
-              })}
+                ))}
+              </View>
             </View>
 
-            {/* 4. DIRECT LIVE MATERIAL CONSUMPTION SECTION (No Preview Button!) */}
-            <View style={s.consumptionSection}>
+            {/* 3C. SHIFT & DATE COMPACT ROW */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              {/* Shift Selector */}
+              <Text style={s.subSectionTitle}>
+                {t('production.shift', { defaultValue: 'Shift (optional)' })}
+              </Text>
+              <View style={s.shiftsRow}>
+                {SHIFTS.map((sh) => {
+                  const isSelected = shift === sh;
+                  return (
+                    <PressableMotion
+                      key={sh}
+                      scaleOnPress={0.95}
+                      style={[
+                        s.shiftChip,
+                        isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
+                      ]}
+                      onPress={() => setShift(sh)}
+                      accessibilityRole="button"
+                    >
+                      <Text
+                        style={[
+                          s.shiftChipText,
+                          isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
+                        ]}
+                      >
+                        {sh}
+                      </Text>
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+
+              {/* Production Date Selector */}
+              <View style={s.dateSectionHeader}>
+                <Text style={s.subSectionTitle}>
+                  {t('production.date', { defaultValue: 'Production date' })}
+                </Text>
+                <View style={s.dateBadge}>
+                  <Text style={s.dateBadgeText}>{formatDate(selectedDate.toISOString(), locale)}</Text>
+                </View>
+              </View>
+              <View style={s.datePillsRow}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.datePill, isToday(selectedDate) && s.datePillActive]}
+                  onPress={handleSetToday}
+                  accessibilityRole="button"
+                >
+                  <Sun size={13} color={isToday(selectedDate) ? '#0B8F52' : '#64748B'} />
+                  <Text style={[s.datePillText, isToday(selectedDate) && s.datePillTextActive]}>
+                    {t('production.today', { defaultValue: 'Today' })}
+                  </Text>
+                </PressableMotion>
+
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.datePill, isYesterday(selectedDate) && s.datePillActive]}
+                  onPress={handleSetYesterday}
+                  accessibilityRole="button"
+                >
+                  <Clock size={13} color={isYesterday(selectedDate) ? '#0B8F52' : '#64748B'} />
+                  <Text style={[s.datePillText, isYesterday(selectedDate) && s.datePillTextActive]}>
+                    {t('production.yesterday', { defaultValue: 'Yesterday' })}
+                  </Text>
+                </PressableMotion>
+
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[
+                    s.datePill,
+                    !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillActive,
+                  ]}
+                  onPress={() => setShowDatePicker(true)}
+                  accessibilityRole="button"
+                >
+                  <Calendar
+                    size={13}
+                    color={!isToday(selectedDate) && !isYesterday(selectedDate) ? '#0B8F52' : '#64748B'}
+                  />
+                  <Text
+                    style={[
+                      s.datePillText,
+                      !isToday(selectedDate) && !isYesterday(selectedDate) && s.datePillTextActive,
+                    ]}
+                  >
+                    {t('production.customDate', { defaultValue: 'Custom' })}
+                  </Text>
+                </PressableMotion>
+              </View>
+            </View>
+
+            {/* 4. MATERIAL CONSUMPTION SECTION */}
+            <View style={[s.consumptionSection, { marginTop: 14 }]}>
               {/* Section Header */}
               <View style={s.consumptionHeaderRow}>
                 <View style={s.consumptionHeaderLeft}>
-                  <IconClipboardCheck size={20} color="#0B8F52" />
+                  <View style={s.consumptionIconTile}>
+                    <IconClipboardCheck size={18} color="#0B8F52" />
+                  </View>
                   <Text style={s.consumptionSectionTitle}>
-                    {t('production.materialConsumption', { defaultValue: 'Material Consumption' })}
+                    {t('production.materials', { defaultValue: 'Material Consumption' })}
                   </Text>
                   {materials.length > 0 ? (
                     <View style={s.matCountBadge}>
@@ -799,7 +1159,7 @@ export function ProductionEntryScreen() {
                       style={s.resetAllBtn}
                       onPress={handleResetAllOverrides}
                     >
-                      <Text style={s.resetAllBtnText}>Reset Overrides</Text>
+                      <Text style={s.resetAllBtnText}>Reset</Text>
                     </PressableMotion>
                   ) : null}
 
@@ -814,9 +1174,9 @@ export function ProductionEntryScreen() {
                     }}
                     accessibilityRole="button"
                   >
-                    <IconPlus size={14} color="#078A45" />
+                    <IconPlus size={13} color="#078A45" />
                     <Text style={s.addMaterialBtnText}>
-                      {t('production.addMaterial', { defaultValue: 'Add Material' })}
+                      {t('production.addMaterial', { defaultValue: 'Add material' })}
                     </Text>
                   </PressableMotion>
                 </View>
@@ -853,7 +1213,7 @@ export function ProductionEntryScreen() {
                           isOverridden && s.materialCardOverridden,
                         ]}
                       >
-                        {/* Top Row: Icon + Name + Unit + Delete */}
+                        {/* Top Row: Icon + Name + Unit + Input + Delete */}
                         <View style={s.materialCardTopRow}>
                           <View style={s.materialIconTile}>
                             {getMaterialIcon(matName)}
@@ -867,7 +1227,12 @@ export function ProductionEntryScreen() {
                           </View>
 
                           {/* Consumed Quantity Input */}
-                          <View style={s.materialQtyInputWrap}>
+                          <View
+                            style={[
+                              s.materialQtyInputWrap,
+                              isOverridden && s.materialQtyInputWrapOverridden,
+                            ]}
+                          >
                             <TextInput
                               style={[
                                 s.materialQtyInput,
@@ -899,8 +1264,8 @@ export function ProductionEntryScreen() {
                                 <View style={s.overrideBadge}>
                                   <Text style={s.overrideBadgeText}>⚠️ Overridden</Text>
                                 </View>
-                                <Text style={s.overrideDiffText}>
-                                  Calculated: {m.calculatedQuantity} → Final: {m.quantityConsumed} (
+                                <Text style={s.overrideDiffText} numberOfLines={1}>
+                                  Calc: {m.calculatedQuantity} → Final: {m.quantityConsumed} (
                                   {diff > 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2)} {unitCode})
                                 </Text>
                                 <Pressable
@@ -943,7 +1308,7 @@ export function ProductionEntryScreen() {
                   })}
                 </View>
               ) : (
-                /* Empty Prompt State when quantity is 0 or no materials */
+                /* Empty Prompt State */
                 <View style={s.emptyMaterialsBox}>
                   <Text style={s.emptyMaterialsTitle}>
                     {Number(quantity) > 0
@@ -951,27 +1316,69 @@ export function ProductionEntryScreen() {
                       : 'Enter production quantity above to calculate raw materials.'}
                   </Text>
                   <Text style={s.emptyMaterialsSubtitle}>
-                    You can also tap &quot;+ Add Material&quot; to manually add materials to this batch.
+                    You can also tap &quot;+ Add material&quot; to manually add materials to this batch.
                   </Text>
                 </View>
               )}
             </View>
 
-            {/* Field: Notes */}
-            <Text style={[s.fieldLabel, { marginTop: 20 }]}>
-              {t('production.notes', { defaultValue: 'Notes & Kiln Details (Optional)' })}
-            </Text>
-            <TextInput
-              style={s.notesInput}
-              value={notes}
-              onChangeText={setNotes}
-              placeholder={t('production.notesBatchPlaceholder', {
-                defaultValue: 'E.g. Chamber #2, clay mix batch A…',
-              })}
-              placeholderTextColor="#94A3B8"
-              multiline
-              numberOfLines={3}
-            />
+            {/* Estimated Production Cost Preview (Admin Parity) */}
+            {costPreview ? (
+              <View style={s.costPreviewCard}>
+                <View style={s.costPreviewHeader}>
+                  <View style={s.costPreviewHeaderLeft}>
+                    <Coins size={16} color="#0B8F52" />
+                    <Text style={s.costPreviewTitle}>
+                      {t('production.estimatedCost', { defaultValue: 'Estimated production cost' })}
+                    </Text>
+                  </View>
+                  {isCostLoading ? (
+                    <ActivityIndicator size="small" color="#0B8F52" />
+                  ) : (
+                    <View style={s.costLiveTag}>
+                      <Text style={s.costLiveTagText}>ESTIMATE</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={s.costStatsRow}>
+                  <View style={s.costStatCol}>
+                    <Text style={s.costStatLabel}>
+                      {t('production.totalMaterialCost', { defaultValue: 'Total Material Cost' })}
+                    </Text>
+                    <Text style={s.costStatValue}>
+                      ₹{Number(costPreview.totalMaterialCost).toFixed(2)}
+                    </Text>
+                  </View>
+                  <View style={s.costDivider} />
+                  <View style={s.costStatCol}>
+                    <Text style={s.costStatLabel}>
+                      {t('production.costPerBrick', { defaultValue: 'Cost per brick' })}
+                    </Text>
+                    <Text style={s.costStatValue}>
+                      ₹{Number(costPreview.costPerBrick).toFixed(2)}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            {/* Field: Notes (Optional) */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              <Text style={s.subSectionTitle}>
+                {t('production.notes', { defaultValue: 'Notes (Optional)' })}
+              </Text>
+              <TextInput
+                style={s.notesInput}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('production.notesBatchPlaceholder', {
+                  defaultValue: 'Any additional remarks, chamber / mix batch details…',
+                })}
+                placeholderTextColor="#94A3B8"
+                multiline
+                numberOfLines={3}
+              />
+            </View>
 
             {/* Feedback Alert */}
             {feedback ? (
@@ -985,18 +1392,27 @@ export function ProductionEntryScreen() {
                     : s.feedbackInfo,
                 ]}
               >
-                <Text
-                  style={[
-                    s.feedbackText,
-                    feedback.type === 'success'
-                      ? s.feedbackTextSuccess
-                      : feedback.type === 'error'
-                      ? s.feedbackTextError
-                      : s.feedbackTextInfo,
-                  ]}
-                >
-                  {feedback.message}
-                </Text>
+                <View style={s.feedbackContentRow}>
+                  {feedback.type === 'success' ? (
+                    <CheckCircle2 size={16} color="#065F46" style={{ marginRight: 8 }} />
+                  ) : feedback.type === 'error' ? (
+                    <AlertCircle size={16} color="#991B1B" style={{ marginRight: 8 }} />
+                  ) : (
+                    <Clock size={16} color="#1E40AF" style={{ marginRight: 8 }} />
+                  )}
+                  <Text
+                    style={[
+                      s.feedbackText,
+                      feedback.type === 'success'
+                        ? s.feedbackTextSuccess
+                        : feedback.type === 'error'
+                        ? s.feedbackTextError
+                        : s.feedbackTextInfo,
+                    ]}
+                  >
+                    {feedback.message}
+                  </Text>
+                </View>
               </View>
             ) : null}
 
@@ -1011,9 +1427,12 @@ export function ProductionEntryScreen() {
               {busy ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={s.submitButtonText}>
-                  {t('production.save', { defaultValue: 'Record Production Batch' })}
-                </Text>
+                <View style={s.submitButtonContent}>
+                  <Sparkles size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <Text style={s.submitButtonText}>
+                    {t('production.save', { defaultValue: 'Record Production Batch' })}
+                  </Text>
+                </View>
               )}
             </PressableMotion>
           </View>
@@ -1030,7 +1449,12 @@ export function ProductionEntryScreen() {
         <View style={s.modalBackdrop}>
           <View style={s.modalSheet}>
             <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Add Raw Material</Text>
+              <View style={s.modalHeaderTitleRow}>
+                <View style={s.modalHeaderIconTile}>
+                  <IconPlus size={16} color="#078A45" />
+                </View>
+                <Text style={s.modalTitle}>Add Raw Material</Text>
+              </View>
               <Pressable onPress={() => setShowAddModal(false)} hitSlop={8}>
                 <IconClose size={20} color="#64748B" />
               </Pressable>
@@ -1110,6 +1534,20 @@ export function ProductionEntryScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Date Picker Modal */}
+      <BrickDatePickerModal
+        visible={showDatePicker}
+        selectedDate={selectedDate.toISOString().split('T')[0]}
+        maxDate={new Date().toISOString().split('T')[0]}
+        onSelectDate={(val: string) => {
+          if (val) {
+            setSelectedDate(new Date(val));
+          }
+          setShowDatePicker(false);
+        }}
+        onClose={() => setShowDatePicker(false)}
+      />
     </Screen>
   );
 }
@@ -1120,43 +1558,70 @@ const s = StyleSheet.create({
   },
   screenContent: {
     padding: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
     flexGrow: 1,
     gap: 0,
-    paddingBottom: 88,
+    paddingBottom: 96,
   },
   bodyContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
     paddingBottom: 32,
     flexGrow: 1,
   },
 
-  /* Top Action Bar */
+  /* Top Action Bar: Plant & Use Last Values */
   topActionBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+    gap: 10,
   },
-  topActionLeft: {
+  plantBadgeButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  topActionTitle: {
-    fontSize: 14,
+  plantIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plantTextCol: {
+    flex: 1,
+  },
+  plantSubtitle: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  plantNameText: {
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   useLastBtn: {
-    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#E6F7EE',
@@ -1164,111 +1629,257 @@ const s = StyleSheet.create({
     borderColor: '#A7F3D0',
   },
   useLastBtnText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#078A45',
   },
 
-  /* Form */
-  formContainer: {
+  /* Plant Dropdown Options */
+  plantDropdownContainer: {
     backgroundColor: '#FFFFFF',
-    marginBottom: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    padding: 12,
+    marginBottom: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  fieldLabel: {
-    fontSize: 14,
+  plantDropdownTitle: {
+    fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#64748B',
     marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  plantDropdownList: {
+    gap: 6,
+  },
+  plantOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+  },
+  plantOptionRowSelected: {
+    backgroundColor: '#E6F7EE',
+  },
+  plantOptionText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  plantOptionTextSelected: {
+    color: '#078A45',
+    fontWeight: '700',
   },
 
-  /* Brick Chips */
-  brickChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+  /* Form Container & Section Cards */
+  formContainer: {
+    gap: 0,
   },
-  brickChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  sectionCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  sectionHeaderIconTile: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    backgroundColor: '#E6F7EE',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brickChipSelected: {
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  subSectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 8,
+  },
+
+  /* Brick Cards Grid */
+  brickCardsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  brickProductCard: {
+    flex: 1,
+    minWidth: 135,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 12,
+    backgroundColor: '#F8FAFC',
+  },
+  brickProductCardSelected: {
     backgroundColor: '#E6F7EE',
     borderColor: '#0B8F52',
+    shadowColor: '#0B8F52',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    elevation: 2,
   },
-  brickChipUnselected: {
+  brickProductCardUnselected: {
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  brickChipName: {
-    fontSize: 14,
-    fontWeight: '700',
+  brickCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
-  brickChipNameSelected: {
+  brickCardIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brickCardIconTileSelected: {
+    backgroundColor: '#FFFFFF',
+  },
+  brickCardIconTileUnselected: {
+    backgroundColor: '#EEF2F6',
+  },
+  selectedCheckDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#0B8F52',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brickProductName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  brickProductNameSelected: {
     color: '#0B8F52',
   },
-  brickChipNameUnselected: {
-    color: '#334155',
+  brickProductNameUnselected: {
+    color: '#1E293B',
   },
-  brickChipSize: {
+  brickSizeBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  brickSizeBadgeSelected: {
+    backgroundColor: '#FFFFFF',
+  },
+  brickSizeBadgeUnselected: {
+    backgroundColor: '#E2E8F0',
+  },
+  brickSizeBadgeText: {
     fontSize: 11,
-    marginTop: 2,
+    fontWeight: '600',
   },
-  brickChipSizeSelected: {
+  brickSizeBadgeTextSelected: {
     color: '#078A45',
   },
-  brickChipSizeUnselected: {
+  brickSizeBadgeTextUnselected: {
     color: '#64748B',
   },
 
-  /* Recipe Chips */
-  recipeChipsRow: {
+  /* Recipe Bar */
+  recipeBarContainer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
   },
-  recipeChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+  recipeBarLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  recipePillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  recipePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
   },
-  recipeChipSelected: {
+  recipePillSelected: {
     backgroundColor: '#E6F7EE',
     borderColor: '#0B8F52',
   },
-  recipeChipUnselected: {
+  recipePillUnselected: {
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
-  recipeChipName: {
-    fontSize: 13,
+  recipePillName: {
+    fontSize: 12,
     fontWeight: '600',
   },
-  recipeChipNameSelected: {
+  recipePillNameSelected: {
     color: '#0B8F52',
   },
-  recipeChipNameUnselected: {
+  recipePillNameUnselected: {
     color: '#475569',
   },
-  recipeChipVersion: {
-    fontSize: 11,
+  recipeVersionTag: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  recipeVersionTagSelected: {
+    backgroundColor: '#DCFCE7',
+  },
+  recipeVersionTagUnselected: {
+    backgroundColor: '#E2E8F0',
+  },
+  recipeVersionTagText: {
+    fontSize: 10,
     fontWeight: '700',
   },
-  recipeChipVersionSelected: {
+  recipeVersionTagTextSelected: {
     color: '#078A45',
   },
-  recipeChipVersionUnselected: {
-    color: '#94A3B8',
+  recipeVersionTagTextUnselected: {
+    color: '#64748B',
   },
 
-  /* Quantity Produced Input */
+  /* Quantity Input */
   qtyInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1276,52 +1887,62 @@ const s = StyleSheet.create({
     borderColor: '#CBD5E1',
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     height: 52,
+    marginTop: 8,
   },
   qtyInput: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '700',
     color: '#0F172A',
   },
+  qtyUnitBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
   qtyUnitText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748B',
-    marginLeft: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
   },
   quickQtyRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 8,
+    marginTop: 10,
   },
   quickQtyChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    flex: 1,
+    minWidth: 65,
+    paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickQtyText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
+    fontWeight: '700',
+    color: '#334155',
   },
 
   /* Shifts */
   shiftsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    marginBottom: 14,
   },
   shiftChip: {
     flex: 1,
-    minWidth: 70,
-    paddingVertical: 10,
-    borderRadius: 10,
+    minWidth: 65,
+    paddingVertical: 8,
+    borderRadius: 9,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1335,7 +1956,7 @@ const s = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   shiftChipText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   shiftChipTextSelected: {
@@ -1346,14 +1967,66 @@ const s = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* 4. MATERIAL CONSUMPTION SECTION */
-  consumptionSection: {
-    marginTop: 22,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
+  /* Production Date */
+  dateSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  dateBadge: {
+    backgroundColor: '#E6F7EE',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  dateBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0B8F52',
+  },
+  datePillsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  datePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    borderRadius: 9,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 16,
+  },
+  datePillActive: {
+    backgroundColor: '#E6F7EE',
+    borderColor: '#0B8F52',
+  },
+  datePillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  datePillTextActive: {
+    color: '#0B8F52',
+    fontWeight: '700',
+  },
+
+  /* Material Consumption Section */
+  consumptionSection: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 4,
+    elevation: 1,
   },
   consumptionHeaderRow: {
     flexDirection: 'row',
@@ -1366,14 +2039,22 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  consumptionIconTile: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   consumptionSectionTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#0F172A',
   },
   matCountBadge: {
     backgroundColor: '#E6F7EE',
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 1.5,
     borderRadius: 8,
   },
@@ -1385,7 +2066,7 @@ const s = StyleSheet.create({
   consumptionHeaderActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   resetAllBtn: {
     paddingHorizontal: 8,
@@ -1412,7 +2093,7 @@ const s = StyleSheet.create({
     borderColor: '#A7F3D0',
   },
   addMaterialBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#078A45',
   },
@@ -1461,7 +2142,7 @@ const s = StyleSheet.create({
     flex: 1,
   },
   materialCardName: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -1481,6 +2162,10 @@ const s = StyleSheet.create({
     height: 38,
     minWidth: 110,
   },
+  materialQtyInputWrapOverridden: {
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFDF5',
+  },
   materialQtyInput: {
     flex: 1,
     fontSize: 14,
@@ -1496,7 +2181,7 @@ const s = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     marginLeft: 4,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   deleteMaterialBtn: {
     padding: 6,
@@ -1516,7 +2201,7 @@ const s = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   autoCalcTagText: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#0B8F52',
     fontWeight: '500',
   },
@@ -1527,7 +2212,7 @@ const s = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   manualTagText: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#2563EB',
     fontWeight: '600',
   },
@@ -1555,13 +2240,13 @@ const s = StyleSheet.create({
     borderColor: '#FDE68A',
   },
   overrideBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#B45309',
   },
   overrideDiffText: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#92400E',
     fontWeight: '600',
   },
@@ -1575,18 +2260,18 @@ const s = StyleSheet.create({
     gap: 4,
   },
   reasonLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '600',
     color: '#475569',
   },
   reasonInput: {
-    height: 38,
+    height: 36,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#FCD34D',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 10,
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#0F172A',
   },
 
@@ -1597,39 +2282,106 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderStyle: 'dashed',
-    padding: 20,
+    padding: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyMaterialsTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
     color: '#475569',
     textAlign: 'center',
     marginBottom: 4,
   },
   emptyMaterialsSubtitle: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: '#94A3B8',
     textAlign: 'center',
   },
 
-  /* Notes */
+  /* Estimated Cost Preview Card */
+  costPreviewCard: {
+    marginTop: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+    backgroundColor: '#F0FDF4',
+    padding: 14,
+  },
+  costPreviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  costPreviewHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  costPreviewTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  costLiveTag: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  costLiveTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  costStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  costStatCol: {
+    flex: 1,
+  },
+  costDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: '#E2E8F0',
+    marginHorizontal: 12,
+  },
+  costStatLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  costStatValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+
+  /* Notes (Optional) */
   notesInput: {
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
-    padding: 14,
-    fontSize: 14,
+    padding: 12,
+    fontSize: 13.5,
     color: '#0F172A',
     textAlignVertical: 'top',
-    minHeight: 70,
+    minHeight: 68,
   },
 
   /* Feedback */
   feedbackBanner: {
-    marginTop: 16,
+    marginTop: 14,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
@@ -1646,7 +2398,12 @@ const s = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderColor: '#BFDBFE',
   },
+  feedbackContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   feedbackText: {
+    flex: 1,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -1663,19 +2420,23 @@ const s = StyleSheet.create({
   /* Submit Button */
   submitButton: {
     backgroundColor: '#078A45',
-    borderRadius: 14,
+    borderRadius: 16,
     height: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 24,
+    marginTop: 20,
     shadowColor: '#078A45',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 3,
   },
   submitButtonDisabled: {
     opacity: 0.6,
+  },
+  submitButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   submitButtonText: {
     color: '#FFFFFF',
@@ -1705,6 +2466,19 @@ const s = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
+  },
+  modalHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalHeaderIconTile: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#E6F7EE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 17,

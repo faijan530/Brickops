@@ -1,6 +1,6 @@
 export const AND04_TRANSLATIONS = {
   'en-IN': {
-    common: { active: 'Active', inactive: 'Inactive' },
+    common: { active: 'Active', inactive: 'Inactive', plant: 'Plant' },
     production: {
       title: 'Production',
       record: 'Record production',
@@ -9,7 +9,7 @@ export const AND04_TRANSLATIONS = {
       recipe: 'Recipe',
       quantity: 'Quantity produced',
       shift: 'Shift (optional)',
-      notes: 'Remarks (optional)',
+      notes: 'Notes (Optional)',
       materials: 'Material consumption',
       materialsPrepared: 'Material consumption prepared.',
       prepareOnline: 'Connect once to calculate material consumption, or resume a previously prepared draft.',
@@ -44,11 +44,18 @@ export const AND04_TRANSLATIONS = {
       recipeUpdated: 'Recipe updated successfully.',
       deactivate: 'Deactivate',
       activate: 'Activate',
-      updating: 'Updating…'
+      updating: 'Updating…',
+      date: 'Production date',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      customDate: 'Custom',
+      estimatedCost: 'Estimated production cost',
+      totalMaterialCost: 'Total Material Cost',
+      costPerBrick: 'Cost per brick'
     }
   },
   'hi-IN': {
-    common: { active: 'एक्टिव', inactive: 'इनएक्टिव' },
+    common: { active: 'एक्टिव', inactive: 'इनएक्टिव', plant: 'प्लांट' },
     production: {
       title: 'उत्पादन',
       record: 'उत्पादन दर्ज करें',
@@ -57,7 +64,7 @@ export const AND04_TRANSLATIONS = {
       recipe: 'रेसिपी',
       quantity: 'बनी हुई मात्रा',
       shift: 'शिफ्ट (वैकल्पिक)',
-      notes: 'टिप्पणी (वैकल्पिक)',
+      notes: 'नोट्स (वैकल्पिक)',
       materials: 'मटेरियल खपत',
       materialsPrepared: 'मटेरियल खपत तैयार है।',
       prepareOnline: 'मटेरियल खपत calculate करने के लिए एक बार इंटरनेट जोड़ें, या पहले तैयार draft खोलें।',
@@ -92,11 +99,18 @@ export const AND04_TRANSLATIONS = {
       recipeUpdated: 'रेसिपी अपडेट हो गई।',
       deactivate: 'डिएक्टिवेट करें',
       activate: 'एक्टिवेट करें',
-      updating: 'अपडेट हो रहा है…'
+      updating: 'अपडेट हो रहा है…',
+      date: 'उत्पादन तारीख',
+      today: 'आज',
+      yesterday: 'कल',
+      customDate: 'कस्टम',
+      estimatedCost: 'अनुमानित उत्पादन लागत',
+      totalMaterialCost: 'कुल मटेरियल लागत',
+      costPerBrick: 'प्रति ईंट लागत'
     }
   },
   'hi-Latn-IN': {
-    common: { active: 'Active', inactive: 'Inactive' },
+    common: { active: 'Active', inactive: 'Inactive', plant: 'Plant' },
     production: {
       title: 'Production',
       record: 'Production entry',
@@ -105,7 +119,7 @@ export const AND04_TRANSLATIONS = {
       recipe: 'Recipe',
       quantity: 'Quantity produced',
       shift: 'Shift (optional)',
-      notes: 'Remarks (optional)',
+      notes: 'Notes (Optional)',
       materials: 'Material consumption',
       materialsPrepared: 'Material consumption ready hai.',
       prepareOnline: 'Material consumption calculate karne ke liye ek baar internet connect karein, ya prepared draft resume karein.',
@@ -140,11 +154,18 @@ export const AND04_TRANSLATIONS = {
       recipeUpdated: 'Recipe update ho gayi.',
       deactivate: 'Deactivate karein',
       activate: 'Activate karein',
-      updating: 'Update ho raha hai…'
+      updating: 'Update ho raha hai…',
+      date: 'Production date',
+      today: 'Aaj',
+      yesterday: 'Kal',
+      customDate: 'Custom',
+      estimatedCost: 'Estimated production cost',
+      totalMaterialCost: 'Total Material Cost',
+      costPerBrick: 'Cost per brick'
     }
   },
   'mr-IN': {
-    common: { active: 'सक्रिय', inactive: 'निष्क्रिय' },
+    common: { active: 'सक्रिय', inactive: 'निष्क्रिय', plant: 'प्लांट' },
     production: {
       title: 'उत्पादन',
       record: 'उत्पादन नोंद',
@@ -188,7 +209,14 @@ export const AND04_TRANSLATIONS = {
       recipeUpdated: 'रेसिपी अपडेट झाली.',
       deactivate: 'निष्क्रिय करा',
       activate: 'सक्रिय करा',
-      updating: 'अपडेट होत आहे…'
+      updating: 'अपडेट होत आहे…',
+      date: 'उत्पादन तारीख',
+      today: 'आज',
+      yesterday: 'काल',
+      customDate: 'कस्टम',
+      estimatedCost: 'अंदाजे उत्पादन खर्च',
+      totalMaterialCost: 'एकूण मटेरियल खर्च',
+      costPerBrick: 'प्रति वीट खर्च'
     }
   }
 } as const;

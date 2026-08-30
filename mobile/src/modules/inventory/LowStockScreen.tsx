@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -35,6 +36,17 @@ export function LowStockScreen() {
     queryKey: ['inventory', 'low-stock', activePlantId],
     queryFn: () => inventoryApi.lowStock(activePlantId ?? undefined),
   });
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await lowStockQuery.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const rawLowStock: Stock[] = useMemo(() => {
     return lowStockQuery.data ?? [];
@@ -95,7 +107,7 @@ export function LowStockScreen() {
   };
 
   return (
-    <Screen style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+    <Screen scroll={false} style={styles.screenSafeArea} contentStyle={styles.screenContent}>
       {/* 1. Header */}
       <BrickScreenHeader
         title={t('inventory.lowStock', { defaultValue: 'Low stock alerts' })}
@@ -111,6 +123,14 @@ export function LowStockScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || lowStockQuery.isRefetching}
+            onRefresh={handleRefresh}
+            colors={['#078A45']}
+            tintColor="#078A45"
+          />
+        }
       >
         {/* Top Alert Banner */}
         {rawLowStock.length > 0 ? (
