@@ -18,6 +18,17 @@ export const FEATURE_DEFINITIONS = {
 
 export type FeatureCode = keyof typeof FEATURE_DEFINITIONS;
 
+// Historical SaasPlan JSON and route middleware used these camelCase keys. Keep them
+// readable during the canonical-code migration, while Plan Policy writes stay canonical.
+export const LEGACY_FEATURE_ALIASES = {
+  advancedReports: "REPORTS_ADVANCED",
+  exports: "EXPORTS",
+  offlinePwa: "OFFLINE_ANDROID",
+  notifications: "NOTIFICATIONS",
+  transport: "TRANSPORT",
+  orders: "ORDERS"
+} as const satisfies Record<string, FeatureCode>;
+
 export const QUOTA_DEFINITIONS = {
   ACTIVE_PLANTS: { label: "Plants", measurementType: "GAUGE", resetPolicy: "NONE", publicDisplayUnit: "plants", status: "LIVE", requiredFeature: null },
   ACTIVE_USERS: { label: "Users", measurementType: "GAUGE", resetPolicy: "NONE", publicDisplayUnit: "users", status: "LIVE", requiredFeature: null },
@@ -37,12 +48,24 @@ export function isLiveFeatureCode(value: string): value is FeatureCode {
   return isFeatureCode(value) && FEATURE_DEFINITIONS[value].status === "LIVE";
 }
 
+export function resolveFeatureCode(value: string): FeatureCode | null {
+  if (isFeatureCode(value)) return value;
+  return LEGACY_FEATURE_ALIASES[value as keyof typeof LEGACY_FEATURE_ALIASES] ?? null;
+}
+
+export function featureEnabled(features: Record<string, boolean>, requested: string) {
+  const code = resolveFeatureCode(requested);
+  if (!code || FEATURE_DEFINITIONS[code].status !== "LIVE") return false;
+  if (features[code] === true) return true;
+  return Object.entries(LEGACY_FEATURE_ALIASES).some(([legacy, canonical]) => canonical === code && features[legacy] === true);
+}
+
 export function isQuotaCode(value: string): value is QuotaCode {
   return Object.prototype.hasOwnProperty.call(QUOTA_DEFINITIONS, value);
 }
 
 export function canonicalFeatureList(features: Record<string, boolean>) {
-  return Object.entries(features)
-    .filter(([code, enabled]) => enabled && isLiveFeatureCode(code))
-    .map(([code]) => ({ code: code as FeatureCode, label: FEATURE_DEFINITIONS[code as FeatureCode].publicLabel }));
+  return (Object.keys(FEATURE_DEFINITIONS) as FeatureCode[])
+    .filter((code) => FEATURE_DEFINITIONS[code].status === "LIVE" && featureEnabled(features, code))
+    .map((code) => ({ code, label: FEATURE_DEFINITIONS[code].publicLabel }));
 }
