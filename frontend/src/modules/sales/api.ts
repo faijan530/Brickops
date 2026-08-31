@@ -4,6 +4,8 @@ import { ApiResponse } from "@/types/api";
 export type SaleStatus = "COMPLETED" | "CANCELLED";
 export type SalesLedgerType = "SALE_CREATED" | "STOCK_DEDUCTED" | "INVOICE_GENERATED" | "SALE_CANCELLED" | "STATUS_CHANGED";
 export type SalesFilterPaymentStatus = "DUE" | "PAID";
+export type PricingTaxMode = "EXCLUSIVE_OF_TAX" | "INCLUSIVE_OF_TAX";
+export type GstTaxability = "TAXABLE" | "EXEMPT" | "NIL_RATED" | "NON_GST";
 
 export interface SalesListParams {
   search?: string;
@@ -64,6 +66,88 @@ export interface SaleMaterialOption {
   costStatus: "TRUSTED" | "NEEDS_CONFIRMATION" | "UNKNOWN";
 }
 
+export interface GstTaxPreviewLine {
+  lineIndex: number;
+  itemType: "FINISHED_GOOD" | "MATERIAL";
+  brickSizeId: string | null;
+  materialId: string | null;
+  itemName: string;
+  hsnCode: string | null;
+  taxability: GstTaxability;
+  quantity: string | number;
+  rate: string | number;
+  lineAmount: string | number;
+  taxableValue: string | number;
+  gstRate: string | number;
+  cgstRate: string | number;
+  cgstAmount: string | number;
+  sgstRate: string | number;
+  sgstAmount: string | number;
+  igstRate: string | number;
+  igstAmount: string | number;
+  taxAmount: string | number;
+}
+
+export interface GstTaxPreview {
+  taxEngineVersion: "GST_V2";
+  documentType: "TAX_INVOICE" | "NON_GST_INVOICE" | "BILL_OF_SUPPLY";
+  pricingTaxMode: PricingTaxMode;
+  invoiceType: "GST" | "NON_GST";
+  subtotalAmount: string | number;
+  transportCharge: string | number;
+  taxableAmount: string | number;
+  gstAmount: string | number;
+  totalAmount: string | number;
+  sellerGstin: string | null;
+  sellerLegalName: string | null;
+  sellerAddress: string | null;
+  sellerStateCode: string | null;
+  buyerGstin: string | null;
+  buyerName: string | null;
+  buyerAddress: string | null;
+  buyerStateCode: string | null;
+  placeOfSupplyStateCode: string | null;
+  cgstAmount: string | number;
+  sgstAmount: string | number;
+  igstAmount: string | number;
+  lines: GstTaxPreviewLine[];
+}
+
+export interface GstSetupItem {
+  id: string;
+  name: string;
+  hsnCode: string | null;
+  gstRate: string | null;
+  ready: boolean;
+}
+
+export interface GstSetup {
+  registration: null | {
+    id: string;
+    gstRegistered: boolean;
+    gstin: string | null;
+    legalName: string;
+    tradeName: string | null;
+    address: string | null;
+    stateCode: string;
+    brickTaxScheme: string | null;
+    defaultBrickHsnCode: string | null;
+    defaultBrickGstRate: string | null;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+  };
+  readiness: {
+    registrationReady: boolean;
+    bricksReady: number;
+    bricksTotal: number;
+    materialsReady: number;
+    materialsTotal: number;
+    ready: boolean;
+  };
+  bricks: GstSetupItem[];
+  materials: GstSetupItem[];
+}
+
 export interface InvoiceListParams {
   plantId?: string;
   customerName?: string;
@@ -87,6 +171,31 @@ export interface SalesLedgerListParams {
 
 export const salesApi = {
   createSale: async (payload: any) => (await apiClient.post<ApiResponse<any>>("/sales", payload)).data.data,
+  taxPreview: async (payload: any) => (await apiClient.post<ApiResponse<GstTaxPreview>>("/sales/tax-preview", payload)).data.data,
+  getGstSetup: async (plantId: string) => (await apiClient.get<ApiResponse<GstSetup>>("/sales/gst/setup", { params: { plantId } })).data.data,
+  updateGstRegistration: async (payload: {
+    plantId: string;
+    gstRegistered: boolean;
+    gstin?: string | null;
+    legalName: string;
+    tradeName?: string | null;
+    address?: string | null;
+    stateCode: string;
+    brickTaxScheme?: string | null;
+    defaultBrickHsnCode?: string | null;
+    defaultBrickGstRate?: number | null;
+    effectiveFrom?: string;
+  }) => (await apiClient.put<ApiResponse<any>>("/sales/gst/registration", payload)).data.data,
+  updateGstItemProfile: async (payload: {
+    itemType: "FINISHED_GOOD" | "MATERIAL";
+    brickSizeId?: string | null;
+    materialId?: string | null;
+    hsnCode: string;
+    taxability: GstTaxability;
+    gstRate: number;
+    effectiveFrom?: string;
+    sourceNote?: string | null;
+  }) => (await apiClient.put<ApiResponse<any>>("/sales/gst/item-profile", payload)).data.data,
   listSales: async (params?: SalesListParams) => (await apiClient.get<ApiResponse<SalesListResponse>>("/sales", { params })).data.data,
   downloadSalesReportPdf: async (params?: Omit<SalesListParams, "page" | "pageSize">): Promise<SalesPdfDownloadResult> => {
     const response = await apiClient.get("/sales/export/pdf", { params, responseType: "blob" });
