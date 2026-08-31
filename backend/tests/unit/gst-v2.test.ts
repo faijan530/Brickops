@@ -123,3 +123,32 @@ test("unit: GST sale validator rejects mixed finished-good/material transaction"
   });
   assert.equal(parsed.success, false);
 });
+
+test("unit: explicit invoice type selects GST V2 while omitted invoice type stays omitted for legacy compatibility", () => {
+  const legacy = gstCreateSaleSchema.parse({
+    body: {
+      plantId,
+      customerId,
+      salesDate: "2026-08-31T10:00:00.000Z",
+      idempotencyKey: "gst-v2-legacy-01",
+      items: [{ brickSizeId, quantity: 10, rate: 5 }]
+    },
+    params: {},
+    query: {}
+  });
+  assert.equal(legacy.body.invoiceType, undefined);
+
+  const v2 = gstCreateSaleSchema.parse({
+    body: {
+      plantId,
+      customerId,
+      salesDate: "2026-08-31T10:00:00.000Z",
+      idempotencyKey: "gst-v2-explicit-01",
+      invoiceType: "NON_GST",
+      items: [{ brickSizeId, quantity: 10, rate: 5 }]
+    },
+    params: {},
+    query: {}
+  });
+  assert.equal(v2.body.invoiceType, "NON_GST");
+});
