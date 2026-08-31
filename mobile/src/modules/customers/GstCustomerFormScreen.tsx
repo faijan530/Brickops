@@ -183,7 +183,7 @@ export function GstCustomerFormScreen({ edit = false }: { edit?: boolean }) {
         <Field label="Customer / Business Name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="e.g. Ramesh Traders" />
         <Field label="Mobile Number (Optional)" value={form.mobile} onChangeText={(value) => patch({ mobile: value.replace(/\D/g, '').slice(0, 10) })} keyboardType="phone-pad" placeholder="9876543210" />
         <Field label="GSTIN (Optional)" value={form.gstin} onChangeText={(value) => patch({ gstin: value.toUpperCase().slice(0, 15) })} autoCapitalize="characters" placeholder="15-character GSTIN" />
-        {gstin ? <Text style={s.help}>GSTIN State Code: {gstinStateCode || '-'}. Select the same state below.</Text> : <Text style={s.help}>Leave GSTIN blank for an unregistered/B2C customer. A state can still be saved for GST billing.</Text>}
+        {form.gstin.trim() ? <Text style={s.help}>GSTIN State Code: {gstinStateCode || '-'}. Select the same state below.</Text> : <Text style={s.help}>Leave GSTIN blank for an unregistered/B2C customer. A state can still be saved for GST billing.</Text>}
       </Section>
 
       <Section title="Address & State">
