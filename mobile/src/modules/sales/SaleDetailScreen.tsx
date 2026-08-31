@@ -17,6 +17,33 @@ import { formatCurrencyINR, formatDate, formatNumber } from '@/core/i18n';
 import { salesApi, type Sale } from './api';
 import { downloadAndShareInvoice } from './invoice-file';
 
+type SnapshotLine = {
+  itemName?: string;
+  itemNameSnapshot?: string;
+  hsnCode?: string | null;
+  taxability?: string;
+  quantity?: string | number;
+  rate?: string | number;
+  lineAmount?: string | number;
+  taxableValue?: string | number;
+  gstRate?: string | number;
+  cgstAmount?: string | number;
+  sgstAmount?: string | number;
+  igstAmount?: string | number;
+  taxAmount?: string | number;
+};
+
+function money(value: unknown, locale: string) {
+  return formatCurrencyINR(Number(value ?? 0), locale);
+}
+
+function documentLabel(type?: string) {
+  if (type === 'TAX_INVOICE') return 'TAX INVOICE';
+  if (type === 'BILL_OF_SUPPLY') return 'BILL OF SUPPLY';
+  if (type === 'NON_GST_INVOICE') return 'NON-GST INVOICE';
+  return null;
+}
+
 export function SaleDetailScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,77 +52,236 @@ export function SaleDetailScreen() {
   const [msg, setMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
 
-  const bricks = useDurableOptions<MasterRow[]>({ namespace: 'sales:bricks', queryKey: ['masters', 'bricks'], queryFn: managementApi.bricks, empty: [] });
+  const bricks = useDurableOptions<MasterRow[]>({
+    namespace: 'sales:bricks',
+    queryKey: ['masters', 'bricks'],
+    queryFn: managementApi.bricks,
+    empty: [],
+  });
   const q = useQuery({
     queryKey: ['sales', 'detail', id],
     queryFn: async () => {
-      try { return await salesApi.get(id!); }
-      catch (err) { try { return await salesApi.invoice(id!) as Sale; } catch { throw err; } }
+      try {
+        return await salesApi.get(id!);
+      } catch (err) {
+        try {
+          return (await salesApi.invoice(id!)) as Sale;
+        } catch {
+          throw err;
+        }
+      }
     },
-    enabled: Boolean(id)
+    enabled: Boolean(id),
   });
   const sale = q.data;
-  const isMaterialSale = useMemo(() => Boolean(sale?.items?.some((item) => item.itemType === 'MATERIAL' || item.materialId)), [sale?.items]);
+  const tax = sale?.taxSnapshot ?? null;
+  const snapshotLines = (tax?.lines ?? []) as SnapshotLine[];
+  const isMaterialSale = useMemo(
+    () => Boolean(sale?.items?.some((item) => item.itemType === 'MATERIAL' || item.materialId)),
+    [sale?.items],
+  );
 
   const share = async () => {
     if (!sale) return;
     setSharing(true);
-    try { await downloadAndShareInvoice(sale.id, sale.invoiceNumber); setMsg(t('sales.shared', { defaultValue: 'Invoice ready to share.' })); }
-    catch { setMsg(t('sales.shareFailed', { defaultValue: 'Invoice PDF could not be downloaded/shared.' })); }
-    finally { setSharing(false); }
+    try {
+      await downloadAndShareInvoice(sale.id, sale.invoiceNumber);
+      setMsg(t('sales.shared', { defaultValue: 'Invoice ready to share.' }));
+    } catch {
+      setMsg(t('sales.shareFailed', { defaultValue: 'Invoice PDF could not be downloaded/shared.' }));
+    } finally {
+      setSharing(false);
+    }
   };
 
   const cancelConfirmed = async () => {
     if (!sale) return;
-    try { await salesApi.cancel(sale.id, Crypto.randomUUID()); await qc.invalidateQueries(); setMsg(t('sales.cancelled', { defaultValue: 'Sale cancelled.' })); }
-    catch { setMsg(t('sales.cancelFailed', { defaultValue: 'Sale could not be cancelled. Reverse active payments/advance settlements first if applicable.' })); }
+    try {
+      await salesApi.cancel(sale.id, Crypto.randomUUID());
+      await qc.invalidateQueries();
+      setMsg(t('sales.cancelled', { defaultValue: 'Sale cancelled.' }));
+    } catch (error: any) {
+      setMsg(error?.userMessage ?? error?.message ?? t('sales.cancelFailed', { defaultValue: 'Sale could not be cancelled. Reverse active payments/advance settlements first if applicable.' }));
+    }
   };
 
   const confirmCancel = () => {
     if (!sale) return;
     Alert.alert(
       t('sales.cancelSale', { defaultValue: 'Cancel / reverse sale' }),
-      'This reverses the sale and its server-managed inventory and financial effects. Continue only if this sale must be cancelled.',
-      [{ text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' }, { text: 'Cancel sale', style: 'destructive', onPress: () => void cancelConfirmed() }]
+      'This reverses the sale and its server-managed inventory and financial effects. The tax snapshot stays available for audit. Continue only if this sale must be cancelled.',
+      [
+        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        { text: 'Cancel sale', style: 'destructive', onPress: () => void cancelConfirmed() },
+      ],
     );
   };
 
   const statusLabel = sale?.salesStatus === 'CANCELLED' ? 'CANCELLED' : sale?.paymentStatus?.toUpperCase() || 'DUE';
-  const statusKind: 'success'|'warning'|'info'|'danger'|'neutral' = sale?.salesStatus === 'CANCELLED' ? 'danger' : statusLabel === 'PAID' ? 'success' : statusLabel === 'PARTIAL' ? 'info' : statusLabel === 'DUE' ? 'warning' : 'neutral';
+  const statusKind: 'success' | 'warning' | 'info' | 'danger' | 'neutral' =
+    sale?.salesStatus === 'CANCELLED'
+      ? 'danger'
+      : statusLabel === 'PAID'
+        ? 'success'
+        : statusLabel === 'PARTIAL'
+          ? 'info'
+          : statusLabel === 'DUE'
+            ? 'warning'
+            : 'neutral';
+  const gstDocumentLabel = documentLabel(tax?.documentType);
 
-  return <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>
-    <BrickScreenHeader title={sale?.invoiceNumber ?? 'Sale details'} subtitle={(sale?.customer?.name || sale?.customerName) ? `Customer: ${sale.customer?.name || sale.customerName}` : 'Invoice breakdown & transaction details'} showBack={true} delay={0} />
-    <View style={styles.body}>
-      {q.isLoading ? <><SkeletonBox height={140} borderRadius={16} /><SkeletonBox height={120} borderRadius={16} /></> : null}
-      {q.isError ? <View style={styles.error}><Text style={styles.errorText}>Unable to load this sale.</Text></View> : null}
-      {sale ? <>
-        <MotionView delay={20} duration={240} translateY={6}><View style={styles.card}>
-          <View style={styles.rowBetween}><View style={styles.flex}><Text style={styles.eyebrow}>Customer</Text><Text style={styles.customer}>{sale.customer?.name || sale.customerName || sale.customerId}</Text>{(sale.customer?.mobile || sale.customerMobile) ? <Text style={styles.muted}>+91 {sale.customer?.mobile || sale.customerMobile}</Text> : null}</View><View style={styles.badges}><StatusBadge tone={statusKind} label={statusLabel} /><Text style={styles.typeBadge}>{isMaterialSale ? 'MATERIAL SALE' : 'BRICK SALE'} · {sale.invoiceType}</Text></View></View>
-          <View style={styles.divider} /><View style={styles.rowBetween}><Metric label="Total amount" value={formatCurrencyINR(Number(sale.totalAmount), locale)} /><Metric label="Due amount" value={formatCurrencyINR(Number(sale.dueAmount), locale)} danger={Number(sale.dueAmount) > 0} /></View>
-          <Text style={styles.date}>Date: {formatDate(sale.salesDate, locale)}</Text>
-        </View></MotionView>
+  return (
+    <Screen style={styles.safe} contentStyle={styles.content} scroll>
+      <BrickScreenHeader
+        title={sale?.invoiceNumber ?? 'Sale details'}
+        subtitle={(sale?.customer?.name || sale?.customerName) ? `Customer: ${sale.customer?.name || sale.customerName}` : 'Invoice breakdown & transaction details'}
+        showBack
+        delay={0}
+      />
+      <View style={styles.body}>
+        {q.isLoading ? <><SkeletonBox height={140} borderRadius={16} /><SkeletonBox height={120} borderRadius={16} /></> : null}
+        {q.isError ? <View style={styles.error}><Text style={styles.errorText}>{(q.error as any)?.userMessage ?? (q.error as any)?.message ?? 'Unable to load this sale.'}</Text></View> : null}
+        {sale ? <>
+          <MotionView delay={20} duration={240} translateY={6}>
+            <View style={styles.card}>
+              <View style={styles.rowBetween}>
+                <View style={styles.flex}>
+                  <Text style={styles.eyebrow}>Customer</Text>
+                  <Text style={styles.customer}>{sale.customer?.name || sale.customerName || sale.customerId}</Text>
+                  {(sale.customer?.mobile || sale.customerMobile) ? <Text style={styles.muted}>+91 {sale.customer?.mobile || sale.customerMobile}</Text> : null}
+                  {tax?.buyerGstin ? <Text style={styles.taxMeta}>GSTIN: {tax.buyerGstin}</Text> : null}
+                  {tax?.buyerStateCode ? <Text style={styles.taxMeta}>Buyer State Code: {tax.buyerStateCode}</Text> : null}
+                </View>
+                <View style={styles.badges}>
+                  <StatusBadge tone={statusKind} label={statusLabel} />
+                  <Text style={styles.typeBadge}>{isMaterialSale ? 'MATERIAL SALE' : 'BRICK SALE'} · {sale.invoiceType}</Text>
+                  {gstDocumentLabel ? <Text style={styles.taxBadge}>{gstDocumentLabel}</Text> : null}
+                </View>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.rowBetween}>
+                <Metric label="Total amount" value={money(sale.totalAmount, locale)} />
+                <Metric label="Due amount" value={money(sale.dueAmount, locale)} danger={Number(sale.dueAmount) > 0} />
+              </View>
+              <Text style={styles.date}>Date: {formatDate(sale.salesDate, locale)}</Text>
+              {tax ? <Text style={styles.snapshotNote}>GST V2 · {tax.pricingTaxMode === 'INCLUSIVE_OF_TAX' ? 'Entered price included GST' : 'GST was added to entered price'} · Tax values preserved from the posted invoice snapshot.</Text> : <Text style={styles.snapshotNote}>Legacy invoice · shown from historical sale values without recalculating tax from current GST settings.</Text>}
+            </View>
+          </MotionView>
 
-        <MotionView delay={40} duration={260} translateY={8}><View style={styles.card}><Text style={styles.sectionTitle}>Items</Text>
-          {(sale.items ?? []).map((item, index) => {
-            const material = item.itemType === 'MATERIAL' || Boolean(item.materialId);
-            const name = item.itemNameSnapshot || item.itemName || item.brickSize?.name || bricks.data.find((b) => b.id === item.brickSizeId)?.name || (material ? 'Purchased material' : 'Brick item');
-            const unit = material ? (item.unitCodeSnapshot || item.unitCode || 'unit') : 'bricks';
-            return <View key={item.id ?? `item-${index}`} style={[styles.item, index > 0 && styles.itemBorder]}><View style={styles.flex}><Text style={styles.itemName}>{name}</Text><Text style={styles.muted}>{formatNumber(Number(item.quantity), locale)} {unit} × {formatCurrencyINR(Number(item.rate), locale)}</Text>{material && item.costTrustedSnapshot && item.costAmountSnapshot != null ? <Text style={styles.cost}>COGS snapshot: {formatCurrencyINR(Number(item.costAmountSnapshot), locale)}</Text> : null}</View><Text style={styles.itemAmount}>{formatCurrencyINR(Number(item.amount), locale)}</Text></View>;
-          })}
-        </View></MotionView>
+          {tax ? <MotionView delay={35} duration={250} translateY={7}>
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>GST Details</Text>
+              <TaxRow label="Seller GSTIN" value={tax.sellerGstin || '-'} />
+              <TaxRow label="Seller State" value={tax.sellerStateCode || '-'} />
+              <TaxRow label="Buyer GSTIN" value={tax.buyerGstin || 'Unregistered customer'} />
+              <TaxRow label="Buyer State" value={tax.buyerStateCode || '-'} />
+              <TaxRow label="Place of Supply" value={tax.placeOfSupplyStateCode || '-'} />
+              <View style={styles.divider} />
+              <TaxRow label="Taxable Amount" value={money(tax.taxableValue, locale)} />
+              <TaxRow label="CGST" value={money(tax.cgstAmount, locale)} />
+              <TaxRow label="SGST" value={money(tax.sgstAmount, locale)} />
+              <TaxRow label="IGST" value={money(tax.igstAmount, locale)} />
+              <TaxRow label="Total GST" value={money(tax.totalTaxAmount, locale)} strong />
+            </View>
+          </MotionView> : null}
 
-        {msg ? <View style={styles.message}><Text style={styles.messageText}>{msg}</Text></View> : null}
-        <MotionView delay={60} duration={280} translateY={10}><View style={styles.actions}><PressableMotion scaleOnPress={0.98} style={styles.share} onPress={() => void share()} disabled={sharing}><IconReceipt size={20} color="#FFFFFF" /><Text style={styles.shareText}>{sharing ? 'Generating PDF...' : 'Share invoice PDF'}</Text></PressableMotion>{sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}</View></MotionView>
-      </> : null}
-    </View>
-  </Screen>;
+          <MotionView delay={40} duration={260} translateY={8}>
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Items</Text>
+              {(sale.items ?? []).map((item, index) => {
+                const material = item.itemType === 'MATERIAL' || Boolean(item.materialId);
+                const name = item.itemNameSnapshot || item.itemName || item.brickSize?.name || bricks.data.find((b) => b.id === item.brickSizeId)?.name || (material ? 'Purchased material' : 'Brick item');
+                const unit = material ? (item.unitCodeSnapshot || item.unitCode || 'unit') : 'bricks';
+                const snapshot = snapshotLines[index];
+                return <View key={item.id ?? `item-${index}`} style={[styles.item, index > 0 && styles.itemBorder]}>
+                  <View style={styles.flex}>
+                    <Text style={styles.itemName}>{name}</Text>
+                    <Text style={styles.muted}>{formatNumber(Number(item.quantity), locale)} {unit} × {money(item.rate, locale)}</Text>
+                    {snapshot ? <Text style={styles.taxMeta}>HSN {snapshot.hsnCode || '-'} · {snapshot.taxability || '-'} · GST {Number(snapshot.gstRate ?? 0)}%</Text> : null}
+                    {snapshot ? <Text style={styles.taxMeta}>Taxable {money(snapshot.taxableValue, locale)} · CGST {money(snapshot.cgstAmount, locale)} · SGST {money(snapshot.sgstAmount, locale)} · IGST {money(snapshot.igstAmount, locale)}</Text> : null}
+                    {material && item.costTrustedSnapshot && item.costAmountSnapshot != null ? <Text style={styles.cost}>COGS snapshot: {money(item.costAmountSnapshot, locale)}</Text> : null}
+                  </View>
+                  <Text style={styles.itemAmount}>{money(item.amount, locale)}</Text>
+                </View>;
+              })}
+            </View>
+          </MotionView>
+
+          <MotionView delay={50} duration={270} translateY={9}>
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Settlement</Text>
+              {sale.subtotalAmount != null ? <TaxRow label="Items Total" value={money(sale.subtotalAmount, locale)} /> : null}
+              {sale.transportCharge != null ? <TaxRow label="Transportation" value={money(sale.transportCharge, locale)} /> : null}
+              {sale.taxableAmount != null ? <TaxRow label="Taxable Amount" value={money(sale.taxableAmount, locale)} /> : null}
+              {sale.gstAmount != null ? <TaxRow label="GST" value={money(sale.gstAmount, locale)} /> : null}
+              <TaxRow label="Grand Total" value={money(sale.totalAmount, locale)} strong />
+              <TaxRow label="Received" value={money(sale.paidAmount, locale)} />
+              <TaxRow label="Outstanding" value={money(sale.dueAmount, locale)} strong danger={Number(sale.dueAmount) > 0} />
+            </View>
+          </MotionView>
+
+          {msg ? <View style={styles.message}><Text style={styles.messageText}>{msg}</Text></View> : null}
+          <MotionView delay={60} duration={280} translateY={10}>
+            <View style={styles.actions}>
+              <PressableMotion scaleOnPress={0.98} style={styles.share} onPress={() => void share()} disabled={sharing}>
+                <IconReceipt size={20} color="#FFFFFF" />
+                <Text style={styles.shareText}>{sharing ? 'Generating PDF...' : 'Share invoice PDF'}</Text>
+              </PressableMotion>
+              {sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}
+            </View>
+          </MotionView>
+        </> : null}
+      </View>
+    </Screen>
+  );
 }
 
-function Metric({ label, value, danger }: { label: string; value: string; danger?: boolean }) { return <View style={styles.metric}><Text style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, danger && styles.danger]}>{value}</Text></View>; }
+function Metric({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  return <View style={styles.metric}><Text style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, danger && styles.danger]}>{value}</Text></View>;
+}
+
+function TaxRow({ label, value, strong, danger }: { label: string; value: string; strong?: boolean; danger?: boolean }) {
+  return <View style={styles.taxRow}><Text style={[styles.taxRowLabel, strong && styles.strong]}>{label}</Text><Text style={[styles.taxRowValue, strong && styles.strong, danger && styles.danger]}>{value}</Text></View>;
+}
 
 const styles = StyleSheet.create({
-  safe:{backgroundColor:'#C8EAD9'}, content:{padding:0,backgroundColor:'#F8F9FA',flexGrow:1}, body:{paddingHorizontal:18,paddingTop:16,paddingBottom:36,gap:14},
-  card:{backgroundColor:'#FFF',borderRadius:16,borderWidth:1,borderColor:'#ECEEF2',padding:16,gap:10}, rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start',gap:12}, flex:{flex:1}, badges:{alignItems:'flex-end',gap:6}, eyebrow:{fontSize:11,fontWeight:'600',color:'#64748B',textTransform:'uppercase'}, customer:{fontSize:18,fontWeight:'800',color:'#0F172A'}, muted:{fontSize:12.5,color:'#64748B'}, typeBadge:{fontSize:10,fontWeight:'700',color:'#475569',backgroundColor:'#F1F5F9',paddingHorizontal:7,paddingVertical:3,borderRadius:6,overflow:'hidden'}, divider:{height:1,backgroundColor:'#F1F5F9'}, metric:{flex:1}, metricLabel:{fontSize:12,color:'#64748B'}, metricValue:{fontSize:19,fontWeight:'800',color:'#0F172A'}, danger:{color:'#EA580C'}, date:{fontSize:12,color:'#64748B'},
-  sectionTitle:{fontSize:15,fontWeight:'700',color:'#0F172A'}, item:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:5}, itemBorder:{borderTopWidth:1,borderTopColor:'#F1F5F9',paddingTop:11}, itemName:{fontSize:14.5,fontWeight:'700',color:'#0F172A'}, itemAmount:{fontSize:15,fontWeight:'700',color:'#0F172A'}, cost:{fontSize:11,color:'#475569',marginTop:2},
-  actions:{gap:10}, share:{backgroundColor:'#079447',height:48,borderRadius:14,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}, shareText:{fontSize:15,fontWeight:'700',color:'#FFF'}, cancel:{backgroundColor:'#FFF',borderWidth:1,borderColor:'#FECDD3',height:46,borderRadius:14,alignItems:'center',justifyContent:'center'}, cancelText:{fontSize:14,fontWeight:'700',color:'#E11D48'}, message:{backgroundColor:'#EFF6FF',borderRadius:10,padding:11,borderWidth:1,borderColor:'#BFDBFE'}, messageText:{fontSize:13,fontWeight:'600',color:'#1D4ED8',textAlign:'center'}, error:{backgroundColor:'#FEF2F2',borderColor:'#FCA5A5',borderWidth:1,borderRadius:12,padding:12}, errorText:{color:'#B91C1C'}
+  safe: { backgroundColor: '#C8EAD9' },
+  content: { padding: 0, backgroundColor: '#F8F9FA', flexGrow: 1 },
+  body: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 36, gap: 14 },
+  card: { backgroundColor: '#FFF', borderRadius: 16, borderWidth: 1, borderColor: '#ECEEF2', padding: 16, gap: 10 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  flex: { flex: 1 },
+  badges: { alignItems: 'flex-end', gap: 6 },
+  eyebrow: { fontSize: 11, fontWeight: '600', color: '#64748B', textTransform: 'uppercase' },
+  customer: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  muted: { fontSize: 12.5, color: '#64748B' },
+  taxMeta: { fontSize: 11.5, color: '#475569', marginTop: 2, lineHeight: 16 },
+  typeBadge: { fontSize: 10, fontWeight: '700', color: '#475569', backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
+  taxBadge: { fontSize: 10, fontWeight: '900', color: '#C2410C', backgroundColor: '#FFF7ED', borderColor: '#FDBA74', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
+  divider: { height: 1, backgroundColor: '#F1F5F9' },
+  metric: { flex: 1 },
+  metricLabel: { fontSize: 12, color: '#64748B' },
+  metricValue: { fontSize: 19, fontWeight: '800', color: '#0F172A' },
+  danger: { color: '#EA580C' },
+  strong: { fontWeight: '900' },
+  date: { fontSize: 12, color: '#64748B' },
+  snapshotNote: { fontSize: 10.5, color: '#64748B', lineHeight: 15, paddingTop: 2 },
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  item: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, paddingVertical: 5 },
+  itemBorder: { borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 11 },
+  itemName: { fontSize: 14.5, fontWeight: '700', color: '#0F172A' },
+  itemAmount: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
+  cost: { fontSize: 11, color: '#475569', marginTop: 2 },
+  taxRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingVertical: 3 },
+  taxRowLabel: { flex: 1, color: '#64748B', fontSize: 12 },
+  taxRowValue: { color: '#0F172A', fontSize: 12.5, fontWeight: '700', textAlign: 'right' },
+  actions: { gap: 10 },
+  share: { backgroundColor: '#079447', height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  shareText: { fontSize: 15, fontWeight: '700', color: '#FFF' },
+  cancel: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#FECDD3', height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { fontSize: 14, fontWeight: '700', color: '#E11D48' },
+  message: { backgroundColor: '#EFF6FF', borderRadius: 10, padding: 11, borderWidth: 1, borderColor: '#BFDBFE' },
+  messageText: { fontSize: 13, fontWeight: '600', color: '#1D4ED8', textAlign: 'center' },
+  error: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1, borderRadius: 12, padding: 12 },
+  errorText: { color: '#B91C1C' },
 });
