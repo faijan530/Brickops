@@ -18,6 +18,7 @@ import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader'
 import { useAppStore } from '@/core/state/app-store';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { enqueueOutbox } from '@/core/sync/outbox';
+import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { managementApi, type MasterRow } from '@/modules/management/api';
 import { customersApi } from '@/modules/customers/api';
 import { isGstinStateConsistent, isValidGstin } from '@/modules/customers/model';
@@ -107,16 +108,18 @@ export function GstSaleComposerScreen({ kind }: Props) {
   const [newCustomerError, setNewCustomerError] = useState<string | null>(null);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
-  const customers = useQuery({
+  const customers = useDurableOptions<CustomerOption[]>({
+    namespace: 'sales:customers:gst-v2',
     queryKey: ['sales', 'customers', 'gst-v2'],
     queryFn: salesApi.customers,
-    staleTime: 20_000,
+    empty: [],
   });
-  const bricks = useQuery({
+  const bricks = useDurableOptions<MasterRow[]>({
+    namespace: 'sales:bricks:gst-v2',
     queryKey: ['masters', 'bricks', 'gst-v2'],
     queryFn: managementApi.bricks,
+    empty: [],
     enabled: !isMaterial,
-    staleTime: 20_000,
   });
   const materials = useQuery({
     queryKey: ['sales', 'material-options', plantId, 'gst-v2'],
@@ -143,7 +146,7 @@ export function GstSaleComposerScreen({ kind }: Props) {
     staleTime: 5_000,
   });
 
-  const brickIds = useMemo(() => (bricks.data ?? []).map((row) => row.id), [bricks.data]);
+  const brickIds = useMemo(() => bricks.data.map((row) => row.id), [bricks.data]);
   const stock = useQuery({
     queryKey: ['finished-stock', plantId, brickIds.join(','), 'gst-v2'],
     queryFn: () => salesApi.finishedStockAvailability(plantId!, brickIds),
@@ -152,11 +155,11 @@ export function GstSaleComposerScreen({ kind }: Props) {
   });
 
   const selectedCustomer = useMemo(
-    () => (customers.data ?? []).find((row) => row.id === customerId),
+    () => customers.data.find((row) => row.id === customerId),
     [customers.data, customerId],
   );
   const selectedBrick = useMemo(
-    () => (bricks.data ?? []).find((row) => row.id === itemId),
+    () => bricks.data.find((row) => row.id === itemId),
     [bricks.data, itemId],
   );
   const selectedMaterial = useMemo(
@@ -164,10 +167,6 @@ export function GstSaleComposerScreen({ kind }: Props) {
     [materials.data, itemId],
   );
   const selectedItemName = isMaterial ? selectedMaterial?.name : selectedBrick?.name;
-
-  useEffect(() => {
-    if (isMaterial && selectedMaterial?.defaultSaleRate && !rate) setRate(selectedMaterial.defaultSaleRate);
-  }, [isMaterial, selectedMaterial?.materialId, selectedMaterial?.defaultSaleRate, rate]);
 
   const qty = numberOrZero(quantity);
   const saleRate = numberOrZero(rate);
@@ -257,8 +256,8 @@ export function GstSaleComposerScreen({ kind }: Props) {
 
   const filteredCustomers = useMemo(() => {
     const search = customerSearch.trim().toLowerCase();
-    if (!search) return customers.data ?? [];
-    return (customers.data ?? []).filter((row) =>
+    if (!search) return customers.data;
+    return customers.data.filter((row) =>
       row.name.toLowerCase().includes(search) ||
       row.mobile?.includes(search) ||
       row.gstin?.toLowerCase().includes(search),
@@ -266,16 +265,13 @@ export function GstSaleComposerScreen({ kind }: Props) {
   }, [customerSearch, customers.data]);
 
   const itemRows = useMemo<Array<MasterRow | SaleMaterialOption>>(
-    () => (isMaterial ? materials.data ?? [] : bricks.data ?? []),
+    () => (isMaterial ? materials.data ?? [] : bricks.data),
     [bricks.data, isMaterial, materials.data],
   );
   const filteredItems = useMemo(() => {
     const search = itemSearch.trim().toLowerCase();
     if (!search) return itemRows;
-    return itemRows.filter((row) => {
-      const name = 'materialId' in row ? row.name : row.name;
-      return name.toLowerCase().includes(search);
-    });
+    return itemRows.filter((row) => row.name.toLowerCase().includes(search));
   }, [itemRows, itemSearch]);
 
   const createCustomer = async () => {
@@ -306,7 +302,6 @@ export function GstSaleComposerScreen({ kind }: Props) {
         ...(newCustomerAddress.trim() ? { address: newCustomerAddress.trim() } : {}),
       });
       await qc.invalidateQueries({ queryKey: ['sales', 'customers'] });
-      await customers.refetch();
       setCustomerId(created.id);
       setNewCustomerName('');
       setNewCustomerMobile('');
@@ -613,7 +608,15 @@ export function GstSaleComposerScreen({ kind }: Props) {
             ? `${row.currentQuantity} ${row.unitCode} available${row.defaultGstRate ? ` · GST ${row.defaultGstRate}%` : ''}`
             : row.sizeLabel || row.code || '';
           return (
-            <Pressable key={id} style={s.pickerRow} onPress={() => { setItemId(id); setItemModal(false); }}>
+            <Pressable
+              key={id}
+              style={s.pickerRow}
+              onPress={() => {
+                setItemId(id);
+                if ('materialId' in row && row.defaultSaleRate) setRate(row.defaultSaleRate);
+                setItemModal(false);
+              }}
+            >
               <View style={{ flex: 1 }}><Text style={s.pickerTitle}>{row.name}</Text><Text style={s.pickerSubtitle}>{subtitle}</Text></View>
               {itemId === id && <Text style={s.check}>✓</Text>}
             </Pressable>
