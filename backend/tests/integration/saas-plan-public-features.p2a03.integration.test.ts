@@ -29,7 +29,8 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
   });
 
   // P2C-11 made public quota metadata authoritative. Seed the same canonical quota rows
-  // that a real plan carries instead of relying on maxPlants/maxUsers fallback state.
+  // that a real plan carries, but make the fixture idempotent because plan provisioning may
+  // already have created them in the shared integration database.
   await prisma.$executeRaw(Prisma.sql`
     INSERT INTO public."SaasPlanQuota" (
       "id", "planId", "quotaCode", "measurementType", "limitValue", "resetPolicy",
@@ -37,6 +38,14 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
     ) VALUES
       (${randomUUID()}::uuid, ${plan.id}::uuid, 'ACTIVE_PLANTS', 'GAUGE', 1, 'NONE', true, true, 10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
       (${randomUUID()}::uuid, ${plan.id}::uuid, 'ACTIVE_USERS', 'GAUGE', 5, 'NONE', true, true, 20, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT ("planId", "quotaCode") DO UPDATE SET
+      "measurementType"=EXCLUDED."measurementType",
+      "limitValue"=EXCLUDED."limitValue",
+      "resetPolicy"=EXCLUDED."resetPolicy",
+      "enforcementEnabled"=EXCLUDED."enforcementEnabled",
+      "publicVisible"=EXCLUDED."publicVisible",
+      "sortOrder"=EXCLUDED."sortOrder",
+      "updatedAt"=CURRENT_TIMESTAMP
   `);
 
   try {
@@ -112,7 +121,11 @@ test("P2A-03: enabled FREE public catalogue copy can be edited without touching 
       WHERE "planId" = ${free.id}::uuid
       ORDER BY "sortOrder" ASC, "createdAt" ASC
     `;
-    assert.notDeepEqual(afterRows, beforeRows.map(({ label }) => ({ label })), "edited FREE public catalogue copy should be updated");
+    assert.deepEqual(
+      afterRows,
+      [{ label: "FREE core" }, { label: "FREE onboarding" }],
+      "FREE public catalogue copy must match the requested ordered values even when the prior shared state was identical"
+    );
 
     const refreshed = await prisma.saasPlan.findUniqueOrThrow({ where: { id: free.id } });
     assert.deepEqual(refreshed.features, free.features, "public feature edits must not overwrite plan entitlements");
