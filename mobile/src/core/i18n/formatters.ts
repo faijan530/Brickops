@@ -6,7 +6,7 @@ function dateLocaleWithLatinDigits(locale: SupportedLocale = DEFAULT_LOCALE): st
   return `${locale}-u-nu-latn`;
 }
 
-export function formatCurrencyINR(value: number, _locale: SupportedLocale = DEFAULT_LOCALE): string {
+export function formatCurrencyINR(value: number, _locale: SupportedLocale | string = DEFAULT_LOCALE): string {
   return new Intl.NumberFormat(INDIAN_NUMBER_LOCALE, {
     style: 'currency',
     currency: 'INR',
