@@ -16,12 +16,13 @@ test("integration: invoice snapshot remains immutable after master updates", asy
   const { request, token, tenantId, userId } = await registerTenant();
   const { plant, brick, customer } = await seed(tenantId, userId);
 
+  // This is the pre-GST-V2 invoice snapshot regression. Omitting invoiceType intentionally
+  // exercises the legacy compatibility path; GST V2 snapshot immutability has dedicated tests.
   const sale = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
     customerId: customer.id,
     salesDate: new Date().toISOString(),
     idempotencyKey: `invoice-immut-${Date.now()}`,
-    invoiceType: "GST",
     items: [{ brickSizeId: brick.id, quantity: 10, rate: 20 }]
   });
   assert.equal(sale.status, 201);
