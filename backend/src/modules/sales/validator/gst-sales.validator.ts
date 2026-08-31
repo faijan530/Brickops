@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gstinStateCode, isValidGstin } from "../../../shared/utils/gst";
 
 const finishedGoodItem = z.object({
   itemType: z.literal("FINISHED_GOOD").optional(),
@@ -26,6 +27,7 @@ const saleItems = z.array(z.union([materialItem, finishedGoodItem])).min(1).supe
 });
 
 const pricingTaxMode = z.enum(["EXCLUSIVE_OF_TAX", "INCLUSIVE_OF_TAX"]);
+const validGstin = z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid GSTIN with a correct checksum");
 
 export const gstCreateSaleSchema = z.object({
   body: z.object({
@@ -86,7 +88,7 @@ export const gstRegistrationSchema = z.object({
   body: z.object({
     plantId: z.string().uuid(),
     gstRegistered: z.boolean(),
-    gstin: z.string().trim().length(15).nullable().optional(),
+    gstin: validGstin.nullable().optional(),
     legalName: z.string().trim().min(1).max(200),
     tradeName: z.string().trim().max(200).nullable().optional(),
     address: z.string().trim().max(1000).nullable().optional(),
@@ -98,6 +100,9 @@ export const gstRegistrationSchema = z.object({
   }).superRefine((body, ctx) => {
     if (body.gstRegistered && !body.gstin) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["gstin"], message: "GSTIN is required for a GST-registered plant" });
+    }
+    if (body.gstRegistered && body.gstin && gstinStateCode(body.gstin) !== body.stateCode) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["stateCode"], message: "GSTIN state code must match the selected registration state" });
     }
     if (body.defaultBrickHsnCode && body.defaultBrickGstRate === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["defaultBrickGstRate"], message: "Default brick GST rate is required with default HSN" });
