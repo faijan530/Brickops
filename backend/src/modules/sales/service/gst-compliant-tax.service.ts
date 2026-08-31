@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
-import { gstinStateCode, isValidGstin } from "../../../shared/utils/gst";
+import { classifyGstDocumentType, gstinStateCode, isValidGstin } from "../../../shared/utils/gst";
 import {
   GstInvoiceType,
   GstSaleItemInput,
@@ -12,11 +12,7 @@ import {
 
 const numeric = (value: unknown) => Number(value ?? 0);
 
-/**
- * Compliance hardening around the core GST V2 calculator.
- * Keeps transaction arithmetic in GstTaxService while enforcing production
- * document rules and exposing richer readiness metadata to the UI.
- */
+/** Compliance hardening around the core GST V2 calculator. */
 export class GstCompliantTaxService extends GstTaxService {
   async calculate(
     input: {
@@ -33,27 +29,25 @@ export class GstCompliantTaxService extends GstTaxService {
   ): Promise<GstTaxCalculation> {
     const calculation = await super.calculate(input, db);
 
-    if (input.invoiceType === "GST") {
-      if (calculation.buyerGstin && !isValidGstin(calculation.buyerGstin)) {
-        throw new AppError(
-          "Customer GSTIN is invalid. Correct the customer GSTIN before creating a GST invoice.",
-          409,
-          "CUSTOMER_GSTIN_INVALID"
-        );
-      }
-
-      if (calculation.lines.some((line) => line.taxability === "NON_GST")) {
-        throw new AppError(
-          "A non-GST item cannot be posted on a GST invoice. Use Non-GST billing for that supply.",
-          409,
-          "GST_NON_GST_ITEM_REQUIRES_NON_GST_INVOICE"
-        );
-      }
-
-      const allBillOfSupplyItems = calculation.lines.every(
-        (line) => line.taxability === "EXEMPT" || line.taxability === "NIL_RATED"
+    if (input.invoiceType === "GST" && calculation.buyerGstin && !isValidGstin(calculation.buyerGstin)) {
+      throw new AppError(
+        "Customer GSTIN is invalid. Correct the customer GSTIN before creating a GST invoice.",
+        409,
+        "CUSTOMER_GSTIN_INVALID"
       );
-      calculation.documentType = allBillOfSupplyItems ? "BILL_OF_SUPPLY" : "TAX_INVOICE";
+    }
+
+    try {
+      calculation.documentType = classifyGstDocumentType(
+        input.invoiceType,
+        calculation.lines.map((line) => line.taxability)
+      );
+    } catch {
+      throw new AppError(
+        "A non-GST item cannot be posted on a GST invoice. Use Non-GST billing for that supply.",
+        409,
+        "GST_NON_GST_ITEM_REQUIRES_NON_GST_INVOICE"
+      );
     }
 
     return calculation;
