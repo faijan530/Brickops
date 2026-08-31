@@ -4,11 +4,31 @@ import { createCustomerSchema, updateCustomerSchema } from "../../src/modules/cu
 
 test("unit: customer create validator accepts extended fields", () => {
   const parsed = createCustomerSchema.parse({
-    body: { name: "A1 Traders", mobile: "9876543210", gstin: "23ABCDE1234F1Z5", deliveryNotes: "morning", transportNotes: "truck", creditLimit: 12000, notes: "priority", idempotencyKey: "idem-customer-12345" },
+    body: {
+      name: "A1 Traders",
+      mobile: "9876543210",
+      gstin: "23ABCDE1234F1Z8",
+      state: "Madhya Pradesh",
+      deliveryNotes: "morning",
+      transportNotes: "truck",
+      creditLimit: 12000,
+      notes: "priority",
+      idempotencyKey: "idem-customer-12345"
+    },
     params: {},
     query: {}
   });
   assert.equal(parsed.body.name, "A1 Traders");
+  assert.equal(parsed.body.gstin, "23ABCDE1234F1Z8");
+});
+
+test("unit: customer create validator rejects GSTIN without state", () => {
+  const result = createCustomerSchema.safeParse({
+    body: { name: "A1 Traders", gstin: "23ABCDE1234F1Z8" },
+    params: {},
+    query: {}
+  });
+  assert.equal(result.success, false);
 });
 
 test("unit: customer update validator accepts status and idempotency", () => {
