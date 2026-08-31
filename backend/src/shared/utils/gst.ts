@@ -1,5 +1,8 @@
 const GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
+export type GstDocumentTaxability = "TAXABLE" | "EXEMPT" | "NIL_RATED" | "NON_GST";
+export type GstDocumentType = "TAX_INVOICE" | "BILL_OF_SUPPLY" | "NON_GST_INVOICE";
+
 export const GST_STATE_CODES: Record<string, string> = {
   "jammu and kashmir": "01",
   "himachal pradesh": "02",
@@ -82,4 +85,15 @@ export function isGstinStateConsistent(gstin?: string | null, state?: string | n
   if (!gstin || !state) return true;
   const stateCode = stateCodeFromName(state);
   return !stateCode || gstinStateCode(gstin) === stateCode;
+}
+
+export function classifyGstDocumentType(
+  invoiceType: "GST" | "NON_GST",
+  taxabilities: GstDocumentTaxability[]
+): GstDocumentType {
+  if (invoiceType === "NON_GST") return "NON_GST_INVOICE";
+  if (taxabilities.some((value) => value === "NON_GST")) {
+    throw new Error("GST_NON_GST_ITEM_REQUIRES_NON_GST_INVOICE");
+  }
+  return taxabilities.some((value) => value === "TAXABLE") ? "TAX_INVOICE" : "BILL_OF_SUPPLY";
 }
