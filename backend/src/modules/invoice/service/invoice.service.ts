@@ -1,9 +1,12 @@
 import { InvoiceType, Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { GstTaxService } from "../../sales/service/gst-tax.service";
 import { buildInvoicePdf } from "./invoice-pdf";
 
 export class InvoiceService {
+  private readonly gstTaxService = new GstTaxService();
+
   private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
     if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
       throw new AppError("You are not authorized to access invoices for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
@@ -21,7 +24,11 @@ export class InvoiceService {
     return snapshot;
   }
 
-  async getInvoice(tenantId: string, userId: string, saleId: string) { return this.getAuthorizedSnapshot(tenantId, userId, saleId); }
+  async getInvoice(tenantId: string, userId: string, saleId: string) {
+    const snapshot = await this.getAuthorizedSnapshot(tenantId, userId, saleId);
+    const taxSnapshot = await this.gstTaxService.getTaxSnapshot(tenantId, saleId);
+    return { ...snapshot, taxSnapshot };
+  }
 
   async listInvoices(input: { tenantId: string; userId: string; plantId?: string; customerName?: string; invoiceType?: InvoiceType; search?: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
     const userPlants = await prisma.userPlant.findMany({ where: { tenantId: input.tenantId, userId: input.userId }, select: { plantId: true } });
@@ -52,19 +59,47 @@ export class InvoiceService {
 
   async getInvoicePdf(tenantId: string, userId: string, saleId: string) {
     const invoice = await this.getAuthorizedSnapshot(tenantId, userId, saleId);
+    const taxSnapshot = await this.gstTaxService.getTaxSnapshot(tenantId, saleId);
+    const taxLines = (taxSnapshot?.lines ?? []) as Array<any>;
     return buildInvoicePdf({
-      companyName: "BrickOps",
+      companyName: taxSnapshot?.sellerLegalName ?? "BrickOps",
+      sellerGstin: taxSnapshot?.sellerGstin ?? null,
+      sellerAddress: taxSnapshot?.sellerAddress ?? null,
+      sellerStateCode: taxSnapshot?.sellerStateCode ?? null,
       invoiceNumber: invoice.invoiceNumber,
+      documentType: taxSnapshot?.documentType ?? (invoice.invoiceType === "GST" ? "LEGACY_GST_INVOICE" : "NON_GST_INVOICE"),
       customerName: invoice.customerName,
+      customerGstin: taxSnapshot?.buyerGstin ?? invoice.customerGstin,
+      customerAddress: taxSnapshot?.buyerAddress ?? invoice.customerAddress,
+      buyerStateCode: taxSnapshot?.buyerStateCode ?? null,
+      placeOfSupplyStateCode: taxSnapshot?.placeOfSupplyStateCode ?? null,
       salesDate: invoice.salesDate.toISOString(),
-      items: invoice.items.map((row) => ({ name: row.itemName, quantity: row.quantity.toString(), rate: row.rate.toString(), amount: row.amount.toString() })),
+      items: invoice.items.map((row, index) => {
+        const taxLine = taxLines[index];
+        return {
+          name: row.itemName,
+          hsnCode: taxLine?.hsnCode ?? null,
+          quantity: row.quantity.toString(),
+          rate: row.rate.toString(),
+          taxableValue: taxLine?.taxableValue?.toString?.() ?? row.amount.toString(),
+          gstRate: taxLine?.gstRate?.toString?.() ?? null,
+          cgstAmount: taxLine?.cgstAmount?.toString?.() ?? null,
+          sgstAmount: taxLine?.sgstAmount?.toString?.() ?? null,
+          igstAmount: taxLine?.igstAmount?.toString?.() ?? null,
+          amount: row.amount.toString()
+        };
+      }),
       itemsTotal: invoice.subtotalAmount.toString(),
       transportationCharge: invoice.transportCharge.toString(),
       taxableAmount: invoice.taxableAmount.toString(),
       gstAmount: invoice.gstAmount.toString(),
+      cgstAmount: taxSnapshot?.cgstAmount?.toString?.() ?? null,
+      sgstAmount: taxSnapshot?.sgstAmount?.toString?.() ?? null,
+      igstAmount: taxSnapshot?.igstAmount?.toString?.() ?? null,
       grandTotal: invoice.totalAmount.toString(),
       paid: invoice.totalAmount.sub(invoice.dueAmount).toString(),
       due: invoice.dueAmount.toString(),
+      pricingTaxMode: taxSnapshot?.pricingTaxMode ?? null,
       transportationNotes: invoice.transportNotes
     });
   }

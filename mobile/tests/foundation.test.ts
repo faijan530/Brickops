@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { extractApiError, unwrapApiPayload } from '../src/core/api/envelope.ts';
-import { classifyHttpStatus, isRetryableMethod } from '../src/core/api/errors.ts';
+import { classifyHttpStatus, friendlyApiMessage, isRetryableMethod } from '../src/core/api/errors.ts';
 import { resolveSupportedLocale } from '../src/core/i18n/locale.ts';
 import { DATABASE_MIGRATIONS, DATABASE_SCHEMA_VERSION, validateMigrationPlan } from '../src/core/storage/schema.ts';
 import { canTransitionSyncStatus } from '../src/core/sync/model.ts';
@@ -31,6 +31,25 @@ test('BrickOps success envelope unwraps data and errors preserve backend errorCo
       error: { code: 'AUTH_INVALID', userMessage: 'Invalid credentials' }
     }),
     { message: 'Invalid credentials', code: 'AUTH_INVALID' }
+  );
+});
+
+test('GST API errors are translated into human-friendly mobile messages', () => {
+  assert.equal(
+    friendlyApiMessage('Enter a valid GSTIN with a correct checksum', 'CUSTOMER_GSTIN_INVALID'),
+    'GSTIN looks incorrect. Enter the 15-character GSTIN exactly as shown on the GST certificate.'
+  );
+  assert.equal(
+    friendlyApiMessage('GSTIN state code does not match the selected registration state', 'GSTIN_STATE_MISMATCH'),
+    'This GSTIN does not match the selected state. Check the GSTIN or choose the correct state.'
+  );
+  assert.equal(
+    friendlyApiMessage('Customer state is required for GST billing.', 'GST_PLACE_OF_SUPPLY_REQUIRED'),
+    "Customer state is required for GST billing. Add the customer's state and try again."
+  );
+  assert.equal(
+    friendlyApiMessage('GST setup missing', 'GST_ITEM_TAX_PROFILE_REQUIRED'),
+    'GST details are missing for this item. Open GST & Tax Settings and add its HSN and GST rate.'
   );
 });
 

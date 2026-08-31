@@ -69,7 +69,10 @@ test("P2A-E10: purchases build moving WAC; material sale snapshots COGS; cancell
   });
   assert.equal(config.status, 200, JSON.stringify(config.body));
 
-  const gstBlocked = await ctx.request.post("/api/v1/sales").set(auth(ctx.token)).send({
+  // P2A-E11 replaces the old blanket material-GST block with explicit GST setup.
+  // This legacy WAC fixture intentionally has no GST registration/profile, so GST must fail
+  // before any inventory or ledger mutation with the new setup-required error.
+  const gstNeedsSetup = await ctx.request.post("/api/v1/sales").set(auth(ctx.token)).send({
     plantId: ctx.plant.id,
     customerId: ctx.customer.id,
     salesDate: new Date().toISOString(),
@@ -80,8 +83,8 @@ test("P2A-E10: purchases build moving WAC; material sale snapshots COGS; cancell
     useAdvance: false,
     items: [{ itemType: "MATERIAL", materialId: ctx.material.id, quantity: 1, rate: 450 }]
   });
-  assert.equal(gstBlocked.status, 400, JSON.stringify(gstBlocked.body));
-  assert.equal(gstBlocked.body.error.code, "MATERIAL_GST_REQUIRES_ITEM_TAX_ENGINE");
+  assert.equal(gstNeedsSetup.status, 409, JSON.stringify(gstNeedsSetup.body));
+  assert.equal(gstNeedsSetup.body.error.code, "GST_REGISTRATION_REQUIRED");
 
   const sale = await ctx.request.post("/api/v1/sales").set(auth(ctx.token)).send({
     plantId: ctx.plant.id,

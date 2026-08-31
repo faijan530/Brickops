@@ -2,6 +2,11 @@ import { Prisma } from "@prisma/client";
 
 const asMoney = (value: number | Prisma.Decimal) => new Prisma.Decimal(value).toDecimalPlaces(2);
 
+/**
+ * Legacy sales totals calculation with fixed 18% GST assumption.
+ * Explicitly preserved ONLY for historical/legacy compatibility paths when invoiceType is omitted.
+ * GST V2 uses GstTaxService / GstCompliantTaxService with master-data driven tax rates.
+ */
 export function calculateSaleTotals(input: {
   quantity: number;
   rate: number;

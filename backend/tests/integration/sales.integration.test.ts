@@ -428,12 +428,13 @@ test("integration: sale with transportation persists deterministic totals and im
   const { request, token, tenantId, userId } = await registerTenant();
   const { plant, brick, customer, cashierId } = await setupSalesContext(tenantId, userId, request, token);
 
+  // This exact-total regression predates GST V2 and intentionally exercises the legacy
+  // omitted-invoiceType compatibility path. GST V2 tax arithmetic has dedicated coverage.
   const created = await request.post("/api/v1/sales").set("Authorization", `Bearer ${token}`).send({
     plantId: plant.id,
     customerId: customer.id,
     salesDate: new Date().toISOString(),
     idempotencyKey: `sale-transport-${Date.now()}`,
-    invoiceType: "GST",
     receivedAmount: 100,
     paymentMethod: "CASH",
     cashierId,

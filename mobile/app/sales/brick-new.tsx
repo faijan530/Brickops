@@ -1,5 +1,5 @@
-import { SaleFormScreen } from '@/modules/sales/SaleFormScreen';
+import { GstSaleComposerScreen } from '@/modules/sales/GstSaleComposerScreen';
 
 export default function Route() {
-  return <SaleFormScreen />;
+  return <GstSaleComposerScreen kind="FINISHED_GOOD" />;
 }

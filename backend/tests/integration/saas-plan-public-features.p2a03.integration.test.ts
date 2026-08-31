@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../src/core/prisma/client";
 import { createPlatformAdminSession, configurePlatformTestSecrets } from "../helpers/platform-admin-test.utils";
 
@@ -25,6 +27,26 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
       sortOrder: 998
     }
   });
+
+  // P2C-11 made public quota metadata authoritative. Seed the same canonical quota rows
+  // that a real plan carries, but make the fixture idempotent because plan provisioning may
+  // already have created them in the shared integration database.
+  await prisma.$executeRaw(Prisma.sql`
+    INSERT INTO public."SaasPlanQuota" (
+      "id", "planId", "quotaCode", "measurementType", "limitValue", "resetPolicy",
+      "enforcementEnabled", "publicVisible", "sortOrder", "createdAt", "updatedAt"
+    ) VALUES
+      (${randomUUID()}::uuid, ${plan.id}::uuid, 'ACTIVE_PLANTS', 'GAUGE', 1, 'NONE', true, true, 10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      (${randomUUID()}::uuid, ${plan.id}::uuid, 'ACTIVE_USERS', 'GAUGE', 5, 'NONE', true, true, 20, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT ("planId", "quotaCode") DO UPDATE SET
+      "measurementType"=EXCLUDED."measurementType",
+      "limitValue"=EXCLUDED."limitValue",
+      "resetPolicy"=EXCLUDED."resetPolicy",
+      "enforcementEnabled"=EXCLUDED."enforcementEnabled",
+      "publicVisible"=EXCLUDED."publicVisible",
+      "sortOrder"=EXCLUDED."sortOrder",
+      "updatedAt"=CURRENT_TIMESTAMP
+  `);
 
   try {
     const update = await session.request
@@ -66,6 +88,7 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
       "canonical quota metadata is exposed alongside synthesized public labels"
     );
   } finally {
+    await prisma.$executeRaw(Prisma.sql`DELETE FROM public."SaasPlanQuota" WHERE "planId"=${plan.id}::uuid`);
     await prisma.saasPlan.delete({ where: { id: plan.id } });
     await prisma.platformAdminAuditLog.deleteMany({ where: { platformAdminId: session.admin.id } });
     await prisma.platformAdminSession.deleteMany({ where: { platformAdminId: session.admin.id } });
@@ -76,8 +99,8 @@ test("P2A-03: platform admin controls the ordered public feature list without ch
 test("P2A-03: enabled FREE public catalogue copy can be edited without touching entitlements", async () => {
   const session = await createPlatformAdminSession("SUPER_ADMIN");
   const free = await prisma.saasPlan.findUniqueOrThrow({ where: { code: "FREE" } });
-  const beforeRows = await prisma.$queryRaw<Array<{ label: string }>>`
-    SELECT "label"
+  const beforeRows = await prisma.$queryRaw<Array<{ label: string; sortOrder: number }>>`
+    SELECT "label", "sortOrder"
     FROM billing."SaasPlanPublicFeature"
     WHERE "planId" = ${free.id}::uuid
     ORDER BY "sortOrder" ASC, "createdAt" ASC
@@ -98,7 +121,11 @@ test("P2A-03: enabled FREE public catalogue copy can be edited without touching 
       WHERE "planId" = ${free.id}::uuid
       ORDER BY "sortOrder" ASC, "createdAt" ASC
     `;
-    assert.notDeepEqual(afterRows, beforeRows, "edited FREE public catalogue copy should be updated");
+    assert.deepEqual(
+      afterRows,
+      [{ label: "FREE core" }, { label: "FREE onboarding" }],
+      "FREE public catalogue copy must match the requested ordered values even when the prior shared state was identical"
+    );
 
     const refreshed = await prisma.saasPlan.findUniqueOrThrow({ where: { id: free.id } });
     assert.deepEqual(refreshed.features, free.features, "public feature edits must not overwrite plan entitlements");
@@ -109,6 +136,15 @@ test("P2A-03: enabled FREE public catalogue copy can be edited without touching 
     assert.ok(freeRow);
     assert.equal(freeRow.editable, true);
   } finally {
+    // Restore the shared FREE plan marketing rows exactly so later catalogue tests do not inherit
+    // this test's copy changes when the complete integration suite uses one database.
+    await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPlanPublicFeature" WHERE "planId"=${free.id}::uuid`);
+    for (const row of beforeRows) {
+      await prisma.$executeRaw(Prisma.sql`
+        INSERT INTO billing."SaasPlanPublicFeature" ("id", "planId", "label", "sortOrder", "createdAt", "updatedAt")
+        VALUES (${randomUUID()}::uuid, ${free.id}::uuid, ${row.label}, ${row.sortOrder}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      `);
+    }
     await prisma.platformAdminAuditLog.deleteMany({ where: { platformAdminId: session.admin.id } });
     await prisma.platformAdminSession.deleteMany({ where: { platformAdminId: session.admin.id } });
     await prisma.platformAdmin.delete({ where: { id: session.admin.id } });

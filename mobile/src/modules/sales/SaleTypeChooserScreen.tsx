@@ -34,10 +34,9 @@ export function SaleTypeChooserScreen() {
       />
       <View style={styles.body}>
         <Text style={styles.help}>
-          Both options use the same BrickOps customer, payment, and invoice ledger. Inventory is deducted automatically from the correct stock ledger.
+          Both options use the same customer, payment and invoice ledger. GST or Non-GST is selected on the next screen, and GST is calculated by the BrickOps server.
         </Text>
 
-        {/* Finished Brick Sale Card */}
         <MotionView delay={20} duration={240} translateY={6}>
           <PressableMotion
             style={styles.card}
@@ -54,7 +53,7 @@ export function SaleTypeChooserScreen() {
             </View>
             <Text style={styles.title}>Finished Brick</Text>
             <Text style={styles.desc}>
-              Sell bricks produced in your plant from finished goods inventory. Full offline creation and invoice generation supported.
+              Sell bricks produced in your plant with GST or Non-GST billing. Non-GST brick sales can be queued offline; GST billing needs internet for current tax verification.
             </Text>
             <View style={styles.actionRow}>
               <Text style={styles.actionText}>Continue to Brick Sale</Text>
@@ -63,7 +62,6 @@ export function SaleTypeChooserScreen() {
           </PressableMotion>
         </MotionView>
 
-        {/* Purchased Material Sale Card */}
         <MotionView delay={40} duration={260} translateY={8}>
           <PressableMotion
             style={styles.card}
@@ -86,7 +84,7 @@ export function SaleTypeChooserScreen() {
             </View>
             <Text style={styles.title}>Purchased Material</Text>
             <Text style={styles.desc}>
-              Sell cement, fly ash, sand, or other enabled raw materials directly from stock. Non-GST direct sale with automated COGS tracking.
+              Sell cement, fly ash, sand or other enabled raw materials with GST or Non-GST billing. Live stock and weighted-average cost are verified online before posting.
             </Text>
             <View style={styles.actionRow}>
               <Text style={styles.actionText}>Continue to Material Sale</Text>
@@ -95,8 +93,26 @@ export function SaleTypeChooserScreen() {
           </PressableMotion>
         </MotionView>
 
-        {/* Material Sale Settings Secondary Action */}
         <MotionView delay={60} duration={280} translateY={10}>
+          <PressableMotion
+            style={styles.settingsBtn}
+            scaleOnPress={0.98}
+            onPress={() => router.push('/sales/gst-settings')}
+          >
+            <View style={styles.settingsContent}>
+              <View style={styles.settingsIconWrap}>
+                <IconTag size={18} color="#0D8A58" />
+              </View>
+              <View style={styles.settingsTextCol}>
+                <Text style={styles.settingsTitle}>GST & Tax Settings</Text>
+                <Text style={styles.settingsSub}>Plant GSTIN, state, HSN and item GST profiles</Text>
+              </View>
+            </View>
+            <IconChevronRight size={16} color="#64748B" />
+          </PressableMotion>
+        </MotionView>
+
+        <MotionView delay={80} duration={280} translateY={10}>
           <PressableMotion
             style={styles.settingsBtn}
             scaleOnPress={0.98}
