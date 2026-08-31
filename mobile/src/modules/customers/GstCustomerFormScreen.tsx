@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
@@ -52,7 +52,7 @@ export function GstCustomerFormScreen({ edit = false }: { edit?: boolean }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const mode = useAuthAccessStore((s) => s.mode);
   const qc = useQueryClient();
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [draft, setDraft] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [stateModal, setStateModal] = useState(false);
@@ -64,10 +64,10 @@ export function GstCustomerFormScreen({ edit = false }: { edit?: boolean }) {
     staleTime: 0,
   });
 
-  useEffect(() => {
-    if (!existing.data) return;
+  const baseForm = useMemo<FormState>(() => {
     const c = existing.data;
-    setForm({
+    if (!edit || !c) return EMPTY;
+    return {
       name: c.name ?? '',
       mobile: c.mobile ?? '',
       gstin: c.gstin ?? '',
@@ -78,11 +78,12 @@ export function GstCustomerFormScreen({ edit = false }: { edit?: boolean }) {
       notes: c.notes ?? '',
       openingAmount: '',
       openingType: 'CUSTOMER_OWES',
-    });
-  }, [existing.data]);
+    };
+  }, [edit, existing.data]);
+  const form = draft ?? baseForm;
 
   const patch = (updates: Partial<FormState>) => {
-    setForm((current) => ({ ...current, ...updates }));
+    setDraft((current) => ({ ...(current ?? baseForm), ...updates }));
     setMessage(null);
   };
 
@@ -168,6 +169,13 @@ export function GstCustomerFormScreen({ edit = false }: { edit?: boolean }) {
     }
   };
 
+  if (edit && existing.isLoading) {
+    return <Screen><BrickScreenHeader title="Edit Customer" subtitle="Loading customer details…" showBack /><View style={s.loading}><ActivityIndicator color="#0D8A58" /><Text style={s.help}>Loading customer…</Text></View></Screen>;
+  }
+  if (edit && existing.isError) {
+    return <Screen><BrickScreenHeader title="Edit Customer" showBack /><Banner text={(existing.error as any)?.userMessage ?? (existing.error as any)?.message ?? 'Customer could not be loaded.'} /></Screen>;
+  }
+
   return (
     <Screen>
       <BrickScreenHeader
@@ -175,9 +183,6 @@ export function GstCustomerFormScreen({ edit = false }: { edit?: boolean }) {
         subtitle="Customer state is used automatically for GST place-of-supply calculation."
         showBack
       />
-
-      {edit && existing.isLoading ? <View style={s.loading}><ActivityIndicator color="#0D8A58" /><Text style={s.help}>Loading customer…</Text></View> : null}
-      {edit && existing.isError ? <Banner text={(existing.error as any)?.userMessage ?? (existing.error as any)?.message ?? 'Customer could not be loaded.'} /> : null}
 
       <Section title="Customer Details">
         <Field label="Customer / Business Name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="e.g. Ramesh Traders" />
