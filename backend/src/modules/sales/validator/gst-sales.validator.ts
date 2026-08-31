@@ -21,13 +21,16 @@ const saleItems = z.array(z.union([materialItem, finishedGoodItem])).min(1).supe
   if (hasMaterial && hasFinished) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Finished bricks and purchased materials must be posted as separate sales in this release"
+      message: "Please create separate bills for finished bricks and purchased materials."
     });
   }
 });
 
 const pricingTaxMode = z.enum(["EXCLUSIVE_OF_TAX", "INCLUSIVE_OF_TAX"]);
-const validGstin = z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid GSTIN with a correct checksum");
+const validGstin = z.string().trim().toUpperCase().refine(
+  isValidGstin,
+  "GSTIN looks incorrect. Please enter the 15-character GSTIN exactly as shown on the GST certificate."
+);
 
 export const gstCreateSaleSchema = z.object({
   body: z.object({
@@ -50,16 +53,16 @@ export const gstCreateSaleSchema = z.object({
   }).superRefine((body, ctx) => {
     const hasReceived = Boolean(body.receivedAmount && body.receivedAmount > 0);
     if (hasReceived && !body.paymentMethod) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method is required when an amount is received" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Please select how the payment was received." });
     }
     if (hasReceived && !body.cashierId) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier is required when an amount is received" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Please select the cashier receiving this payment." });
     }
     if (!hasReceived && body.paymentMethod !== undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Payment method must be omitted when no amount is received" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["paymentMethod"], message: "Remove the payment method when no amount is being received." });
     }
     if (!hasReceived && body.cashierId !== undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Cashier must be omitted when no amount is received" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cashierId"], message: "Remove the cashier when no amount is being received." });
     }
   }),
   params: z.object({}),
@@ -101,13 +104,25 @@ export const gstRegistrationSchema = z.object({
     effectiveFrom: z.string().datetime().optional()
   }).superRefine((body, ctx) => {
     if (body.gstRegistered && !body.gstin) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["gstin"], message: "GSTIN is required for a GST-registered plant" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["gstin"],
+        message: "Please enter the plant GSTIN to enable GST billing."
+      });
     }
     if (body.gstRegistered && body.gstin && gstinStateCode(body.gstin) !== body.stateCode) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["stateCode"], message: "GSTIN state code must match the selected registration state" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stateCode"],
+        message: "This GSTIN does not match the selected registration state. Please check the GSTIN or choose the correct state."
+      });
     }
     if (body.defaultBrickHsnCode && body.defaultBrickGstRate === null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["defaultBrickGstRate"], message: "Default brick GST rate is required with default HSN" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["defaultBrickGstRate"],
+        message: "Please enter the default brick GST rate when a default HSN is provided."
+      });
     }
   }),
   params: z.object({}),
@@ -119,7 +134,7 @@ export const gstItemProfileSchema = z.object({
     itemType: z.enum(["FINISHED_GOOD", "MATERIAL"]),
     brickSizeId: z.string().uuid().nullable().optional(),
     materialId: z.string().uuid().nullable().optional(),
-    hsnCode: z.string().trim().regex(/^\d{4,8}$/),
+    hsnCode: z.string().trim().regex(/^\d{4,8}$/, "HSN should contain 4 to 8 digits."),
     taxability: z.enum(["TAXABLE", "EXEMPT", "NIL_RATED", "NON_GST"]),
     gstRate: z.coerce.number().min(0).max(100),
     effectiveFrom: z.string().datetime().optional(),
@@ -127,16 +142,16 @@ export const gstItemProfileSchema = z.object({
   }).superRefine((body, ctx) => {
     if (body.itemType === "FINISHED_GOOD") {
       if (!body.brickSizeId || body.materialId) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["brickSizeId"], message: "Finished-good tax profile requires only brickSizeId" });
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["brickSizeId"], message: "Please select one finished brick item." });
       }
     } else if (!body.materialId || body.brickSizeId) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["materialId"], message: "Material tax profile requires only materialId" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["materialId"], message: "Please select one material." });
     }
     if (body.taxability === "TAXABLE" && body.gstRate <= 0) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["gstRate"], message: "Taxable items require a GST rate greater than zero" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["gstRate"], message: "Please enter a GST rate greater than 0 for a taxable item." });
     }
     if (body.taxability !== "TAXABLE" && body.gstRate !== 0) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["gstRate"], message: "Exempt, nil-rated and non-GST items must use 0%" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["gstRate"], message: "Use 0% GST for exempt, nil-rated or Non-GST items." });
     }
   }),
   params: z.object({}),
