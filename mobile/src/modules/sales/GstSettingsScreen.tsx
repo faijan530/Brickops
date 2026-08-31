@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -19,6 +19,7 @@ import { useAuthAccessStore } from '@/core/auth/access-state';
 import { GST_STATE_CODES, isValidGstin } from '@/modules/customers/model';
 import {
   salesApi,
+  type GstSetup,
   type GstSetupItem,
   type GstTaxability,
 } from './api';
@@ -63,6 +64,30 @@ const taxabilityOptions: Array<{ value: GstTaxability; label: string; help: stri
   { value: 'NON_GST', label: 'Non-GST', help: 'Use only on Non-GST bills.' },
 ];
 
+function registrationFromSetup(setup: GstSetup | undefined): RegistrationForm {
+  const row = setup?.registration;
+  if (!row) return EMPTY_REGISTRATION;
+  return {
+    gstRegistered: Boolean(row.gstRegistered),
+    legalName: row.legalName ?? '',
+    tradeName: row.tradeName ?? '',
+    gstin: row.gstin ?? '',
+    address: row.address ?? '',
+    stateCode: row.stateCode ?? '',
+    defaultBrickHsnCode: row.defaultBrickHsnCode ?? '',
+    defaultBrickGstRate: row.defaultBrickGstRate ?? '',
+  };
+}
+
+function itemFormFromRow(row?: GstSetupItem): ItemForm {
+  return {
+    hsnCode: row?.hsnCode ?? '',
+    taxability: row?.taxability ?? 'TAXABLE',
+    gstRate: row?.gstRate ?? '',
+    sourceNote: row?.sourceNote ?? '',
+  };
+}
+
 export function GstSettingsScreen() {
   const plantId = useAppStore((s) => s.activePlantId);
   const user = useAuthAccessStore((s) => s.user);
@@ -77,7 +102,7 @@ export function GstSettingsScreen() {
     staleTime: 0,
   });
 
-  const [registration, setRegistration] = useState<RegistrationForm>(EMPTY_REGISTRATION);
+  const [registrationDraft, setRegistrationDraft] = useState<RegistrationForm | null>(null);
   const [registrationBusy, setRegistrationBusy] = useState(false);
   const [registrationMessage, setRegistrationMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [stateModal, setStateModal] = useState(false);
@@ -86,39 +111,21 @@ export function GstSettingsScreen() {
   const [itemMessage, setItemMessage] = useState<Record<string, { type: 'error' | 'success'; text: string }>>({});
   const [taxabilityItem, setTaxabilityItem] = useState<{ id: string; kind: 'FINISHED_GOOD' | 'MATERIAL' } | null>(null);
 
-  useEffect(() => {
-    const row = setup.data?.registration;
-    if (!row) return;
-    setRegistration({
-      gstRegistered: Boolean(row.gstRegistered),
-      legalName: row.legalName ?? '',
-      tradeName: row.tradeName ?? '',
-      gstin: row.gstin ?? '',
-      address: row.address ?? '',
-      stateCode: row.stateCode ?? '',
-      defaultBrickHsnCode: row.defaultBrickHsnCode ?? '',
-      defaultBrickGstRate: row.defaultBrickGstRate ?? '',
-    });
-  }, [setup.data?.registration]);
+  const baseRegistration = useMemo(() => registrationFromSetup(setup.data), [setup.data]);
+  const registration = registrationDraft ?? baseRegistration;
 
-  useEffect(() => {
-    if (!setup.data) return;
-    setItemForms((current) => {
-      const next = { ...current };
-      const all = [...setup.data.bricks, ...setup.data.materials];
-      for (const row of all) {
-        if (!next[row.id]) {
-          next[row.id] = {
-            hsnCode: row.hsnCode ?? '',
-            taxability: row.taxability ?? (row.gstRate !== null ? 'TAXABLE' : 'TAXABLE'),
-            gstRate: row.gstRate ?? '',
-            sourceNote: row.sourceNote ?? '',
-          };
-        }
-      }
-      return next;
-    });
-  }, [setup.data]);
+  const allSetupItems = useMemo(
+    () => setup.data ? [...setup.data.bricks, ...setup.data.materials] : [],
+    [setup.data],
+  );
+
+  const setupItemById = (id: string) => allSetupItems.find((row) => row.id === id);
+  const currentItemForm = (id: string) => itemForms[id] ?? itemFormFromRow(setupItemById(id));
+
+  const patchRegistration = (patch: Partial<RegistrationForm>) => {
+    setRegistrationDraft((current) => ({ ...(current ?? baseRegistration), ...patch }));
+    setRegistrationMessage(null);
+  };
 
   const selectedState = useMemo(
     () => STATE_OPTIONS.find((row) => row.code === registration.stateCode),
@@ -171,6 +178,7 @@ export function GstSettingsScreen() {
       });
       setRegistrationMessage({ type: 'success', text: registration.gstRegistered ? 'GST registration saved and enabled for this plant.' : 'Plant saved as not GST registered. GST billing is disabled.' });
       await refreshSetup();
+      setRegistrationDraft(null);
     } catch (error: any) {
       setRegistrationMessage({ type: 'error', text: error?.userMessage ?? error?.message ?? "We couldn't save the GST registration. Please check the details and try again." });
     } finally {
@@ -181,7 +189,7 @@ export function GstSettingsScreen() {
   const patchItem = (id: string, patch: Partial<ItemForm>) => {
     setItemForms((current) => ({
       ...current,
-      [id]: { ...(current[id] ?? { hsnCode: '', taxability: 'TAXABLE', gstRate: '', sourceNote: '' }), ...patch },
+      [id]: { ...(current[id] ?? itemFormFromRow(setupItemById(id))), ...patch },
     }));
     setItemMessage((current) => {
       const copy = { ...current };
@@ -193,8 +201,7 @@ export function GstSettingsScreen() {
   const saveItem = async (kind: 'FINISHED_GOOD' | 'MATERIAL', row: GstSetupItem) => {
     if (!canManage) return setItemMessage((current) => ({ ...current, [row.id]: { type: 'error', text: 'Only the Owner or Manager can change item GST settings.' } }));
     if (mode !== 'OPERATIONAL') return setItemMessage((current) => ({ ...current, [row.id]: { type: 'error', text: 'Internet connection is required to change GST settings.' } }));
-    const form = itemForms[row.id];
-    if (!form) return;
+    const form = currentItemForm(row.id);
     if (!/^\d{4,8}$/.test(form.hsnCode.trim())) {
       return setItemMessage((current) => ({ ...current, [row.id]: { type: 'error', text: 'HSN must contain 4 to 8 digits.' } }));
     }
@@ -218,6 +225,11 @@ export function GstSettingsScreen() {
       });
       setItemMessage((current) => ({ ...current, [row.id]: { type: 'success', text: 'Tax profile saved.' } }));
       await refreshSetup();
+      setItemForms((current) => {
+        const next = { ...current };
+        delete next[row.id];
+        return next;
+      });
     } catch (error: any) {
       setItemMessage((current) => ({ ...current, [row.id]: { type: 'error', text: error?.userMessage ?? error?.message ?? "We couldn't save this tax profile." } }));
     } finally {
@@ -252,17 +264,17 @@ export function GstSettingsScreen() {
           <Section title="Plant GST Registration" subtitle="Use the details exactly as shown on the GST registration certificate.">
             <View style={s.toggleRow}>
               <View style={{ flex: 1 }}><Text style={s.label}>This plant is GST registered</Text><Text style={s.help}>Turn this on only if this plant/business has an active GST registration.</Text></View>
-              <Switch value={registration.gstRegistered} onValueChange={(value) => setRegistration((current) => ({ ...current, gstRegistered: value }))} disabled={!canManage} />
+              <Switch value={registration.gstRegistered} onValueChange={(value) => patchRegistration({ gstRegistered: value })} disabled={!canManage} />
             </View>
-            <Field label="Legal Business Name" value={registration.legalName} onChangeText={(value) => setRegistration((current) => ({ ...current, legalName: value }))} editable={canManage} placeholder="Name on GST certificate" />
-            <Field label="Trade Name (Optional)" value={registration.tradeName} onChangeText={(value) => setRegistration((current) => ({ ...current, tradeName: value }))} editable={canManage} placeholder="Trade name, if any" />
-            {registration.gstRegistered && <Field label="GSTIN" value={registration.gstin} onChangeText={(value) => setRegistration((current) => ({ ...current, gstin: value.toUpperCase().slice(0, 15) }))} editable={canManage} placeholder="15-character GSTIN" autoCapitalize="characters" />}
+            <Field label="Legal Business Name" value={registration.legalName} onChangeText={(value) => patchRegistration({ legalName: value })} editable={canManage} placeholder="Name on GST certificate" />
+            <Field label="Trade Name (Optional)" value={registration.tradeName} onChangeText={(value) => patchRegistration({ tradeName: value })} editable={canManage} placeholder="Trade name, if any" />
+            {registration.gstRegistered && <Field label="GSTIN" value={registration.gstin} onChangeText={(value) => patchRegistration({ gstin: value.toUpperCase().slice(0, 15) })} editable={canManage} placeholder="15-character GSTIN" autoCapitalize="characters" />}
             <Text style={s.label}>Registration State</Text>
             <Pressable style={s.selector} onPress={() => canManage && setStateModal(true)}><Text style={selectedState ? s.selectorValue : s.placeholder}>{selectedState ? `${selectedState.code} — ${selectedState.name}` : 'Select state'}</Text><Text style={s.chevron}>⌄</Text></Pressable>
-            <Field label="Registered Address" value={registration.address} onChangeText={(value) => setRegistration((current) => ({ ...current, address: value }))} editable={canManage} placeholder="Address on registration" multiline />
+            <Field label="Registered Address" value={registration.address} onChangeText={(value) => patchRegistration({ address: value })} editable={canManage} placeholder="Address on registration" multiline />
             <View style={s.row}>
-              <Field label="Default Brick HSN (Optional)" value={registration.defaultBrickHsnCode} onChangeText={(value) => setRegistration((current) => ({ ...current, defaultBrickHsnCode: value.replace(/\D/g, '').slice(0, 8) }))} editable={canManage} keyboardType="number-pad" placeholder="e.g. 6815" />
-              <Field label="Default Brick GST %" value={registration.defaultBrickGstRate} onChangeText={(value) => setRegistration((current) => ({ ...current, defaultBrickGstRate: value }))} editable={canManage} keyboardType="decimal-pad" placeholder="e.g. 12" />
+              <Field label="Default Brick HSN (Optional)" value={registration.defaultBrickHsnCode} onChangeText={(value) => patchRegistration({ defaultBrickHsnCode: value.replace(/\D/g, '').slice(0, 8) })} editable={canManage} keyboardType="number-pad" placeholder="e.g. 6815" />
+              <Field label="Default Brick GST %" value={registration.defaultBrickGstRate} onChangeText={(value) => patchRegistration({ defaultBrickGstRate: value })} editable={canManage} keyboardType="decimal-pad" placeholder="e.g. 12" />
             </View>
             <Text style={s.info}>Do not choose a GST rate by guesswork. Configure the classification applicable to the product and your tax advice. CGST/SGST/IGST is selected automatically during billing.</Text>
             {registrationMessage && <Banner tone={registrationMessage.type === 'error' ? 'error' : 'success'} text={registrationMessage.text} />}
@@ -298,17 +310,17 @@ export function GstSettingsScreen() {
       ) : null}
 
       <Modal visible={stateModal} animationType="slide" transparent onRequestClose={() => setStateModal(false)}>
-        <View style={s.backdrop}><View style={s.sheet}><ModalHeader title="Registration State" onClose={() => setStateModal(false)} /><ScrollView>{STATE_OPTIONS.map((state) => <Pressable key={state.code} style={s.optionRow} onPress={() => { setRegistration((current) => ({ ...current, stateCode: state.code })); setStateModal(false); }}><Text style={s.optionTitle}>{state.code} — {state.name}</Text>{registration.stateCode === state.code && <Text style={s.check}>✓</Text>}</Pressable>)}</ScrollView></View></View>
+        <View style={s.backdrop}><View style={s.sheet}><ModalHeader title="Registration State" onClose={() => setStateModal(false)} /><ScrollView>{STATE_OPTIONS.map((state) => <Pressable key={state.code} style={s.optionRow} onPress={() => { patchRegistration({ stateCode: state.code }); setStateModal(false); }}><Text style={s.optionTitle}>{state.code} — {state.name}</Text>{registration.stateCode === state.code && <Text style={s.check}>✓</Text>}</Pressable>)}</ScrollView></View></View>
       </Modal>
 
       <Modal visible={Boolean(taxabilityItem)} animationType="slide" transparent onRequestClose={() => setTaxabilityItem(null)}>
-        <View style={s.backdrop}><View style={s.sheet}><ModalHeader title="Taxability" onClose={() => setTaxabilityItem(null)} /><ScrollView>{taxabilityOptions.map((option) => <Pressable key={option.value} style={s.optionRow} onPress={() => { if (taxabilityItem) patchItem(taxabilityItem.id, { taxability: option.value, ...(option.value !== 'TAXABLE' ? { gstRate: '0' } : {}) }); setTaxabilityItem(null); }}><View style={{ flex: 1 }}><Text style={s.optionTitle}>{option.label}</Text><Text style={s.help}>{option.help}</Text></View>{taxabilityItem && itemForms[taxabilityItem.id]?.taxability === option.value && <Text style={s.check}>✓</Text>}</Pressable>)}</ScrollView></View></View>
+        <View style={s.backdrop}><View style={s.sheet}><ModalHeader title="Taxability" onClose={() => setTaxabilityItem(null)} /><ScrollView>{taxabilityOptions.map((option) => <Pressable key={option.value} style={s.optionRow} onPress={() => { if (taxabilityItem) patchItem(taxabilityItem.id, { taxability: option.value, ...(option.value !== 'TAXABLE' ? { gstRate: '0' } : {}) }); setTaxabilityItem(null); }}><View style={{ flex: 1 }}><Text style={s.optionTitle}>{option.label}</Text><Text style={s.help}>{option.help}</Text></View>{taxabilityItem && currentItemForm(taxabilityItem.id).taxability === option.value && <Text style={s.check}>✓</Text>}</Pressable>)}</ScrollView></View></View>
       </Modal>
     </Screen>
   );
 }
 
-function ReadinessCard({ setup }: { setup: NonNullable<ReturnType<typeof useQuery<any>>['data']> }) {
+function ReadinessCard({ setup }: { setup: GstSetup }) {
   const r = setup.readiness;
   const fullyReady = Boolean(r.gstBillingReady ?? r.ready);
   const warnings: string[] = r.warnings ?? [];
@@ -337,7 +349,7 @@ function TaxProfileSection(props: {
   onTaxability: (id: string) => void;
 }) {
   return <Section title={props.title} subtitle="Profiles are effective-dated. Old invoices keep their original tax snapshot.">{props.rows.length === 0 ? <Text style={s.help}>No applicable items found.</Text> : props.rows.map((row) => {
-    const form = props.itemForms[row.id] ?? { hsnCode: row.hsnCode ?? '', taxability: row.taxability ?? 'TAXABLE', gstRate: row.gstRate ?? '', sourceNote: row.sourceNote ?? '' };
+    const form = props.itemForms[row.id] ?? itemFormFromRow(row);
     const message = props.messages[row.id];
     return <View key={row.id} style={[s.profile, row.ready && s.profileReady]}><View style={s.profileHeader}><View><Text style={s.profileName}>{row.name}</Text><Text style={s.help}>{row.ready ? 'Tax profile ready' : 'HSN / tax profile required'}</Text></View><View style={[s.statusPill, row.ready ? s.statusReady : s.statusMissing]}><Text style={row.ready ? s.statusReadyText : s.statusMissingText}>{row.ready ? 'Ready' : 'Setup'}</Text></View></View><Field label="HSN" value={form.hsnCode} onChangeText={(value) => props.patchItem(row.id, { hsnCode: value.replace(/\D/g, '').slice(0, 8) })} editable={props.canManage} keyboardType="number-pad" placeholder="4 to 8 digits" /><Text style={s.label}>Taxability</Text><Pressable style={s.selector} onPress={() => props.canManage && props.onTaxability(row.id)}><Text style={s.selectorValue}>{taxabilityOptions.find((option) => option.value === form.taxability)?.label ?? form.taxability}</Text><Text style={s.chevron}>⌄</Text></Pressable><Field label="GST %" value={form.gstRate} onChangeText={(value) => props.patchItem(row.id, { gstRate: value })} editable={props.canManage && form.taxability === 'TAXABLE'} keyboardType="decimal-pad" placeholder={form.taxability === 'TAXABLE' ? 'e.g. 12' : '0'} /><Field label="Source / Note (Optional)" value={form.sourceNote} onChangeText={(value) => props.patchItem(row.id, { sourceNote: value })} editable={props.canManage} placeholder="Classification / tax advice reference" />{message && <Banner tone={message.type === 'error' ? 'error' : 'success'} text={message.text} />}{props.canManage && <Pressable style={[s.secondary, props.savingItemId === row.id && s.disabled]} onPress={() => props.saveItem(props.kind, row)} disabled={props.savingItemId === row.id}>{props.savingItemId === row.id ? <ActivityIndicator color="#C2410C" /> : <Text style={s.secondaryText}>Save Tax Profile</Text>}</Pressable>}</View>;
   })}</Section>;
