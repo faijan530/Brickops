@@ -33,7 +33,8 @@ router.get("/export/pdf", jwtAuthMiddleware, requireRoles("Owner", "Manager", "S
 
 // Named GST routes MUST stay above /:id.
 router.post("/tax-preview", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(gstTaxPreviewSchema), asyncHandler(gstController.taxPreview));
-router.get("/gst/setup", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(gstSetupSchema), asyncHandler(gstController.getSetup));
+// Supervisors may view GST setup for billing/audit context, but only Owner/Manager may mutate it.
+router.get("/gst/setup", jwtAuthMiddleware, requireRoles("Owner", "Manager", "Supervisor"), validateRequest(gstSetupSchema), asyncHandler(gstController.getSetup));
 router.put("/gst/registration", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(gstRegistrationSchema), asyncHandler(gstController.upsertRegistration));
 router.put("/gst/item-profile", jwtAuthMiddleware, requireRoles("Owner", "Manager"), validateRequest(gstItemProfileSchema), asyncHandler(gstController.upsertItemProfile));
 
