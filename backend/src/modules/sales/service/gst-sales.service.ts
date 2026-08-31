@@ -1,4 +1,5 @@
 import { AppError } from "../../../core/exceptions/app-error";
+import { prisma } from "../../../core/prisma/client";
 import { GstMaterialSaleRepository } from "../repository/gst-material-sale.repository";
 import { GstSalesRepository } from "../repository/gst-sales.repository";
 import { GstTaxService, GstItemType, GstTaxability, PricingTaxMode } from "./gst-tax.service";
@@ -8,10 +9,16 @@ type BrickSaleItem = { itemType?: "FINISHED_GOOD"; brickSizeId: string; material
 type MaterialSaleItem = { itemType: "MATERIAL"; materialId: string; brickSizeId?: never; quantity: number; rate: number };
 type SaleCreateItem = BrickSaleItem | MaterialSaleItem;
 
-export class GstSalesService extends SalesService {
+/**
+ * GST V2 write/preview/configuration facade.
+ * Legacy SalesService remains the proven read/cancel/report implementation and is
+ * composed here rather than inherited, keeping GST posting isolated and rollback-safe.
+ */
+export class GstSalesService {
   private readonly gstRepo = new GstSalesRepository();
   private readonly gstMaterialRepo = new GstMaterialSaleRepository();
   private readonly taxService = new GstTaxService();
+  private readonly legacyService = new SalesService();
 
   private isMaterialItem(item: SaleCreateItem): item is MaterialSaleItem {
     return item.itemType === "MATERIAL" || "materialId" in item;
@@ -33,7 +40,7 @@ export class GstSalesService extends SalesService {
     return plant;
   }
 
-  override async create(input: {
+  async create(input: {
     tenantId: string;
     userId: string;
     plantId: string;
@@ -189,17 +196,20 @@ export class GstSalesService extends SalesService {
     effectiveFrom?: string;
     sourceNote?: string | null;
   }) {
-    // Verify the referenced item belongs to the caller's tenant before writing a tax profile.
     if (input.itemType === "FINISHED_GOOD") {
-      const rows = await this.gstRepo.findActiveBricks(input.tenantId, input.brickSizeId ? [input.brickSizeId] : []);
-      if (rows.length !== 1) throw new AppError("Brick size not found or inactive", 404, "SALE_BRICK_INVALID");
+      if (!input.brickSizeId) throw new AppError("Brick size is required", 400, "GST_ITEM_REFERENCE_INVALID");
+      const brick = await prisma.brickSize.findFirst({
+        where: { tenantId: input.tenantId, id: input.brickSizeId, status: "ACTIVE", deletedAt: null },
+        select: { id: true }
+      });
+      if (!brick) throw new AppError("Brick size not found or inactive", 404, "SALE_BRICK_INVALID");
     } else {
-      const materialId = input.materialId;
-      if (!materialId) throw new AppError("Material is required", 400, "GST_ITEM_REFERENCE_INVALID");
-      const options = await this.gstMaterialRepo.listMaterialOptions({ tenantId: input.tenantId, plantId: (await this.defaultAccessiblePlant(input.tenantId, input.userId)) });
-      if (!options.some((row) => row.materialId === materialId)) {
-        throw new AppError("Material not found or not enabled for sale", 404, "MATERIAL_NOT_FOUND");
-      }
+      if (!input.materialId) throw new AppError("Material is required", 400, "GST_ITEM_REFERENCE_INVALID");
+      const material = await prisma.materialType.findFirst({
+        where: { tenantId: input.tenantId, id: input.materialId, status: "ACTIVE", deletedAt: null },
+        select: { id: true }
+      });
+      if (!material) throw new AppError("Material not found or inactive", 404, "MATERIAL_NOT_FOUND");
     }
     return this.taxService.upsertItemTaxProfile({
       ...input,
@@ -207,14 +217,8 @@ export class GstSalesService extends SalesService {
     });
   }
 
-  private async defaultAccessiblePlant(tenantId: string, userId: string) {
-    const rows = await this.gstRepo.listUserPlants(tenantId, userId);
-    if (rows[0]) return rows[0].plantId;
-    throw new AppError("No accessible plant found", 403, "PLANT_ACCESS_FORBIDDEN");
-  }
-
-  override async getById(tenantId: string, userId: string, id: string) {
-    const sale = await super.getById(tenantId, userId, id);
+  async getById(tenantId: string, userId: string, id: string) {
+    const sale = await this.legacyService.getById(tenantId, userId, id);
     const taxSnapshot = await this.taxService.getTaxSnapshot(tenantId, id);
     return { ...sale, taxSnapshot };
   }
