@@ -26,8 +26,8 @@ let refreshPromise: Promise<string | null> | null = null;
 
 export class ApiRequestError extends Error {
   readonly userMessage: string;
-  readonly code?: string;
-  readonly status?: number;
+  readonly code: string | undefined;
+  readonly status: number | undefined;
 
   constructor(public readonly detail: AppApiError) {
     super(detail.message);
