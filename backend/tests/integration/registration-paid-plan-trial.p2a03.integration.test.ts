@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
+import { disableFreeAcquisitionForTest } from "../helpers/free-plan-test.utils";
 import { ensureTestTrialPlan, TEST_TRIAL_BILLING_CYCLE, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
@@ -68,23 +69,28 @@ async function cleanupIsolatedTrialPlan(planId: string, priceVersionId: string, 
 
 test("paid-plan registration: plan selection is mandatory and FREE cannot be requested", async () => {
   await ensureTestTrialPlan();
-  const withoutPlan = await request.post("/api/v1/auth/register").send({
-    businessName: "Missing Plan Tenant",
-    ownerName: "Owner",
-    mobile: mobile(),
-    password
-  });
-  assert.equal(withoutPlan.status, 422, JSON.stringify(withoutPlan.body));
+  const freeState = await disableFreeAcquisitionForTest();
+  try {
+    const withoutPlan = await request.post("/api/v1/auth/register").send({
+      businessName: "Missing Plan Tenant",
+      ownerName: "Owner",
+      mobile: mobile(),
+      password
+    });
+    assert.equal(withoutPlan.status, 422, JSON.stringify(withoutPlan.body));
 
-  const free = await request.post("/api/v1/auth/register").send({
-    businessName: "FREE Attempt",
-    ownerName: "Owner",
-    mobile: mobile(),
-    password,
-    planCode: "FREE",
-    billingCycle: "MONTHLY"
-  });
-  assert.equal(free.status, 422, JSON.stringify(free.body));
+    const free = await request.post("/api/v1/auth/register").send({
+      businessName: "FREE Attempt",
+      ownerName: "Owner",
+      mobile: mobile(),
+      password,
+      planCode: "FREE",
+      billingCycle: "MONTHLY"
+    });
+    assert.equal(free.status, 422, JSON.stringify(free.body));
+  } finally {
+    await freeState.restore();
+  }
 });
 
 test("paid-plan registration: configured trial days create the selected plan in TRIAL with no provider mandate", async () => {
