@@ -2,23 +2,19 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { GstMaterialSaleRepository } from "../repository/gst-material-sale.repository";
 import { GstSalesRepository } from "../repository/gst-sales.repository";
-import { GstTaxService, GstItemType, GstTaxability, PricingTaxMode } from "./gst-tax.service";
+import { GstItemType, GstTaxability, PricingTaxMode } from "./gst-tax.service";
+import { GstCompliantTaxService } from "./gst-compliant-tax.service";
 import { SalesService } from "./sales.service";
 
 type BrickSaleItem = { itemType?: "FINISHED_GOOD"; brickSizeId: string; materialId?: never; quantity: number; rate: number };
 type MaterialSaleItem = { itemType: "MATERIAL"; materialId: string; brickSizeId?: never; quantity: number; rate: number };
 type SaleCreateItem = BrickSaleItem | MaterialSaleItem;
 
-/**
- * GST V2 write/preview/configuration facade.
- * Legacy SalesService remains the proven read/cancel/report implementation and is
- * composed here rather than inherited, keeping GST posting isolated and rollback-safe.
- */
 export class GstSalesService {
+  private readonly legacyService = new SalesService();
   private readonly gstRepo = new GstSalesRepository();
   private readonly gstMaterialRepo = new GstMaterialSaleRepository();
-  private readonly taxService = new GstTaxService();
-  private readonly legacyService = new SalesService();
+  private readonly taxService = new GstCompliantTaxService();
 
   private isMaterialItem(item: SaleCreateItem): item is MaterialSaleItem {
     return item.itemType === "MATERIAL" || "materialId" in item;
@@ -38,6 +34,12 @@ export class GstSalesService {
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
     this.ensurePlantAccess(userPlants, input.plantId);
     return plant;
+  }
+
+  private toTaxItems(items: SaleCreateItem[]) {
+    return items.map((row) => this.isMaterialItem(row)
+      ? { itemType: "MATERIAL" as const, materialId: row.materialId, quantity: row.quantity, rate: row.rate }
+      : { itemType: "FINISHED_GOOD" as const, brickSizeId: row.brickSizeId, quantity: row.quantity, rate: row.rate });
   }
 
   async create(input: {
@@ -78,17 +80,42 @@ export class GstSalesService {
     ]);
     if (!customer) throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
 
+    if (brickItems.length > 0) {
+      const bricks = await this.gstRepo.findActiveBricks(input.tenantId, brickItems.map((row) => row.brickSizeId));
+      if (bricks.length !== new Set(brickItems.map((row) => row.brickSizeId)).size) {
+        throw new AppError("One or more brick sizes are invalid", 400, "SALE_BRICK_INVALID");
+      }
+    }
+
+    const invoiceType = input.invoiceType ?? "NON_GST";
+    const saleDate = new Date(input.salesDate);
+
+    // Fail before any stock/ledger mutation when GST setup, GSTIN, state/place-of-supply,
+    // HSN or taxability is invalid. The repository recalculates inside its transaction.
+    if (invoiceType === "GST") {
+      await this.taxService.calculate({
+        tenantId: input.tenantId,
+        plantId: input.plantId,
+        customerId: input.customerId,
+        saleDate,
+        invoiceType,
+        pricingTaxMode: input.pricingTaxMode,
+        transportCharge: input.transportCharge ?? 0,
+        items: this.toTaxItems(input.items)
+      });
+    }
+
     if (materialItems.length > 0) {
       return this.gstMaterialRepo.create({
         tenantId: input.tenantId,
         userId: input.userId,
         plantId: input.plantId,
         customerId: input.customerId,
-        salesDate: new Date(input.salesDate),
+        salesDate: saleDate,
         notes: input.notes,
         transportNotes: input.transportNotes,
         idempotencyKey: input.idempotencyKey,
-        invoiceType: input.invoiceType ?? "NON_GST",
+        invoiceType,
         pricingTaxMode: input.pricingTaxMode,
         receivedAmount: input.receivedAmount ?? 0,
         transportCharge: input.transportCharge ?? 0,
@@ -100,21 +127,16 @@ export class GstSalesService {
       });
     }
 
-    const bricks = await this.gstRepo.findActiveBricks(input.tenantId, brickItems.map((row) => row.brickSizeId));
-    if (bricks.length !== new Set(brickItems.map((row) => row.brickSizeId)).size) {
-      throw new AppError("One or more brick sizes are invalid", 400, "SALE_BRICK_INVALID");
-    }
-
     return this.gstRepo.create({
       tenantId: input.tenantId,
       userId: input.userId,
       plantId: input.plantId,
       customerId: input.customerId,
-      salesDate: new Date(input.salesDate),
+      salesDate: saleDate,
       notes: input.notes,
       transportNotes: input.transportNotes,
       idempotencyKey: input.idempotencyKey,
-      invoiceType: input.invoiceType ?? "NON_GST",
+      invoiceType,
       pricingTaxMode: input.pricingTaxMode,
       receivedAmount: input.receivedAmount ?? 0,
       transportCharge: input.transportCharge ?? 0,
@@ -151,9 +173,7 @@ export class GstSalesService {
       invoiceType: input.invoiceType,
       pricingTaxMode: input.pricingTaxMode,
       transportCharge: input.transportCharge ?? 0,
-      items: input.items.map((row) => this.isMaterialItem(row)
-        ? { itemType: "MATERIAL" as const, materialId: row.materialId, quantity: row.quantity, rate: row.rate }
-        : { itemType: "FINISHED_GOOD" as const, brickSizeId: row.brickSizeId, quantity: row.quantity, rate: row.rate })
+      items: this.toTaxItems(input.items)
     });
   }
 
@@ -197,12 +217,8 @@ export class GstSalesService {
     sourceNote?: string | null;
   }) {
     if (input.itemType === "FINISHED_GOOD") {
-      if (!input.brickSizeId) throw new AppError("Brick size is required", 400, "GST_ITEM_REFERENCE_INVALID");
-      const brick = await prisma.brickSize.findFirst({
-        where: { tenantId: input.tenantId, id: input.brickSizeId, status: "ACTIVE", deletedAt: null },
-        select: { id: true }
-      });
-      if (!brick) throw new AppError("Brick size not found or inactive", 404, "SALE_BRICK_INVALID");
+      const rows = await this.gstRepo.findActiveBricks(input.tenantId, input.brickSizeId ? [input.brickSizeId] : []);
+      if (rows.length !== 1) throw new AppError("Brick size not found or inactive", 404, "SALE_BRICK_INVALID");
     } else {
       if (!input.materialId) throw new AppError("Material is required", 400, "GST_ITEM_REFERENCE_INVALID");
       const material = await prisma.materialType.findFirst({
@@ -211,10 +227,23 @@ export class GstSalesService {
       });
       if (!material) throw new AppError("Material not found or inactive", 404, "MATERIAL_NOT_FOUND");
     }
+
     return this.taxService.upsertItemTaxProfile({
       ...input,
       effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : undefined
     });
+  }
+
+  list(input: Parameters<SalesService["list"]>[0]) {
+    return this.legacyService.list(input);
+  }
+
+  exportPdf(input: Parameters<SalesService["exportPdf"]>[0]) {
+    return this.legacyService.exportPdf(input);
+  }
+
+  cancel(input: Parameters<SalesService["cancel"]>[0]) {
+    return this.legacyService.cancel(input);
   }
 
   async getById(tenantId: string, userId: string, id: string) {
