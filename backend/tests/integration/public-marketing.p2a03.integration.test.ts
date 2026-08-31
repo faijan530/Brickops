@@ -153,8 +153,14 @@ test("P2A-03 public catalogue exposes active paid plans, configured trial days, 
       Object.keys(row).sort(),
       ["annualSavingPercent", "code", "ctaMode", "features", "id", "isRecommended", "maxPlants", "maxUsers", "name", "prices", "quotas", "sortOrder", "trialDays"].sort()
     );
-    assert.deepEqual(row.features, ["Admin feature one", "Admin feature two"]);
-    assert.deepEqual(row.quotas, []);
+    assert.deepEqual(row.features, ["Admin feature one", "Admin feature two", "2 Plants", "8 Users"]);
+    assert.deepEqual(
+      row.quotas.map((quota: { code: string; limit: number | null }) => ({ code: quota.code, limit: quota.limit })),
+      [
+        { code: "ACTIVE_PLANTS", limit: 2 },
+        { code: "ACTIVE_USERS", limit: 8 }
+      ]
+    );
     assert.equal(row.features.includes("advancedReports"), false);
     assert.equal(row.trialDays, 14);
     assert.equal(row.annualSavingPercent, 0);
