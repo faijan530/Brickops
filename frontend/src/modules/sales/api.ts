@@ -118,6 +118,9 @@ export interface GstSetupItem {
   name: string;
   hsnCode: string | null;
   gstRate: string | null;
+  taxability: GstTaxability | null;
+  effectiveFrom: string | null;
+  sourceNote: string | null;
   ready: boolean;
 }
 
@@ -143,6 +146,8 @@ export interface GstSetup {
     materialsReady: number;
     materialsTotal: number;
     ready: boolean;
+    gstBillingReady?: boolean;
+    warnings?: string[];
   };
   bricks: GstSetupItem[];
   materials: GstSetupItem[];
