@@ -5,6 +5,7 @@ import supertest from "supertest";
 import { Prisma } from "@prisma/client";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
+import { disableFreeAcquisitionForTest } from "../helpers/free-plan-test.utils";
 
 const request = supertest(app);
 const mobile = () => "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
@@ -115,6 +116,7 @@ test("P2A-03 public lead: repeated legitimate enquiry is recorded separately and
 });
 
 test("P2A-03 public catalogue exposes active paid plans, configured trial days, versioned prices and public features", async () => {
+  const freeState = await disableFreeAcquisitionForTest();
   const code = `P2A03_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
   const publicPlan = await prisma.saasPlan.create({
     data: { code, name: "P2A03 Public Test", billingCycle: "MONTHLY", price: 1234, currency: "INR", trialDays: 14, maxPlants: 2, maxUsers: 8, features: { advancedReports: true, exports: false }, status: "ACTIVE", isPublic: true, sortOrder: 999 }
@@ -172,5 +174,6 @@ test("P2A-03 public catalogue exposes active paid plans, configured trial days, 
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPlanPublicFeature" WHERE "planId" = ${publicPlan.id}::uuid`);
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${priceVersionId}::uuid`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [publicPlan.id, internal.id] } } });
+    await freeState.restore();
   }
 });
