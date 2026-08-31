@@ -149,9 +149,10 @@ test("P2A-03 public catalogue exposes active paid plans, configured trial days, 
     assert.equal(response.body.data.some((plan: { code: string }) => plan.code === "FREE"), false);
     assert.deepEqual(
       Object.keys(row).sort(),
-      ["annualSavingPercent", "code", "ctaMode", "features", "id", "isRecommended", "maxPlants", "maxUsers", "name", "prices", "sortOrder", "trialDays"].sort()
+      ["annualSavingPercent", "code", "ctaMode", "features", "id", "isRecommended", "maxPlants", "maxUsers", "name", "prices", "quotas", "sortOrder", "trialDays"].sort()
     );
     assert.deepEqual(row.features, ["Admin feature one", "Admin feature two"]);
+    assert.deepEqual(row.quotas, []);
     assert.equal(row.features.includes("advancedReports"), false);
     assert.equal(row.trialDays, 14);
     assert.equal(row.annualSavingPercent, 0);
