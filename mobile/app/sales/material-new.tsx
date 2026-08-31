@@ -1,5 +1,5 @@
-import { MaterialSaleFormScreen } from '@/modules/sales/MaterialSaleFormScreen';
+import { GstSaleComposerScreen } from '@/modules/sales/GstSaleComposerScreen';
 
 export default function Route() {
-  return <MaterialSaleFormScreen />;
+  return <GstSaleComposerScreen kind="MATERIAL" />;
 }
