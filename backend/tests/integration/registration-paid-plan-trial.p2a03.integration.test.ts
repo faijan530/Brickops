@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import supertest from "supertest";
 import { app } from "../../src/app";
 import { prisma } from "../../src/core/prisma/client";
@@ -24,6 +26,46 @@ async function register(planCode = TEST_TRIAL_PLAN_CODE) {
   return { response, ownerMobile, ownerEmail };
 }
 
+async function createIsolatedTrialPlan(trialDays: number) {
+  const code = `PAID_TRIAL_${trialDays}_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+  const plan = await prisma.saasPlan.create({
+    data: {
+      code,
+      name: `Paid Trial ${trialDays} Days`,
+      billingCycle: TEST_TRIAL_BILLING_CYCLE,
+      price: 999,
+      currency: "INR",
+      trialDays,
+      maxPlants: 20,
+      maxUsers: 100,
+      features: { advancedReports: true, exports: true, offlinePwa: true },
+      status: "ACTIVE",
+      isPublic: true,
+      sortOrder: 99010
+    }
+  });
+  const priceVersionId = randomUUID();
+  await prisma.$executeRaw(Prisma.sql`
+    INSERT INTO billing."SaasPriceVersion" (
+      "id", "planId", "version", "billingCycle", "amount", "currency", "taxBehavior", "isDefault", "validFrom", "createdAt"
+    ) VALUES (
+      ${priceVersionId}::uuid, ${plan.id}::uuid, 1, ${TEST_TRIAL_BILLING_CYCLE}::public."SaasBillingCycle",
+      999, 'INR', 'EXCLUSIVE', true, CURRENT_TIMESTAMP - INTERVAL '1 minute', CURRENT_TIMESTAMP
+    )
+  `);
+  return { plan, priceVersionId };
+}
+
+async function cleanupIsolatedTrialPlan(planId: string, priceVersionId: string, tenantId?: string | null) {
+  await ensureTestTrialPlan();
+  const fallback = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
+  if (tenantId) {
+    await prisma.tenantSubscription.updateMany({ where: { tenantId, planId }, data: { planId: fallback.id } });
+  }
+  await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id"=${priceVersionId}::uuid`);
+  await prisma.saasPlan.deleteMany({ where: { id: planId } });
+}
+
 test("paid-plan registration: plan selection is mandatory and FREE cannot be requested", async () => {
   await ensureTestTrialPlan();
   const withoutPlan = await request.post("/api/v1/auth/register").send({
@@ -46,27 +88,26 @@ test("paid-plan registration: plan selection is mandatory and FREE cannot be req
 });
 
 test("paid-plan registration: configured trial days create the selected plan in TRIAL with no provider mandate", async () => {
-  await ensureTestTrialPlan();
-  const plan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
-  const originalTrialDays = plan.trialDays;
-  await prisma.saasPlan.update({ where: { id: plan.id }, data: { trialDays: 14 } });
+  const isolated = await createIsolatedTrialPlan(14);
+  let tenantId: string | null = null;
 
   try {
-    const { response, ownerMobile, ownerEmail } = await register();
+    const { response, ownerMobile, ownerEmail } = await register(isolated.plan.code);
     assert.equal(response.status, 201, JSON.stringify(response.body));
     const registrationUser = response.body.data.user;
     assert.equal(registrationUser.fullName, "Owner");
     assert.equal(registrationUser.mobile, ownerMobile);
     assert.equal(registrationUser.email, ownerEmail);
     assert.equal(registrationUser.role?.name, "Owner");
-    assert.equal(response.body.data.subscription.planCode, TEST_TRIAL_PLAN_CODE);
+    assert.equal(response.body.data.subscription.planCode, isolated.plan.code);
     assert.equal(response.body.data.subscription.status, "TRIAL");
     assert.equal(response.body.data.subscription.requiresPaymentBeforeUse, false);
     assert.ok(response.body.data.subscription.trialEndsAt);
 
     const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
+    tenantId = user.tenantId;
     const subscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: user.tenantId }, include: { plan: true } });
-    assert.equal(subscription.plan.code, TEST_TRIAL_PLAN_CODE);
+    assert.equal(subscription.plan.code, isolated.plan.code);
     assert.equal(subscription.status, "TRIAL");
     assert.ok(subscription.trialStartedAt);
     assert.ok(subscription.trialEndsAt);
@@ -87,7 +128,7 @@ test("paid-plan registration: configured trial days create the selected plan in 
     });
     assert.ok(event);
     const metadata = event!.metadata as Record<string, unknown>;
-    assert.equal(metadata.planCode, TEST_TRIAL_PLAN_CODE);
+    assert.equal(metadata.planCode, isolated.plan.code);
     assert.equal(metadata.trialDays, 14);
     assert.equal(typeof metadata.trialStartedAt, "string");
     assert.equal(typeof metadata.trialEndsAt, "string");
@@ -95,25 +136,24 @@ test("paid-plan registration: configured trial days create the selected plan in 
     const tenantReview = await request.get("/api/v1/tenants/me").set("Authorization", `Bearer ${response.body.data.accessToken}`);
     assert.equal(tenantReview.status, 200, JSON.stringify(tenantReview.body));
   } finally {
-    await prisma.saasPlan.update({ where: { id: plan.id }, data: { trialDays: originalTrialDays } });
+    await cleanupIsolatedTrialPlan(isolated.plan.id, isolated.priceVersionId, tenantId);
   }
 });
 
 test("paid-plan registration: zero trial days require payment and block normal tenant access", async () => {
-  await ensureTestTrialPlan();
-  const plan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
-  const originalTrialDays = plan.trialDays;
-  await prisma.saasPlan.update({ where: { id: plan.id }, data: { trialDays: 0 } });
+  const isolated = await createIsolatedTrialPlan(0);
+  let tenantId: string | null = null;
 
   try {
-    const { response, ownerMobile } = await register();
+    const { response, ownerMobile } = await register(isolated.plan.code);
     assert.equal(response.status, 201, JSON.stringify(response.body));
-    assert.equal(response.body.data.subscription.planCode, TEST_TRIAL_PLAN_CODE);
+    assert.equal(response.body.data.subscription.planCode, isolated.plan.code);
     assert.equal(response.body.data.subscription.status, "EXPIRED");
     assert.equal(response.body.data.subscription.trialEndsAt, null);
     assert.equal(response.body.data.subscription.requiresPaymentBeforeUse, true);
 
     const user = await prisma.user.findUniqueOrThrow({ where: { mobile: ownerMobile } });
+    tenantId = user.tenantId;
     const subscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId: user.tenantId } });
     assert.equal(subscription.status, "EXPIRED");
     assert.equal(subscription.trialStartedAt, null);
@@ -134,6 +174,6 @@ test("paid-plan registration: zero trial days require payment and block normal t
     });
     assert.ok(event);
   } finally {
-    await prisma.saasPlan.update({ where: { id: plan.id }, data: { trialDays: originalTrialDays } });
+    await cleanupIsolatedTrialPlan(isolated.plan.id, isolated.priceVersionId, tenantId);
   }
 });
