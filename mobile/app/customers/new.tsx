@@ -1,2 +1,5 @@
-import { CustomerFormScreen } from '@/modules/customers/CustomerFormScreen';
-export default function Route(){return <CustomerFormScreen/>}
+import { GstCustomerFormScreen } from '@/modules/customers/GstCustomerFormScreen';
+
+export default function Route() {
+  return <GstCustomerFormScreen />;
+}
