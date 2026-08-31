@@ -5,7 +5,7 @@ import {
 } from '@/core/auth/secure-session';
 import { getAppConfig } from '@/core/config';
 import { extractApiError, unwrapApiPayload } from './envelope';
-import { type AppApiError, classifyHttpStatus, isRetryableMethod } from './errors';
+import { type AppApiError, classifyHttpStatus, friendlyApiMessage, isRetryableMethod } from './errors';
 
 export type ApiRequestOptions = RequestInit & {
   timeoutMs?: number;
@@ -25,9 +25,16 @@ type RefreshEnvelope = {
 let refreshPromise: Promise<string | null> | null = null;
 
 export class ApiRequestError extends Error {
+  readonly userMessage: string;
+  readonly code?: string;
+  readonly status?: number;
+
   constructor(public readonly detail: AppApiError) {
     super(detail.message);
     this.name = 'ApiRequestError';
+    this.userMessage = detail.message;
+    this.code = detail.code;
+    this.status = detail.status;
   }
 }
 
@@ -67,13 +74,13 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (error instanceof Error && error.name === 'AbortError') {
       throw new ApiRequestError({
         kind: 'TIMEOUT',
-        message: 'Request timed out.',
+        message: 'This is taking longer than expected. Please try again.',
         retryable: isRetryableMethod(method, idempotencyKey)
       });
     }
     throw new ApiRequestError({
       kind: 'NETWORK',
-      message: 'Unable to reach BrickOps.',
+      message: 'Unable to reach BrickOps. Check your internet connection and try again.',
       retryable: isRetryableMethod(method, idempotencyKey)
     });
   }
@@ -137,10 +144,11 @@ async function fetchJsonWithTimeout(url: string, init: RequestInit, timeoutMs: n
 function toApiRequestError(status: number, payload: unknown): ApiRequestError {
   const classification = classifyHttpStatus(status);
   const extracted = extractApiError(payload);
+  const friendly = friendlyApiMessage(extracted.message, extracted.code);
   const detail: AppApiError = {
     ...classification,
     status,
-    message: extracted.message
+    message: friendly
   };
   if (extracted.code) detail.code = extracted.code;
   return new ApiRequestError(detail);
