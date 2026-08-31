@@ -175,7 +175,7 @@ test("P2A-E10: material-sale cancellation restores original historical inventory
   assert.equal(Number(reversalRows[0]?.count ?? 0n), 1);
 });
 
-test("P2A-E10: material resale fails closed for GST and for materials not enabled for sale", async () => {
+test("P2A-E10: material resale fails closed when sale configuration or GST setup is missing", async () => {
   const ctx = await setup();
   await purchase(ctx, 5, 100);
 
@@ -193,7 +193,7 @@ test("P2A-E10: material resale fails closed for GST and for materials not enable
   assert.equal(notSellable.body.error.code, "MATERIAL_NOT_SELLABLE");
 
   await ctx.request.patch(`/api/v1/sales/materials/${ctx.material.id}/config`).set(auth(ctx.token)).send({ isSellable: true, defaultSaleRate: 120 });
-  const gst = await ctx.request.post("/api/v1/sales").set(auth(ctx.token)).send({
+  const gstNeedsSetup = await ctx.request.post("/api/v1/sales").set(auth(ctx.token)).send({
     plantId: ctx.plant.id,
     customerId: ctx.customer.id,
     salesDate: new Date().toISOString(),
@@ -203,6 +203,6 @@ test("P2A-E10: material resale fails closed for GST and for materials not enable
     idempotencyKey: randomUUID(),
     items: [{ itemType: "MATERIAL", materialId: ctx.material.id, quantity: 1, rate: 120 }]
   });
-  assert.equal(gst.status, 400, JSON.stringify(gst.body));
-  assert.equal(gst.body.error.code, "MATERIAL_GST_REQUIRES_ITEM_TAX_ENGINE");
+  assert.equal(gstNeedsSetup.status, 409, JSON.stringify(gstNeedsSetup.body));
+  assert.equal(gstNeedsSetup.body.error.code, "GST_REGISTRATION_REQUIRED");
 });
