@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { calculateGstinCheckCharacter } from "../../src/shared/utils/gst";
 import { registerTenant } from "../helpers/vendor-test.utils";
 
 test("integration: customer detail endpoint returns tenant-scoped profile", async () => {
@@ -58,12 +59,16 @@ test("integration: customer search supports mobile and gstin with tenant isolati
   const one = await registerTenant();
   const two = await registerTenant();
   const mobile = `98${Math.floor(10000000 + Math.random() * 89999999)}`;
-  const gstin = "22AAAAA0000A1Z5";
+  const gstinBase = "22AAAAA0000A1Z";
+  const checksum = calculateGstinCheckCharacter(gstinBase);
+  assert.ok(checksum);
+  const gstin = `${gstinBase}${checksum}`;
 
   const created = await one.request.post("/api/v1/customers").set("Authorization", `Bearer ${one.token}`).send({
     name: `Searchable ${Date.now()}`,
     mobile,
-    gstin
+    gstin,
+    state: "Chhattisgarh"
   });
   assert.equal(created.status, 201);
 
