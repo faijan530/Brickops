@@ -8,6 +8,7 @@ import supertest from "supertest";
 import { app } from "../../src/app";
 import { config } from "../../src/core/config";
 import { prisma } from "../../src/core/prisma/client";
+import { disableFreeAcquisitionForTest } from "../helpers/free-plan-test.utils";
 import { ensureTestTrialPlan, TEST_TRIAL_BILLING_CYCLE, TEST_TRIAL_PLAN_CODE } from "../helpers/vendor-test.utils";
 
 const request = supertest(app);
@@ -88,9 +89,10 @@ test("historical FREE transition: temporary access works with legacy lifecycle t
   (config as any).BILLING_PROVIDER = "stub";
   (config as any).BILLING_GST_RATE_BPS = 0;
 
-  // Use an isolated acquisition plan so this transition test cannot race with or inherit
-  // trial-day mutations from other registration suites sharing TEST_TRIAL.
+  // Use isolated acquisition/commercial plans and pin FREE to its production transition state
+  // so this suite cannot inherit public/active FREE state from another integration test.
   await ensureTestTrialPlan();
+  const freeState = await disableFreeAcquisitionForTest();
   const acquisition = await createAcquisitionPlan();
   const paid = await createPaidPlan();
   const ownerMobile = mobile();
@@ -223,6 +225,7 @@ test("historical FREE transition: temporary access works with legacy lifecycle t
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${paid.priceVersionId}::uuid`);
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${acquisition.priceVersionId}::uuid`);
     await prisma.saasPlan.deleteMany({ where: { id: { in: [paid.plan.id, acquisition.plan.id] } } });
+    await freeState.restore();
     (config as any).BILLING_PROVIDER = oldProvider;
     (config as any).BILLING_GST_RATE_BPS = oldRate;
   }
