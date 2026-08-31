@@ -14,6 +14,36 @@ const request = supertest(app);
 const password = "Password@123";
 const mobile = () => "9" + Math.floor(100000000 + Math.random() * 900000000).toString();
 
+async function createAcquisitionPlan() {
+  const code = `FREE_TRANSITION_ACQ_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+  const plan = await prisma.saasPlan.create({
+    data: {
+      code,
+      name: "Transition Acquisition Plan",
+      billingCycle: "MONTHLY",
+      price: 999,
+      currency: "INR",
+      trialDays: 30,
+      maxPlants: 20,
+      maxUsers: 100,
+      features: { advancedReports: true, exports: true },
+      status: "ACTIVE",
+      isPublic: true,
+      sortOrder: 989
+    }
+  });
+  const priceVersionId = randomUUID();
+  await prisma.$executeRaw(Prisma.sql`
+    INSERT INTO billing."SaasPriceVersion" (
+      "id", "planId", "version", "billingCycle", "amount", "currency", "taxBehavior", "isDefault", "validFrom", "createdAt"
+    ) VALUES (
+      ${priceVersionId}::uuid, ${plan.id}::uuid, 1, 'MONTHLY'::public."SaasBillingCycle", 999, 'INR', 'EXCLUSIVE', true,
+      CURRENT_TIMESTAMP - INTERVAL '1 minute', CURRENT_TIMESTAMP
+    )
+  `);
+  return { plan, priceVersionId };
+}
+
 async function createPaidPlan() {
   const code = `FREE_TRANSITION_PAID_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
   const plan = await prisma.saasPlan.create({
@@ -58,7 +88,10 @@ test("historical FREE transition: temporary access works with legacy lifecycle t
   (config as any).BILLING_PROVIDER = "stub";
   (config as any).BILLING_GST_RATE_BPS = 0;
 
+  // Use an isolated acquisition plan so this transition test cannot race with or inherit
+  // trial-day mutations from other registration suites sharing TEST_TRIAL.
   await ensureTestTrialPlan();
+  const acquisition = await createAcquisitionPlan();
   const paid = await createPaidPlan();
   const ownerMobile = mobile();
   let tenantId: string | null = null;
@@ -69,7 +102,7 @@ test("historical FREE transition: temporary access works with legacy lifecycle t
       ownerName: "Owner",
       mobile: ownerMobile,
       password,
-      planCode: TEST_TRIAL_PLAN_CODE,
+      planCode: acquisition.plan.code,
       billingCycle: TEST_TRIAL_BILLING_CYCLE
     });
     assert.equal(register.status, 201, JSON.stringify(register.body));
@@ -161,26 +194,24 @@ test("historical FREE transition: temporary access works with legacy lifecycle t
     assert.equal(operationalAfterPayment.status, 200, JSON.stringify(operationalAfterPayment.body));
   } finally {
     if (tenantId) {
-      const acquisitionPlan = await prisma.saasPlan.findUnique({ where: { code: TEST_TRIAL_PLAN_CODE } });
-      if (acquisitionPlan) {
-        const now = new Date();
-        await prisma.tenantSubscription.updateMany({
-          where: { tenantId },
-          data: {
-            planId: acquisitionPlan.id,
-            status: "TRIAL",
-            trialStartedAt: now,
-            trialEndsAt: new Date(now.getTime() + acquisitionPlan.trialDays * 24 * 60 * 60 * 1000),
-            currentPeriodStart: null,
-            currentPeriodEnd: null,
-            graceEndsAt: null,
-            cancelAtPeriodEnd: false,
-            cancelledAt: null,
-            suspendedAt: null,
-            suspensionReason: null
-          }
-        });
-      }
+      const fallbackPlan = await prisma.saasPlan.findUniqueOrThrow({ where: { code: TEST_TRIAL_PLAN_CODE } });
+      const now = new Date();
+      await prisma.tenantSubscription.updateMany({
+        where: { tenantId },
+        data: {
+          planId: fallbackPlan.id,
+          status: "TRIAL",
+          trialStartedAt: now,
+          trialEndsAt: new Date(now.getTime() + fallbackPlan.trialDays * 24 * 60 * 60 * 1000),
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          graceEndsAt: null,
+          cancelAtPeriodEnd: false,
+          cancelledAt: null,
+          suspendedAt: null,
+          suspensionReason: null
+        }
+      });
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."PaymentReceipt" WHERE "tenantId" = ${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingPayment" WHERE "tenantId" = ${tenantId}::uuid`);
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SubscriptionInvoice" WHERE "tenantId" = ${tenantId}::uuid`);
@@ -190,7 +221,8 @@ test("historical FREE transition: temporary access works with legacy lifecycle t
       await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."BillingAccount" WHERE "tenantId" = ${tenantId}::uuid`);
     }
     await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${paid.priceVersionId}::uuid`);
-    await prisma.saasPlan.deleteMany({ where: { id: paid.plan.id } });
+    await prisma.$executeRaw(Prisma.sql`DELETE FROM billing."SaasPriceVersion" WHERE "id" = ${acquisition.priceVersionId}::uuid`);
+    await prisma.saasPlan.deleteMany({ where: { id: { in: [paid.plan.id, acquisition.plan.id] } } });
     (config as any).BILLING_PROVIDER = oldProvider;
     (config as any).BILLING_GST_RATE_BPS = oldRate;
   }
