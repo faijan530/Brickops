@@ -37,7 +37,9 @@ export const gstCreateSaleSchema = z.object({
     notes: z.string().max(1000).optional(),
     transportNotes: z.string().max(1000).optional(),
     idempotencyKey: z.string().min(8).max(128),
-    invoiceType: z.enum(["GST", "NON_GST"]).default("NON_GST"),
+    // Keep undefined intact so older clients can retain the historical sale contract.
+    // Current BrickOps clients always send GST or NON_GST explicitly and use GST V2.
+    invoiceType: z.enum(["GST", "NON_GST"]).optional(),
     pricingTaxMode: pricingTaxMode.default("EXCLUSIVE_OF_TAX"),
     receivedAmount: z.coerce.number().min(0).optional(),
     transportCharge: z.coerce.number().min(0).optional(),
