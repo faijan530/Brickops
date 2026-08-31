@@ -3,8 +3,11 @@ import { isGstinStateConsistent, isValidGstin } from "../../../shared/utils/gst"
 
 const idParams = z.object({ id: z.string().uuid() });
 const idem = z.string().min(8).max(128).optional();
-const mobile = z.string().regex(/^[6-9]\d{9}$/).optional();
-const gstinValue = z.string().trim().toUpperCase().refine(isValidGstin, "Enter a valid GSTIN with a correct checksum");
+const mobile = z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number.").optional();
+const gstinValue = z.string().trim().toUpperCase().refine(
+  isValidGstin,
+  "GSTIN looks incorrect. Please enter the 15-character GSTIN exactly as shown on the GST certificate."
+);
 const gstin = gstinValue.optional();
 
 export const createCustomerSchema = z.object({
@@ -28,10 +31,18 @@ export const createCustomerSchema = z.object({
     }).optional()
   }).superRefine((body, ctx) => {
     if (body.gstin && !body.state?.trim()) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "State is required when GSTIN is provided" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["state"],
+        message: "Please select the customer's state when entering a GSTIN."
+      });
     }
     if (body.gstin && body.state && !isGstinStateConsistent(body.gstin, body.state)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "Customer state does not match the GSTIN state code" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["state"],
+        message: "This GSTIN does not match the selected state. Please check the GSTIN or choose the correct state."
+      });
     }
   }),
   params: z.object({}),
@@ -54,7 +65,11 @@ export const updateCustomerSchema = z.object({
     idempotencyKey: idem
   }).superRefine((body, ctx) => {
     if (body.gstin && body.state && !isGstinStateConsistent(body.gstin, body.state)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["state"], message: "Customer state does not match the GSTIN state code" });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["state"],
+        message: "This GSTIN does not match the selected state. Please check the GSTIN or choose the correct state."
+      });
     }
   }),
   params: idParams,
