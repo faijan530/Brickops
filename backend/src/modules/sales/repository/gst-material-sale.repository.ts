@@ -1,7 +1,6 @@
 import {
   CustomerLedgerEntryType,
   CustomerPaymentMethod,
-  CustomerPaymentStatus,
   PaymentPurpose,
   Prisma,
   SalesLedgerType,
@@ -258,6 +257,8 @@ export class GstMaterialSaleRepository extends MaterialSaleRepository {
           )
         `);
 
+        // P2A-E10's MaterialStockLedger_sync_valuation trigger is the single source
+        // of truth for WAC/inventory value movements. Do not update valuation here.
         await tx.$executeRaw(Prisma.sql`
           INSERT INTO "MaterialStockLedger" (
             "id", "tenantId", "plantId", "materialId", "ledgerType", "referenceType", "referenceId", "quantity", "balanceAfter", "notes", "createdBy", "createdAt"
@@ -265,30 +266,6 @@ export class GstMaterialSaleRepository extends MaterialSaleRepository {
             ${randomUUID()}::uuid, ${input.tenantId}::uuid, ${input.plantId}::uuid, ${row.materialId}::uuid,
             'MATERIAL_SALE_OUT'::"MaterialStockLedgerType", 'SALE'::"InventoryReferenceType", ${sale.id}::uuid,
             ${quantity}, ${nextStock.currentQuantity}, ${`Direct material sale ${sale.id}`}, ${input.userId}::uuid, NOW()
-          )
-        `);
-
-        // Keep cost valuation unchanged by selling price/GST. Inventory value decreases at WAC only.
-        const valuationRows = await tx.$queryRaw<Array<{ inventoryValue: Prisma.Decimal }>>(Prisma.sql`
-          SELECT "inventoryValue" FROM "MaterialInventoryValuation"
-          WHERE "tenantId"=${input.tenantId}::uuid AND "plantId"=${input.plantId}::uuid AND "materialId"=${row.materialId}::uuid
-          FOR UPDATE
-        `);
-        const oldInventoryValue = valuationRows[0]?.inventoryValue ?? new Prisma.Decimal(0);
-        const nextInventoryValue = Prisma.Decimal.max(new Prisma.Decimal(0), oldInventoryValue.sub(lineCost)).toDecimalPlaces(4);
-        await tx.$executeRaw(Prisma.sql`
-          UPDATE "MaterialInventoryValuation"
-          SET "inventoryValue"=${nextInventoryValue}, "updatedAt"=NOW()
-          WHERE "tenantId"=${input.tenantId}::uuid AND "plantId"=${input.plantId}::uuid AND "materialId"=${row.materialId}::uuid
-        `);
-        await tx.$executeRaw(Prisma.sql`
-          INSERT INTO "InventoryValueLedger" (
-            "id", "tenantId", "plantId", "materialId", "movementType", "referenceType", "referenceId", "quantityDelta",
-            "unitCostSnapshot", "valueDelta", "balanceQuantityAfter", "balanceValueAfter", "costMethod", "isTrusted", "notes", "createdBy"
-          ) VALUES (
-            ${randomUUID()}::uuid, ${input.tenantId}::uuid, ${input.plantId}::uuid, ${row.materialId}::uuid,
-            'SALE_OUT', 'SALE', ${sale.id}::uuid, ${quantity.neg()}, ${avgCost}, ${lineCost.neg()}, ${nextStock.currentQuantity},
-            ${nextInventoryValue}, ${material.costMethod ?? "MOVING_AVERAGE"}, ${material.isTrusted ?? false}, ${`Direct material sale ${sale.id}`}, ${input.userId}::uuid
           )
         `);
 
