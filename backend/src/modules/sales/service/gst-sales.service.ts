@@ -64,6 +64,29 @@ export class GstSalesService {
     if (!input.items.length) throw new AppError("At least one sale item is required", 400, "SALE_ITEMS_REQUIRED");
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "SALE_IDEMPOTENCY_REQUIRED");
 
+    // Backward-compatible cut-over: requests from older clients that omit invoiceType
+    // keep the exact legacy behaviour. Current BrickOps web clients always send an
+    // explicit GST/NON_GST choice and therefore use GST V2.
+    if (input.invoiceType === undefined) {
+      return this.legacyService.create({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        plantId: input.plantId,
+        customerId: input.customerId,
+        salesDate: input.salesDate,
+        notes: input.notes,
+        transportNotes: input.transportNotes,
+        idempotencyKey: input.idempotencyKey,
+        receivedAmount: input.receivedAmount,
+        transportCharge: input.transportCharge,
+        items: input.items,
+        ipAddress: input.ipAddress,
+        paymentMethod: input.paymentMethod,
+        cashierId: input.cashierId,
+        useAdvance: input.useAdvance
+      });
+    }
+
     const materialItems = input.items.filter((row) => this.isMaterialItem(row));
     const brickItems = input.items.filter((row) => !this.isMaterialItem(row)) as BrickSaleItem[];
     if (materialItems.length > 0 && brickItems.length > 0) {
@@ -87,7 +110,7 @@ export class GstSalesService {
       }
     }
 
-    const invoiceType = input.invoiceType ?? "NON_GST";
+    const invoiceType = input.invoiceType;
     const saleDate = new Date(input.salesDate);
 
     // Fail before any stock/ledger mutation when GST setup, GSTIN, state/place-of-supply,
