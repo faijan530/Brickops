@@ -62,6 +62,9 @@ const friendlyBusinessMessage = (message?: string): string | null => {
   return null;
 };
 
+const userFacing = (message?: string, fallback = DEFAULT_MESSAGE) =>
+  friendlyBusinessMessage(message) ?? message ?? fallback;
+
 const mapValidationMessage = (message?: string): string => {
   if (!message) return "Please check the highlighted details and try again.";
   const friendly = friendlyBusinessMessage(message);
@@ -93,11 +96,11 @@ const sanitizeUserMessage = (msg?: string): string => {
 export const errorMapper = (error: unknown): AppClientError => {
   if (typeof error === "object" && error !== null && "userMessage" in error) {
     const typed = error as Partial<AppClientError>;
-    const friendly = friendlyBusinessMessage(typed.userMessage ?? typed.message);
+    const candidate = typed.userMessage ?? typed.message;
     return {
       code: typed.code ?? ERROR_CODES.internalError,
-      message: typed.message ?? typed.userMessage ?? DEFAULT_MESSAGE,
-      userMessage: friendly ?? typed.userMessage ?? DEFAULT_MESSAGE,
+      message: typed.message ?? candidate ?? DEFAULT_MESSAGE,
+      userMessage: userFacing(candidate),
       statusCode: typed.statusCode,
       field: typed.field,
       isOffline: typed.isOffline
@@ -118,6 +121,8 @@ export const errorMapper = (error: unknown): AppClientError => {
     const errorData = backendPayload.error;
     const code = errorData?.code ?? backendPayload.errorCode ?? ERROR_CODES.internalError;
     const statusCode = errorData?.statusCode ?? error.response?.status;
+    const rawMessage = errorData?.message ?? backendPayload.message;
+    const backendUserMessage = errorData?.userMessage;
 
     if (error.code === "ECONNABORTED") {
       return {
@@ -141,46 +146,47 @@ export const errorMapper = (error: unknown): AppClientError => {
         code === "AUTH_INVALID"
           ? "Mobile/email or password is incorrect. Please try again."
           : "Your session has expired. Please login again.";
-
+      const candidate = backendUserMessage ?? backendPayload.message;
       return {
         code,
         statusCode,
-        message: errorData?.message ?? backendPayload.message ?? "Unauthorized",
-        userMessage: errorData?.userMessage ?? backendPayload.message ?? defaultUnauthorizedMessage,
+        message: rawMessage ?? "Unauthorized",
+        userMessage: candidate ? userFacing(candidate, defaultUnauthorizedMessage) : defaultUnauthorizedMessage,
         field: errorData?.field
       };
     }
 
     if (statusCode === 403) {
       const isSubscriptionError = SUBSCRIPTION_ERROR_CODES.has(code);
+      const candidate = backendUserMessage ?? backendPayload.message;
       return {
         code,
         statusCode,
-        message: errorData?.message ?? backendPayload.message ?? "Forbidden",
+        message: rawMessage ?? "Forbidden",
         userMessage: isSubscriptionError
-          ? errorData?.userMessage ?? backendPayload.message ?? "This feature is not available on your current plan."
+          ? candidate ? userFacing(candidate, "This feature is not available on your current plan.") : "This feature is not available on your current plan."
           : "You don't have permission to do this. Please contact the Owner/Admin if you need access.",
         field: errorData?.field
       };
     }
 
     if (statusCode === 422 || code === ERROR_CODES.validation) {
-      const rawMessage = errorData?.message ?? backendPayload.message;
+      const candidate = backendUserMessage ?? rawMessage;
       return {
         code,
         statusCode,
         message: rawMessage ?? "Validation failed",
-        userMessage: errorData?.userMessage ?? mapValidationMessage(rawMessage),
+        userMessage: candidate ? friendlyBusinessMessage(candidate) ?? (backendUserMessage ? candidate : mapValidationMessage(rawMessage)) : mapValidationMessage(rawMessage),
         field: errorData?.field
       };
     }
 
-    const rawMessage = errorData?.message ?? backendPayload.message;
+    const candidate = backendUserMessage ?? rawMessage;
     return {
       code,
       statusCode,
       message: rawMessage ?? DEFAULT_MESSAGE,
-      userMessage: errorData?.userMessage ?? sanitizeUserMessage(rawMessage),
+      userMessage: candidate ? friendlyBusinessMessage(candidate) ?? sanitizeUserMessage(candidate) : DEFAULT_MESSAGE,
       field: errorData?.field
     };
   }
