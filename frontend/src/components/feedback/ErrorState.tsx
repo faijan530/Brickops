@@ -1,6 +1,6 @@
 "use client";
 
-export function ErrorState({ title = "Please check the details", message, onRetry }: { title?: string; message: string; onRetry?: () => void }) {
+export function ErrorState({ title = "We couldn't complete this", message, onRetry }: { title?: string; message: string; onRetry?: () => void }) {
   return (
     <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-red-800">
       <p className="text-base font-semibold">{title}</p>
