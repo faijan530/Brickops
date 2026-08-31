@@ -55,6 +55,8 @@ export default function NewSalePage() {
   const [customerName, setCustomerName] = useState("");
   const [customerMobile, setCustomerMobile] = useState("");
   const [customerDistrict, setCustomerDistrict] = useState("");
+  const [customerState, setCustomerState] = useState("");
+  const [customerGstin, setCustomerGstin] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
   const [customerError, setCustomerError] = useState<string | null>(null);
 
@@ -237,11 +239,16 @@ export default function NewSalePage() {
   const handleCreateCustomer = async () => {
     setCustomerError(null);
     if (!customerName.trim()) return setCustomerError("Customer name is required.");
+    if (invoiceType === "GST" && !customerState.trim()) {
+      return setCustomerError("State is required for GST invoices.");
+    }
     try {
       const created = await createCustomer.mutateAsync({
         name: customerName.trim(),
         mobile: customerMobile.trim() || undefined,
         district: customerDistrict.trim() || undefined,
+        state: customerState.trim() || undefined,
+        gstin: customerGstin.trim().toUpperCase() || undefined,
         address: customerAddress.trim() || undefined,
         idempotencyKey: crypto.randomUUID()
       });
@@ -249,6 +256,8 @@ export default function NewSalePage() {
       setCustomerName("");
       setCustomerMobile("");
       setCustomerDistrict("");
+      setCustomerState("");
+      setCustomerGstin("");
       setCustomerAddress("");
       setShowNewCustomer(false);
     } catch (err: any) {
@@ -319,6 +328,8 @@ export default function NewSalePage() {
               <label className="space-y-1 text-sm"><span>Customer Name</span><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Enter customer name" /></label>
               <label className="space-y-1 text-sm"><span>Mobile (Optional)</span><input value={customerMobile} onChange={(e) => setCustomerMobile(e.target.value)} placeholder="Enter mobile number" /></label>
               <label className="space-y-1 text-sm"><span>District (Optional)</span><input value={customerDistrict} onChange={(e) => setCustomerDistrict(e.target.value)} placeholder="Enter district" /></label>
+              <label className="space-y-1 text-sm"><span>State {invoiceType === "GST" ? "(Required for GST)" : "(Optional)"}</span><input value={customerState} onChange={(e) => setCustomerState(e.target.value)} placeholder="Enter state" /></label>
+              <label className="space-y-1 text-sm"><span>GSTIN (Optional)</span><input value={customerGstin} onChange={(e) => setCustomerGstin(e.target.value.toUpperCase())} placeholder="Enter GSTIN (optional)" /></label>
               <label className="space-y-1 text-sm"><span>Address (Optional)</span><input value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} placeholder="Enter address" /></label>
               <div className="flex justify-end md:col-span-2"><ButtonLoader className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700" type="button" isLoading={createCustomer.isPending} loadingText="Adding customer..." onClick={handleCreateCustomer} tone="neutral">Save Customer</ButtonLoader></div>
             </div>
