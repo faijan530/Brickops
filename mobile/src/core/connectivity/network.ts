@@ -22,5 +22,5 @@ export async function getConnectivitySnapshot(): Promise<ConnectivityState> {
 }
 
 export function isProbablyOnline(state: ConnectivityState): boolean {
-  return state.isConnected && state.isInternetReachable !== false;
+  return Boolean(state.isConnected);
 }

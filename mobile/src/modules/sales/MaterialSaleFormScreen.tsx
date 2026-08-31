@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1209,9 +1211,12 @@ export function MaterialSaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowCustomerModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCustomerModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCustomerModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1309,7 +1314,7 @@ export function MaterialSaleFormScreen() {
                             </View>
                           ) : null}
                         </View>
-                        <Text style={styles.sheetItemSub}>
+                        <Text style={styles.sheetItemSub} numberOfLines={1}>
                           {c.mobile ? `📱 +91 ${c.mobile}` : 'Registered Buyer'}
                         </Text>
                       </View>
@@ -1328,26 +1333,31 @@ export function MaterialSaleFormScreen() {
 
               {filteredCustomers.length === 0 ? (
                 <View style={styles.sheetEmptyState}>
-                  <Text style={styles.sheetEmptyStateTitle}>No customers found</Text>
+                  <Text style={styles.sheetEmptyStateTitle}>
+                    No customers found matching &ldquo;{customerSearch}&rdquo;
+                  </Text>
                   <Text style={styles.sheetEmptyStateSub}>
-                    Try searching with another name or add a new customer
+                    Create this buyer profile now to record their sale
                   </Text>
                   <PressableMotion
                     scaleOnPress={0.96}
                     style={styles.sheetEmptyAddBtn}
                     onPress={() => {
                       setShowCustomerModal(false);
+                      setNewCustomerName(customerSearch.trim());
                       setCustomerCreateError(null);
                       setShowAddCustomerModal(true);
                     }}
                   >
-                    <Text style={styles.sheetEmptyAddBtnText}>+ Add New Customer</Text>
+                    <Text style={styles.sheetEmptyAddBtnText}>
+                      + Add &ldquo;{customerSearch.trim()}&rdquo; as new customer
+                    </Text>
                   </PressableMotion>
                 </View>
               ) : null}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================================= */}
@@ -1358,9 +1368,12 @@ export function MaterialSaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowMaterialModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowMaterialModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowMaterialModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1486,7 +1499,7 @@ export function MaterialSaleFormScreen() {
               ) : null}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================================= */}
@@ -1497,9 +1510,12 @@ export function MaterialSaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowPaymentStatusModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentStatusModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentStatusModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1526,7 +1542,7 @@ export function MaterialSaleFormScreen() {
               </Pressable>
             </View>
 
-            <View style={styles.sheetListScroll}>
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* Option 1: Full Paid */}
               <PressableMotion
                 scaleOnPress={0.98}
@@ -1635,9 +1651,9 @@ export function MaterialSaleFormScreen() {
                 </View>
                 <ChevronRight size={16} color="#CBD5E1" strokeWidth={2.2} />
               </PressableMotion>
-            </View>
+            </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================================= */}
@@ -1648,9 +1664,12 @@ export function MaterialSaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowPaymentMethodModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentMethodModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentMethodModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1675,7 +1694,7 @@ export function MaterialSaleFormScreen() {
               </Pressable>
             </View>
 
-            <View style={styles.sheetListScroll}>
+            <ScrollView style={styles.sheetListScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {/* CASH */}
               <PressableMotion
                 scaleOnPress={0.98}
@@ -1778,9 +1797,9 @@ export function MaterialSaleFormScreen() {
                   </View>
                 ) : null}
               </PressableMotion>
-            </View>
+            </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================================= */}
@@ -1791,9 +1810,12 @@ export function MaterialSaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowCashierModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCashierModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCashierModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1860,7 +1882,7 @@ export function MaterialSaleFormScreen() {
                 })}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================================= */}
@@ -1874,7 +1896,10 @@ export function MaterialSaleFormScreen() {
           if (!isCreatingCustomer) setShowAddCustomerModal(false);
         }}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
               <View>
@@ -1970,7 +1995,7 @@ export function MaterialSaleFormScreen() {
               </PressableMotion>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   );

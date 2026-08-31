@@ -2,6 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import {
   IconHome,
@@ -13,8 +14,11 @@ import {
 
 export default function TabsLayout() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const mode = useAuthAccessStore((state) => state.mode);
   if (mode !== 'OPERATIONAL' && mode !== 'OFFLINE_LAST_VERIFIED') return <Redirect href="/login" />;
+
+  const bottomInset = insets.bottom;
 
   return (
     <Tabs
@@ -27,11 +31,11 @@ export default function TabsLayout() {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#F0F2F5',
           borderTopWidth: 1,
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          height: 74,
-          paddingBottom: 12,
-          paddingTop: 8,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          height: 60 + bottomInset,
+          paddingBottom: Math.max(bottomInset, 8),
+          paddingTop: 6,
           shadowColor: '#0F172A',
           shadowOffset: { width: 0, height: -4 },
           shadowOpacity: 0.04,

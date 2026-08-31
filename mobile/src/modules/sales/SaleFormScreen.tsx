@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1505,9 +1507,12 @@ export function SaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowCustomerModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCustomerModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCustomerModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1653,7 +1658,7 @@ export function SaleFormScreen() {
               )}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 2. Brick Size Selection Bottom Sheet Modal */}
@@ -1662,9 +1667,12 @@ export function SaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setActiveBrickModalItemId(null)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setActiveBrickModalItemId(null)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveBrickModalItemId(null)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1784,7 +1792,7 @@ export function SaleFormScreen() {
               })}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 3. Payment Collection Option Bottom Sheet Modal */}
@@ -1793,9 +1801,12 @@ export function SaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowPaymentStatusModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentStatusModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentStatusModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -1960,7 +1971,7 @@ export function SaleFormScreen() {
               </PressableMotion>
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 4. Payment Method Selection Bottom Sheet Modal */}
@@ -1969,9 +1980,12 @@ export function SaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowPaymentMethodModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowPaymentMethodModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPaymentMethodModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2074,7 +2088,7 @@ export function SaleFormScreen() {
               })}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 5. Receiving Cashier Bottom Sheet Modal */}
@@ -2083,9 +2097,12 @@ export function SaleFormScreen() {
         transparent
         animationType="slide"
         onRequestClose={() => setShowCashierModal(false)}
-        statusBarTranslucent
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setShowCashierModal(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.sheetBackdrop}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCashierModal(false)} />
           <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
@@ -2159,7 +2176,7 @@ export function SaleFormScreen() {
                 })}
             </ScrollView>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Quick Add Customer Modal */}
@@ -2169,7 +2186,10 @@ export function SaleFormScreen() {
         animationType="fade"
         onRequestClose={() => setShowAddCustomerModal(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalBackdrop}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
               <View>
@@ -2265,7 +2285,7 @@ export function SaleFormScreen() {
               </PressableMotion>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Screen>
   );

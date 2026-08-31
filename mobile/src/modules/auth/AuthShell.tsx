@@ -8,10 +8,13 @@ import { router } from 'expo-router';
 import {
   ArrowLeft,
   Building2,
+  Globe,
   Lock,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react-native';
+import { useAppStore } from '@/core/state/app-store';
+import { DEFAULT_LOCALE, LOCALE_OPTIONS } from '@/core/i18n/locale-registry';
 import { Screen } from '@/design-system/components/Screen';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 
@@ -31,6 +34,9 @@ export function AuthShell({
   badgeText = 'Enterprise Edition',
   children,
 }: Props) {
+  const locale = useAppStore((state) => state.locale) ?? DEFAULT_LOCALE;
+  const currentLang = LOCALE_OPTIONS.find((opt) => opt.code === locale)?.nativeName ?? 'English';
+
   const handleBack = () => {
     if (onBack) {
       onBack();
@@ -45,32 +51,54 @@ export function AuthShell({
         {/* Top Header Bar */}
         <View style={styles.topBar}>
           {showBack ? (
-            <PressableMotion
-              scaleOnPress={0.9}
-              onPress={handleBack}
-              style={styles.backBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-            >
-              <ArrowLeft size={18} color="#07152F" />
-            </PressableMotion>
+            <View style={styles.backRow}>
+              <PressableMotion
+                scaleOnPress={0.9}
+                onPress={handleBack}
+                style={styles.backBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+              >
+                <ArrowLeft size={18} color="#07152F" />
+              </PressableMotion>
+              <View style={styles.brandBadge}>
+                <View style={styles.brandIconWrap}>
+                  <Building2 size={14} color="#07833F" />
+                </View>
+                <Text style={styles.brandText}>BrickOps</Text>
+              </View>
+            </View>
           ) : (
-            <View style={styles.backPlaceholder} />
+            <View style={styles.brandRow}>
+              <View style={styles.brandBadge}>
+                <View style={styles.brandIconWrap}>
+                  <Building2 size={14} color="#07833F" />
+                </View>
+                <Text style={styles.brandText}>BrickOps</Text>
+              </View>
+
+              {badgeText ? (
+                <View style={styles.editionPill}>
+                  <Sparkles size={10} color="#07833F" style={{ marginRight: 3 }} />
+                  <Text style={styles.editionPillText}>{badgeText}</Text>
+                </View>
+              ) : null}
+            </View>
           )}
 
-          <View style={styles.brandRow}>
-            <View style={styles.brandBadge}>
-              <View style={styles.brandIconWrap}>
-                <Building2 size={14} color="#07833F" />
-              </View>
-              <Text style={styles.brandText}>BrickOps</Text>
+          {/* Right Action: Language Selector Button */}
+          <PressableMotion
+            scaleOnPress={0.92}
+            onPress={() => router.push('/language')}
+            style={styles.langSelectorBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Change language, currently ${currentLang}`}
+          >
+            <View style={styles.langIconCircle}>
+              <Globe size={14} color="#07833F" />
             </View>
-
-            <View style={styles.editionPill}>
-              <Sparkles size={10} color="#07833F" style={{ marginRight: 3 }} />
-              <Text style={styles.editionPillText}>{badgeText}</Text>
-            </View>
-          </View>
+            <Text style={styles.langSelectorText}>{currentLang}</Text>
+          </PressableMotion>
         </View>
 
         {/* Heading Section */}
@@ -126,6 +154,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 4,
   },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -144,6 +177,37 @@ const styles = StyleSheet.create({
   backPlaceholder: {
     width: 36,
     height: 36,
+  },
+  langSelectorBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingLeft: 4,
+    paddingRight: 10,
+    paddingVertical: 3.5,
+    borderRadius: 20,
+    borderWidth: 1.2,
+    borderColor: '#E2E8F0',
+    gap: 6,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1.5,
+  },
+  langIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langSelectorText: {
+    color: '#0F172A',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   brandRow: {
     flexDirection: 'row',

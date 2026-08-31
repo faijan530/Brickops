@@ -673,9 +673,12 @@ export function LabourFormScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowPlantModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowPlantModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowPlantModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -699,7 +702,7 @@ export function LabourFormScreen() {
                 </Pressable>
               </View>
 
-              <ScrollView style={styles.sheetListScroll}>
+              <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
                 {plantsList.map((pl) => {
                   const isSelected = pl.id === effectivePlant.id;
                   return (
@@ -739,7 +742,7 @@ export function LabourFormScreen() {
                 })}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -750,9 +753,12 @@ export function LabourFormScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowCategoryPickerModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowCategoryPickerModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCategoryPickerModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -812,7 +818,7 @@ export function LabourFormScreen() {
                 </View>
               ) : null}
 
-              <ScrollView style={styles.sheetListScroll}>
+              <ScrollView style={styles.sheetListScroll} keyboardShouldPersistTaps="handled">
                 {/* 1. None Option */}
                 <PressableMotion
                   scaleOnPress={0.98}
@@ -912,7 +918,7 @@ export function LabourFormScreen() {
                 ) : null}
               </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
 
@@ -923,9 +929,12 @@ export function LabourFormScreen() {
           transparent
           animationType="slide"
           onRequestClose={() => setShowAddCategoryModal(false)}
-          statusBarTranslucent
         >
-          <Pressable style={styles.sheetBackdrop} onPress={() => setShowAddCategoryModal(false)}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+            style={styles.sheetBackdrop}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAddCategoryModal(false)} />
             <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
               <View style={styles.sheetHandleWrap}>
                 <View style={styles.sheetHandleBar} />
@@ -956,65 +965,67 @@ export function LabourFormScreen() {
                 </View>
               ) : null}
 
-              <View style={styles.modalBody}>
-                <View style={styles.modalFieldGroup}>
-                  <Text style={styles.modalFieldLabel}>
-                    {t('labour.categoryName', { defaultValue: 'Category Name' })}{' '}
-                    <Text style={styles.requiredAsterisk}>*</Text>
-                  </Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Machine Cleaning, Moulding, Kiln Operator"
-                    placeholderTextColor="#94A3B8"
-                    value={newCatName}
-                    onChangeText={setNewCatName}
-                    autoFocus
-                  />
-                </View>
-
-                <View style={styles.modalFieldGroup}>
-                  <Text style={styles.modalFieldLabel}>
-                    {t('labour.categoryDescription', { defaultValue: 'Description / Notes (Optional)' })}
-                  </Text>
-                  <TextInput
-                    style={[styles.textInput, styles.multilineInputSmall]}
-                    placeholder="Optional details about this role..."
-                    placeholderTextColor="#94A3B8"
-                    value={newCatDesc}
-                    onChangeText={setNewCatDesc}
-                    multiline
-                    numberOfLines={2}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.modalFooter}>
-                <Pressable
-                  style={styles.modalCancelBtn}
-                  onPress={() => setShowAddCategoryModal(false)}
-                  disabled={creatingCat}
-                >
-                  <Text style={styles.modalCancelBtnText}>
-                    {t('common.cancel', { defaultValue: 'Cancel' })}
-                  </Text>
-                </Pressable>
-                <PressableMotion
-                  scaleOnPress={0.96}
-                  style={[styles.modalSaveBtn, creatingCat && styles.saveButtonDisabled]}
-                  onPress={() => void handleCreateCategorySubmit()}
-                  disabled={creatingCat}
-                >
-                  {creatingCat ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.modalSaveBtnText}>
-                      {t('common.saveCategory', { defaultValue: 'Save Category' })}
+              <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                <View style={styles.modalBody}>
+                  <View style={styles.modalFieldGroup}>
+                    <Text style={styles.modalFieldLabel}>
+                      {t('labour.categoryName', { defaultValue: 'Category Name' })}{' '}
+                      <Text style={styles.requiredAsterisk}>*</Text>
                     </Text>
-                  )}
-                </PressableMotion>
-              </View>
+                    <TextInput
+                      style={styles.textInput}
+                      placeholder="e.g. Machine Cleaning, Moulding, Kiln Operator"
+                      placeholderTextColor="#94A3B8"
+                      value={newCatName}
+                      onChangeText={setNewCatName}
+                      autoFocus
+                    />
+                  </View>
+
+                  <View style={styles.modalFieldGroup}>
+                    <Text style={styles.modalFieldLabel}>
+                      {t('labour.categoryDescription', { defaultValue: 'Description / Notes (Optional)' })}
+                    </Text>
+                    <TextInput
+                      style={[styles.textInput, styles.multilineInputSmall]}
+                      placeholder="Optional details about this role..."
+                      placeholderTextColor="#94A3B8"
+                      value={newCatDesc}
+                      onChangeText={setNewCatDesc}
+                      multiline
+                      numberOfLines={2}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.modalFooter}>
+                  <Pressable
+                    style={styles.modalCancelBtn}
+                    onPress={() => setShowAddCategoryModal(false)}
+                    disabled={creatingCat}
+                  >
+                    <Text style={styles.modalCancelBtnText}>
+                      {t('common.cancel', { defaultValue: 'Cancel' })}
+                    </Text>
+                  </Pressable>
+                  <PressableMotion
+                    scaleOnPress={0.96}
+                    style={[styles.modalSaveBtn, creatingCat && styles.saveButtonDisabled]}
+                    onPress={() => void handleCreateCategorySubmit()}
+                    disabled={creatingCat}
+                  >
+                    {creatingCat ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.modalSaveBtnText}>
+                        {t('common.saveCategory', { defaultValue: 'Save Category' })}
+                      </Text>
+                    )}
+                  </PressableMotion>
+                </View>
+              </ScrollView>
             </Pressable>
-          </Pressable>
+          </KeyboardAvoidingView>
         </Modal>
       ) : null}
     </View>

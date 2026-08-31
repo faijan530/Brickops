@@ -10,7 +10,7 @@ import { getConnectivitySnapshot, isProbablyOnline } from '@/core/connectivity/n
 import { useAppStore } from '@/core/state/app-store';
 import { IconBrickOpsLogo } from '@/design-system/components/BrickIcons';
 import { BrickLoadingSpinner } from '@/design-system/components/BrickLoadingSpinner';
-import { MotionView } from '@/design-system/motion/BrickMotion';
+import { MotionView, PressableMotion } from '@/design-system/motion';
 import { PrimaryButton } from '@/design-system/components/PrimaryButton';
 import { Screen } from '@/design-system/components/Screen';
 import { resolvePostAuth } from './post-auth';
@@ -50,7 +50,14 @@ export function AuthBootstrapScreen() {
     try {
       router.replace(await resolvePostAuth(snapshot.user));
     } catch (cause) {
-      if (cause instanceof ApiRequestError && cause.detail.kind === 'UNAUTHORIZED') {
+      if (
+        cause instanceof ApiRequestError &&
+        (cause.detail.kind === 'UNAUTHORIZED' ||
+          cause.detail.status === 401 ||
+          cause.detail.status === 403 ||
+          cause.detail.code === 'SUBSCRIPTION_REQUIRED' ||
+          cause.detail.code === 'USER_NOT_FOUND')
+      ) {
         await Promise.all([clearSessionCredentials(), clearLastVerifiedAccess()]);
         useAuthAccessStore.getState().setAccess('ANONYMOUS');
         router.replace('/login');
@@ -64,6 +71,12 @@ export function AuthBootstrapScreen() {
   const retry = () => {
     setError(false);
     void bootstrap().catch(() => setError(true));
+  };
+
+  const handleSignOut = async () => {
+    await Promise.all([clearSessionCredentials(), clearLastVerifiedAccess()]);
+    useAuthAccessStore.getState().setAccess('ANONYMOUS');
+    router.replace('/login');
   };
 
   useEffect(() => {
@@ -86,8 +99,13 @@ export function AuthBootstrapScreen() {
             </View>
             <Text style={styles.errorTitle}>{t('auth.verifyFailed')}</Text>
             <Text style={styles.errorBody}>{t('auth.verifyFailedBody')}</Text>
-            <View style={styles.retryButtonWrapper}>
+            <View style={styles.actionColumn}>
               <PrimaryButton label={t('common.retry')} onPress={retry} />
+              <PressableMotion scaleOnPress={0.97} style={styles.switchAccountButton} onPress={handleSignOut}>
+                <Text style={styles.switchAccountButtonText}>
+                  {t('auth.switchAccount', { defaultValue: 'Sign Out / Switch Account' })}
+                </Text>
+              </PressableMotion>
             </View>
           </MotionView>
         ) : (
@@ -216,9 +234,23 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: 'center',
   },
-  retryButtonWrapper: {
+  actionColumn: {
     width: '100%',
+    gap: 10,
     marginTop: 8,
+  },
+  switchAccountButton: {
+    width: '100%',
+    height: 46,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchAccountButtonText: {
+    color: '#475569',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

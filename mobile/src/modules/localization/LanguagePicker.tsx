@@ -6,15 +6,19 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  Globe,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { LOCALE_OPTIONS, type SupportedLocale } from '@/core/i18n/locale-registry';
 import { radius, spacing } from '@/design-system/tokens';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
-  IconBrickOpsLogo,
   IconCheckCircleGreen,
-  IconChevronRight,
-  IconGlobe,
-  IconShieldCheck,
 } from '@/design-system/components/BrickIcons';
 
 type Props = {
@@ -68,23 +72,29 @@ export function LanguagePicker({
   saveError = false,
 }: Props) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const isFirstLaunch = mode === 'first-launch';
   const title = isFirstLaunch ? t('language.chooseTitle') : t('language.changeTitle');
   const subtitle = isFirstLaunch ? t('language.chooseSubtitle') : t('language.changeSubtitle');
+  const bottomPadding = Math.max(insets.bottom, 20) + 12;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: bottomPadding }]}>
       {/* Top Header / Hero Area */}
       <MotionView delay={0} duration={260} translateY={-6}>
         {isFirstLaunch ? (
           <View style={styles.heroSection}>
-            <View style={styles.heroBadgeRow}>
-              <View style={styles.heroLogoBadge}>
-                <IconBrickOpsLogo size={26} color="#0D8A58" />
+            <View style={styles.heroBrandRow}>
+              <View style={styles.heroBrandBadge}>
+                <View style={styles.heroBrandIconWrap}>
+                  <Building2 size={15} color="#07833F" />
+                </View>
+                <Text style={styles.heroBrandText}>BrickOps</Text>
               </View>
-              <View style={styles.heroBadgeDivider} />
-              <View style={styles.heroGlobeBadge}>
-                <IconGlobe size={22} color="#0D8A58" />
+
+              <View style={styles.heroLangPill}>
+                <Globe size={13} color="#07833F" style={{ marginRight: 4 }} />
+                <Text style={styles.heroLangPillText}>App Setup</Text>
               </View>
             </View>
             <Text style={styles.heroTitle}>{title}</Text>
@@ -101,15 +111,19 @@ export function LanguagePicker({
                   accessibilityRole="button"
                   accessibilityLabel="Back"
                 >
-                  <View style={styles.backIconWrapper}>
-                    <IconChevronRight size={20} color="#0F172A" />
-                  </View>
+                  <ArrowLeft size={18} color="#0F172A" />
                 </PressableMotion>
               ) : (
                 <View style={styles.backButtonPlaceholder} />
               )}
+              <View style={styles.heroBrandBadge}>
+                <View style={styles.heroBrandIconWrap}>
+                  <Building2 size={14} color="#07833F" />
+                </View>
+                <Text style={styles.heroBrandText}>BrickOps</Text>
+              </View>
               <View style={styles.globeBadge}>
-                <IconGlobe size={20} color="#0D8A58" />
+                <Globe size={16} color="#07833F" />
               </View>
             </View>
             <Text style={styles.changeTitle}>{title}</Text>
@@ -204,7 +218,7 @@ export function LanguagePicker({
       <MotionView delay={220} duration={240} translateY={8}>
         <View style={styles.reassuranceCard}>
           <View style={styles.reassuranceIconBadge}>
-            <IconShieldCheck size={18} color="#0D8A58" />
+            <ShieldCheck size={18} color="#0D8A58" />
           </View>
           <Text style={styles.reassuranceText}>
             {t('language.reassurance', {
@@ -267,63 +281,69 @@ const styles = StyleSheet.create({
 
   // First Launch Hero Header
   heroSection: {
-    paddingTop: 12,
-    paddingBottom: 6,
+    paddingTop: 10,
+    paddingBottom: 4,
     gap: 8,
   },
-  heroBadgeRow: {
+  heroBrandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
-    gap: 8,
+    justifyContent: 'space-between',
+    marginBottom: 6,
   },
-  heroLogoBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+  heroBrandBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#ECFDF5',
-    borderWidth: 1.5,
-    borderColor: '#DCFCE7',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    borderColor: '#A7F3D0',
+    gap: 6,
+  },
+  heroBrandIconWrap: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    backgroundColor: '#D1FAE5',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0D8A58',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
   },
-  heroBadgeDivider: {
-    width: 16,
-    height: 2,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 1,
+  heroBrandText: {
+    color: '#07833F',
+    fontWeight: '900',
+    fontSize: 13.5,
+    letterSpacing: -0.2,
   },
-  heroGlobeBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  heroLangPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 10,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+  },
+  heroLangPillText: {
+    color: '#475569',
+    fontSize: 10.5,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
   heroTitle: {
-    color: '#0F172A',
+    color: '#07152F',
     fontSize: 26,
     lineHeight: 34,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    fontWeight: '900',
+    letterSpacing: -0.5,
   },
   heroSubtitle: {
     color: '#64748B',
-    fontSize: 14.5,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 21,
     fontWeight: '500',
   },
 

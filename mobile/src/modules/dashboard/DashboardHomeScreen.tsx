@@ -557,6 +557,7 @@ const styles = StyleSheet.create({
   screenContent: {
     padding: 0,
     backgroundColor: '#F8F9FA',
+    paddingBottom: 110,
   },
   headerContainer: {
     backgroundColor: '#C8EAD9',

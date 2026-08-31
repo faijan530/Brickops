@@ -454,7 +454,10 @@ export function CashierCreateScreen() {
         transparent={true}
         onRequestClose={() => setShowStaffModal(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={styles.modalBackdrop}
+        >
           <Pressable
             style={styles.modalDismissArea}
             onPress={() => setShowStaffModal(false)}
@@ -499,6 +502,7 @@ export function CashierCreateScreen() {
                 onChangeText={setStaffSearch}
                 autoCorrect={false}
                 clearButtonMode="while-editing"
+                autoFocus
               />
             </View>
 
@@ -604,7 +608,7 @@ export function CashierCreateScreen() {
               </PressableMotion>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Success Modal */}

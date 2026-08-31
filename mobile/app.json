@@ -7,11 +7,16 @@
     "scheme": "brickops",
     "userInterfaceStyle": "light",
     "platforms": ["android"],
+    "icon": "./assets/logo/logo.png",
     "android": {
       "package": "com.jasiqlabs.brickops",
       "versionCode": 1,
       "allowBackup": false,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo/logo.png",
+        "backgroundColor": "#FFFFFF"
+      }
     },
     "plugins": [
       "expo-router",

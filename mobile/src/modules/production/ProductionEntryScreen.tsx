@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1446,7 +1448,10 @@ export function ProductionEntryScreen() {
         animationType="fade"
         onRequestClose={() => setShowAddModal(false)}
       >
-        <View style={s.modalBackdrop}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={s.modalBackdrop}
+        >
           <View style={s.modalSheet}>
             <View style={s.modalHeader}>
               <View style={s.modalHeaderTitleRow}>
@@ -1460,7 +1465,7 @@ export function ProductionEntryScreen() {
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
               {/* Select Material */}
               <Text style={s.modalFieldLabel}>Select Material *</Text>
               <View style={s.modalChipsRow}>
@@ -1532,7 +1537,7 @@ export function ProductionEntryScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Date Picker Modal */}

@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -925,7 +927,10 @@ export function LabourWorkScreen() {
         animationType="slide"
         onRequestClose={() => setIsWorkTypeModalOpen(false)}
       >
-        <View style={s.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={s.modalOverlay}
+        >
           <Pressable style={s.modalBackdrop} onPress={() => setIsWorkTypeModalOpen(false)} />
           <View style={s.modalSheetContainer}>
             <View style={s.modalDragHandle} />
@@ -948,7 +953,7 @@ export function LabourWorkScreen() {
               </Pressable>
             </View>
 
-            <View style={s.modalOptionsList}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.modalOptionsList} keyboardShouldPersistTaps="handled">
               {WORK_TYPES.map((wt) => {
                 const isSelected = workType === wt.id;
                 const shiftWage = effectiveRate * wt.multiplier;
@@ -1001,9 +1006,9 @@ export function LabourWorkScreen() {
                   </PressableMotion>
                 );
               })}
-            </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 5. Labourer Selection Modal (Bottom Sheet with Search) */}
@@ -1013,7 +1018,10 @@ export function LabourWorkScreen() {
         animationType="slide"
         onRequestClose={() => setIsLabourModalOpen(false)}
       >
-        <View style={s.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+          style={s.modalOverlay}
+        >
           <Pressable style={s.modalBackdrop} onPress={() => setIsLabourModalOpen(false)} />
           <View style={[s.modalSheetContainer, { maxHeight: '80%' }]}>
             <View style={s.modalDragHandle} />
@@ -1046,6 +1054,7 @@ export function LabourWorkScreen() {
                   placeholder="Search labourer by name…"
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="none"
+                  autoFocus
                 />
                 {labourSearchQuery ? (
                   <Pressable onPress={() => setLabourSearchQuery('')} hitSlop={6}>
@@ -1055,7 +1064,7 @@ export function LabourWorkScreen() {
               </View>
             ) : null}
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.modalOptionsList}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.modalOptionsList} keyboardShouldPersistTaps="handled">
               {filteredLabours.map((l) => {
                 const isSelected = (selectedLabour?.id || labourId) === l.id;
                 const b = labourBalance(
@@ -1117,7 +1126,7 @@ export function LabourWorkScreen() {
               })}
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Date Picker Modal */}
