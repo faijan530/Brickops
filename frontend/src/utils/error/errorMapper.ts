@@ -17,7 +17,7 @@ type BackendErrorResponse = {
   error?: Partial<ApiErrorPayload>;
 };
 
-const DEFAULT_MESSAGE = "Something went wrong. Please try again.";
+const DEFAULT_MESSAGE = "We couldn't complete this action. Please try again.";
 const SUBSCRIPTION_ERROR_CODES = new Set([
   "PLAN_FEATURE_NOT_AVAILABLE",
   "PLAN_PLANT_LIMIT_REACHED",
@@ -28,8 +28,45 @@ const SUBSCRIPTION_ERROR_CODES = new Set([
   "SUBSCRIPTION_EXPIRED"
 ]);
 
+const friendlyBusinessMessage = (message?: string): string | null => {
+  if (!message) return null;
+  const lower = message.toLowerCase();
+
+  if (lower.includes("gstin") && (lower.includes("checksum") || lower.includes("looks incorrect") || lower.includes("valid gstin") || lower.includes("gstin is invalid"))) {
+    return "GSTIN looks incorrect. Please enter the 15-character GSTIN exactly as shown on the GST certificate.";
+  }
+  if (lower.includes("gstin") && lower.includes("state") && (lower.includes("does not match") || lower.includes("must match"))) {
+    return "This GSTIN does not match the selected state. Please check the GSTIN or choose the correct state.";
+  }
+  if (lower.includes("state is required") && lower.includes("gstin")) {
+    return "Please select the state when entering a GSTIN.";
+  }
+  if (lower.includes("gst registration") && (lower.includes("required") || lower.includes("not configured"))) {
+    return "GST billing is not ready for this plant yet. Please complete GST & Tax Settings first.";
+  }
+  if (lower.includes("place of supply") && lower.includes("required")) {
+    return "Customer state is required for GST billing. Please add the customer's state and try again.";
+  }
+  if (lower.includes("non-gst item") && lower.includes("gst invoice")) {
+    return "This item is marked as Non-GST, so it cannot be added to a GST bill. Use Non-GST billing or update the item's tax settings.";
+  }
+  if (lower.includes("hsn") && (lower.includes("required") || lower.includes("missing") || lower.includes("invalid"))) {
+    return "HSN details are missing or incorrect. Please check the item's GST & Tax Settings.";
+  }
+  if (lower.includes("gst rate") && (lower.includes("required") || lower.includes("greater than zero") || lower.includes("invalid"))) {
+    return "GST rate is missing or incorrect. Please check the item's GST & Tax Settings.";
+  }
+  if (lower.includes("10-digit") && lower.includes("mobile")) {
+    return "Please enter a valid 10-digit mobile number.";
+  }
+  return null;
+};
+
 const mapValidationMessage = (message?: string): string => {
-  if (!message) return "Please check the form fields and try again.";
+  if (!message) return "Please check the highlighted details and try again.";
+  const friendly = friendlyBusinessMessage(message);
+  if (friendly) return friendly;
+
   const lower = message.toLowerCase();
   if (lower.includes("invalid enum value") && lower.includes("cash") && lower.includes("upi")) {
     return "Please select a valid payment method for Paid/Partial purchases.";
@@ -37,13 +74,15 @@ const mapValidationMessage = (message?: string): string => {
   if (lower.includes("number must be less than or equal to 100")) {
     return "Requested page size is too large. Please retry.";
   }
-  return "Please check the form fields and try again.";
+  return "Please check the highlighted details and try again.";
 };
 
 const sanitizeUserMessage = (msg?: string): string => {
   if (!msg) return DEFAULT_MESSAGE;
+  const friendly = friendlyBusinessMessage(msg);
+  if (friendly) return friendly;
   if (msg.includes("Foreign key constraint") || msg.includes("DB_FK_CONSTRAINT")) {
-    return "Selected category, plant, or record was not found. Please refresh and try again.";
+    return "The selected record could not be found. Please refresh and try again.";
   }
   if (msg.includes("Unique constraint violation") || msg.includes("DB_DUPLICATE")) {
     return "A record with the same details already exists.";
@@ -54,10 +93,11 @@ const sanitizeUserMessage = (msg?: string): string => {
 export const errorMapper = (error: unknown): AppClientError => {
   if (typeof error === "object" && error !== null && "userMessage" in error) {
     const typed = error as Partial<AppClientError>;
+    const friendly = friendlyBusinessMessage(typed.userMessage ?? typed.message);
     return {
       code: typed.code ?? ERROR_CODES.internalError,
       message: typed.message ?? typed.userMessage ?? DEFAULT_MESSAGE,
-      userMessage: typed.userMessage ?? DEFAULT_MESSAGE,
+      userMessage: friendly ?? typed.userMessage ?? DEFAULT_MESSAGE,
       statusCode: typed.statusCode,
       field: typed.field,
       isOffline: typed.isOffline
@@ -83,7 +123,7 @@ export const errorMapper = (error: unknown): AppClientError => {
       return {
         code: ERROR_CODES.timeout,
         message: "Request timeout",
-        userMessage: "The request took too long. Please try again."
+        userMessage: "This is taking longer than expected. Please try again."
       };
     }
 
@@ -91,7 +131,7 @@ export const errorMapper = (error: unknown): AppClientError => {
       return {
         code: ERROR_CODES.networkOffline,
         message: error.message,
-        userMessage: "Unable to reach the server. Please try again.",
+        userMessage: "Unable to reach the server. Please check your internet connection and try again.",
         isOffline: true
       };
     }
@@ -99,8 +139,8 @@ export const errorMapper = (error: unknown): AppClientError => {
     if (statusCode === 401) {
       const defaultUnauthorizedMessage =
         code === "AUTH_INVALID"
-          ? "Invalid credentials. Please try again."
-          : "Session expired. Please login again.";
+          ? "Mobile/email or password is incorrect. Please try again."
+          : "Your session has expired. Please login again.";
 
       return {
         code,
@@ -119,7 +159,7 @@ export const errorMapper = (error: unknown): AppClientError => {
         message: errorData?.message ?? backendPayload.message ?? "Forbidden",
         userMessage: isSubscriptionError
           ? errorData?.userMessage ?? backendPayload.message ?? "This feature is not available on your current plan."
-          : "You do not have permission to perform this action.",
+          : "You don't have permission to do this. Please contact the Owner/Admin if you need access.",
         field: errorData?.field
       };
     }
@@ -135,11 +175,12 @@ export const errorMapper = (error: unknown): AppClientError => {
       };
     }
 
+    const rawMessage = errorData?.message ?? backendPayload.message;
     return {
       code,
       statusCode,
-      message: errorData?.message ?? backendPayload.message ?? DEFAULT_MESSAGE,
-      userMessage: errorData?.userMessage ?? sanitizeUserMessage(backendPayload.message),
+      message: rawMessage ?? DEFAULT_MESSAGE,
+      userMessage: errorData?.userMessage ?? sanitizeUserMessage(rawMessage),
       field: errorData?.field
     };
   }
