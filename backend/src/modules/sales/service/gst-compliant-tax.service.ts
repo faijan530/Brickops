@@ -31,7 +31,7 @@ export class GstCompliantTaxService extends GstTaxService {
 
     if (input.invoiceType === "GST" && calculation.buyerGstin && !isValidGstin(calculation.buyerGstin)) {
       throw new AppError(
-        "Customer GSTIN is invalid. Correct the customer GSTIN before creating a GST invoice.",
+        "Customer GSTIN looks incorrect. Please check the 15-character GSTIN in the customer profile and try again.",
         409,
         "CUSTOMER_GSTIN_INVALID"
       );
@@ -44,7 +44,7 @@ export class GstCompliantTaxService extends GstTaxService {
       );
     } catch {
       throw new AppError(
-        "A non-GST item cannot be posted on a GST invoice. Use Non-GST billing for that supply.",
+        "This item is marked as Non-GST, so it cannot be added to a GST bill. Use Non-GST billing or update the item's tax settings.",
         409,
         "GST_NON_GST_ITEM_REQUIRES_NON_GST_INVOICE"
       );
@@ -70,11 +70,16 @@ export class GstCompliantTaxService extends GstTaxService {
   }) {
     if (input.gstRegistered) {
       if (!isValidGstin(input.gstin)) {
-        throw new AppError("Enter a valid GSTIN with a correct checksum", 400, "GSTIN_INVALID", { field: "gstin" });
+        throw new AppError(
+          "GSTIN looks incorrect. Please enter the 15-character GSTIN exactly as shown on the GST certificate.",
+          400,
+          "GSTIN_INVALID",
+          { field: "gstin" }
+        );
       }
       if (gstinStateCode(input.gstin) !== input.stateCode) {
         throw new AppError(
-          "GSTIN state code does not match the selected registration state",
+          "This GSTIN does not match the selected registration state. Please check the GSTIN or choose the correct state.",
           400,
           "GSTIN_STATE_MISMATCH",
           { field: "stateCode" }
@@ -157,11 +162,11 @@ export class GstCompliantTaxService extends GstTaxService {
     );
     const gstBillingReady = registrationReady && bricks.every((row) => row.ready) && materials.every((row) => row.ready);
     const warnings: string[] = [];
-    if (!registration) warnings.push("GST registration settings have not been configured for this plant.");
-    else if (!registration.gstRegistered) warnings.push("This plant is marked as not GST registered; GST invoices are disabled.");
-    else if (!registrationReady) warnings.push("GST registration details are incomplete or invalid.");
-    if (bricks.some((row) => !row.ready)) warnings.push("One or more active brick sizes are missing an HSN/tax profile.");
-    if (materials.some((row) => !row.ready)) warnings.push("One or more sellable materials are missing an HSN/tax profile.");
+    if (!registration) warnings.push("GST setup has not been completed for this plant yet.");
+    else if (!registration.gstRegistered) warnings.push("This plant is currently marked as Not GST Registered. Turn on GST registration to create GST bills.");
+    else if (!registrationReady) warnings.push("Please check the plant GSTIN and registration state. The saved GST details are not valid yet.");
+    if (bricks.some((row) => !row.ready)) warnings.push("Some brick sizes still need HSN and GST details before they can be used on GST bills.");
+    if (materials.some((row) => !row.ready)) warnings.push("Some sellable materials still need HSN and GST details before they can be used on GST bills.");
 
     return {
       ...setup,
