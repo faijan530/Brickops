@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -32,7 +33,7 @@ import { useAppStore } from '@/core/state/app-store';
 import { formatCurrencyINR, formatDate, type SupportedLocale } from '@/core/i18n';
 import { salesApi, type Sale } from './api';
 
-type InvoiceFilterTab = 'ALL' | 'DUE' | 'PAID';
+type InvoiceFilterTab = 'ALL' | 'DUE' | 'PAID' | 'CANCELLED';
 
 const PAGE_SIZE = 10;
 
@@ -49,14 +50,14 @@ export function InvoicesScreen() {
 
   const invoicesQuery = useQuery({
     queryKey: ['sales', 'invoices', plantId],
-    queryFn: () => salesApi.invoices(plantId ?? undefined),
+    queryFn: () => salesApi.listAllWithCancelled(plantId ?? undefined),
   });
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     setVisibleCount(PAGE_SIZE);
     try {
-      await qc.invalidateQueries({ queryKey: ['sales', 'invoices'] });
+      await qc.invalidateQueries({ queryKey: ['sales'] });
     } catch {
       // Graceful offline fallback
     } finally {
@@ -96,16 +97,19 @@ export function InvoicesScreen() {
     if (activeTab === 'DUE') {
       list = list.filter(
         (x) =>
-          x.paymentStatus === 'DUE' ||
-          x.paymentStatus === 'PARTIAL' ||
-          Number(x.dueAmount) > 0
+          x.salesStatus !== 'CANCELLED' &&
+          (x.paymentStatus === 'DUE' ||
+            x.paymentStatus === 'PARTIAL' ||
+            Number(x.dueAmount) > 0)
       );
     } else if (activeTab === 'PAID') {
       list = list.filter(
         (x) =>
-          x.paymentStatus === 'PAID' ||
-          (Number(x.dueAmount) === 0 && x.salesStatus !== 'CANCELLED')
+          x.salesStatus !== 'CANCELLED' &&
+          (x.paymentStatus === 'PAID' || Number(x.dueAmount) === 0)
       );
+    } else if (activeTab === 'CANCELLED') {
+      list = list.filter((x) => x.salesStatus === 'CANCELLED');
     }
 
     return list;
@@ -128,8 +132,11 @@ export function InvoicesScreen() {
   const tabCounts = useMemo(() => {
     let due = 0;
     let paid = 0;
+    let cancelled = 0;
     for (const r of rawRows) {
-      if (
+      if (r.salesStatus === 'CANCELLED') {
+        cancelled++;
+      } else if (
         r.paymentStatus === 'DUE' ||
         r.paymentStatus === 'PARTIAL' ||
         Number(r.dueAmount) > 0
@@ -137,12 +144,12 @@ export function InvoicesScreen() {
         due++;
       } else if (
         r.paymentStatus === 'PAID' ||
-        (Number(r.dueAmount) === 0 && r.salesStatus !== 'CANCELLED')
+        Number(r.dueAmount) === 0
       ) {
         paid++;
       }
     }
-    return { all: rawRows.length, due, paid };
+    return { all: rawRows.length, due, paid, cancelled };
   }, [rawRows]);
 
   const getInitials = (name?: string) => {
@@ -177,7 +184,11 @@ export function InvoicesScreen() {
       </View>
 
       {/* Filter Tabs */}
-      <View style={styles.filterTabsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterTabsRow}
+      >
         <Pressable
           style={[
             styles.filterTab,
@@ -228,7 +239,24 @@ export function InvoicesScreen() {
             Paid ({tabCounts.paid})
           </Text>
         </Pressable>
-      </View>
+
+        <Pressable
+          style={[
+            styles.filterTab,
+            activeTab === 'CANCELLED' && styles.filterTabCancelledActive,
+          ]}
+          onPress={() => handleTabChange('CANCELLED')}
+        >
+          <Text
+            style={[
+              styles.filterTabText,
+              activeTab === 'CANCELLED' && styles.filterTabCancelledTextActive,
+            ]}
+          >
+            Cancelled ({tabCounts.cancelled})
+          </Text>
+        </Pressable>
+      </ScrollView>
 
       {/* Result Count Status Bar */}
       {filteredRows.length > 0 ? (
@@ -477,8 +505,17 @@ function InvoiceCardItem({
       <View style={styles.cardDivider} />
 
       {/* Middle Row: Financial Breakdown */}
-      <View style={styles.cardMiddleRow}>
-        {isPaid ? (
+      <View style={[styles.cardMiddleRow, isCancelled && styles.cardMiddleRowCancelled]}>
+        {isCancelled ? (
+          <View style={styles.cancelledRow}>
+            <View style={styles.cancelledCircle}>
+              <X size={10} color="#E11D48" strokeWidth={3} />
+            </View>
+            <Text style={styles.cancelledText}>
+              Cancelled sale · Voided invoice
+            </Text>
+          </View>
+        ) : isPaid ? (
           <View style={styles.settledRow}>
             <View style={styles.settledCheckCircle}>
               <Check size={10} color="#047857" strokeWidth={3} />
@@ -622,6 +659,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#0D8A58',
     borderColor: '#0D8A58',
   },
+  filterTabCancelledActive: {
+    backgroundColor: '#E11D48',
+    borderColor: '#E11D48',
+  },
   filterTabText: {
     fontSize: 11.5,
     fontWeight: '700',
@@ -636,6 +677,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   filterTabPaidTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  filterTabCancelledTextActive: {
     color: '#FFFFFF',
     fontWeight: '800',
   },
@@ -799,6 +844,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     gap: 8,
+  },
+  cardMiddleRowCancelled: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECDD3',
+  },
+  cancelledRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  cancelledCircle: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelledText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#E11D48',
   },
   settledRow: {
     flexDirection: 'row',

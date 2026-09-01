@@ -26,6 +26,7 @@ import {
   IconExpensesReceipt,
   IconShieldAlert,
 } from '@/design-system/components/BrickIcons';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { expensesApi } from './api';
 import { getCategoryVisual, getPaymentMethodInfo } from './model';
 import { CategoryLucideIcon, PaymentMethodLucideIcon } from './ExpenseIcons';
@@ -38,6 +39,7 @@ export function ExpenseDetailScreen() {
 
   const [msg, setMsg] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const query = useQuery({
     queryKey: ['expenses', 'detail', id],
@@ -56,11 +58,13 @@ export function ExpenseDetailScreen() {
         qc.invalidateQueries({ queryKey: ['reports'] }),
         qc.invalidateQueries({ queryKey: ['cashiers'] }),
       ]);
+      setShowConfirmModal(false);
       setMsg({
         text: t('expenses.cancelled', { defaultValue: 'Expense cancelled successfully.' }),
         type: 'success',
       });
     } catch {
+      setShowConfirmModal(false);
       setMsg({
         text: t('expenses.cancelFailed', { defaultValue: 'Expense could not be cancelled.' }),
         type: 'error',
@@ -71,21 +75,7 @@ export function ExpenseDetailScreen() {
   };
 
   const confirmCancel = () => {
-    Alert.alert(
-      t('expenses.cancel', { defaultValue: 'Cancel / Reverse Expense' }),
-      t('expenses.cancelConfirm', {
-        defaultValue:
-          'This creates the server-controlled expense reversal and restores linked cashier accountability. Continue?',
-      }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: t('expenses.cancel', { defaultValue: 'Reverse Expense' }),
-          style: 'destructive',
-          onPress: () => void cancel(),
-        },
-      ]
-    );
+    setShowConfirmModal(true);
   };
 
   const e = query.data;
@@ -342,6 +332,28 @@ export function ExpenseDetailScreen() {
 
           <View style={s.bottomSpacer} />
         </ScrollView>
+
+        <BrickConfirmModal
+          visible={showConfirmModal}
+          onClose={() => setShowConfirmModal(false)}
+          onConfirm={cancel}
+          loading={cancelling}
+          variant="danger"
+          title={t('expenses.cancel', { defaultValue: 'Cancel / Reverse Expense' })}
+          subtitle={`Expense Voucher #${id ? id.slice(0, 8).toUpperCase() : ''}`}
+          message="This creates the server-controlled expense reversal and restores linked cashier accountability."
+          highlightAmount={e?.amount != null ? formatCurrencyINR(Number(e.amount), locale) : undefined}
+          highlightLabel="Expense Amount"
+          highlightBadge={categoryName}
+          highlightRows={[
+            { label: 'Category', value: categoryName },
+            { label: 'Payment Mode', value: methodInfo.label },
+          ]}
+          noticeText="Reversing this expense will automatically adjust the cash register and financial records."
+          noticeType="warning"
+          confirmText="Yes, Reverse Expense"
+          cancelText="Cancel"
+        />
       </Screen>
     </View>
   );

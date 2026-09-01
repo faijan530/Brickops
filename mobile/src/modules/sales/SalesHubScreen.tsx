@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -17,6 +18,7 @@ import {
   Layers,
   Plus,
   TrendingUp,
+  X,
 } from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
@@ -33,7 +35,7 @@ import { refreshOfflineProfile } from '@/core/sync/offline-profile';
 import { refreshSyncSummary } from '@/core/sync/outbox';
 import { salesApi, type Sale } from './api';
 
-type SalesFilterTab = 'ALL' | 'DUE' | 'PAID';
+type SalesFilterTab = 'ALL' | 'DUE' | 'PAID' | 'CANCELLED';
 
 export function SalesHubScreen() {
   const { t } = useTranslation();
@@ -48,7 +50,7 @@ export function SalesHubScreen() {
   // TanStack Query for live dynamic sales data
   const salesQuery = useQuery({
     queryKey: ['sales', 'list', plantId],
-    queryFn: () => salesApi.list(plantId ?? undefined),
+    queryFn: () => salesApi.listAllWithCancelled(plantId ?? undefined),
   });
 
   const handleRefresh = useCallback(async () => {
@@ -93,16 +95,19 @@ export function SalesHubScreen() {
     if (activeTab === 'DUE') {
       list = list.filter(
         (x) =>
-          x.paymentStatus === 'DUE' ||
-          x.paymentStatus === 'PARTIAL' ||
-          Number(x.dueAmount) > 0
+          x.salesStatus !== 'CANCELLED' &&
+          (x.paymentStatus === 'DUE' ||
+            x.paymentStatus === 'PARTIAL' ||
+            Number(x.dueAmount) > 0)
       );
     } else if (activeTab === 'PAID') {
       list = list.filter(
         (x) =>
-          x.paymentStatus === 'PAID' ||
-          (Number(x.dueAmount) === 0 && x.salesStatus !== 'CANCELLED')
+          x.salesStatus !== 'CANCELLED' &&
+          (x.paymentStatus === 'PAID' || Number(x.dueAmount) === 0)
       );
+    } else if (activeTab === 'CANCELLED') {
+      list = list.filter((x) => x.salesStatus === 'CANCELLED');
     }
 
     return list;
@@ -118,8 +123,11 @@ export function SalesHubScreen() {
   const tabCounts = useMemo(() => {
     let due = 0;
     let paid = 0;
+    let cancelled = 0;
     for (const r of rows) {
-      if (
+      if (r.salesStatus === 'CANCELLED') {
+        cancelled++;
+      } else if (
         r.paymentStatus === 'DUE' ||
         r.paymentStatus === 'PARTIAL' ||
         Number(r.dueAmount) > 0
@@ -127,12 +135,12 @@ export function SalesHubScreen() {
         due++;
       } else if (
         r.paymentStatus === 'PAID' ||
-        (Number(r.dueAmount) === 0 && r.salesStatus !== 'CANCELLED')
+        Number(r.dueAmount) === 0
       ) {
         paid++;
       }
     }
-    return { all: rows.length, due, paid };
+    return { all: rows.length, due, paid, cancelled };
   }, [rows]);
 
   // Customer initials monogram generator
@@ -286,7 +294,11 @@ export function SalesHubScreen() {
 
           {/* Quick Filter Tabs */}
           {rows.length > 0 ? (
-            <View style={styles.filterTabsRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterTabsRow}
+            >
               <FilterPill
                 label={`All (${tabCounts.all})`}
                 active={activeTab === 'ALL'}
@@ -304,7 +316,13 @@ export function SalesHubScreen() {
                 onPress={() => setActiveTab('PAID')}
                 activeColor="#0D8A58"
               />
-            </View>
+              <FilterPill
+                label={`Cancelled (${tabCounts.cancelled})`}
+                active={activeTab === 'CANCELLED'}
+                onPress={() => setActiveTab('CANCELLED')}
+                activeColor="#E11D48"
+              />
+            </ScrollView>
           ) : null}
 
           {/* Sales List Container (Top 5 Recent Transactions) */}
@@ -435,8 +453,8 @@ function SaleItemCard({
   const paidAmount = Number(sale.paidAmount ?? 0);
   const dueAmount = Number(sale.dueAmount ?? (totalAmount - paidAmount));
   const isCancelled = sale.salesStatus === 'CANCELLED';
-  const isPaid = sale.paymentStatus === 'PAID' || (dueAmount <= 0 && !isCancelled);
-  const isPartial = sale.paymentStatus === 'PARTIAL' || (paidAmount > 0 && dueAmount > 0 && !isCancelled);
+  const isPaid = !isCancelled && (sale.paymentStatus === 'PAID' || dueAmount <= 0);
+  const isPartial = !isCancelled && (sale.paymentStatus === 'PARTIAL' || (paidAmount > 0 && dueAmount > 0));
 
   // Format date if available
   const dateFormatted = sale.salesDate
@@ -557,8 +575,17 @@ function SaleItemCard({
         <View style={styles.cardDivider} />
 
         {/* Middle Row: Payment Financial Breakdown */}
-        <View style={styles.cardMiddleRow}>
-          {isPaid ? (
+        <View style={[styles.cardMiddleRow, isCancelled && styles.cardMiddleRowCancelled]}>
+          {isCancelled ? (
+            <View style={styles.cancelledRow}>
+              <View style={styles.cancelledCircle}>
+                <X size={10} color="#E11D48" strokeWidth={3} />
+              </View>
+              <Text style={styles.cancelledText}>
+                Cancelled sale · Voided invoice
+              </Text>
+            </View>
+          ) : isPaid ? (
             <View style={styles.settledRow}>
               <View style={styles.settledCheckCircle}>
                 <Check size={10} color="#047857" strokeWidth={3} />
@@ -1033,6 +1060,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     gap: 8,
+  },
+  cardMiddleRowCancelled: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECDD3',
+  },
+  cancelledRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  cancelledCircle: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelledText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#E11D48',
   },
   settledRow: {
     flexDirection: 'row',

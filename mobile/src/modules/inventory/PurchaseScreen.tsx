@@ -33,6 +33,7 @@ import {
   Receipt,
   Search,
   Smartphone,
+  Trash2,
   Truck,
   Users,
   X,
@@ -53,6 +54,7 @@ import { enqueueOutbox } from '@/core/sync/outbox';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { BrickDatePickerModal } from '@/design-system/components/BrickDatePickerModal';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import {
   IconCheck,
@@ -256,6 +258,38 @@ export function PurchaseScreen() {
   const [searchEntries, setSearchEntries] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | PaymentStatus>('ALL');
   const [refreshing, setRefreshing] = useState(false);
+  const [deletePurchaseItem, setDeletePurchaseItem] = useState<Purchase | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const handleDeletePurchase = async () => {
+    if (!deletePurchaseItem) return;
+    setDeleteBusy(true);
+    try {
+      await inventoryApi.deletePurchase(deletePurchaseItem.id, 'Cancelled from mobile app');
+      await Promise.all([
+        purchasesQuery.refetch(),
+        qc.invalidateQueries({ queryKey: ['inventory'] }),
+        qc.invalidateQueries({ queryKey: ['vendors'] }),
+        qc.invalidateQueries({ queryKey: ['vendor-summary', deletePurchaseItem.vendorId] }),
+      ]);
+      setDeletePurchaseItem(null);
+      setStatusMessage({
+        type: 'success',
+        text: 'Purchase entry deleted and raw material stock reversed successfully.',
+      });
+    } catch (error: any) {
+      setDeletePurchaseItem(null);
+      setStatusMessage({
+        type: 'error',
+        text:
+          error?.userMessage ??
+          error?.message ??
+          'Purchase could not be deleted. If there is a recorded payment or advance settlement, reverse it first.',
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -1822,7 +1856,12 @@ export function PurchaseScreen() {
               {filteredPurchases.length > 0 ? (
                 <View style={styles.purchaseList}>
                   {filteredPurchases.map((item) => (
-                    <PurchaseItemCard key={item.id} item={item} locale={locale} />
+                    <PurchaseItemCard
+                      key={item.id}
+                      item={item}
+                      locale={locale}
+                      onDelete={(p) => setDeletePurchaseItem(p)}
+                    />
                   ))}
                 </View>
               ) : (
@@ -2472,7 +2511,7 @@ export function PurchaseScreen() {
                 autoCorrect={false}
               />
               {cashierSearch ? (
-                <Pressable onPress={() => setCashierSearch('')} hitSlop={6}>
+                <Pressable onPress={() => setSearchEntries('')} hitSlop={6}>
                   <X size={14} color="#94A3B8" />
                 </Pressable>
               ) : null}
@@ -2669,11 +2708,51 @@ export function PurchaseScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Delete / Cancel Purchase Confirmation Modal */}
+      {deletePurchaseItem ? (
+        <BrickConfirmModal
+          visible={Boolean(deletePurchaseItem)}
+          onClose={() => setDeletePurchaseItem(null)}
+          onConfirm={handleDeletePurchase}
+          loading={deleteBusy}
+          variant="danger"
+          title="Delete Purchase Entry"
+          subtitle={
+            deletePurchaseItem.invoiceNumber
+              ? `Invoice #${deletePurchaseItem.invoiceNumber}`
+              : 'Cancel Material Intake'
+          }
+          message="Are you sure you want to delete this purchase receipt? This will reverse the raw material inventory and update the vendor ledger balance."
+          highlightAmount={formatCurrencyINR(Number(deletePurchaseItem.totalAmount || 0), locale)}
+          highlightLabel="Total Purchase Value"
+          highlightRows={[
+            { label: 'Supplier / Vendor', value: deletePurchaseItem.vendor?.name || 'Vendor' },
+            {
+              label: 'Material Intake',
+              value: `${deletePurchaseItem.quantity} ${deletePurchaseItem.material?.unit?.code || 'units'} of ${deletePurchaseItem.material?.name || 'Material'}`,
+            },
+            { label: 'Payment Status', value: deletePurchaseItem.paymentStatus || 'DUE' },
+          ]}
+          noticeText="If a cash payment or vendor advance was recorded on this purchase, reverse the payment before deleting."
+          noticeType="warning"
+          confirmText="Yes, Delete Purchase"
+          cancelText="Keep Purchase"
+        />
+      ) : null}
     </Screen>
   );
 }
 
-function PurchaseItemCard({ item, locale }: { item: Purchase; locale: SupportedLocale }) {
+function PurchaseItemCard({
+  item,
+  locale,
+  onDelete,
+}: {
+  item: Purchase;
+  locale: SupportedLocale;
+  onDelete?: (item: Purchase) => void;
+}) {
   const matName = item.material?.name ?? 'Raw Material';
   const venName = item.vendor?.name ?? 'Direct Vendor';
   const unit = item.material?.unit?.code ?? 'TON';
@@ -2857,6 +2936,17 @@ function PurchaseItemCard({ item, locale }: { item: Purchase; locale: SupportedL
                 <Text style={styles.entryInvoiceText}>#{item.invoiceNumber}</Text>
               </View>
             ) : null}
+
+            {onDelete ? (
+              <PressableMotion
+                scaleOnPress={0.9}
+                style={styles.entryDeleteBtn}
+                onPress={() => onDelete(item)}
+                hitSlop={6}
+              >
+                <Trash2 size={13} color="#E11D48" strokeWidth={2} />
+              </PressableMotion>
+            ) : null}
           </View>
         </View>
       </View>
@@ -2865,6 +2955,16 @@ function PurchaseItemCard({ item, locale }: { item: Purchase; locale: SupportedL
 }
 
 const styles = StyleSheet.create({
+  entryDeleteBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#FFE4E6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
   screenSafeArea: {
     backgroundColor: '#C8EAD9',
   },

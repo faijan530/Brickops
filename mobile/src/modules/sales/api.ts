@@ -300,7 +300,34 @@ export const salesApi = {
     apiRequest<GstRegistration>('/sales/gst/registration', { method: 'PUT', body: JSON.stringify(p) }),
   saveItemTaxProfile: (p: GstItemProfilePayload) =>
     apiRequest<{ id: string; updated?: boolean }>('/sales/gst/item-profile', { method: 'PUT', body: JSON.stringify(p) }),
-  list: (plantId?: string) => apiRequest<SaleList>(`/sales${q({ plantId, page: 1, pageSize: 100 })}`),
+  list: (plantId?: string, salesStatus?: 'COMPLETED' | 'CANCELLED') =>
+    apiRequest<SaleList>(`/sales${q({ plantId, salesStatus, page: 1, pageSize: 100 })}`),
+  listAllWithCancelled: async (plantId?: string): Promise<SaleList> => {
+    const [completedRes, cancelledRes] = await Promise.allSettled([
+      apiRequest<SaleList>(`/sales${q({ plantId, salesStatus: 'COMPLETED', page: 1, pageSize: 100 })}`),
+      apiRequest<SaleList>(`/sales${q({ plantId, salesStatus: 'CANCELLED', page: 1, pageSize: 100 })}`),
+    ]);
+    const fallbackSummary = { salesRecords: 0, totalBilling: 0, totalReceived: 0, totalDue: 0 };
+    const completed = completedRes.status === 'fulfilled' ? completedRes.value : { rows: [], total: 0, page: 1, pageSize: 100, summary: fallbackSummary };
+    const cancelled = cancelledRes.status === 'fulfilled' ? cancelledRes.value : { rows: [], total: 0, page: 1, pageSize: 100, summary: fallbackSummary };
+
+    const map = new Map<string, Sale>();
+    (completed.rows ?? []).forEach((r) => map.set(r.id, r));
+    (cancelled.rows ?? []).forEach((r) => map.set(r.id, r));
+    const mergedRows = Array.from(map.values()).sort((a, b) => {
+      const da = new Date(a.salesDate || 0).getTime();
+      const db = new Date(b.salesDate || 0).getTime();
+      return db - da;
+    });
+
+    return {
+      rows: mergedRows,
+      total: mergedRows.length,
+      page: 1,
+      pageSize: 100,
+      summary: completed.summary ?? fallbackSummary,
+    };
+  },
   get: (id: string) => apiRequest<Sale>(`/sales/${id}`),
   cancel: (id: string, key: string) =>
     apiRequest<any>(`/sales/${id}/cancel`, {

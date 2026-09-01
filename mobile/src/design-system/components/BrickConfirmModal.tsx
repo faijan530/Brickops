@@ -291,6 +291,7 @@ export function BrickConfirmModal({
                           row.color ? { color: row.color } : null,
                         ]}
                         numberOfLines={1}
+                        ellipsizeMode="middle"
                       >
                         {row.value}
                       </Text>
@@ -514,6 +515,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 5,
+    gap: 12,
   },
   detailRowBorder: {
     borderTopWidth: 1,
@@ -525,6 +527,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
+    maxWidth: '45%',
   },
   rowIconWrapper: {
     opacity: 0.75,
@@ -538,6 +542,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#0F172A',
     fontWeight: '700',
+    flex: 1,
+    textAlign: 'right',
   },
 
   /* Notice Banner */
