@@ -22,6 +22,7 @@ import {
   ShieldAlert,
 } from '@/design-system/components/BrickIcons';
 import { Screen } from '@/design-system/components/Screen';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import { labourApi } from './api';
@@ -45,12 +46,13 @@ export function LabourReversalScreen() {
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const reverse = async () => {
-    if (!targetId || !reason.trim()) {
+    if (!targetId || reason.trim().length < 2) {
       setMsg(
         t('labour.reasonRequired', {
-          defaultValue: 'Please enter a valid reversal reason.',
+          defaultValue: 'Please enter a reversal reason (minimum 2 characters).',
         })
       );
       return;
@@ -71,8 +73,10 @@ export function LabourReversalScreen() {
         qc.invalidateQueries({ queryKey: ['production', 'labour'] }),
       ]);
 
+      setShowConfirmModal(false);
       router.back();
     } catch {
+      setShowConfirmModal(false);
       setMsg(
         t('labour.reversalFailed', {
           defaultValue: 'Reversal could not be completed. Please try again.',
@@ -84,21 +88,16 @@ export function LabourReversalScreen() {
   };
 
   const confirm = () => {
-    Alert.alert(
-      t('labour.confirmReversalTitle', { defaultValue: 'Confirm Ledger Reversal' }),
-      t('labour.confirmReversalBody', {
-        defaultValue:
-          'This creates an immutable counter-entry in the labour ledger to nullify this transaction. Proceed?',
-      }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: t('labour.reverse', { defaultValue: 'Confirm & Reverse' }),
-          style: 'destructive',
-          onPress: () => void reverse(),
-        },
-      ]
-    );
+    if (!targetId || reason.trim().length < 2) {
+      setMsg(
+        t('labour.reasonRequired', {
+          defaultValue: 'Please enter a reversal reason (minimum 2 characters).',
+        })
+      );
+      return;
+    }
+
+    setShowConfirmModal(true);
   };
 
   return (
@@ -231,6 +230,27 @@ export function LabourReversalScreen() {
             <View style={styles.bottomSpacer} />
           </ScrollView>
         </KeyboardAvoidingView>
+
+        <BrickConfirmModal
+          visible={showConfirmModal}
+          onClose={() => setShowConfirmModal(false)}
+          onConfirm={reverse}
+          loading={busy}
+          variant="danger"
+          title={t('labour.reverse', { defaultValue: 'Confirm & Reverse' })}
+          subtitle={kind === 'payment' ? 'Labour Payment Reversal' : 'Labour Work Entry Reversal'}
+          message="This creates an immutable counter-entry in the labour ledger to nullify this transaction."
+          highlightLabel="Transaction Target"
+          highlightBadge={kind === 'payment' ? 'PAYMENT' : 'WORK ENTRY'}
+          highlightRows={[
+            { label: 'Target Reference', value: targetId || '-' },
+            { label: 'Audit Reason', value: reason.trim() },
+          ]}
+          noticeText="Reversals cannot be undone once committed to the ledger."
+          noticeType="warning"
+          confirmText="Yes, Confirm & Reverse"
+          cancelText="Cancel"
+        />
       </Screen>
     </View>
   );

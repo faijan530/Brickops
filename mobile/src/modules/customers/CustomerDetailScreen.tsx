@@ -376,16 +376,19 @@ export function CustomerDetailScreen() {
                       <View style={s.historyList}>
                         {settlementRows.map((x) => {
                           const isReversed = x.status === 'REVERSED';
+                          const invoiceNo = x.sale?.invoiceNumber;
+                          const sDate = x.transactionDate || x.settlementDate || x.createdAt;
+                          const sAmount = Number(x.amount ?? x.settledAmount ?? 0);
                           return (
                             <View key={x.id} style={s.historyCard}>
                               <View style={s.historyCardTop}>
                                 <View style={{ flex: 1 }}>
                                   <Text style={s.historyAmount}>
-                                    {formatCurrencyINR(Number(x.settledAmount), locale)}
+                                    {formatCurrencyINR(sAmount, locale)}
                                   </Text>
                                   <Text style={s.historyMeta}>
-                                    {x.sale?.invoiceNumber ?? t('customers.advanceApplied', { defaultValue: 'Advance Applied' })}{' '}
-                                    · {formatDate(x.settlementDate, locale)}
+                                    {invoiceNo ?? t('customers.advanceApplied', { defaultValue: 'Advance Applied' })}{' '}
+                                    · {formatDate(sDate, locale)}
                                   </Text>
                                 </View>
                                 <View

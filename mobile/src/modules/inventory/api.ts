@@ -152,6 +152,11 @@ export const inventoryApi = {
     apiRequest<VendorOption[]>('/vendors'),
   cashiers: (plantId?: string) =>
     apiRequest<CashierOption[]>(`/cashiers${q({ plantId })}`),
+  deletePurchase: (id: string, reason: string) =>
+    apiRequest<any>(`/material-purchases/${id}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    }),
   adjust: (p: AdjustmentPayload) =>
     apiRequest<any>('/material-adjustments', {
       method: 'POST',

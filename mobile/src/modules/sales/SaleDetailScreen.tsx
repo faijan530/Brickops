@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion'
 import { IconReceipt } from '@/design-system/components/BrickIcons';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { SkeletonBox } from '@/design-system/components/BrickSkeleton';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { useAppStore } from '@/core/state/app-store';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { managementApi, type MasterRow } from '@/modules/management/api';
@@ -51,6 +52,8 @@ export function SaleDetailScreen() {
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
   const [msg, setMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   const bricks = useDurableOptions<MasterRow[]>({
     namespace: 'sales:bricks',
@@ -94,32 +97,38 @@ export function SaleDetailScreen() {
     }
   };
 
-  const cancelConfirmed = async () => {
+  const handleConfirmCancel = async () => {
     if (!sale) return;
+    setCancelBusy(true);
     try {
       await salesApi.cancel(sale.id, Crypto.randomUUID());
-      await qc.invalidateQueries();
-      setMsg(t('sales.cancelled', { defaultValue: 'Sale cancelled.' }));
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: ['sales'] }),
+        qc.invalidateQueries({ queryKey: ['sale', sale.id] }),
+        qc.refetchQueries({ queryKey: ['sale', sale.id] }),
+        qc.invalidateQueries({ queryKey: ['customer'] }),
+        qc.invalidateQueries({ queryKey: ['customers'] }),
+        qc.invalidateQueries({ queryKey: ['customer-summary'] }),
+      ]);
+      setShowCancelModal(false);
+      setMsg(t('sales.cancelled', { defaultValue: 'Sale cancelled successfully.' }));
     } catch (error: any) {
-      setMsg(error?.userMessage ?? error?.message ?? t('sales.cancelFailed', { defaultValue: 'Sale could not be cancelled. Reverse active payments/advance settlements first if applicable.' }));
+      setShowCancelModal(false);
+      setMsg(error?.userMessage ?? error?.message ?? t('sales.cancelFailed', { defaultValue: 'Sale could not be cancelled. If there are active payments or advance settlements on this sale, reverse them first.' }));
+    } finally {
+      setCancelBusy(false);
     }
   };
 
   const confirmCancel = () => {
     if (!sale) return;
-    Alert.alert(
-      t('sales.cancelSale', { defaultValue: 'Cancel / reverse sale' }),
-      'This reverses the sale and its server-managed inventory and financial effects. The tax snapshot stays available for audit. Continue only if this sale must be cancelled.',
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        { text: 'Cancel sale', style: 'destructive', onPress: () => void cancelConfirmed() },
-      ],
-    );
+    setShowCancelModal(true);
   };
 
-  const statusLabel = sale?.salesStatus === 'CANCELLED' ? 'CANCELLED' : sale?.paymentStatus?.toUpperCase() || 'DUE';
+  const isCancelled = sale?.salesStatus === 'CANCELLED';
+  const statusLabel = isCancelled ? 'CANCELLED' : sale?.paymentStatus?.toUpperCase() || 'DUE';
   const statusKind: 'success' | 'warning' | 'info' | 'danger' | 'neutral' =
-    sale?.salesStatus === 'CANCELLED'
+    isCancelled
       ? 'danger'
       : statusLabel === 'PAID'
         ? 'success'
@@ -131,14 +140,18 @@ export function SaleDetailScreen() {
   const gstDocumentLabel = documentLabel(tax?.documentType);
 
   return (
-    <Screen style={styles.safe} contentStyle={styles.content} scroll>
+    <Screen scroll={false} style={styles.safe} contentStyle={styles.content}>
       <BrickScreenHeader
-        title={sale?.invoiceNumber ?? 'Sale details'}
+        title={sale?.invoiceNumber ? `Invoice #${sale.invoiceNumber}` : 'Sale details'}
         subtitle={(sale?.customer?.name || sale?.customerName) ? `Customer: ${sale.customer?.name || sale.customerName}` : 'Invoice breakdown & transaction details'}
         showBack
         delay={0}
       />
-      <View style={styles.body}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+      >
         {q.isLoading ? <><SkeletonBox height={140} borderRadius={16} /><SkeletonBox height={120} borderRadius={16} /></> : null}
         {q.isError ? <View style={styles.error}><Text style={styles.errorText}>{(q.error as any)?.userMessage ?? (q.error as any)?.message ?? 'Unable to load this sale.'}</Text></View> : null}
         {sale ? <>
@@ -161,7 +174,11 @@ export function SaleDetailScreen() {
               <View style={styles.divider} />
               <View style={styles.rowBetween}>
                 <Metric label="Total amount" value={money(sale.totalAmount, locale)} />
-                <Metric label="Due amount" value={money(sale.dueAmount, locale)} danger={Number(sale.dueAmount) > 0} />
+                <Metric
+                  label="Due amount"
+                  value={isCancelled ? `${money(0, locale)} (Cancelled)` : money(sale.dueAmount, locale)}
+                  danger={!isCancelled && Number(sale.dueAmount) > 0}
+                />
               </View>
               <Text style={styles.date}>Date: {formatDate(sale.salesDate, locale)}</Text>
               {tax ? <Text style={styles.snapshotNote}>GST V2 · {tax.pricingTaxMode === 'INCLUSIVE_OF_TAX' ? 'Entered price included GST' : 'GST was added to entered price'} · Tax values preserved from the posted invoice snapshot.</Text> : <Text style={styles.snapshotNote}>Legacy invoice · shown from historical sale values without recalculating tax from current GST settings.</Text>}
@@ -216,7 +233,12 @@ export function SaleDetailScreen() {
               {sale.gstAmount != null ? <TaxRow label="GST" value={money(sale.gstAmount, locale)} /> : null}
               <TaxRow label="Grand Total" value={money(sale.totalAmount, locale)} strong />
               <TaxRow label="Received" value={money(sale.paidAmount, locale)} />
-              <TaxRow label="Outstanding" value={money(sale.dueAmount, locale)} strong danger={Number(sale.dueAmount) > 0} />
+              <TaxRow
+                label="Outstanding"
+                value={isCancelled ? `${money(0, locale)} (Cancelled)` : money(sale.dueAmount, locale)}
+                strong
+                danger={!isCancelled && Number(sale.dueAmount) > 0}
+              />
             </View>
           </MotionView>
 
@@ -230,8 +252,35 @@ export function SaleDetailScreen() {
               {sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}
             </View>
           </MotionView>
+          {sale ? (
+            <BrickConfirmModal
+              visible={showCancelModal}
+              onClose={() => setShowCancelModal(false)}
+              onConfirm={handleConfirmCancel}
+              loading={cancelBusy}
+              variant="danger"
+              title={t('sales.cancelSale', { defaultValue: 'Cancel / Reverse Sale' })}
+              subtitle={sale.invoiceNumber ? `Invoice #${sale.invoiceNumber}` : 'Cancel Transaction'}
+              message="Are you sure you want to cancel this sale? This will reverse the finished goods / material stock deduction and update the customer ledger balance."
+              highlightAmount={money(sale.totalAmount, locale)}
+              highlightLabel="Total Sale Amount"
+              highlightBadge={sale.invoiceType}
+              highlightRows={[
+                { label: 'Customer', value: sale.customer?.name || sale.customerName || 'Customer' },
+                {
+                  label: 'Outstanding Due',
+                  value: money(sale.dueAmount, locale),
+                  color: Number(sale.dueAmount) > 0 ? '#DC2626' : undefined,
+                },
+              ]}
+              noticeText="Tax invoice snapshots and audit logs are securely retained for tax and accounting compliance."
+              noticeType="warning"
+              confirmText="Yes, Cancel Sale"
+              cancelText="Keep Sale"
+            />
+          ) : null}
         </> : null}
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
@@ -247,7 +296,8 @@ function TaxRow({ label, value, strong, danger }: { label: string; value: string
 const styles = StyleSheet.create({
   safe: { backgroundColor: '#C8EAD9' },
   content: { padding: 0, backgroundColor: '#F8F9FA', flexGrow: 1 },
-  body: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 36, gap: 14 },
+  scrollView: { flex: 1, backgroundColor: '#F8F9FA' },
+  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 84, gap: 14 },
   card: { backgroundColor: '#FFF', borderRadius: 16, borderWidth: 1, borderColor: '#ECEEF2', padding: 16, gap: 10 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   flex: { flex: 1 },

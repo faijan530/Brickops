@@ -20,6 +20,7 @@ import {
   IconShieldAlert,
   PeopleHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
+import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
 import { ApiRequestError } from '@/core/api/client';
 import { customersApi } from './api';
 
@@ -35,6 +36,7 @@ export function CustomerReversalScreen() {
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const reverse = async () => {
     if (!id || !targetId || reason.trim().length < 2) {
@@ -55,8 +57,10 @@ export function CustomerReversalScreen() {
         qc.invalidateQueries({ queryKey: ['customers'] }),
         qc.invalidateQueries({ queryKey: ['reports'] }),
       ]);
+      setShowConfirmModal(false);
       router.back();
     } catch (e) {
+      setShowConfirmModal(false);
       setMsg(e instanceof ApiRequestError ? e.detail.message : t('customers.reverseFailed', { defaultValue: 'Could not reverse entry. Please retry.' }));
     } finally {
       setBusy(false);
@@ -69,18 +73,7 @@ export function CustomerReversalScreen() {
       return;
     }
 
-    Alert.alert(
-      t('customers.reverse', { defaultValue: 'Reverse Entry' }),
-      t('customers.reverseConfirm', { defaultValue: 'Are you sure you want to reverse this transaction? This action will adjust the customer ledger and cannot be undone.' }),
-      [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
-        {
-          text: t('customers.reverse', { defaultValue: 'Confirm Reversal' }),
-          style: 'destructive',
-          onPress: () => void reverse(),
-        },
-      ]
-    );
+    setShowConfirmModal(true);
   };
 
   const entryTypeLabel = kind === 'settlement' ? 'Advance Settlement' : 'Customer Payment Receipt';
@@ -191,6 +184,27 @@ export function CustomerReversalScreen() {
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
+
+        <BrickConfirmModal
+          visible={showConfirmModal}
+          onClose={() => setShowConfirmModal(false)}
+          onConfirm={reverse}
+          loading={busy}
+          variant="danger"
+          title={t('customers.reverse', { defaultValue: 'Confirm Reversal' })}
+          subtitle={`Audit reversal for ${entryTypeLabel}`}
+          message="This creates a controlled financial reversal. The customer's ledger balance will be restored and an immutable audit log will be created."
+          highlightLabel="Transaction Target"
+          highlightBadge={kind === 'settlement' ? 'SETTLEMENT' : 'PAYMENT RECEIPT'}
+          highlightRows={[
+            { label: 'Target Reference', value: targetId || '-' },
+            { label: 'Audit Reason', value: reason.trim() },
+          ]}
+          noticeText="Reversals cannot be undone once committed to the ledger."
+          noticeType="warning"
+          confirmText="Yes, Confirm Reversal"
+          cancelText="Cancel"
+        />
       </Screen>
     </View>
   );

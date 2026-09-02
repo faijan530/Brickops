@@ -36,6 +36,19 @@ export function friendlyApiMessage(message?: string, code?: string): string {
   const raw = (message ?? '').trim();
   const lower = raw.toLowerCase();
 
+  if (code === 'SALE_HAS_ACTIVE_PAYMENT' || code === 'PURCHASE_HAS_ACTIVE_PAYMENT' || (lower.includes('active payment') && lower.includes('reverse'))) {
+    return 'This transaction has a recorded payment. Please reverse the payment first from payments history before cancelling or deleting.';
+  }
+  if (code === 'SALE_HAS_ACTIVE_ADVANCE_SETTLEMENT' || code === 'PURCHASE_HAS_ACTIVE_ADVANCE_SETTLEMENT' || (lower.includes('advance') && lower.includes('reverse'))) {
+    return 'This transaction has active advance usage. Please reverse the advance settlement first before cancelling.';
+  }
+  if (code === 'PLANT_ACCESS_FORBIDDEN' || (lower.includes('not authorized') && lower.includes('plant'))) {
+    return 'You do not have access to sales/settings for this plant. Please switch plant or contact your administrator.';
+  }
+  if (code === 'FORBIDDEN' || lower.includes('insufficient permissions') || lower.includes('forbidden')) {
+    return 'You do not have permission to view or manage these settings. Only Owner or Manager roles can access this.';
+  }
+
   if (code === 'GSTIN_INVALID' || code === 'CUSTOMER_GSTIN_INVALID' || (lower.includes('gstin') && lower.includes('checksum'))) {
     return 'GSTIN looks incorrect. Enter the 15-character GSTIN exactly as shown on the GST certificate.';
   }
@@ -72,6 +85,6 @@ export function friendlyApiMessage(message?: string, code?: string): string {
   if (lower.includes('payment method') && lower.includes('required')) return 'Please choose how the payment was received.';
   if (lower.includes('cashier') && lower.includes('required')) return 'Please select the cashier/collector for the received amount.';
 
-  if (raw) return raw;
-  return "We couldn't complete this action. Please try again.";
+  if (raw && raw !== 'BrickOps request failed.') return raw;
+  return "We couldn't complete this action. Please check the details and try again.";
 }
