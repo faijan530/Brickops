@@ -28,7 +28,6 @@ const ACTIVITY_DEFINITIONS: Record<string, ActivityDefinition> = {
   MATERIAL_PURCHASE_CREATED: { category: "PURCHASES", title: "Material purchase recorded", href: "/dashboard/material-purchases" },
   MATERIAL_PURCHASE_DELETED: { category: "PURCHASES", title: "Material purchase deleted", href: "/dashboard/material-purchases" },
   PURCHASE_CREATED: { category: "PURCHASES", title: "Purchase recorded", href: "/dashboard/material-purchases" },
-  MATERIAL_PURCHASE_DELETED: { category: "PURCHASES", title: "Material purchase deleted", href: "/dashboard/material-purchases" },
   EXPENSE_CREATED: { category: "EXPENSES", title: "Expense recorded", href: "/dashboard/expenses" },
   EXPENSE_UPDATED: { category: "EXPENSES", title: "Expense updated", href: "/dashboard/expenses" },
   EXPENSE_CANCELLED: { category: "EXPENSES", title: "Expense cancelled", href: "/dashboard/expenses" },
