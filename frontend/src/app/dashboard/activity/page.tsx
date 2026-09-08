@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, ExternalLink, Filter, History, UserRound, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, ExternalLink, Filter, History, UserRound, X } from "lucide-react";
 import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 import { ActivityCategory, ActivityRowDto } from "@/modules/activity/api";
 import { useActivity } from "@/modules/activity/hooks";
@@ -28,10 +29,15 @@ function visibleCategories(roleName: string) {
 }
 
 export default function ActivityCenterPage() {
+  const searchParams = useSearchParams();
   const { plants, activePlant, roleName } = useDashboardLayoutContext();
   const categories = useMemo(() => visibleCategories(roleName), [roleName]);
+  const initialPlantId = useMemo(() => {
+    const requested = searchParams.get("plantId") ?? "";
+    return requested && plants.some((plant) => plant.id === requested) ? requested : "";
+  }, [plants, searchParams]);
   const staffQuery = useStaffList({ page: 1, pageSize: 100, status: "ACTIVE" });
-  const [plantId, setPlantId] = useState("");
+  const [plantId, setPlantId] = useState(initialPlantId);
   const [actorUserId, setActorUserId] = useState("");
   const [category, setCategory] = useState<ActivityCategory | "">("");
   const [from, setFrom] = useState("");
@@ -39,8 +45,9 @@ export default function ActivityCenterPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ActivityRowDto | null>(null);
 
+  const effectivePlantId = plantId || initialPlantId;
   const query = useActivity({
-    plantId: plantId || undefined,
+    plantId: effectivePlantId || undefined,
     actorUserId: actorUserId || undefined,
     category: category || undefined,
     from: from || undefined,
@@ -66,7 +73,7 @@ export default function ActivityCenterPage() {
         </div>
 
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <FilterSelect label="Plant" value={plantId} onChange={(value) => { setPlantId(value); resetPage(); }}>
+          <FilterSelect label="Plant" value={effectivePlantId} onChange={(value) => { setPlantId(value); resetPage(); }}>
             <option value="">All allowed plants</option>
             {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
           </FilterSelect>
@@ -88,7 +95,7 @@ export default function ActivityCenterPage() {
 
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <Filter className="h-3.5 w-3.5" />
-          <span>{plantId ? plants.find((p) => p.id === plantId)?.name : "All allowed plants"}</span>
+          <span>{effectivePlantId ? plants.find((p) => p.id === effectivePlantId)?.name : "All allowed plants"}</span>
           <span>·</span>
           <span>{activePlant?.name ? `Active workspace: ${activePlant.name}` : "No active plant"}</span>
         </div>
