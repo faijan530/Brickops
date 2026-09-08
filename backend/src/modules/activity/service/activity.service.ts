@@ -133,6 +133,33 @@ export class ActivityService {
     return input.plantId ? [input.plantId] : ids;
   }
 
+  async listActors(input: { tenantId: string; userId: string; roleName: string; plantId?: string }) {
+    const plantIds = await this.allowedPlantIds(input);
+    const visibleCategories = categoriesForRole(input.roleName);
+    const allowedActions = Object.entries(ACTIVITY_DEFINITIONS)
+      .filter(([, definition]) => visibleCategories.includes(definition.category))
+      .map(([action]) => action);
+
+    const actorRows = await prisma.auditLog.findMany({
+      where: {
+        tenantId: input.tenantId,
+        plantId: { in: plantIds },
+        userId: { not: null },
+        action: { in: allowedActions }
+      },
+      select: { userId: true },
+      distinct: ["userId"]
+    });
+    const actorIds = actorRows.flatMap((row) => (row.userId ? [row.userId] : []));
+    if (!actorIds.length) return [];
+
+    return prisma.user.findMany({
+      where: { tenantId: input.tenantId, id: { in: actorIds }, deletedAt: null },
+      select: { id: true, fullName: true },
+      orderBy: { fullName: "asc" }
+    });
+  }
+
   async list(input: {
     tenantId: string;
     userId: string;
