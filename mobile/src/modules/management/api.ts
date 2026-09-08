@@ -11,6 +11,14 @@ export type PlantOption = {
   responsibleUser?: { id: string; fullName: string; role?: { name: string } } | null;
 };
 
+export type CreatePlantPayload = {
+  name: string;
+  address: string;
+  state: string;
+  district: string;
+  mobile?: string;
+};
+
 export type RoleOption = { id: string; name: string };
 
 export type Staff = {
@@ -48,6 +56,8 @@ export const managementApi = {
     const plants = await apiRequest<PlantOption[]>('/plants');
     return plants.filter((plant) => plant.status !== 'INACTIVE');
   },
+  createPlant: (payload: CreatePlantPayload) =>
+    apiRequest<PlantOption>('/plants', { method: 'POST', body: JSON.stringify(payload) }),
   roles: () => apiRequest<RoleOption[]>('/staff/options/roles'),
   updatePlantResponsibility: (plantId: string, responsibleUserId: string | null) =>
     apiRequest<PlantOption>(`/plants/${plantId}`, {
