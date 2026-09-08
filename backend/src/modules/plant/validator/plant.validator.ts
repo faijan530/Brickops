@@ -18,7 +18,8 @@ export const updatePlantSchema = z.object({
     address: z.string().min(5).optional(),
     state: z.string().min(2).optional(),
     district: z.string().min(2).optional(),
-    status: z.enum(["ACTIVE", "INACTIVE"]).optional()
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+    responsibleUserId: z.string().uuid().nullable().optional()
   }),
   params: z.object({ id: z.string().uuid() }),
   query: z.object({})
