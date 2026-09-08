@@ -26,6 +26,8 @@ export type ActivityRowDto = {
   entityId: string | null;
 };
 
+export type ActivityActorDto = { id: string; fullName: string };
+
 export type ActivityListParams = {
   plantId?: string;
   actorUserId?: string;
@@ -44,7 +46,18 @@ export type ActivityListDto = {
   generatedAt: string;
 };
 
+const activityRequestParams = (params?: ActivityListParams) => {
+  if (!params) return undefined;
+  const { actorUserId, ...rest } = params;
+  return { ...rest, ...(actorUserId ? { userId: actorUserId } : {}) };
+};
+
 export const listActivity = async (params?: ActivityListParams) => {
-  const response = await apiClient.get<ApiResponse<ActivityListDto>>("/activity", { params });
+  const response = await apiClient.get<ApiResponse<ActivityListDto>>("/activity", { params: activityRequestParams(params) });
+  return response.data.data;
+};
+
+export const listActivityActors = async (plantId?: string) => {
+  const response = await apiClient.get<ApiResponse<ActivityActorDto[]>>("/activity/actors", { params: plantId ? { plantId } : undefined });
   return response.data.data;
 };
