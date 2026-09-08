@@ -35,3 +35,4 @@ import "./material-resale.p2ae10.integration.test";
 import "./tenant-business-reset.p2ae10.integration.test";
 import "./gst-v2.integration.test";
 import "./multi-plant-responsibility.p2c12.integration.test";
+import "./dashboard-profitability.p2c12.integration.test";
