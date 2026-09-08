@@ -16,6 +16,7 @@ import { Screen } from '@/design-system/components/Screen';
 import { PressableMotion } from '@/design-system/motion';
 import { canUseOwnerControl } from '@/modules/monitoring/model';
 import { managementApi } from './api';
+import { normalizeAndValidatePlantCreation } from './plant-creation';
 
 type FormState = {
   name: string;
@@ -33,8 +34,6 @@ const initialForm: FormState = {
   mobile: '',
 };
 
-const mobilePattern = /^[6-9]\d{9}$/;
-
 export function AddPlantScreen() {
   const qc = useQueryClient();
   const user = useAuthAccessStore((state) => state.user);
@@ -51,40 +50,16 @@ export function AddPlantScreen() {
 
   const submit = async () => {
     if (saving) return;
-
-    const name = form.name.trim();
-    const address = form.address.trim();
-    const state = form.state.trim();
-    const district = form.district.trim();
-    const mobile = form.mobile.trim();
-
-    if (name.length < 2 || name.length > 120) {
-      setError('Plant name must be between 2 and 120 characters.');
-      return;
-    }
-    if (address.length < 5 || address.length > 200) {
-      setError('Plant address must be between 5 and 200 characters.');
-      return;
-    }
-    if (state.length < 2 || state.length > 80 || district.length < 2 || district.length > 80) {
-      setError('Please enter a valid state and district.');
-      return;
-    }
-    if (mobile && !mobilePattern.test(mobile)) {
-      setError('Enter a valid 10-digit Indian mobile number.');
+    const validated = normalizeAndValidatePlantCreation(form);
+    if (!validated.ok) {
+      setError(validated.message);
       return;
     }
 
     setSaving(true);
     setError(null);
     try {
-      const plant = await managementApi.createPlant({
-        name,
-        address,
-        state,
-        district,
-        ...(mobile ? { mobile } : {}),
-      });
+      const plant = await managementApi.createPlant(validated.payload);
       await Promise.allSettled([
         qc.invalidateQueries({ queryKey: ['management', 'plants'] }),
         qc.invalidateQueries({ queryKey: ['p2c12'] }),
