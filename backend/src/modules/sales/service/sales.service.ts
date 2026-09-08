@@ -1,5 +1,6 @@
 import { SalesStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { SalesRepository } from "../repository/sales.repository";
 import { MaterialSaleRepository } from "../repository/material-sale.repository";
 import { buildSalesReportPdf } from "./sales-report-pdf";
@@ -13,10 +14,8 @@ export class SalesService {
   private readonly repo = new SalesRepository();
   private readonly materialRepo = new MaterialSaleRepository();
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access sales for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
+  private ensurePlantAccess(scope: Awaited<ReturnType<typeof resolveOperationalPlantScope>>, plantId: string) {
+    assertOperationalPlantAccess(scope, plantId, "You are not authorized to access sales for this plant");
   }
 
   private isMaterialItem(item: SaleCreateItem): item is MaterialSaleItem {
@@ -63,14 +62,14 @@ export class SalesService {
       );
     }
 
-    const [customer, plant, userPlants] = await Promise.all([
+    const [customer, plant, plantScope] = await Promise.all([
       this.repo.findCustomer(input.tenantId, input.customerId),
       this.repo.findPlant(input.tenantId, input.plantId),
-      this.repo.listUserPlants(input.tenantId, input.userId)
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!customer) throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    this.ensurePlantAccess(plantScope, input.plantId);
 
     if (materialItems.length > 0) {
       return this.materialRepo.create({
@@ -132,12 +131,12 @@ export class SalesService {
   }
 
   async listMaterialOptions(input: { tenantId: string; userId: string; plantId: string; includeNonSellable?: boolean }) {
-    const [plant, userPlants] = await Promise.all([
+    const [plant, plantScope] = await Promise.all([
       this.repo.findPlant(input.tenantId, input.plantId),
-      this.repo.listUserPlants(input.tenantId, input.userId)
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    this.ensurePlantAccess(plantScope, input.plantId);
     return this.materialRepo.listMaterialOptions(input);
   }
 
@@ -162,12 +161,12 @@ export class SalesService {
     unitCost: number;
     reason: string;
   }) {
-    const [plant, userPlants] = await Promise.all([
+    const [plant, plantScope] = await Promise.all([
       this.repo.findPlant(input.tenantId, input.plantId),
-      this.repo.listUserPlants(input.tenantId, input.userId)
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    this.ensurePlantAccess(plantScope, input.plantId);
     return this.materialRepo.setValuationBaseline(input);
   }
 
@@ -185,9 +184,9 @@ export class SalesService {
     page?: number;
     pageSize?: number;
   }) {
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (input.plantId) this.ensurePlantAccess(plantScope, input.plantId);
+    const scopedPlantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
     const result = await this.repo.list({ ...input, plantIds: scopedPlantIds });
     const rows = await this.enrichMaterialItems(input.tenantId, result.rows);
     return { ...result, rows };
@@ -205,9 +204,9 @@ export class SalesService {
     customerId?: string;
     salesStatus?: SalesStatus;
   }) {
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (input.plantId) this.ensurePlantAccess(plantScope, input.plantId);
+    const scopedPlantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
     const report = await this.repo.listForPdf({ ...input, plantIds: scopedPlantIds });
 
     if (!report.rows.length) {
@@ -253,8 +252,8 @@ export class SalesService {
   async getById(tenantId: string, userId: string, id: string) {
     const sale = await this.repo.findById(tenantId, id);
     if (!sale) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    this.ensurePlantAccess(userPlants, sale.plantId);
+    const plantScope = await resolveOperationalPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, sale.plantId);
     const [enriched] = await this.enrichMaterialItems(tenantId, [sale]);
     return enriched;
   }
@@ -262,8 +261,8 @@ export class SalesService {
   async cancel(input: { tenantId: string; userId: string; saleId: string; idempotencyKey: string; ipAddress?: string }) {
     const sale = await this.repo.findById(input.tenantId, input.saleId);
     if (!sale) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, sale.plantId);
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    this.ensurePlantAccess(plantScope, sale.plantId);
 
     if (await this.materialRepo.isMaterialSale(input.tenantId, input.saleId)) {
       const updated = await this.materialRepo.cancel(input);
