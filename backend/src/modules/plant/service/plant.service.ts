@@ -16,20 +16,7 @@ export class PlantService {
     mobile?: string;
     ipAddress?: string;
   }) {
-    const plant = await this.plantRepository.createPlant(payload);
-
-    await this.auditRepository.createLog({
-      tenantId: payload.tenantId,
-      userId: payload.createdByUserId,
-      plantId: plant.id,
-      action: "PLANT_CREATED",
-      entityType: "plant",
-      entityId: plant.id,
-      ipAddress: payload.ipAddress,
-      newValue: plant
-    });
-
-    return plant;
+    return this.plantRepository.createPlant(payload);
   }
 
   async listPlants(tenantId: string, userId?: string, roleName?: string) {
