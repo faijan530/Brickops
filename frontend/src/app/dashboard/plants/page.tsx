@@ -10,8 +10,8 @@ import { getErrorMessage } from "@/utils/error";
 
 export default function PlantControlPage() {
   const { plants, roleName } = useDashboardLayoutContext();
-  const canManage = roleName === "Owner" || roleName === "Manager";
-  const staffQuery = useStaffList({ page: 1, pageSize: 100, status: "ACTIVE" });
+  const canManage = roleName === "Owner";
+  const staffQuery = useStaffList({ page: 1, pageSize: 100, status: "ACTIVE" }, canManage);
   const updatePlant = useUpdatePlant();
   const [selectedPlant, setSelectedPlant] = useState<PlantDto | null>(null);
   const [responsibleUserId, setResponsibleUserId] = useState("");
@@ -49,7 +49,7 @@ export default function PlantControlPage() {
         <div className="flex items-start gap-3">
           <ShieldCheck className="mt-0.5 h-6 w-6 text-slate-500" />
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Plant responsibility is managed by Owner or Manager</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Plant responsibility is managed by the account Owner</h2>
             <p className="mt-1 text-sm text-slate-600">Your existing plant access and operational workflows are unchanged.</p>
           </div>
         </div>
