@@ -14,6 +14,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useAppStore } from '@/core/state/app-store';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 import { DEFAULT_LOCALE, LOCALE_OPTIONS } from '@/core/i18n/locale-registry';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
@@ -24,6 +25,8 @@ import { logoutCurrentAccount } from '@/modules/auth/logout';
 
 export default function MoreScreen() {
   const { t } = useTranslation();
+  const user = useAuthAccessStore((state) => state.user);
+  const isOwner = user?.role?.name === 'Owner';
   const locale = useAppStore((state) => state.locale) ?? DEFAULT_LOCALE;
   const currentLanguageLabel = LOCALE_OPTIONS.find((opt) => opt.code === locale)?.nativeName ?? 'English';
 
@@ -134,6 +137,28 @@ export default function MoreScreen() {
         <MotionView delay={60} duration={240} translateY={6}>
           <Text style={styles.sectionHeaderTitle}>MANAGEMENT & INSIGHTS</Text>
           <View style={styles.navCard}>
+            {isOwner ? (
+              <>
+                <PressableMotion
+                  scaleOnPress={0.98}
+                  style={styles.navRow}
+                  onPress={() => router.push('/control')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Owner Control"
+                >
+                  <View style={[styles.iconTile, styles.mintTile]}>
+                    <Building2 size={20} color="#07833F" />
+                  </View>
+                  <View style={styles.rowContent}>
+                    <Text style={styles.rowTitle}>Owner Control</Text>
+                    <Text style={styles.rowSub}>Multi-plant monitoring & responsibility</Text>
+                  </View>
+                  <ChevronRight size={18} color="#94A3B8" />
+                </PressableMotion>
+                <View style={styles.divider} />
+              </>
+            ) : null}
+
             {/* Masters Row */}
             <PressableMotion
               scaleOnPress={0.98}
@@ -167,7 +192,7 @@ export default function MoreScreen() {
               </View>
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle}>{t('reports.title', { defaultValue: 'Reports' })}</Text>
-                <Text style={styles.rowSub}>Sales, production, cashflow & P&L</Text>
+                <Text style={styles.rowSub}>Sales, production, cashflow & profitability</Text>
               </View>
               <ChevronRight size={18} color="#94A3B8" />
             </PressableMotion>

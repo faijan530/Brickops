@@ -352,6 +352,24 @@ export class StaffRepository {
                 "ACTIVE_CASHIER_PLANT_REMOVAL_RESTRICTED"
               );
             }
+
+            const responsiblePlants = await tx.plant.findMany({
+              where: {
+                tenantId,
+                id: { in: removedPlantIds },
+                responsibleUserId: id,
+                deletedAt: null
+              },
+              select: { id: true, name: true }
+            });
+            if (responsiblePlants.length > 0) {
+              const plantNames = responsiblePlants.map((p) => p.name).join(", ");
+              throw new AppError(
+                `Cannot remove plant assignment while this staff member is designated as the responsible person for plant(s): ${plantNames}. Reassign or clear plant responsibility first.`,
+                400,
+                "STAFF_RESPONSIBLE_PLANT_REMOVAL_RESTRICTED"
+              );
+            }
           }
 
           // Validate new plant IDs
@@ -390,6 +408,24 @@ export class StaffRepository {
         shouldRevokeSessions = true;
 
         if (input.status === "INACTIVE") {
+          const responsiblePlants = await tx.plant.findMany({
+            where: {
+              tenantId,
+              responsibleUserId: id,
+              deletedAt: null
+            },
+            select: { id: true, name: true }
+          });
+
+          if (responsiblePlants.length > 0) {
+            const plantNames = responsiblePlants.map((p) => p.name).join(", ");
+            throw new AppError(
+              `Cannot deactivate staff member while they are designated as the primary responsible person for plant(s): ${plantNames}. Reassign or clear plant responsibility first.`,
+              400,
+              "STAFF_RESPONSIBLE_PERSON_DEACTIVATION_RESTRICTED"
+            );
+          }
+
           // Find all active cashier records
           const activeCashiers = await tx.cashier.findMany({
             where: { userId: id, tenantId, isActive: true }

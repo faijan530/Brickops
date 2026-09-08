@@ -35,7 +35,7 @@ export default function ActivityCenterPage() {
     const requested = searchParams.get("plantId") ?? "";
     return requested && plants.some((plant) => plant.id === requested) ? requested : "";
   }, [plants, searchParams]);
-  const [plantId, setPlantId] = useState(initialPlantId);
+  const [selectedPlantId, setSelectedPlantId] = useState<string | null>(null);
   const [actorUserId, setActorUserId] = useState("");
   const [category, setCategory] = useState<ActivityCategory | "">("");
   const [from, setFrom] = useState("");
@@ -43,7 +43,7 @@ export default function ActivityCenterPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ActivityRowDto | null>(null);
 
-  const effectivePlantId = plantId || initialPlantId;
+  const effectivePlantId = selectedPlantId !== null ? selectedPlantId : initialPlantId;
   const actorsQuery = useActivityActors(effectivePlantId || undefined);
   const query = useActivity({
     plantId: effectivePlantId || undefined,
@@ -63,16 +63,18 @@ export default function ActivityCenterPage() {
   return (
     <div className="space-y-5">
       <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-[#C2410C]"><History className="h-5 w-5" /></span>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-slate-950">Meaningful business activity</h2>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold text-slate-950">Activity Center</h1>
+              <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">{query.data?.total ?? 0}</span>
+            </div>
             <p className="mt-1 text-sm text-slate-600">Track who did what and where. Low-value page views, token refreshes and technical noise are intentionally excluded.</p>
           </div>
         </div>
 
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <FilterSelect label="Plant" value={effectivePlantId} onChange={(value) => { setPlantId(value); setActorUserId(""); resetPage(); }}>
+          <FilterSelect label="Plant" value={effectivePlantId} onChange={(value) => { setSelectedPlantId(value); setActorUserId(""); resetPage(); }}>
             <option value="">All allowed plants</option>
             {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
           </FilterSelect>

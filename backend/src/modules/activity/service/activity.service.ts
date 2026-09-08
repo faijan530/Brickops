@@ -23,9 +23,12 @@ const ACTIVITY_DEFINITIONS: Record<string, ActivityDefinition> = {
   PRODUCTION_CREATED: { category: "PRODUCTION", title: "Production recorded", href: "/dashboard/production" },
   SALE_CREATED: { category: "SALES", title: "Sale created", href: "/dashboard/sales" },
   SALE_CANCELLED: { category: "SALES", title: "Sale cancelled", href: "/dashboard/sales" },
+  MATERIAL_SALE_CREATED: { category: "SALES", title: "Material sale created", href: "/dashboard/sales" },
+  MATERIAL_SALE_CANCELLED: { category: "SALES", title: "Material sale cancelled", href: "/dashboard/sales" },
   MATERIAL_PURCHASE_CREATED: { category: "PURCHASES", title: "Material purchase recorded", href: "/dashboard/material-purchases" },
   MATERIAL_PURCHASE_DELETED: { category: "PURCHASES", title: "Material purchase deleted", href: "/dashboard/material-purchases" },
   PURCHASE_CREATED: { category: "PURCHASES", title: "Purchase recorded", href: "/dashboard/material-purchases" },
+  MATERIAL_PURCHASE_DELETED: { category: "PURCHASES", title: "Material purchase deleted", href: "/dashboard/material-purchases" },
   EXPENSE_CREATED: { category: "EXPENSES", title: "Expense recorded", href: "/dashboard/expenses" },
   EXPENSE_UPDATED: { category: "EXPENSES", title: "Expense updated", href: "/dashboard/expenses" },
   EXPENSE_CANCELLED: { category: "EXPENSES", title: "Expense cancelled", href: "/dashboard/expenses" },
@@ -37,8 +40,13 @@ const ACTIVITY_DEFINITIONS: Record<string, ActivityDefinition> = {
   MATERIAL_ADJUSTMENT_CREATED: { category: "INVENTORY", title: "Material stock adjusted", href: "/dashboard/material-adjustments" },
   FINISHED_GOODS_ADJUSTMENT_CREATED: { category: "INVENTORY", title: "Finished stock adjusted", href: "/dashboard/production" },
   DAMAGE_ENTRY_CREATED: { category: "INVENTORY", title: "Damaged bricks recorded", href: "/dashboard/production" },
+  DAMAGED_BRICK_ENTRY_CREATED: { category: "INVENTORY", title: "Damaged bricks recorded", href: "/dashboard/production" },
   LABOUR_WORK_CREATED: { category: "LABOUR", title: "Labour work recorded", href: "/dashboard/labour/work-entries" },
+  LABOUR_WORK_ENTRY_CREATED: { category: "LABOUR", title: "Labour work recorded", href: "/dashboard/labour/work-entries" },
+  LABOUR_BULK_WORK_ENTRY_CREATED: { category: "LABOUR", title: "Bulk labour work recorded", href: "/dashboard/labour/work-entries" },
+  LABOUR_WORK_ENTRY_REVERSED: { category: "LABOUR", title: "Labour work reversed", href: "/dashboard/labour/work-entries" },
   LABOUR_PAYMENT_CREATED: { category: "LABOUR", title: "Labour payment recorded", href: "/dashboard/labour/payments" },
+  LABOUR_PAYMENT_REVERSED: { category: "LABOUR", title: "Labour payment reversed", href: "/dashboard/labour/payments" },
   PLANT_CREATED: { category: "PLANT", title: "Plant created", href: "/dashboard/plants" },
   PLANT_UPDATED: { category: "PLANT", title: "Plant updated", href: "/dashboard/plants" },
   PLANT_RESPONSIBLE_CHANGED: { category: "PLANT", title: "Responsible person changed", href: "/dashboard/plants" },
@@ -78,10 +86,16 @@ const safeNumber = (value: unknown) => {
 function detailFor(action: string, value: Prisma.JsonValue | null) {
   const row = asRecord(value);
   switch (action) {
-    case "SALE_CREATED": {
+    case "SALE_CREATED":
+    case "MATERIAL_SALE_CREATED": {
       const invoice = safeString(row.invoiceNumber);
       const amount = safeNumber(row.totalAmount);
       return invoice && amount !== null ? `${invoice} · ₹${amount.toLocaleString("en-IN")}` : invoice ?? (amount !== null ? `₹${amount.toLocaleString("en-IN")}` : null);
+    }
+    case "SALE_CANCELLED":
+    case "MATERIAL_SALE_CANCELLED": {
+      const invoice = safeString(row.invoiceNumber);
+      return invoice ? `Cancelled: ${invoice}` : "Sale cancelled";
     }
     case "PRODUCTION_CREATED": {
       const quantity = safeNumber(row.quantityProduced);
@@ -93,15 +107,28 @@ function detailFor(action: string, value: Prisma.JsonValue | null) {
     case "CUSTOMER_PAYMENT_CREATED":
     case "CUSTOMER_PAYMENT_RECEIVED":
     case "VENDOR_PAYMENT_CREATED":
-    case "LABOUR_PAYMENT_CREATED": {
+    case "LABOUR_PAYMENT_CREATED":
+    case "LABOUR_PAYMENT_REVERSED": {
       const amount = safeNumber(row.totalAmount ?? row.amount ?? row.finalAmount);
       return amount !== null ? `₹${amount.toLocaleString("en-IN")}` : null;
     }
+    case "MATERIAL_PURCHASE_DELETED": {
+      const bill = safeString(row.billNumber);
+      return bill ? `Deleted: ${bill}` : "Purchase deleted";
+    }
     case "MATERIAL_ADJUSTMENT_CREATED":
     case "FINISHED_GOODS_ADJUSTMENT_CREATED":
-    case "DAMAGE_ENTRY_CREATED": {
+    case "DAMAGE_ENTRY_CREATED":
+    case "DAMAGED_BRICK_ENTRY_CREATED": {
       const quantity = safeNumber(row.quantity);
       return quantity !== null ? `${quantity.toLocaleString("en-IN")} units` : null;
+    }
+    case "LABOUR_WORK_CREATED":
+    case "LABOUR_WORK_ENTRY_CREATED":
+    case "LABOUR_BULK_WORK_ENTRY_CREATED":
+    case "LABOUR_WORK_ENTRY_REVERSED": {
+      const amount = safeNumber(row.finalAmount ?? row.totalAmount);
+      return amount !== null ? `₹${amount.toLocaleString("en-IN")}` : null;
     }
     default:
       return null;

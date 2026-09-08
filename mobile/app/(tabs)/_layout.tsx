@@ -151,7 +151,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="control"
         options={{
-          href: isOwner ? undefined : null,
+          ...(isOwner ? {} : { href: null }),
           title: t('navigation.control', { defaultValue: 'Control' }),
           tabBarIcon: ({ color, focused }) => (
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>

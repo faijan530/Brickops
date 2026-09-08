@@ -205,4 +205,41 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
     .set("Authorization", `Bearer ${managerToken}`);
   assert.equal(managerActivityIdor.status, 403);
   assert.equal(managerActivityIdor.body.error.code, "PLANT_ACCESS_FORBIDDEN");
+
+  // Re-assign responsibility to test staff deactivation safety guard
+  const reassign = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: responsible.id });
+  assert.equal(reassign.status, 200);
+
+  // Attempting to deactivate primary responsible person must be blocked
+  const blockDeactivate = await request
+    .patch(`/api/v1/staff/${responsible.id}/status`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ status: "INACTIVE" });
+  assert.equal(blockDeactivate.status, 400);
+  assert.equal(blockDeactivate.body.error.code, "STAFF_RESPONSIBLE_PERSON_DEACTIVATION_RESTRICTED");
+
+  // Attempting to remove plant membership while still responsible person must be blocked
+  const blockPlantRemoval = await request
+    .patch(`/api/v1/staff/${responsible.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ plantIds: [] });
+  assert.equal(blockPlantRemoval.status, 400);
+  assert.equal(blockPlantRemoval.body.error.code, "STAFF_RESPONSIBLE_PLANT_REMOVAL_RESTRICTED");
+
+  // Clearing responsibility unblocks deactivation
+  const clearAgain = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: null });
+  assert.equal(clearAgain.status, 200);
+
+  const succeedDeactivate = await request
+    .patch(`/api/v1/staff/${responsible.id}/status`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ status: "INACTIVE" });
+  assert.equal(succeedDeactivate.status, 200);
+  assert.equal(succeedDeactivate.body.data.status, "INACTIVE");
 });
