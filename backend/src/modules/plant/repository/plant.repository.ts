@@ -22,6 +22,7 @@ export class PlantRepository {
     district: string;
     createdByUserId: string;
     mobile?: string;
+    ipAddress?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1::int AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${input.tenantId} || ':plant-plan-limit')::bigint)) AS lock_call`;
@@ -44,6 +45,22 @@ export class PlantRepository {
           userId: input.createdByUserId,
           plantId: plant.id,
           isActive: true
+        }
+      });
+
+      // Keep the creation record and its audit event in one transaction. A failed
+      // audit write must not leave a successfully-created plant behind while the
+      // API reports failure to the caller.
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.createdByUserId,
+          plantId: plant.id,
+          action: "PLANT_CREATED",
+          entityType: "plant",
+          entityId: plant.id,
+          newValue: plant as never,
+          ipAddress: input.ipAddress
         }
       });
 
