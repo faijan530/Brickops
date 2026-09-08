@@ -39,7 +39,12 @@ export class PlantRepository {
       });
 
       await tx.userPlant.create({
-        data: { tenantId: input.tenantId, userId: input.createdByUserId, plantId: plant.id }
+        data: {
+          tenantId: input.tenantId,
+          userId: input.createdByUserId,
+          plantId: plant.id,
+          isActive: true
+        }
       });
 
       return plant;
