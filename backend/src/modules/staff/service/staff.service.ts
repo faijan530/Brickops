@@ -2,6 +2,7 @@ import { StaffRepository, ListStaffFilters } from "../repository/staff.repositor
 import { hashPassword } from "../../auth/utils/password";
 import { Prisma, EntityStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { prisma } from "../../../core/prisma/client";
 
 export class StaffService {
   private readonly repository = new StaffRepository();
@@ -66,6 +67,28 @@ export class StaffService {
     // If setting to inactive and target is updater, block self-deactivation to be safe
     if (id === updaterId && input.status === EntityStatus.INACTIVE) {
       throw new AppError("You cannot deactivate your own account.", 400, "SELF_DEACTIVATION_RESTRICTED");
+    }
+
+    if (input.status === EntityStatus.INACTIVE) {
+      const responsiblePlants = await prisma.plant.findMany({
+        where: {
+          tenantId,
+          responsibleUserId: id,
+          deletedAt: null
+        },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" }
+      });
+
+      if (responsiblePlants.length > 0) {
+        const names = responsiblePlants.slice(0, 3).map((plant) => plant.name).join(", ");
+        const suffix = responsiblePlants.length > 3 ? ` and ${responsiblePlants.length - 3} more` : "";
+        throw new AppError(
+          `Reassign or clear plant responsibility before deactivating this staff member (${names}${suffix}).`,
+          400,
+          "RESPONSIBLE_STAFF_DEACTIVATION_RESTRICTED"
+        );
+      }
     }
 
     return this.repository.update(tenantId, id, updaterId, input);
