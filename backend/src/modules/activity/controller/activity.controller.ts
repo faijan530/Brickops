@@ -5,6 +5,16 @@ import { ActivityCategory, ActivityService } from "../service/activity.service";
 export class ActivityController {
   private readonly service = new ActivityService();
 
+  actors = async (req: Request, res: Response) => {
+    const data = await this.service.listActors({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      roleName: req.auth!.roleName,
+      plantId: typeof req.query.plantId === "string" ? req.query.plantId : undefined
+    });
+    successResponse(res, "Activity actors fetched", data);
+  };
+
   list = async (req: Request, res: Response) => {
     const data = await this.service.list({
       tenantId: req.auth!.tenantId,
