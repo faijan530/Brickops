@@ -42,6 +42,10 @@ type BrickCogsRow = {
   costedQuantity: Prisma.Decimal | null;
   estimatedCogs: Prisma.Decimal | null;
 };
+type BrickCostTrustRow = {
+  plantId: string;
+  untrustedSnapshotCount: bigint | number;
+};
 type MaterialResaleCogsRow = {
   plantId: string;
   cogs: Prisma.Decimal | null;
@@ -113,159 +117,196 @@ export class DashboardProfitabilityService {
 
     const plantIdsSql = Prisma.join(plantIds.map((id) => Prisma.sql`${id}::uuid`));
 
-    const [salesRows, collectionRows, purchaseRows, expenseRows, labourRows, productionRows, brickCogsRows, materialResaleRows] =
-      await Promise.all([
-        prisma.$queryRaw<SalesRow[]>(Prisma.sql`
-          SELECT
-            s."plantId",
-            COALESCE(SUM(s."taxableAmount"), 0) AS "netSalesRevenue",
-            COALESCE(SUM(s."totalAmount"), 0) AS "billedAmount",
-            COALESCE(SUM(s."gstAmount"), 0) AS "gstCollected",
-            COALESCE(SUM(s."dueAmount"), 0) AS "dueAmount",
-            COUNT(*)::bigint AS "salesCount"
-          FROM "Sale" s
-          WHERE s."tenantId" = ${input.tenantId}::uuid
-            AND s."plantId" IN (${plantIdsSql})
-            AND s."salesStatus"::text = 'COMPLETED'
-            AND s."salesDate" >= ${range.from}
-            AND s."salesDate" < ${range.toExclusive}
-          GROUP BY s."plantId"
-        `),
-        prisma.$queryRaw<CollectionRow[]>(Prisma.sql`
-          SELECT
-            s."plantId",
-            COALESCE(SUM(a."amount"), 0) AS "amount",
-            COUNT(*)::bigint AS "count"
-          FROM "CustomerPaymentAllocation" a
-          JOIN "CustomerPayment" cp ON cp."id" = a."paymentId" AND cp."tenantId" = a."tenantId"
-          JOIN "Sale" s ON s."id" = a."saleId" AND s."tenantId" = a."tenantId"
-          WHERE a."tenantId" = ${input.tenantId}::uuid
-            AND s."plantId" IN (${plantIdsSql})
-            AND s."salesStatus"::text = 'COMPLETED'
-            AND cp."status"::text = 'ACTIVE'
-            AND cp."paymentDate" >= ${range.from}
-            AND cp."paymentDate" < ${range.toExclusive}
-          GROUP BY s."plantId"
-        `),
-        prisma.$queryRaw<PurchaseRow[]>(Prisma.sql`
+    const [
+      salesRows,
+      collectionRows,
+      purchaseRows,
+      expenseRows,
+      labourRows,
+      productionRows,
+      brickCogsRows,
+      brickCostTrustRows,
+      materialResaleRows
+    ] = await Promise.all([
+      prisma.$queryRaw<SalesRow[]>(Prisma.sql`
+        SELECT
+          s."plantId",
+          COALESCE(SUM(s."taxableAmount"), 0) AS "netSalesRevenue",
+          COALESCE(SUM(s."totalAmount"), 0) AS "billedAmount",
+          COALESCE(SUM(s."gstAmount"), 0) AS "gstCollected",
+          COALESCE(SUM(s."dueAmount"), 0) AS "dueAmount",
+          COUNT(*)::bigint AS "salesCount"
+        FROM "Sale" s
+        WHERE s."tenantId" = ${input.tenantId}::uuid
+          AND s."plantId" IN (${plantIdsSql})
+          AND s."salesStatus"::text = 'COMPLETED'
+          AND s."salesDate" >= ${range.from}
+          AND s."salesDate" < ${range.toExclusive}
+        GROUP BY s."plantId"
+      `),
+      prisma.$queryRaw<CollectionRow[]>(Prisma.sql`
+        SELECT
+          s."plantId",
+          COALESCE(SUM(a."amount"), 0) AS "amount",
+          COUNT(*)::bigint AS "count"
+        FROM "CustomerPaymentAllocation" a
+        JOIN "CustomerPayment" cp ON cp."id" = a."paymentId" AND cp."tenantId" = a."tenantId"
+        JOIN "Sale" s ON s."id" = a."saleId" AND s."tenantId" = a."tenantId"
+        WHERE a."tenantId" = ${input.tenantId}::uuid
+          AND s."plantId" IN (${plantIdsSql})
+          AND s."salesStatus"::text = 'COMPLETED'
+          AND cp."status"::text = 'ACTIVE'
+          AND cp."paymentDate" >= ${range.from}
+          AND cp."paymentDate" < ${range.toExclusive}
+        GROUP BY s."plantId"
+      `),
+      prisma.$queryRaw<PurchaseRow[]>(Prisma.sql`
+        SELECT
+          p."plantId",
+          COALESCE(SUM(p."totalAmount"), 0) AS "amount",
+          COUNT(*)::bigint AS "count"
+        FROM "MaterialPurchase" p
+        WHERE p."tenantId" = ${input.tenantId}::uuid
+          AND p."plantId" IN (${plantIdsSql})
+          AND p."purchaseDate" >= ${range.from}
+          AND p."purchaseDate" < ${range.toExclusive}
+        GROUP BY p."plantId"
+      `),
+      prisma.$queryRaw<ExpenseRow[]>(Prisma.sql`
+        SELECT
+          e."plantId",
+          COALESCE(SUM(e."amount"), 0) AS "amount",
+          COUNT(*)::bigint AS "count"
+        FROM "Expense" e
+        WHERE e."tenantId" = ${input.tenantId}::uuid
+          AND e."plantId" IN (${plantIdsSql})
+          AND e."status"::text = 'ACTIVE'
+          AND e."expenseDate" >= ${range.from}
+          AND e."expenseDate" < ${range.toExclusive}
+        GROUP BY e."plantId"
+      `),
+      prisma.$queryRaw<LabourRow[]>(Prisma.sql`
+        SELECT
+          w."plantId",
+          COALESCE(SUM(w."finalAmount"), 0) AS "amount",
+          COUNT(*)::bigint AS "count"
+        FROM "LabourWorkEntry" w
+        WHERE w."tenantId" = ${input.tenantId}::uuid
+          AND w."plantId" IN (${plantIdsSql})
+          AND w."status"::text = 'ACTIVE'
+          AND w."workDate" >= ${range.from}
+          AND w."workDate" < ${range.toExclusive}
+        GROUP BY w."plantId"
+      `),
+      prisma.$queryRaw<ProductionCostRow[]>(Prisma.sql`
+        SELECT
+          p."plantId",
+          COALESCE(SUM(p."quantityProduced"), 0) AS "quantity",
+          COALESCE(SUM(c."totalMaterialCost"), 0) AS "cost",
+          COUNT(*)::bigint AS "count"
+        FROM "Production" p
+        LEFT JOIN "ProductionCostSnapshot" c ON c."productionId" = p."id" AND c."tenantId" = p."tenantId"
+        WHERE p."tenantId" = ${input.tenantId}::uuid
+          AND p."plantId" IN (${plantIdsSql})
+          AND p."productionDate" >= ${range.from}
+          AND p."productionDate" < ${range.toExclusive}
+        GROUP BY p."plantId"
+      `),
+      prisma.$queryRaw<BrickCogsRow[]>(Prisma.sql`
+        WITH production_cost AS (
           SELECT
             p."plantId",
-            COALESCE(SUM(p."totalAmount"), 0) AS "amount",
-            COUNT(*)::bigint AS "count"
-          FROM "MaterialPurchase" p
-          WHERE p."tenantId" = ${input.tenantId}::uuid
-            AND p."plantId" IN (${plantIdsSql})
-            AND p."purchaseDate" >= ${range.from}
-            AND p."purchaseDate" < ${range.toExclusive}
-          GROUP BY p."plantId"
-        `),
-        prisma.$queryRaw<ExpenseRow[]>(Prisma.sql`
-          SELECT
-            e."plantId",
-            COALESCE(SUM(e."amount"), 0) AS "amount",
-            COUNT(*)::bigint AS "count"
-          FROM "Expense" e
-          WHERE e."tenantId" = ${input.tenantId}::uuid
-            AND e."plantId" IN (${plantIdsSql})
-            AND e."status"::text = 'ACTIVE'
-            AND e."expenseDate" >= ${range.from}
-            AND e."expenseDate" < ${range.toExclusive}
-          GROUP BY e."plantId"
-        `),
-        prisma.$queryRaw<LabourRow[]>(Prisma.sql`
-          SELECT
-            w."plantId",
-            COALESCE(SUM(w."finalAmount"), 0) AS "amount",
-            COUNT(*)::bigint AS "count"
-          FROM "LabourWorkEntry" w
-          WHERE w."tenantId" = ${input.tenantId}::uuid
-            AND w."plantId" IN (${plantIdsSql})
-            AND w."status"::text = 'ACTIVE'
-            AND w."workDate" >= ${range.from}
-            AND w."workDate" < ${range.toExclusive}
-          GROUP BY w."plantId"
-        `),
-        prisma.$queryRaw<ProductionCostRow[]>(Prisma.sql`
-          SELECT
-            p."plantId",
-            COALESCE(SUM(p."quantityProduced"), 0) AS "quantity",
-            COALESCE(SUM(c."totalMaterialCost"), 0) AS "cost",
-            COUNT(*)::bigint AS "count"
+            p."brickSizeId",
+            COALESCE(SUM(p."quantityProduced"), 0) AS "allProducedQty",
+            COALESCE(SUM(CASE WHEN c."id" IS NOT NULL THEN p."quantityProduced" ELSE 0 END), 0) AS "snapshottedQty",
+            COALESCE(SUM(c."totalMaterialCost"), 0) AS "snapshottedCost"
           FROM "Production" p
           LEFT JOIN "ProductionCostSnapshot" c ON c."productionId" = p."id" AND c."tenantId" = p."tenantId"
           WHERE p."tenantId" = ${input.tenantId}::uuid
             AND p."plantId" IN (${plantIdsSql})
-            AND p."productionDate" >= ${range.from}
             AND p."productionDate" < ${range.toExclusive}
-          GROUP BY p."plantId"
-        `),
-        prisma.$queryRaw<BrickCogsRow[]>(Prisma.sql`
-          WITH production_cost AS (
-            SELECT
-              p."plantId",
-              p."brickSizeId",
-              COALESCE(SUM(p."quantityProduced"), 0) AS "allProducedQty",
-              COALESCE(SUM(CASE WHEN c."id" IS NOT NULL THEN p."quantityProduced" ELSE 0 END), 0) AS "snapshottedQty",
-              COALESCE(SUM(c."totalMaterialCost"), 0) AS "snapshottedCost"
-            FROM "Production" p
-            LEFT JOIN "ProductionCostSnapshot" c ON c."productionId" = p."id" AND c."tenantId" = p."tenantId"
-            WHERE p."tenantId" = ${input.tenantId}::uuid
-              AND p."plantId" IN (${plantIdsSql})
-              AND p."productionDate" < ${range.toExclusive}
-            GROUP BY p."plantId", p."brickSizeId"
-          ),
-          sold AS (
-            SELECT
-              s."plantId",
-              i."brickSizeId",
-              COALESCE(SUM(i."quantity"), 0) AS "soldQty"
-            FROM "Sale" s
-            JOIN "SaleItem" i ON i."saleId" = s."id" AND i."tenantId" = s."tenantId"
-            WHERE s."tenantId" = ${input.tenantId}::uuid
-              AND s."plantId" IN (${plantIdsSql})
-              AND s."salesStatus"::text = 'COMPLETED'
-              AND s."salesDate" >= ${range.from}
-              AND s."salesDate" < ${range.toExclusive}
-            GROUP BY s."plantId", i."brickSizeId"
-          )
-          SELECT
-            sold."plantId",
-            COALESCE(SUM(sold."soldQty"), 0) AS "soldQuantity",
-            COALESCE(SUM(
-              CASE
-                WHEN pc."allProducedQty" > 0 AND pc."snapshottedQty" > 0
-                  THEN sold."soldQty" * LEAST(1, pc."snapshottedQty" / pc."allProducedQty")
-                ELSE 0
-              END
-            ), 0) AS "costedQuantity",
-            COALESCE(SUM(
-              CASE
-                WHEN pc."snapshottedQty" > 0
-                  THEN sold."soldQty" * (pc."snapshottedCost" / pc."snapshottedQty")
-                ELSE 0
-              END
-            ), 0) AS "estimatedCogs"
-          FROM sold
-          LEFT JOIN production_cost pc
-            ON pc."plantId" = sold."plantId" AND pc."brickSizeId" = sold."brickSizeId"
-          GROUP BY sold."plantId"
-        `),
-        prisma.$queryRaw<MaterialResaleCogsRow[]>(Prisma.sql`
+          GROUP BY p."plantId", p."brickSizeId"
+        ),
+        sold AS (
           SELECT
             s."plantId",
-            COALESCE(SUM(COALESCE(m."costAmountSnapshot", 0)), 0) AS "cogs",
-            COUNT(*)::bigint AS "itemCount",
-            COALESCE(SUM(CASE WHEN COALESCE(m."costTrustedSnapshot", false) THEN 0 ELSE 1 END), 0)::bigint AS "untrustedCount"
+            i."brickSizeId",
+            COALESCE(SUM(i."quantity"), 0) AS "soldQty"
           FROM "Sale" s
-          JOIN "SaleMaterialItem" m ON m."saleId" = s."id" AND m."tenantId" = s."tenantId"
+          JOIN "SaleItem" i ON i."saleId" = s."id" AND i."tenantId" = s."tenantId"
           WHERE s."tenantId" = ${input.tenantId}::uuid
             AND s."plantId" IN (${plantIdsSql})
             AND s."salesStatus"::text = 'COMPLETED'
             AND s."salesDate" >= ${range.from}
             AND s."salesDate" < ${range.toExclusive}
-          GROUP BY s."plantId"
-        `)
-      ]);
+          GROUP BY s."plantId", i."brickSizeId"
+        )
+        SELECT
+          sold."plantId",
+          COALESCE(SUM(sold."soldQty"), 0) AS "soldQuantity",
+          COALESCE(SUM(
+            CASE
+              WHEN pc."allProducedQty" > 0 AND pc."snapshottedQty" > 0
+                THEN sold."soldQty" * LEAST(1, pc."snapshottedQty" / pc."allProducedQty")
+              ELSE 0
+            END
+          ), 0) AS "costedQuantity",
+          COALESCE(SUM(
+            CASE
+              WHEN pc."snapshottedQty" > 0
+                THEN sold."soldQty" * (pc."snapshottedCost" / pc."snapshottedQty")
+              ELSE 0
+            END
+          ), 0) AS "estimatedCogs"
+        FROM sold
+        LEFT JOIN production_cost pc
+          ON pc."plantId" = sold."plantId" AND pc."brickSizeId" = sold."brickSizeId"
+        GROUP BY sold."plantId"
+      `),
+      prisma.$queryRaw<BrickCostTrustRow[]>(Prisma.sql`
+        SELECT
+          p."plantId",
+          COUNT(DISTINCT c."id") FILTER (
+            WHERE EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(COALESCE(c."materialBreakdown", '[]'::jsonb)) AS item
+              WHERE COALESCE((item->>'costTrusted')::boolean, false) = false
+            )
+          )::bigint AS "untrustedSnapshotCount"
+        FROM "Production" p
+        JOIN "ProductionCostSnapshot" c ON c."productionId" = p."id" AND c."tenantId" = p."tenantId"
+        WHERE p."tenantId" = ${input.tenantId}::uuid
+          AND p."plantId" IN (${plantIdsSql})
+          AND p."productionDate" < ${range.toExclusive}
+          AND EXISTS (
+            SELECT 1
+            FROM "Sale" s
+            JOIN "SaleItem" i ON i."saleId" = s."id" AND i."tenantId" = s."tenantId"
+            WHERE s."tenantId" = p."tenantId"
+              AND s."plantId" = p."plantId"
+              AND i."brickSizeId" = p."brickSizeId"
+              AND s."salesStatus"::text = 'COMPLETED'
+              AND s."salesDate" >= ${range.from}
+              AND s."salesDate" < ${range.toExclusive}
+          )
+        GROUP BY p."plantId"
+      `),
+      prisma.$queryRaw<MaterialResaleCogsRow[]>(Prisma.sql`
+        SELECT
+          s."plantId",
+          COALESCE(SUM(COALESCE(m."costAmountSnapshot", 0)), 0) AS "cogs",
+          COUNT(*)::bigint AS "itemCount",
+          COALESCE(SUM(CASE WHEN COALESCE(m."costTrustedSnapshot", false) THEN 0 ELSE 1 END), 0)::bigint AS "untrustedCount"
+        FROM "Sale" s
+        JOIN "SaleMaterialItem" m ON m."saleId" = s."id" AND m."tenantId" = s."tenantId"
+        WHERE s."tenantId" = ${input.tenantId}::uuid
+          AND s."plantId" IN (${plantIdsSql})
+          AND s."salesStatus"::text = 'COMPLETED'
+          AND s."salesDate" >= ${range.from}
+          AND s."salesDate" < ${range.toExclusive}
+        GROUP BY s."plantId"
+      `)
+    ]);
 
     const sales = new Map(salesRows.map((row) => [row.plantId, row]));
     const collections = new Map(collectionRows.map((row) => [row.plantId, row]));
@@ -274,6 +315,7 @@ export class DashboardProfitabilityService {
     const labour = new Map(labourRows.map((row) => [row.plantId, row]));
     const production = new Map(productionRows.map((row) => [row.plantId, row]));
     const brickCogs = new Map(brickCogsRows.map((row) => [row.plantId, row]));
+    const brickCostTrust = new Map(brickCostTrustRows.map((row) => [row.plantId, row]));
     const materialResale = new Map(materialResaleRows.map((row) => [row.plantId, row]));
 
     const rows = plants.map((plant) => {
@@ -284,6 +326,7 @@ export class DashboardProfitabilityService {
       const labourWork = labour.get(plant.id);
       const productionCost = production.get(plant.id);
       const brickCost = brickCogs.get(plant.id);
+      const brickTrust = brickCostTrust.get(plant.id);
       const resaleCost = materialResale.get(plant.id);
 
       return this.buildMetrics({
@@ -313,6 +356,7 @@ export class DashboardProfitabilityService {
         brickSoldQuantity: n(brickCost?.soldQuantity),
         brickCostedQuantity: n(brickCost?.costedQuantity),
         estimatedBrickMaterialCogs: n(brickCost?.estimatedCogs),
+        brickCostUntrustedSnapshotCount: n(brickTrust?.untrustedSnapshotCount),
         materialResaleCogs: n(resaleCost?.cogs),
         materialResaleItemCount: n(resaleCost?.itemCount),
         materialResaleUntrustedCount: n(resaleCost?.untrustedCount)
@@ -335,7 +379,7 @@ export class DashboardProfitabilityService {
         },
         methodology: "ESTIMATED_OPERATING_PROFITABILITY_V1",
         accountingNote:
-          "Management estimate only. GST is excluded from revenue, purchases are shown separately, finished-brick material COGS is estimated from recorded production cost snapshots, and material resale uses sale-time cost snapshots."
+          "Management estimate only. GST is excluded from revenue, purchases are shown separately, finished-brick material COGS is estimated from recorded production cost snapshots, and confidence reflects recorded valuation trust. Material resale uses sale-time cost snapshots."
       },
       summary,
       plants: rows
@@ -363,6 +407,7 @@ export class DashboardProfitabilityService {
     brickSoldQuantity: number;
     brickCostedQuantity: number;
     estimatedBrickMaterialCogs: number;
+    brickCostUntrustedSnapshotCount: number;
     materialResaleCogs: number;
     materialResaleItemCount: number;
     materialResaleUntrustedCount: number;
@@ -377,9 +422,14 @@ export class DashboardProfitabilityService {
       input.labourCost -
       input.operatingExpenses;
     const operatingMarginPct = input.netSalesRevenue > 0 ? (estimatedOperatingProfit / input.netSalesRevenue) * 100 : null;
-    const confidence = this.confidence(brickCostCoveragePct, input.materialResaleUntrustedCount);
+    const confidence = this.confidence(
+      brickCostCoveragePct,
+      input.materialResaleUntrustedCount,
+      input.brickCostUntrustedSnapshotCount
+    );
     const warnings: string[] = ["NOT_STATUTORY_PNL"];
     if (brickCostCoveragePct < 99.995 && input.brickSoldQuantity > 0) warnings.push("BRICK_COST_COVERAGE_PARTIAL");
+    if (input.brickCostUntrustedSnapshotCount > 0) warnings.push("BRICK_COST_SNAPSHOT_UNTRUSTED");
     if (input.materialResaleUntrustedCount > 0) warnings.push("MATERIAL_RESALE_COST_UNTRUSTED");
 
     return {
@@ -409,6 +459,7 @@ export class DashboardProfitabilityService {
       brickSoldQuantity: input.brickSoldQuantity,
       brickCostedQuantity: input.brickCostedQuantity,
       brickCostCoveragePct: pct(brickCostCoveragePct),
+      brickCostUntrustedSnapshotCount: input.brickCostUntrustedSnapshotCount,
       materialResaleItemCount: input.materialResaleItemCount,
       materialResaleUntrustedCount: input.materialResaleUntrustedCount,
       confidence,
@@ -425,8 +476,13 @@ export class DashboardProfitabilityService {
     const brickSoldQuantity = sum("brickSoldQuantity");
     const brickCostedQuantity = sum("brickCostedQuantity");
     const brickCostCoveragePct = brickSoldQuantity > 0 ? (brickCostedQuantity / brickSoldQuantity) * 100 : 100;
+    const brickCostUntrustedSnapshotCount = sum("brickCostUntrustedSnapshotCount");
     const materialResaleUntrustedCount = sum("materialResaleUntrustedCount");
-    const confidence = this.confidence(brickCostCoveragePct, materialResaleUntrustedCount);
+    const confidence = this.confidence(
+      brickCostCoveragePct,
+      materialResaleUntrustedCount,
+      brickCostUntrustedSnapshotCount
+    );
     const warnings = new Set<string>(["NOT_STATUTORY_PNL"]);
     rows.flatMap((row) => row.warnings).forEach((warning) => warnings.add(warning));
 
@@ -448,14 +504,19 @@ export class DashboardProfitabilityService {
       brickSoldQuantity,
       brickCostedQuantity,
       brickCostCoveragePct: pct(Math.max(0, Math.min(100, brickCostCoveragePct))),
+      brickCostUntrustedSnapshotCount,
       materialResaleUntrustedCount,
       confidence,
       warnings: [...warnings]
     };
   }
 
-  private confidence(coveragePct: number, untrustedMaterialResaleCount: number): "HIGH" | "PARTIAL" | "LOW" {
-    if (untrustedMaterialResaleCount === 0 && coveragePct >= 99.995) return "HIGH";
+  private confidence(
+    coveragePct: number,
+    untrustedMaterialResaleCount: number,
+    untrustedBrickSnapshotCount: number
+  ): "HIGH" | "PARTIAL" | "LOW" {
+    if (untrustedMaterialResaleCount === 0 && untrustedBrickSnapshotCount === 0 && coveragePct >= 99.995) return "HIGH";
     if (coveragePct >= 80) return "PARTIAL";
     return "LOW";
   }
@@ -479,6 +540,7 @@ export class DashboardProfitabilityService {
       brickSoldQuantity: 0,
       brickCostedQuantity: 0,
       brickCostCoveragePct: 100,
+      brickCostUntrustedSnapshotCount: 0,
       materialResaleUntrustedCount: 0,
       confidence: "HIGH" as const,
       warnings: ["NOT_STATUTORY_PNL"]
@@ -493,7 +555,7 @@ export class DashboardProfitabilityService {
         scope: { type: input.plantId ? "PLANT" : "ALL_ALLOWED", plantId: input.plantId ?? null, plantIds: [] },
         methodology: "ESTIMATED_OPERATING_PROFITABILITY_V1",
         accountingNote:
-          "Management estimate only. GST is excluded from revenue, purchases are shown separately, finished-brick material COGS is estimated from recorded production cost snapshots, and material resale uses sale-time cost snapshots."
+          "Management estimate only. GST is excluded from revenue, purchases are shown separately, finished-brick material COGS is estimated from recorded production cost snapshots, and confidence reflects recorded valuation trust. Material resale uses sale-time cost snapshots."
       },
       summary: zero,
       plants: []
