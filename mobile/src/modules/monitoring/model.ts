@@ -32,7 +32,7 @@ export function confidenceLabel(value: ProfitabilityConfidence) {
 }
 
 export function profitabilityMethodologyNote() {
-  return 'Management estimate only. GST is excluded from revenue and purchases are shown separately instead of being deducted as COGS. Finished-brick material COGS is estimated from recorded production cost snapshots; direct material resale uses sale-time cost snapshots.';
+  return 'Management estimate only. GST is excluded from revenue and purchases are shown separately instead of being deducted as COGS. Finished-brick material COGS is estimated from recorded production cost snapshots, and confidence also reflects whether the underlying inventory valuation was trusted. Direct material resale uses sale-time cost snapshots.';
 }
 
 export function labourDuplicationWarning() {
