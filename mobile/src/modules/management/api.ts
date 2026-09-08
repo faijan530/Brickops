@@ -4,7 +4,7 @@ export type Staff={id:string;fullName:string;email?:string|null;mobile:string;st
 export type MasterRow={id:string;name:string;code?:string;sizeLabel?:string;description?:string|null;status?:string;unit?:{id:string;name:string;code:string};unitId?:string};
 function qs(params:Record<string,string|number|undefined>){const s=new URLSearchParams();Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!=='')s.set(k,String(v));});const q=s.toString();return q?`?${q}`:'';}
 export const managementApi={
- plants:()=>apiRequest<PlantOption[]>('/staff/options/plants'), roles:()=>apiRequest<RoleOption[]>('/staff/options/roles'),
+ plants:()=>apiRequest<PlantOption[]>('/plants'), roles:()=>apiRequest<RoleOption[]>('/staff/options/roles'),
  staff:(params:Record<string,string|number|undefined>={})=>apiRequest<{rows:Staff[];total:number;page:number;pageSize:number}>(`/staff${qs({page:1,pageSize:100,...params})}`),
  createStaff:(payload:{fullName:string;mobile:string;email?:string|null;roleId:string;plantIds:string[];password:string;status?:'ACTIVE'|'INACTIVE'})=>apiRequest<Staff>('/staff',{method:'POST',body:JSON.stringify(payload)}),
  setStaffStatus:(id:string,status:'ACTIVE'|'INACTIVE')=>apiRequest<Staff>(`/staff/${id}/status`,{method:'PATCH',body:JSON.stringify({status})}),
