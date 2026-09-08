@@ -4,13 +4,39 @@ import { prisma } from "../../src/core/prisma/client";
 import { signAccessToken } from "../../src/modules/auth/utils/jwt";
 import { registerTenant, randomMobile } from "../helpers/vendor-test.utils";
 
-test("integration: P2C-12.2 creates additional plants safely and exposes them immediately", async () => {
+async function attachPlantLimitPlan(tenantId: string, maxPlants: number) {
+  const subscription = await prisma.tenantSubscription.findUniqueOrThrow({ where: { tenantId } });
+  const suffix = `${Date.now()}${Math.floor(Math.random() * 1_000_000)}`;
+  const plan = await prisma.saasPlan.create({
+    data: {
+      code: `P2C12_PLANTS_${suffix}`,
+      name: `P2C-12 Plant Limit ${suffix}`,
+      billingCycle: "MONTHLY",
+      price: 1,
+      currency: "INR",
+      trialDays: 0,
+      maxPlants,
+      maxUsers: 100,
+      features: {},
+      status: "ACTIVE",
+      isPublic: false,
+      sortOrder: 99999
+    }
+  });
+  await prisma.tenantSubscription.update({ where: { tenantId }, data: { planId: plan.id } });
+  return async () => {
+    await prisma.tenantSubscription.update({ where: { tenantId }, data: { planId: subscription.planId } });
+    await prisma.saasPlan.delete({ where: { id: plan.id } });
+  };
+}
+
+test("integration: P2C-12.2 creates five plants safely and exposes them immediately", async () => {
   const owner = await registerTenant();
   const { request, token, tenantId, userId } = owner;
 
   const createdPlantIds: string[] = [];
 
-  for (const suffix of ["B", "C", "D", "E"]) {
+  for (const suffix of ["A", "B", "C", "D", "E"]) {
     const response = await request
       .post("/api/v1/plants")
       .set("Authorization", `Bearer ${token}`)
@@ -98,8 +124,9 @@ test("integration: P2C-12.2 creates additional plants safely and exposes them im
     sessionId: managerSession.id
   });
 
-  // Preserve the existing backend contract: Manager creation remains supported.
-  // P2C-12.2 adds the new creation UI only for Owner; it does not silently narrow this API.
+  // Preserve the established backend contract. P2C-12.2 exposes the new
+  // customer-facing Add Plant action only to Owner; it does not silently
+  // narrow the pre-existing Owner/Manager API authorization.
   const managerCreate = await request
     .post("/api/v1/plants")
     .set("Authorization", `Bearer ${managerToken}`)
@@ -121,4 +148,40 @@ test("integration: P2C-12.2 creates additional plants safely and exposes them im
   });
   assert.ok(managerMembership);
   assert.equal(managerMembership.isActive, true);
+});
+
+test("integration: P2C-12.2 rejects creation beyond the plan plant limit without partial data", async () => {
+  const owner = await registerTenant();
+  const { request, token, tenantId } = owner;
+  const restorePlan = await attachPlantLimitPlan(tenantId, 1);
+
+  try {
+    const first = await request
+      .post("/api/v1/plants")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: `P2C12 Limit Plant ${Date.now()}`,
+        address: "Limit Plant Industrial Area",
+        state: "Madhya Pradesh",
+        district: "Rewa"
+      });
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+
+    const second = await request
+      .post("/api/v1/plants")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        name: `P2C12 Over Limit Plant ${Date.now()}`,
+        address: "Over Limit Industrial Area",
+        state: "Madhya Pradesh",
+        district: "Satna"
+      });
+
+    assert.equal(second.status, 403, JSON.stringify(second.body));
+    assert.equal(second.body.error?.code ?? second.body.errorCode, "PLAN_PLANT_LIMIT_REACHED");
+    assert.equal(await prisma.plant.count({ where: { tenantId, status: "ACTIVE", deletedAt: null } }), 1);
+    assert.equal(await prisma.userPlant.count({ where: { tenantId } }), 1);
+  } finally {
+    await restorePlan();
+  }
 });
