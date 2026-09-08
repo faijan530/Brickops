@@ -306,6 +306,7 @@ model User {
   sessions                   Session[]
   memberships                UserPlant[]
   auditLogs                  AuditLog[]
+  responsiblePlants          Plant[]               @relation("PlantResponsibleUser")
   vendorPayments             VendorPayment[]       @relation("VendorPaymentPaidByUser")
   expensesCreated            Expense[]             @relation("ExpenseCreatedByUser")
   expensesPaidBy             Expense[]             @relation("ExpensePaidByUser")
@@ -367,12 +368,15 @@ model Plant {
   mobile              String?
   isDefault           Boolean               @default(false)
   status              EntityStatus          @default(ACTIVE)
+  responsibleUserId   String?               @db.Uuid
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
   deletedAt           DateTime?
   tenant              Tenant                @relation(fields: [tenantId], references: [id])
+  responsibleUser     User?                 @relation("PlantResponsibleUser", fields: [responsibleUserId], references: [id], onDelete: SetNull)
   memberships         UserPlant[]
   sessions            Session[]
+  auditLogs           AuditLog[]
   materialPurchases   MaterialPurchase[]
   expenses            Expense[]
   expenseLedgers      ExpenseLedger[]
@@ -399,6 +403,7 @@ model Plant {
 
   @@unique([tenantId, name])
   @@index([tenantId])
+  @@index([tenantId, responsibleUserId])
 }
 
 model UserPlant {
@@ -918,7 +923,7 @@ model MaterialStock {
   tenantId          String       @db.Uuid
   plantId           String       @db.Uuid
   materialId        String       @db.Uuid
-  unitId            String       @db.Uuid
+  unitId             String       @db.Uuid
   currentQuantity   Decimal      @default(0) @db.Decimal(14, 3)
   lowStockThreshold Decimal      @default(0) @db.Decimal(14, 3)
   unitRate          Decimal?     @db.Decimal(12, 4)
@@ -982,6 +987,7 @@ model AuditLog {
   id         String   @id @default(uuid()) @db.Uuid
   tenantId   String?  @db.Uuid
   userId     String?  @db.Uuid
+  plantId    String?  @db.Uuid
   action     String
   entityType String
   entityId   String?  @db.Uuid
@@ -991,11 +997,13 @@ model AuditLog {
   createdAt  DateTime @default(now())
   tenant     Tenant?  @relation(fields: [tenantId], references: [id])
   user       User?    @relation(fields: [userId], references: [id])
+  plant      Plant?   @relation(fields: [plantId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
   @@index([userId])
   @@index([action])
   @@index([createdAt])
+  @@index([tenantId, plantId, createdAt])
 }
 
 model Production {
