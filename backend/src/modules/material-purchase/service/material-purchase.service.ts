@@ -1,20 +1,26 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { MaterialPurchaseRepository } from "../repository/material-purchase.repository";
 
 export class MaterialPurchaseService {
   private readonly repo = new MaterialPurchaseRepository();
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string, code = "PLANT_ACCESS_FORBIDDEN") {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access purchases for this plant", 403, code);
+  private ensurePlantAccess(scope: Awaited<ReturnType<typeof resolveOperationalPlantScope>>, plantId: string, code = "PLANT_ACCESS_FORBIDDEN") {
+    try {
+      assertOperationalPlantAccess(scope, plantId, "You are not authorized to access purchases for this plant");
+    } catch (error) {
+      if (error instanceof AppError && code !== "PLANT_ACCESS_FORBIDDEN") {
+        throw new AppError("You are not authorized to access purchases for this plant", 403, code);
+      }
+      throw error;
     }
   }
 
   async list(tenantId: string, userId: string, page?: number, pageSize?: number, plantId?: string) {
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    if (plantId) this.ensurePlantAccess(userPlants, plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const plantScope = await resolveOperationalPlantScope(tenantId, userId);
+    if (plantId) this.ensurePlantAccess(plantScope, plantId);
+    const scopedPlantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
     return this.repo.list(tenantId, page, pageSize, plantId, scopedPlantIds);
   }
 
@@ -22,8 +28,8 @@ export class MaterialPurchaseService {
     const row = await this.repo.findById(tenantId, id);
     if (!row) throw new AppError("Material purchase not found", 404, "MATERIAL_PURCHASE_NOT_FOUND");
 
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    this.ensurePlantAccess(userPlants, row.plantId);
+    const plantScope = await resolveOperationalPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, row.plantId);
     return row;
   }
 
@@ -50,14 +56,17 @@ export class MaterialPurchaseService {
     useAdvance?: boolean;
     advanceApplyAmount?: number;
   }) {
-    const [vendor, material, plant] = await Promise.all([this.repo.findVendor(input.tenantId, input.vendorId), this.repo.findMaterial(input.tenantId, input.materialId), this.repo.findPlant(input.tenantId, input.plantId)]);
+    const [vendor, material, plant, plantScope] = await Promise.all([
+      this.repo.findVendor(input.tenantId, input.vendorId),
+      this.repo.findMaterial(input.tenantId, input.materialId),
+      this.repo.findPlant(input.tenantId, input.plantId),
+      resolveOperationalPlantScope(input.tenantId, input.userId)
+    ]);
     if (!vendor) throw new AppError("Vendor not found", 404, "VENDOR_NOT_FOUND");
     if (!material) throw new AppError("Material not found", 404, "MATERIAL_NOT_FOUND");
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "MATERIAL_PURCHASE_IDEMPOTENCY_REQUIRED");
-
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, input.plantId);
+    this.ensurePlantAccess(plantScope, input.plantId);
 
     const quantity = new Prisma.Decimal(input.quantity);
     const rate = new Prisma.Decimal(input.rate);
@@ -119,8 +128,8 @@ export class MaterialPurchaseService {
     const purchase = await this.repo.findById(input.tenantId, input.purchaseId);
     if (!purchase) throw new AppError("Material purchase not found", 404, "MATERIAL_PURCHASE_NOT_FOUND");
 
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, purchase.plantId);
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    this.ensurePlantAccess(plantScope, purchase.plantId);
 
     return this.repo.deleteWithFinancials(input);
   }
