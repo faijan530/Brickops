@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -380,13 +380,18 @@ function ResponsibilityModal(props: {
             <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel="Close"><X size={22} color="#475569" /></Pressable>
           </View>
           <Text style={styles.modalHelp}>Selecting a person automatically ensures plant access. The previous person's access is not removed.</Text>
-          <View style={styles.staffList}>
+          <ScrollView
+            style={styles.staffList}
+            contentContainerStyle={styles.staffListContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <StaffOption name="Not assigned" role="Clear current responsibility" selected={props.selectedId === null} onPress={() => props.onSelect(null)} />
             {props.loadingStaff ? <View style={styles.staffLoading}><BrickLoadingSpinner size="sm" /><Text style={styles.loadingText}>Loading staff…</Text></View> : null}
             {props.staff.map((person) => (
               <StaffOption key={person.id} name={person.fullName} role={person.role.name} selected={props.selectedId === person.id} onPress={() => props.onSelect(person.id)} />
             ))}
-          </View>
+          </ScrollView>
           <View style={styles.modalActions}>
             <PressableMotion onPress={props.onClose} style={styles.cancelButton}><Text style={styles.cancelButtonText}>Cancel</Text></PressableMotion>
             <PressableMotion onPress={props.onSave} disabled={props.saving || props.loadingStaff} style={styles.saveButton}>
@@ -533,7 +538,8 @@ const styles = StyleSheet.create({
   modalTitle: { color: '#0F172A', fontSize: 18, fontWeight: '800' },
   modalSubtitle: { color: '#64748B', fontSize: 12, marginTop: 2 },
   modalHelp: { marginTop: 12, color: '#475569', fontSize: 11, lineHeight: 17, backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10 },
-  staffList: { marginTop: 12, gap: 7 },
+  staffList: { marginTop: 12, flexShrink: 1 },
+  staffListContent: { gap: 7, paddingBottom: 2 },
   staffOption: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 14, paddingHorizontal: 11, paddingVertical: 8 },
   staffOptionSelected: { borderColor: '#A7F3D0', backgroundColor: '#ECFDF5' },
   staffAvatar: { width: 34, height: 34, borderRadius: 11, backgroundColor: '#F8FAFC', alignItems: 'center', justifyContent: 'center' },
