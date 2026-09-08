@@ -11,6 +11,14 @@ const controller = new ActivityController();
 const activityRoles = requireRoles("Owner", "Manager", "Supervisor", "Accountant");
 
 router.get(
+  "/actors",
+  jwtAuthMiddleware,
+  activityRoles,
+  validateRequest(activityListQuerySchema),
+  asyncHandler(controller.actors)
+);
+
+router.get(
   "/",
   jwtAuthMiddleware,
   activityRoles,
