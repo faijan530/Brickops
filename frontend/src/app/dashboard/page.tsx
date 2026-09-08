@@ -25,6 +25,7 @@ import {
   useDashboardAlerts,
   useDashboardOverview,
   useDashboardPlantComparison,
+  useDashboardProfitability,
   useDashboardTrends
 } from "@/modules/dashboard/hooks";
 import type { DashboardAnalyticsParams, DashboardPeriod } from "@/modules/dashboard/api";
@@ -42,7 +43,8 @@ const quickActions = [
 export default function DashboardPage() {
   const { activePlant, plants, roleName } = useDashboardLayoutContext();
   const canUseAllPlants = roleName === "Owner" || roleName === "Manager" || roleName === "Accountant";
-  const canManagePlants = roleName === "Owner" || roleName === "Manager";
+  const canManagePlants = roleName === "Owner";
+  const canViewProfitability = roleName === "Owner" || roleName === "Manager" || roleName === "Accountant";
   const [scope, setScope] = useState<"ACTIVE_PLANT" | "ALL_ALLOWED">(roleName === "Owner" ? "ALL_ALLOWED" : "ACTIVE_PLANT");
   const [period, setPeriod] = useState<DashboardPeriod>("TODAY");
   const [dateFrom, setDateFrom] = useState("");
@@ -62,10 +64,12 @@ export default function DashboardPage() {
   const overviewQuery = useDashboardOverview(analyticsParams, customReady);
   const trendsQuery = useDashboardTrends(analyticsParams, customReady);
   const comparisonQuery = useDashboardPlantComparison(analyticsParams, customReady && scope === "ALL_ALLOWED" && canUseAllPlants);
+  const profitabilityQuery = useDashboardProfitability(analyticsParams, customReady && canViewProfitability);
   const alertsQuery = useDashboardAlerts({ plantId: scopedPlantId, unresolvedOnly: true });
   const controlActivityQuery = useActivity({ plantId: scopedPlantId, page: 1, pageSize: 100 }, customReady && canUseAllPlants);
 
   const overview = overviewQuery.data;
+  const profitability = profitabilityQuery.data;
   const alertRows = alertsQuery.data?.rows ?? [];
   const alerts = alertRows.slice(0, 3);
   const trendRows = (trendsQuery.data?.rows ?? []).slice(-10);
@@ -126,7 +130,7 @@ export default function DashboardPage() {
       {
         title: `${periodLabel(period)} Sales`,
         value: formatCurrency(overview.financial.sales.amount),
-        note: `${overview.financial.sales.count} sales`,
+        note: `${overview.financial.sales.count} sales · billed amount`,
         icon: ShoppingCart,
         tone: "success",
         changePct: overview.financial.sales.changePct,
@@ -160,7 +164,7 @@ export default function DashboardPage() {
       {
         title: `${periodLabel(period)} Purchases`,
         value: formatCurrency(overview.financial.purchases.amount),
-        note: `${overview.financial.purchases.count} purchases`,
+        note: `${overview.financial.purchases.count} purchases · inventory spend`,
         icon: PackagePlus,
         tone: "default",
         changePct: overview.financial.purchases.changePct,
@@ -176,6 +180,17 @@ export default function DashboardPage() {
         href: overview.financial.expenses.href
       }
     );
+  }
+
+  if (profitability?.summary) {
+    cards.push({
+      title: "Estimated Operating Profit",
+      value: formatCurrency(profitability.summary.estimatedOperatingProfit),
+      note: `${formatMargin(profitability.summary.operatingMarginPct)} margin · ${formatCoverage(profitability.summary.brickCostCoveragePct)} cost coverage`,
+      icon: profitability.summary.estimatedOperatingProfit >= 0 ? TrendingUp : TrendingDown,
+      tone: profitability.summary.estimatedOperatingProfit >= 0 ? "success" : "danger",
+      href: "/dashboard/profitability"
+    });
   }
 
   return (
@@ -229,6 +244,7 @@ export default function DashboardPage() {
                 </label>
               </>
             ) : null}
+            {canViewProfitability ? <Link href="/dashboard/profitability" className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><TrendingUp className="h-4 w-4" /> Profitability</Link> : null}
             <Link href="/dashboard/reports" className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
               <CalendarDays className="h-4 w-4" /> Reports
             </Link>
@@ -255,6 +271,10 @@ export default function DashboardPage() {
           <KpiCard key={card.title} {...card} />
         ))}
       </section>
+
+      {profitabilityQuery.isError && canViewProfitability ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Profitability estimate is temporarily unavailable. Existing dashboard values and business workflows are unaffected.</div>
+      ) : null}
 
       {trendRows.length ? (
         <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -285,16 +305,20 @@ export default function DashboardPage() {
         <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">{canManagePlants ? "Multi-Plant Control Center" : "Plant Comparison"}</h2>
-              <p className="text-sm text-slate-500">Same KPI rules, with responsibility, alerts and recent activity layered on top.</p>
+              <h2 className="text-lg font-semibold text-slate-900">{roleName === "Owner" ? "Multi-Plant Control Center" : "Plant Comparison"}</h2>
+              <p className="text-sm text-slate-500">Same KPI rules, with responsibility, alerts, profitability and recent activity layered on top.</p>
             </div>
-            {canManagePlants ? <Link href="/dashboard/plants" className="text-sm font-semibold text-[#C2410C] hover:underline">Manage responsibility</Link> : null}
+            <div className="flex flex-wrap gap-3">
+              {canViewProfitability ? <Link href="/dashboard/profitability" className="text-sm font-semibold text-[#C2410C] hover:underline">View profitability</Link> : null}
+              {canManagePlants ? <Link href="/dashboard/plants" className="text-sm font-semibold text-[#C2410C] hover:underline">Manage responsibility</Link> : null}
+            </div>
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {comparisonQuery.data.rows.map((row) => {
               const meta = plants.find((plant) => plant.id === row.plant.id);
               const plantAlerts = alertRows.filter((alert) => alert.plant?.id === row.plant.id);
               const lastActivity = controlActivityQuery.data?.rows.find((activity) => activity.plant?.id === row.plant.id);
+              const profitRow = profitability?.plants.find((item) => item.plant.id === row.plant.id);
               const health = resolvePlantHealth(meta, plantAlerts);
               return (
                 <article key={row.plant.id} className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
@@ -313,12 +337,13 @@ export default function DashboardPage() {
                   </div>
 
                   {row.operational ? <p className="mt-3 text-sm leading-6 text-slate-600">Production: <strong className="font-semibold text-slate-800">{formatCount(row.operational.productionQuantity)} pcs</strong><br />Finished stock: <strong className="font-semibold text-slate-800">{formatCount(row.operational.finishedAvailable)} pcs</strong></p> : null}
-                  {row.financial ? <p className="mt-2 text-sm leading-6 text-slate-600">Sales: <strong className="font-semibold text-slate-800">{formatCurrency(row.financial.salesAmount)}</strong><br />Expenses: <strong className="font-semibold text-slate-800">{formatCurrency(row.financial.expenseAmount)}</strong></p> : null}
+                  {row.financial ? <p className="mt-2 text-sm leading-6 text-slate-600">{profitRow ? <>Net Sales: <strong className="font-semibold text-slate-800">{formatCurrency(profitRow.netSalesRevenue)}</strong></> : <>Sales: <strong className="font-semibold text-slate-800">{formatCurrency(row.financial.salesAmount)}</strong></>}<br />Expenses: <strong className="font-semibold text-slate-800">{formatCurrency(row.financial.expenseAmount)}</strong>{profitRow ? <><br />Est. Op. Profit: <strong className={profitRow.estimatedOperatingProfit >= 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"}>{formatCurrency(profitRow.estimatedOperatingProfit)}</strong><br /><span className="text-xs">Margin {formatMargin(profitRow.operatingMarginPct)} · cost coverage {formatCoverage(profitRow.brickCostCoveragePct)}</span></> : null}</p> : null}
 
                   <div className="mt-3 border-t border-slate-200 pt-3">
                     <p className="text-xs text-slate-500">Last activity: <span className="font-medium text-slate-700">{lastActivity ? formatRelativeTime(lastActivity.occurredAt) : "No recent activity"}</span></p>
                     <div className="mt-3 flex gap-2">
                       <Link href={`/dashboard/activity?plantId=${row.plant.id}`} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Activity</Link>
+                      {canViewProfitability ? <Link href={`/dashboard/profitability?plantId=${row.plant.id}`} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Profitability</Link> : null}
                       {canManagePlants ? <Link href="/dashboard/plants" className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-slate-950 px-3 text-xs font-semibold text-white hover:bg-slate-800">Plant Control</Link> : null}
                     </div>
                   </div>
@@ -393,6 +418,16 @@ function formatCurrency(value?: number | null) {
 function formatCount(value?: number | null) {
   if (typeof value !== "number" || Number.isNaN(value)) return "0";
   return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(value);
+}
+
+function formatMargin(value?: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value)) return "—";
+  return `${value.toFixed(1)}%`;
+}
+
+function formatCoverage(value?: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value)) return "0%";
+  return `${Math.max(0, Math.min(100, value)).toFixed(value >= 99.95 ? 0 : 1)}%`;
 }
 
 function formatDateTime(value?: string | null) {
