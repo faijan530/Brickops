@@ -1,6 +1,6 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { AuditRepository } from "../../audit/repository/audit.repository";
-import { PlantRepository } from "../repository/plant.repository";
+import { PlantRepository, PlantUpdateInput } from "../repository/plant.repository";
 
 export class PlantService {
   private readonly plantRepository = new PlantRepository();
@@ -21,6 +21,7 @@ export class PlantService {
     await this.auditRepository.createLog({
       tenantId: payload.tenantId,
       userId: payload.createdByUserId,
+      plantId: plant.id,
       action: "PLANT_CREATED",
       entityType: "plant",
       entityId: plant.id,
@@ -39,7 +40,7 @@ export class PlantService {
     tenantId: string;
     plantId: string;
     userId: string;
-    updates: Partial<{ name: string; address: string; state: string; district: string; status: "ACTIVE" | "INACTIVE" }>;
+    updates: PlantUpdateInput;
     ipAddress?: string;
   }) {
     const updated = await this.plantRepository.updatePlant(payload.tenantId, payload.plantId, payload.updates);
@@ -47,14 +48,40 @@ export class PlantService {
       throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     }
 
-    await this.auditRepository.createLog({
-      tenantId: payload.tenantId,
-      userId: payload.userId,
-      action: "PLANT_UPDATED",
-      entityType: "plant",
-      entityId: payload.plantId,
-      ipAddress: payload.ipAddress,
-      newValue: payload.updates
-    });
+    const responsibilityWasRequested = Object.prototype.hasOwnProperty.call(payload.updates, "responsibleUserId");
+    const responsibilityChanged =
+      responsibilityWasRequested && updated.previousResponsibleUserId !== updated.plant.responsibleUserId;
+
+    if (responsibilityChanged) {
+      await this.auditRepository.createLog({
+        tenantId: payload.tenantId,
+        userId: payload.userId,
+        plantId: payload.plantId,
+        action: "PLANT_RESPONSIBLE_CHANGED",
+        entityType: "plant",
+        entityId: payload.plantId,
+        ipAddress: payload.ipAddress,
+        oldValue: { responsibleUserId: updated.previousResponsibleUserId },
+        newValue: { responsibleUserId: updated.plant.responsibleUserId }
+      });
+    }
+
+    const nonResponsibilityUpdates = { ...payload.updates };
+    delete nonResponsibilityUpdates.responsibleUserId;
+
+    if (Object.keys(nonResponsibilityUpdates).length > 0) {
+      await this.auditRepository.createLog({
+        tenantId: payload.tenantId,
+        userId: payload.userId,
+        plantId: payload.plantId,
+        action: "PLANT_UPDATED",
+        entityType: "plant",
+        entityId: payload.plantId,
+        ipAddress: payload.ipAddress,
+        newValue: nonResponsibilityUpdates
+      });
+    }
+
+    return updated.plant;
   }
 }
