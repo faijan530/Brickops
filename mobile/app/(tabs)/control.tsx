@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { OwnerControlScreen } from '@/modules/monitoring/OwnerControlScreen';
 import { canUseOwnerControl } from '@/modules/monitoring/model';
@@ -8,6 +9,7 @@ import { canUseOwnerControl } from '@/modules/monitoring/model';
 export default function OwnerControlRoute() {
   const user = useAuthAccessStore((state) => state.user);
   const isOwner = canUseOwnerControl(user?.role.name);
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.container}>
@@ -17,7 +19,11 @@ export default function OwnerControlRoute() {
           accessibilityRole="button"
           accessibilityLabel="Add plant"
           onPress={() => router.push('/add-plant')}
-          style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+          style={({ pressed }) => [
+            styles.addButton,
+            { bottom: insets.bottom + 72 },
+            pressed && styles.addButtonPressed,
+          ]}
         >
           <Plus size={18} color="#FFFFFF" />
           <Text style={styles.addButtonText}>Add Plant</Text>
@@ -32,7 +38,6 @@ const styles = StyleSheet.create({
   addButton: {
     position: 'absolute',
     right: 18,
-    bottom: 18,
     zIndex: 20,
     minHeight: 48,
     flexDirection: 'row',
