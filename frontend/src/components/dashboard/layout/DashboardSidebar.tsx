@@ -76,7 +76,7 @@ const groups: NavGroup[] = [
     icon: Users,
     items: [
       { id: "activity", label: "Activity Center", href: "/dashboard/activity", icon: History },
-      { id: "plants", label: "Plant Control", href: "/dashboard/plants", roles: ["Owner", "Manager"], icon: Building },
+      { id: "plants", label: "Plant Control", href: "/dashboard/plants", roles: ["Owner"], icon: Building },
       { id: "customers", label: "Customers", href: "/dashboard/customers", icon: Users },
       { id: "vendors", label: "Vendors", href: "/dashboard/vendors", icon: Building2 },
       { id: "cashiers", label: "Cashier Accounts", href: "/dashboard/cashiers", icon: ShieldUser },
