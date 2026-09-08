@@ -1,8 +1,9 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, InputHTMLAttributes, useState } from "react";
 import { Building2, X } from "lucide-react";
 import { useCreatePlant } from "../hooks";
+import { normalizeAndValidatePlantCreation } from "../validation";
 import { getErrorMessage } from "@/utils/error";
 
 type Props = {
@@ -27,8 +28,6 @@ const initialForm: FormState = {
   mobile: ""
 };
 
-const mobilePattern = /^[6-9]\d{9}$/;
-
 export function AddPlantDialog({ open, onClose, onCreated }: Props) {
   const createPlant = useCreatePlant();
   const [form, setForm] = useState<FormState>(initialForm);
@@ -50,38 +49,14 @@ export function AddPlantDialog({ open, onClose, onCreated }: Props) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    const name = form.name.trim();
-    const address = form.address.trim();
-    const state = form.state.trim();
-    const district = form.district.trim();
-    const mobile = form.mobile.trim();
-
-    if (name.length < 2 || name.length > 120) {
-      setError("Plant name must be between 2 and 120 characters.");
-      return;
-    }
-    if (address.length < 5 || address.length > 200) {
-      setError("Plant address must be between 5 and 200 characters.");
-      return;
-    }
-    if (state.length < 2 || state.length > 80 || district.length < 2 || district.length > 80) {
-      setError("Please enter a valid state and district.");
-      return;
-    }
-    if (mobile && !mobilePattern.test(mobile)) {
-      setError("Enter a valid 10-digit Indian mobile number.");
+    const validated = normalizeAndValidatePlantCreation(form);
+    if (!validated.ok) {
+      setError(validated.message);
       return;
     }
 
     try {
-      const plant = await createPlant.mutateAsync({
-        name,
-        address,
-        state,
-        district,
-        ...(mobile ? { mobile } : {})
-      });
+      const plant = await createPlant.mutateAsync(validated.payload);
       setForm(initialForm);
       setError(null);
       onClose();
@@ -158,7 +133,7 @@ function Field({
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
   return (
     <label className="block text-sm font-semibold text-slate-700">
       {label} {required ? <span className="text-rose-600">*</span> : null}
