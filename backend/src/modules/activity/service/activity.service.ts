@@ -24,6 +24,7 @@ const ACTIVITY_DEFINITIONS: Record<string, ActivityDefinition> = {
   SALE_CREATED: { category: "SALES", title: "Sale created", href: "/dashboard/sales" },
   SALE_CANCELLED: { category: "SALES", title: "Sale cancelled", href: "/dashboard/sales" },
   MATERIAL_PURCHASE_CREATED: { category: "PURCHASES", title: "Material purchase recorded", href: "/dashboard/material-purchases" },
+  MATERIAL_PURCHASE_DELETED: { category: "PURCHASES", title: "Material purchase deleted", href: "/dashboard/material-purchases" },
   PURCHASE_CREATED: { category: "PURCHASES", title: "Purchase recorded", href: "/dashboard/material-purchases" },
   EXPENSE_CREATED: { category: "EXPENSES", title: "Expense recorded", href: "/dashboard/expenses" },
   EXPENSE_UPDATED: { category: "EXPENSES", title: "Expense updated", href: "/dashboard/expenses" },
@@ -42,9 +43,12 @@ const ACTIVITY_DEFINITIONS: Record<string, ActivityDefinition> = {
   PLANT_UPDATED: { category: "PLANT", title: "Plant updated", href: "/dashboard/plants" },
   PLANT_RESPONSIBLE_CHANGED: { category: "PLANT", title: "Responsible person changed", href: "/dashboard/plants" },
   STAFF_CREATED: { category: "STAFF", title: "Staff member created", href: "/dashboard/staff" },
+  STAFF_UPDATED: { category: "STAFF", title: "Staff member updated", href: "/dashboard/staff" },
   STAFF_ROLE_CHANGED: { category: "STAFF", title: "Staff role changed", href: "/dashboard/staff" },
   STAFF_PLANTS_CHANGED: { category: "STAFF", title: "Staff plant access changed", href: "/dashboard/staff" },
-  STAFF_STATUS_CHANGED: { category: "STAFF", title: "Staff status changed", href: "/dashboard/staff" }
+  STAFF_STATUS_CHANGED: { category: "STAFF", title: "Staff status changed", href: "/dashboard/staff" },
+  STAFF_ACTIVATED: { category: "STAFF", title: "Staff member activated", href: "/dashboard/staff" },
+  STAFF_DEACTIVATED: { category: "STAFF", title: "Staff member deactivated", href: "/dashboard/staff" }
 };
 
 const categoriesForRole = (roleName: string): ActivityCategory[] => {
@@ -52,6 +56,10 @@ const categoriesForRole = (roleName: string): ActivityCategory[] => {
   if (roleName === "Accountant") return ["SALES", "PURCHASES", "EXPENSES", "PAYMENTS", "PLANT"];
   return ["PRODUCTION", "SALES", "PURCHASES", "EXPENSES", "PAYMENTS", "INVENTORY", "LABOUR", "PLANT", "STAFF"];
 };
+
+const staffActions = () => Object.entries(ACTIVITY_DEFINITIONS)
+  .filter(([, definition]) => definition.category === "STAFF")
+  .map(([action]) => action);
 
 const startOfIndiaDate = (date: string) => new Date(`${date}T00:00:00+05:30`);
 const endOfIndiaDate = (date: string) => new Date(`${date}T23:59:59.999+05:30`);
@@ -139,11 +147,15 @@ export class ActivityService {
     const allowedActions = Object.entries(ACTIVITY_DEFINITIONS)
       .filter(([, definition]) => visibleCategories.includes(definition.category))
       .map(([action]) => action);
+    const allowTenantLevelStaff = !input.plantId && visibleCategories.includes("STAFF");
+    const plantScope: Prisma.AuditLogWhereInput = allowTenantLevelStaff
+      ? { OR: [{ plantId: { in: plantIds } }, { plantId: null, action: { in: staffActions() } }] }
+      : { plantId: { in: plantIds } };
 
     const actorRows = await prisma.auditLog.findMany({
       where: {
         tenantId: input.tenantId,
-        plantId: { in: plantIds },
+        ...plantScope,
         userId: { not: null },
         action: { in: allowedActions }
       },
@@ -197,7 +209,7 @@ export class ActivityService {
     const allowTenantLevelStaff = !input.plantId && visibleCategories.includes("STAFF") && (!input.category || input.category === "STAFF");
 
     const plantScope: Prisma.AuditLogWhereInput = allowTenantLevelStaff
-      ? { OR: [{ plantId: { in: plantIds } }, { plantId: null, action: { in: Object.entries(ACTIVITY_DEFINITIONS).filter(([, d]) => d.category === "STAFF").map(([a]) => a) } }] }
+      ? { OR: [{ plantId: { in: plantIds } }, { plantId: null, action: { in: staffActions() } }] }
       : { plantId: { in: plantIds } };
 
     const where: Prisma.AuditLogWhereInput = {
