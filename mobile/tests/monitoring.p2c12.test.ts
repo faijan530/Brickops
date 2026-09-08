@@ -55,5 +55,6 @@ test('P2C-12 mobile profitability explanation protects accounting semantics', ()
   assert.match(note, /GST is excluded/i);
   assert.match(note, /purchases are shown separately/i);
   assert.match(note, /not.*COGS|instead of being deducted as COGS/i);
+  assert.match(note, /valuation was trusted/i);
   assert.match(labourDuplicationWarning(), /do not count them twice/i);
 });
