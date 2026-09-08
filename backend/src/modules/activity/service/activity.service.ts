@@ -16,34 +16,35 @@ export type ActivityCategory =
 type ActivityDefinition = {
   category: ActivityCategory;
   title: string;
+  href: string;
 };
 
 const ACTIVITY_DEFINITIONS: Record<string, ActivityDefinition> = {
-  PRODUCTION_CREATED: { category: "PRODUCTION", title: "Production recorded" },
-  SALE_CREATED: { category: "SALES", title: "Sale created" },
-  SALE_CANCELLED: { category: "SALES", title: "Sale cancelled" },
-  MATERIAL_PURCHASE_CREATED: { category: "PURCHASES", title: "Material purchase recorded" },
-  PURCHASE_CREATED: { category: "PURCHASES", title: "Purchase recorded" },
-  EXPENSE_CREATED: { category: "EXPENSES", title: "Expense recorded" },
-  EXPENSE_UPDATED: { category: "EXPENSES", title: "Expense updated" },
-  EXPENSE_CANCELLED: { category: "EXPENSES", title: "Expense cancelled" },
-  CUSTOMER_PAYMENT_CREATED: { category: "PAYMENTS", title: "Customer payment received" },
-  CUSTOMER_PAYMENT_RECEIVED: { category: "PAYMENTS", title: "Customer payment received" },
-  CUSTOMER_PAYMENT_REVERSED: { category: "PAYMENTS", title: "Customer payment reversed" },
-  VENDOR_PAYMENT_CREATED: { category: "PAYMENTS", title: "Vendor payment recorded" },
-  VENDOR_PAYMENT_REVERSED: { category: "PAYMENTS", title: "Vendor payment reversed" },
-  MATERIAL_ADJUSTMENT_CREATED: { category: "INVENTORY", title: "Material stock adjusted" },
-  FINISHED_GOODS_ADJUSTMENT_CREATED: { category: "INVENTORY", title: "Finished stock adjusted" },
-  DAMAGE_ENTRY_CREATED: { category: "INVENTORY", title: "Damaged bricks recorded" },
-  LABOUR_WORK_CREATED: { category: "LABOUR", title: "Labour work recorded" },
-  LABOUR_PAYMENT_CREATED: { category: "LABOUR", title: "Labour payment recorded" },
-  PLANT_CREATED: { category: "PLANT", title: "Plant created" },
-  PLANT_UPDATED: { category: "PLANT", title: "Plant updated" },
-  PLANT_RESPONSIBLE_CHANGED: { category: "PLANT", title: "Responsible person changed" },
-  STAFF_CREATED: { category: "STAFF", title: "Staff member created" },
-  STAFF_ROLE_CHANGED: { category: "STAFF", title: "Staff role changed" },
-  STAFF_PLANTS_CHANGED: { category: "STAFF", title: "Staff plant access changed" },
-  STAFF_STATUS_CHANGED: { category: "STAFF", title: "Staff status changed" }
+  PRODUCTION_CREATED: { category: "PRODUCTION", title: "Production recorded", href: "/dashboard/production" },
+  SALE_CREATED: { category: "SALES", title: "Sale created", href: "/dashboard/sales" },
+  SALE_CANCELLED: { category: "SALES", title: "Sale cancelled", href: "/dashboard/sales" },
+  MATERIAL_PURCHASE_CREATED: { category: "PURCHASES", title: "Material purchase recorded", href: "/dashboard/material-purchases" },
+  PURCHASE_CREATED: { category: "PURCHASES", title: "Purchase recorded", href: "/dashboard/material-purchases" },
+  EXPENSE_CREATED: { category: "EXPENSES", title: "Expense recorded", href: "/dashboard/expenses" },
+  EXPENSE_UPDATED: { category: "EXPENSES", title: "Expense updated", href: "/dashboard/expenses" },
+  EXPENSE_CANCELLED: { category: "EXPENSES", title: "Expense cancelled", href: "/dashboard/expenses" },
+  CUSTOMER_PAYMENT_CREATED: { category: "PAYMENTS", title: "Customer payment received", href: "/dashboard/customers" },
+  CUSTOMER_PAYMENT_RECEIVED: { category: "PAYMENTS", title: "Customer payment received", href: "/dashboard/customers" },
+  CUSTOMER_PAYMENT_REVERSED: { category: "PAYMENTS", title: "Customer payment reversed", href: "/dashboard/customers" },
+  VENDOR_PAYMENT_CREATED: { category: "PAYMENTS", title: "Vendor payment recorded", href: "/dashboard/vendors" },
+  VENDOR_PAYMENT_REVERSED: { category: "PAYMENTS", title: "Vendor payment reversed", href: "/dashboard/vendors" },
+  MATERIAL_ADJUSTMENT_CREATED: { category: "INVENTORY", title: "Material stock adjusted", href: "/dashboard/material-adjustments" },
+  FINISHED_GOODS_ADJUSTMENT_CREATED: { category: "INVENTORY", title: "Finished stock adjusted", href: "/dashboard/production" },
+  DAMAGE_ENTRY_CREATED: { category: "INVENTORY", title: "Damaged bricks recorded", href: "/dashboard/production" },
+  LABOUR_WORK_CREATED: { category: "LABOUR", title: "Labour work recorded", href: "/dashboard/labour/work-entries" },
+  LABOUR_PAYMENT_CREATED: { category: "LABOUR", title: "Labour payment recorded", href: "/dashboard/labour/payments" },
+  PLANT_CREATED: { category: "PLANT", title: "Plant created", href: "/dashboard/plants" },
+  PLANT_UPDATED: { category: "PLANT", title: "Plant updated", href: "/dashboard/plants" },
+  PLANT_RESPONSIBLE_CHANGED: { category: "PLANT", title: "Responsible person changed", href: "/dashboard/plants" },
+  STAFF_CREATED: { category: "STAFF", title: "Staff member created", href: "/dashboard/staff" },
+  STAFF_ROLE_CHANGED: { category: "STAFF", title: "Staff role changed", href: "/dashboard/staff" },
+  STAFF_PLANTS_CHANGED: { category: "STAFF", title: "Staff plant access changed", href: "/dashboard/staff" },
+  STAFF_STATUS_CHANGED: { category: "STAFF", title: "Staff status changed", href: "/dashboard/staff" }
 };
 
 const categoriesForRole = (roleName: string): ActivityCategory[] => {
@@ -54,6 +55,50 @@ const categoriesForRole = (roleName: string): ActivityCategory[] => {
 
 const startOfIndiaDate = (date: string) => new Date(`${date}T00:00:00+05:30`);
 const endOfIndiaDate = (date: string) => new Date(`${date}T23:59:59.999+05:30`);
+
+const asRecord = (value: Prisma.JsonValue | null): Record<string, unknown> => {
+  if (!value || Array.isArray(value) || typeof value !== "object") return {};
+  return value as Record<string, unknown>;
+};
+
+const safeString = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+const safeNumber = (value: unknown) => {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+function detailFor(action: string, value: Prisma.JsonValue | null) {
+  const row = asRecord(value);
+  switch (action) {
+    case "SALE_CREATED": {
+      const invoice = safeString(row.invoiceNumber);
+      const amount = safeNumber(row.totalAmount);
+      return invoice && amount !== null ? `${invoice} · ₹${amount.toLocaleString("en-IN")}` : invoice ?? (amount !== null ? `₹${amount.toLocaleString("en-IN")}` : null);
+    }
+    case "PRODUCTION_CREATED": {
+      const quantity = safeNumber(row.quantityProduced);
+      return quantity !== null ? `${quantity.toLocaleString("en-IN")} pcs` : null;
+    }
+    case "MATERIAL_PURCHASE_CREATED":
+    case "PURCHASE_CREATED":
+    case "EXPENSE_CREATED":
+    case "CUSTOMER_PAYMENT_CREATED":
+    case "CUSTOMER_PAYMENT_RECEIVED":
+    case "VENDOR_PAYMENT_CREATED":
+    case "LABOUR_PAYMENT_CREATED": {
+      const amount = safeNumber(row.totalAmount ?? row.amount ?? row.finalAmount);
+      return amount !== null ? `₹${amount.toLocaleString("en-IN")}` : null;
+    }
+    case "MATERIAL_ADJUSTMENT_CREATED":
+    case "FINISHED_GOODS_ADJUSTMENT_CREATED":
+    case "DAMAGE_ENTRY_CREATED": {
+      const quantity = safeNumber(row.quantity);
+      return quantity !== null ? `${quantity.toLocaleString("en-IN")} units` : null;
+    }
+    default:
+      return null;
+  }
+}
 
 export class ActivityService {
   private async allowedPlantIds(input: { tenantId: string; userId: string; roleName: string; plantId?: string }) {
@@ -107,6 +152,14 @@ export class ActivityService {
       throw new AppError("This activity category is not available for your role", 403, "ACTIVITY_CATEGORY_FORBIDDEN");
     }
 
+    if (input.actorUserId) {
+      const actor = await prisma.user.findFirst({
+        where: { id: input.actorUserId, tenantId: input.tenantId, deletedAt: null },
+        select: { id: true }
+      });
+      if (!actor) throw new AppError("Activity actor is not available in this tenant", 400, "ACTIVITY_ACTOR_INVALID");
+    }
+
     const allowedActions = Object.entries(ACTIVITY_DEFINITIONS)
       .filter(([, definition]) => visibleCategories.includes(definition.category))
       .filter(([, definition]) => !input.category || definition.category === input.category)
@@ -114,10 +167,15 @@ export class ActivityService {
 
     const page = Math.max(1, input.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, input.pageSize ?? 30));
+    const allowTenantLevelStaff = !input.plantId && visibleCategories.includes("STAFF") && (!input.category || input.category === "STAFF");
+
+    const plantScope: Prisma.AuditLogWhereInput = allowTenantLevelStaff
+      ? { OR: [{ plantId: { in: plantIds } }, { plantId: null, action: { in: Object.entries(ACTIVITY_DEFINITIONS).filter(([, d]) => d.category === "STAFF").map(([a]) => a) } }] }
+      : { plantId: { in: plantIds } };
 
     const where: Prisma.AuditLogWhereInput = {
       tenantId: input.tenantId,
-      plantId: { in: plantIds },
+      ...plantScope,
       action: { in: allowedActions },
       ...(input.actorUserId ? { userId: input.actorUserId } : {}),
       ...(input.from || input.to
@@ -138,6 +196,7 @@ export class ActivityService {
           action: true,
           entityType: true,
           entityId: true,
+          newValue: true,
           createdAt: true,
           user: { select: { id: true, fullName: true } },
           plant: { select: { id: true, name: true } }
@@ -160,6 +219,8 @@ export class ActivityService {
             action: row.action,
             category: definition.category,
             title: definition.title,
+            detail: detailFor(row.action, row.newValue),
+            href: definition.href,
             plant: row.plant ? { id: row.plant.id, name: row.plant.name } : null,
             actor: row.user ? { id: row.user.id, name: row.user.fullName } : null,
             entityType: row.entityType,
@@ -169,7 +230,8 @@ export class ActivityService {
       }),
       total,
       page,
-      pageSize
+      pageSize,
+      generatedAt: new Date().toISOString()
     };
   }
 }
