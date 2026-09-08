@@ -1,29 +1,35 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { ProductionRepository } from "../repository/production.repository";
 import { prisma } from "../../../core/prisma/client";
 
 export class ProductionService {
   private readonly repo = new ProductionRepository();
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string, code = "PLANT_ACCESS_FORBIDDEN") {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access production for this plant", 403, code);
+  private ensurePlantAccess(scope: Awaited<ReturnType<typeof resolveOperationalPlantScope>>, plantId: string, code = "PLANT_ACCESS_FORBIDDEN") {
+    try {
+      assertOperationalPlantAccess(scope, plantId, "You are not authorized to access production for this plant");
+    } catch (error) {
+      if (error instanceof AppError && code !== "PLANT_ACCESS_FORBIDDEN") {
+        throw new AppError("You are not authorized to access production for this plant", 403, code);
+      }
+      throw error;
     }
   }
 
   async list(tenantId: string, userId: string, page?: number, pageSize?: number, plantId?: string) {
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    if (plantId) this.ensurePlantAccess(userPlants, plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const plantScope = await resolveOperationalPlantScope(tenantId, userId);
+    if (plantId) this.ensurePlantAccess(plantScope, plantId);
+    const scopedPlantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
     return this.repo.list(tenantId, page, pageSize, plantId, scopedPlantIds);
   }
 
   async findById(tenantId: string, userId: string, id: string) {
     const row = await this.repo.findById(tenantId, id);
     if (!row) throw new AppError("Production not found", 404, "PRODUCTION_NOT_FOUND");
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    this.ensurePlantAccess(userPlants, row.plantId);
+    const plantScope = await resolveOperationalPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, row.plantId);
     return row;
   }
 
@@ -73,12 +79,14 @@ export class ProductionService {
       }
     }
 
-    const [plant, brickSize] = await Promise.all([
+    const [plant, brickSize, plantScope] = await Promise.all([
       prisma.plant.findFirst({ where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null } }),
-      prisma.brickSize.findFirst({ where: { tenantId: input.tenantId, id: input.brickSizeId, status: "ACTIVE", deletedAt: null } })
+      prisma.brickSize.findFirst({ where: { tenantId: input.tenantId, id: input.brickSizeId, status: "ACTIVE", deletedAt: null } }),
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     if (!brickSize) throw new AppError("Brick size not found", 404, "BRICK_SIZE_NOT_FOUND");
+    this.ensurePlantAccess(plantScope, input.plantId);
 
     if (input.recipeId) {
       const recipe = await prisma.productionRecipe.findFirst({
@@ -112,9 +120,6 @@ export class ProductionService {
       if (!material) throw new AppError(`Material not found or inactive: ${row.materialId}`, 404, "MATERIAL_NOT_FOUND");
       if (material.unitId !== row.unitId) throw new AppError("Invalid unit for selected material", 400, "PRODUCTION_UNIT_MISMATCH");
     }
-
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, input.plantId);
 
     try {
       return await this.repo.createWithTransaction({
@@ -175,12 +180,12 @@ export class ProductionService {
     if (!input.materialConsumptions.length) {
       throw new AppError("At least one material consumption entry is required", 400, "PRODUCTION_CONSUMPTION_REQUIRED");
     }
-    const [plant, userPlants] = await Promise.all([
+    const [plant, plantScope] = await Promise.all([
       prisma.plant.findFirst({ where: { tenantId: input.tenantId, id: input.plantId, status: "ACTIVE", deletedAt: null } }),
-      this.repo.listUserPlants(input.tenantId, input.userId)
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    this.ensurePlantAccess(plantScope, input.plantId);
 
     return this.repo.previewCost({
       tenantId: input.tenantId,
