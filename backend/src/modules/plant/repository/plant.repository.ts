@@ -51,9 +51,19 @@ export class PlantRepository {
     });
   }
 
-  async listPlantsByTenantId(tenantId: string) {
+  async listPlantsByTenantId(tenantId: string, userId?: string, isOwner = true) {
     return prisma.plant.findMany({
-      where: { tenantId, deletedAt: null },
+      where: {
+        tenantId,
+        deletedAt: null,
+        ...(!isOwner && userId
+          ? {
+              memberships: {
+                some: { tenantId, userId, isActive: true }
+              }
+            }
+          : {})
+      },
       include: {
         responsibleUser: {
           select: {
@@ -65,6 +75,19 @@ export class PlantRepository {
         }
       },
       orderBy: { createdAt: "desc" }
+    });
+  }
+
+  async hasActivePlantAccess(tenantId: string, plantId: string, userId: string) {
+    return prisma.userPlant.findFirst({
+      where: {
+        tenantId,
+        plantId,
+        userId,
+        isActive: true,
+        plant: { tenantId, deletedAt: null }
+      },
+      select: { id: true }
     });
   }
 
