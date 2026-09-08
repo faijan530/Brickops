@@ -59,9 +59,17 @@ test("integration: P2C-12 operating profitability excludes GST/purchases from pr
   const customer = await prisma.customer.create({
     data: { tenantId, name: `Profit Customer ${Date.now()}` }
   });
+  const brick = await prisma.brickSize.create({
+    data: {
+      tenantId,
+      name: `Profit Brick ${Date.now()}`,
+      sizeLabel: "230x110x75 mm",
+      status: "ACTIVE"
+    }
+  });
 
   // GST-inclusive billed amount is ₹118,000, but profitability revenue must be the ₹100,000 taxable value.
-  await prisma.sale.create({
+  const sale = await prisma.sale.create({
     data: {
       tenantId,
       plantId: plantA.id,
@@ -79,6 +87,47 @@ test("integration: P2C-12 operating profitability excludes GST/purchases from pr
       paidAmount: 0,
       dueAmount: 118000,
       createdBy: userId
+    }
+  });
+  await prisma.saleItem.create({
+    data: {
+      tenantId,
+      saleId: sale.id,
+      brickSizeId: brick.id,
+      quantity: 10,
+      rate: 10000,
+      amount: 100000
+    }
+  });
+
+  // Full brick-cost coverage can still be lower-confidence when the immutable
+  // production snapshot says its source inventory valuation was not trusted.
+  const production = await prisma.production.create({
+    data: {
+      tenantId,
+      plantId: plantA.id,
+      brickSizeId: brick.id,
+      productionDate: now,
+      quantityProduced: 10,
+      createdBy: userId
+    }
+  });
+  await prisma.productionCostSnapshot.create({
+    data: {
+      tenantId,
+      productionId: production.id,
+      totalMaterialCost: 1000,
+      costPerBrick: 100,
+      materialBreakdown: [
+        {
+          materialId: "test-material",
+          quantityConsumed: "10",
+          unitRate: "100",
+          lineCost: "1000",
+          costMethod: "OPENING_BALANCE_FALLBACK",
+          costTrusted: false
+        }
+      ] as never
     }
   });
 
@@ -140,11 +189,17 @@ test("integration: P2C-12 operating profitability excludes GST/purchases from pr
   assert.equal(ownerProfit.body.data.summary.gstCollected, 18000);
   assert.equal(ownerProfit.body.data.summary.purchaseSpend, 80000);
   assert.equal(ownerProfit.body.data.summary.operatingExpenses, 10000);
-  // Purchase spend is inventory acquisition, not direct COGS: ₹100,000 revenue - ₹10,000 expense = ₹90,000.
-  assert.equal(ownerProfit.body.data.summary.estimatedOperatingProfit, 90000);
-  assert.equal(ownerProfit.body.data.summary.operatingMarginPct, 90);
+  assert.equal(ownerProfit.body.data.summary.productionMaterialCostIncurred, 1000);
+  assert.equal(ownerProfit.body.data.summary.estimatedBrickMaterialCogs, 1000);
+  // Purchase spend is inventory acquisition, not direct COGS: ₹100,000 revenue - ₹1,000 estimated brick COGS - ₹10,000 expense = ₹89,000.
+  assert.equal(ownerProfit.body.data.summary.estimatedOperatingProfit, 89000);
+  assert.equal(ownerProfit.body.data.summary.operatingMarginPct, 89);
+  assert.equal(ownerProfit.body.data.summary.brickCostCoveragePct, 100);
+  assert.equal(ownerProfit.body.data.summary.brickCostUntrustedSnapshotCount, 1);
+  assert.equal(ownerProfit.body.data.summary.confidence, "PARTIAL");
   assert.equal(ownerProfit.body.data.metadata.methodology, "ESTIMATED_OPERATING_PROFITABILITY_V1");
   assert.ok(ownerProfit.body.data.summary.warnings.includes("NOT_STATUTORY_PNL"));
+  assert.ok(ownerProfit.body.data.summary.warnings.includes("BRICK_COST_SNAPSHOT_UNTRUSTED"));
 
   const allPlants = await request
     .get("/api/v1/dashboard/profitability?period=TODAY")
