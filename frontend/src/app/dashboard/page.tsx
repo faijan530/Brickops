@@ -19,6 +19,8 @@ import {
   Wallet
 } from "lucide-react";
 import { useDashboardLayoutContext } from "@/components/dashboard/layout";
+import { RecentActivity } from "@/components/dashboard/widgets/RecentActivity";
+import { useActivity } from "@/modules/activity/hooks";
 import {
   useDashboardAlerts,
   useDashboardOverview,
@@ -26,6 +28,7 @@ import {
   useDashboardTrends
 } from "@/modules/dashboard/hooks";
 import type { DashboardAnalyticsParams, DashboardPeriod } from "@/modules/dashboard/api";
+import type { PlantDto } from "@/types/api";
 
 const quickActions = [
   { title: "Record Production", href: "/dashboard/production/entry", icon: Factory },
@@ -37,30 +40,34 @@ const quickActions = [
 ] as const;
 
 export default function DashboardPage() {
-  const { activePlant, roleName } = useDashboardLayoutContext();
+  const { activePlant, plants, roleName } = useDashboardLayoutContext();
   const canUseAllPlants = roleName === "Owner" || roleName === "Manager" || roleName === "Accountant";
+  const canManagePlants = roleName === "Owner" || roleName === "Manager";
   const [scope, setScope] = useState<"ACTIVE_PLANT" | "ALL_ALLOWED">(roleName === "Owner" ? "ALL_ALLOWED" : "ACTIVE_PLANT");
   const [period, setPeriod] = useState<DashboardPeriod>("TODAY");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
   const customReady = period !== "CUSTOM" || (!!dateFrom && !!dateTo);
+  const scopedPlantId = scope === "ACTIVE_PLANT" ? activePlant?.id : undefined;
   const analyticsParams = useMemo<DashboardAnalyticsParams>(
     () => ({
-      plantId: scope === "ACTIVE_PLANT" ? activePlant?.id : undefined,
+      plantId: scopedPlantId,
       period,
       ...(period === "CUSTOM" ? { dateFrom, dateTo } : {})
     }),
-    [activePlant?.id, dateFrom, dateTo, period, scope]
+    [scopedPlantId, dateFrom, dateTo, period]
   );
 
   const overviewQuery = useDashboardOverview(analyticsParams, customReady);
   const trendsQuery = useDashboardTrends(analyticsParams, customReady);
   const comparisonQuery = useDashboardPlantComparison(analyticsParams, customReady && scope === "ALL_ALLOWED" && canUseAllPlants);
-  const alertsQuery = useDashboardAlerts({ plantId: scope === "ACTIVE_PLANT" ? activePlant?.id : undefined, unresolvedOnly: true });
+  const alertsQuery = useDashboardAlerts({ plantId: scopedPlantId, unresolvedOnly: true });
+  const controlActivityQuery = useActivity({ plantId: scopedPlantId, page: 1, pageSize: 100 }, customReady && canUseAllPlants);
 
   const overview = overviewQuery.data;
-  const alerts = (alertsQuery.data?.rows ?? []).slice(0, 3);
+  const alertRows = alertsQuery.data?.rows ?? [];
+  const alerts = alertRows.slice(0, 3);
   const trendRows = (trendsQuery.data?.rows ?? []).slice(-10);
 
   const cards: Array<{
@@ -276,21 +283,53 @@ export default function DashboardPage() {
 
       {comparisonQuery.data?.rows.length ? (
         <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">Plant Comparison</h2>
-            <p className="text-sm text-slate-500">Same period, same calculation rules, only plants you are allowed to view</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">{canManagePlants ? "Multi-Plant Control Center" : "Plant Comparison"}</h2>
+              <p className="text-sm text-slate-500">Same KPI rules, with responsibility, alerts and recent activity layered on top.</p>
+            </div>
+            {canManagePlants ? <Link href="/dashboard/plants" className="text-sm font-semibold text-[#C2410C] hover:underline">Manage responsibility</Link> : null}
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {comparisonQuery.data.rows.map((row) => (
-              <article key={row.plant.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                <p className="font-semibold text-slate-900">{row.plant.name}</p>
-                {row.operational ? <p className="mt-2 text-sm text-slate-600">Production: {formatCount(row.operational.productionQuantity)} pcs<br />Finished stock: {formatCount(row.operational.finishedAvailable)} pcs</p> : null}
-                {row.financial ? <p className="mt-2 text-sm text-slate-600">Sales: {formatCurrency(row.financial.salesAmount)}<br />Expenses: {formatCurrency(row.financial.expenseAmount)}</p> : null}
-              </article>
-            ))}
+            {comparisonQuery.data.rows.map((row) => {
+              const meta = plants.find((plant) => plant.id === row.plant.id);
+              const plantAlerts = alertRows.filter((alert) => alert.plant?.id === row.plant.id);
+              const lastActivity = controlActivityQuery.data?.rows.find((activity) => activity.plant?.id === row.plant.id);
+              const health = resolvePlantHealth(meta, plantAlerts);
+              return (
+                <article key={row.plant.id} className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{row.plant.name}</p>
+                      <p className={`mt-1 text-xs font-semibold ${health.className}`}>{health.label}</p>
+                    </div>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm">{plantAlerts.length} alert{plantAlerts.length === 1 ? "" : "s"}</span>
+                  </div>
+
+                  <div className="mt-3 rounded-2xl bg-white p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Responsible</p>
+                    <p className={`mt-1 text-sm font-semibold ${meta?.responsibleUser ? "text-slate-900" : "text-amber-700"}`}>{meta?.responsibleUser?.fullName ?? "Not assigned"}</p>
+                    {meta?.responsibleUser ? <p className="mt-0.5 text-xs text-slate-500">{meta.responsibleUser.role.name}</p> : null}
+                  </div>
+
+                  {row.operational ? <p className="mt-3 text-sm leading-6 text-slate-600">Production: <strong className="font-semibold text-slate-800">{formatCount(row.operational.productionQuantity)} pcs</strong><br />Finished stock: <strong className="font-semibold text-slate-800">{formatCount(row.operational.finishedAvailable)} pcs</strong></p> : null}
+                  {row.financial ? <p className="mt-2 text-sm leading-6 text-slate-600">Sales: <strong className="font-semibold text-slate-800">{formatCurrency(row.financial.salesAmount)}</strong><br />Expenses: <strong className="font-semibold text-slate-800">{formatCurrency(row.financial.expenseAmount)}</strong></p> : null}
+
+                  <div className="mt-3 border-t border-slate-200 pt-3">
+                    <p className="text-xs text-slate-500">Last activity: <span className="font-medium text-slate-700">{lastActivity ? formatRelativeTime(lastActivity.occurredAt) : "No recent activity"}</span></p>
+                    <div className="mt-3 flex gap-2">
+                      <Link href={`/dashboard/activity?plantId=${row.plant.id}`} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Activity</Link>
+                      {canManagePlants ? <Link href="/dashboard/plants" className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-slate-950 px-3 text-xs font-semibold text-white hover:bg-slate-800">Plant Control</Link> : null}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       ) : null}
+
+      <RecentActivity plantId={scopedPlantId} />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.8fr)]">
         <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -332,6 +371,13 @@ function ChangeBadge({ value }: { value: number | null }) {
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${positive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}><Icon className="h-3 w-3" />{Math.abs(value).toFixed(1)}%</span>;
 }
 
+function resolvePlantHealth(plant: PlantDto | undefined, alerts: Array<{ severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" }>) {
+  if (plant?.status === "INACTIVE") return { label: "Inactive", className: "text-slate-500" };
+  if (alerts.some((alert) => alert.severity === "CRITICAL")) return { label: "Critical", className: "text-rose-700" };
+  if (alerts.length > 0 || !plant?.responsibleUser) return { label: "Needs Attention", className: "text-amber-700" };
+  return { label: "Healthy", className: "text-emerald-700" };
+}
+
 function periodLabel(period: DashboardPeriod) {
   if (period === "TODAY") return "Today";
   if (period === "MTD") return "MTD";
@@ -353,7 +399,19 @@ function formatDateTime(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function formatRelativeTime(value: string) {
+  const date = new Date(value);
+  const diff = Date.now() - date.getTime();
+  if (!Number.isFinite(diff) || diff < 0) return formatDateTime(value);
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
+  return formatDateTime(value);
 }
 
 function alertTone(severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL") {
