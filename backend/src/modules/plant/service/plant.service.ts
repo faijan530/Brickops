@@ -32,17 +32,25 @@ export class PlantService {
     return plant;
   }
 
-  async listPlants(tenantId: string) {
-    return this.plantRepository.listPlantsByTenantId(tenantId);
+  async listPlants(tenantId: string, userId?: string, roleName = "Owner") {
+    return this.plantRepository.listPlantsByTenantId(tenantId, userId, roleName === "Owner");
   }
 
   async updatePlant(payload: {
     tenantId: string;
     plantId: string;
     userId: string;
+    roleName?: string;
     updates: PlantUpdateInput;
     ipAddress?: string;
   }) {
+    if (payload.roleName && payload.roleName !== "Owner") {
+      const access = await this.plantRepository.hasActivePlantAccess(payload.tenantId, payload.plantId, payload.userId);
+      if (!access) {
+        throw new AppError("You are not authorized to manage this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      }
+    }
+
     const updated = await this.plantRepository.updatePlant(payload.tenantId, payload.plantId, payload.updates);
     if (updated.count === 0) {
       throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
