@@ -29,12 +29,15 @@ export default function ProfitabilityPage() {
     const requested = searchParams.get("plantId") ?? "";
     return requested && plants.some((plant) => plant.id === requested) ? requested : "";
   }, [plants, searchParams]);
-  const [plantId, setPlantId] = useState("");
+  // null means the user has not overridden the route-provided plant yet.
+  // An empty string is a deliberate "All allowed plants" selection and must not
+  // fall back to requestedPlantId.
+  const [plantIdOverride, setPlantIdOverride] = useState<string | null>(null);
   const [period, setPeriod] = useState<DashboardPeriod>("MTD");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  const effectivePlantId = plantId || requestedPlantId;
+  const effectivePlantId = plantIdOverride ?? requestedPlantId;
   const customReady = period !== "CUSTOM" || (!!dateFrom && !!dateTo);
   const params = useMemo<DashboardAnalyticsParams>(
     () => ({
@@ -81,7 +84,7 @@ export default function ProfitabilityPage() {
               Plant
               <select
                 value={effectivePlantId}
-                onChange={(event) => setPlantId(event.target.value)}
+                onChange={(event) => setPlantIdOverride(event.target.value)}
                 className="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
               >
                 <option value="">All allowed plants</option>
@@ -196,7 +199,7 @@ export default function ProfitabilityPage() {
                     </div>
                     <div className="mt-3 flex gap-2">
                       <Link href={`/dashboard/activity?plantId=${row.plant.id}`} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">Activity</Link>
-                      <button type="button" onClick={() => setPlantId(row.plant.id)} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-slate-950 px-3 text-xs font-semibold text-white">Focus plant</button>
+                      <button type="button" onClick={() => setPlantIdOverride(row.plant.id)} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-slate-950 px-3 text-xs font-semibold text-white">Focus plant</button>
                     </div>
                   </article>
                 ))}
@@ -216,7 +219,7 @@ function MetricCard({ title, value, note, icon: Icon, tone = "default" }: { titl
   return <article className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"><div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${palette}`}><Icon className="h-5 w-5" /></div><p className="mt-3 text-sm font-medium text-slate-500">{title}</p><p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{value}</p><p className="mt-2 text-xs text-slate-500">{note}</p></article>;
 }
 
-function CostRow({ label, value, note, icon: Icon }: { label: string; value: number; note: string; icon: ComponentType<{ className?: string }> }) {
+function CostRow({ label, value, note, icon: Icon }: { label: string; value: number; note: string; icon: ComponentType<{ className?: string }>; }) {
   return <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-start gap-3"><span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-white text-slate-600 shadow-sm"><Icon className="h-4 w-4" /></span><div><p className="text-sm font-semibold text-slate-800">{label}</p><p className="mt-1 text-xl font-semibold text-slate-950">{currency(value)}</p><p className="mt-1 text-xs text-slate-500">{note}</p></div></div></div>;
 }
 
@@ -233,6 +236,7 @@ function MethodologyPanel({ confidence, coveragePct, note }: { confidence: Profi
           <h2 className="font-semibold text-slate-950">About this estimate</h2>
           <p className="mt-1 text-sm leading-6 text-slate-700">{note}</p>
           <p className="mt-2 text-xs font-medium text-slate-600">Brick cost coverage: {coverage(coveragePct)}. This is a management estimate, not a statutory P&amp;L.</p>
+          <p className="mt-2 text-xs font-medium text-amber-800">If the same labour wages are also entered manually as an Expense, avoid counting them twice when interpreting operating profitability.</p>
         </div>
       </div>
     </section>
