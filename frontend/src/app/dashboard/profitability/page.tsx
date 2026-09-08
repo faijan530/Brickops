@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import type { ComponentType } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
-  BadgeIndianRupee,
   Boxes,
   Factory,
   IndianRupee,
@@ -21,21 +22,27 @@ import type { DashboardAnalyticsParams, DashboardPeriod, ProfitabilityConfidence
 import { getErrorMessage } from "@/utils/error";
 
 export default function ProfitabilityPage() {
+  const searchParams = useSearchParams();
   const { activePlant, plants, roleName } = useDashboardLayoutContext();
   const canView = roleName === "Owner" || roleName === "Manager" || roleName === "Accountant";
+  const requestedPlantId = useMemo(() => {
+    const requested = searchParams.get("plantId") ?? "";
+    return requested && plants.some((plant) => plant.id === requested) ? requested : "";
+  }, [plants, searchParams]);
   const [plantId, setPlantId] = useState("");
   const [period, setPeriod] = useState<DashboardPeriod>("MTD");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
+  const effectivePlantId = plantId || requestedPlantId;
   const customReady = period !== "CUSTOM" || (!!dateFrom && !!dateTo);
   const params = useMemo<DashboardAnalyticsParams>(
     () => ({
-      plantId: plantId || undefined,
+      plantId: effectivePlantId || undefined,
       period,
       ...(period === "CUSTOM" ? { dateFrom, dateTo } : {})
     }),
-    [dateFrom, dateTo, period, plantId]
+    [dateFrom, dateTo, effectivePlantId, period]
   );
   const query = useDashboardProfitability(params, canView && customReady);
   const data = query.data;
@@ -73,7 +80,7 @@ export default function ProfitabilityPage() {
             <label className="text-xs font-semibold text-slate-600">
               Plant
               <select
-                value={plantId}
+                value={effectivePlantId}
                 onChange={(event) => setPlantId(event.target.value)}
                 className="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
               >
@@ -204,12 +211,12 @@ export default function ProfitabilityPage() {
   );
 }
 
-function MetricCard({ title, value, note, icon: Icon, tone = "default" }: { title: string; value: string; note: string; icon: React.ComponentType<{ className?: string }>; tone?: "default" | "success" | "danger" }) {
+function MetricCard({ title, value, note, icon: Icon, tone = "default" }: { title: string; value: string; note: string; icon: ComponentType<{ className?: string }>; tone?: "default" | "success" | "danger" }) {
   const palette = tone === "success" ? "bg-emerald-50 text-emerald-700" : tone === "danger" ? "bg-rose-50 text-rose-700" : "bg-orange-50 text-[#C2410C]";
   return <article className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"><div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${palette}`}><Icon className="h-5 w-5" /></div><p className="mt-3 text-sm font-medium text-slate-500">{title}</p><p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{value}</p><p className="mt-2 text-xs text-slate-500">{note}</p></article>;
 }
 
-function CostRow({ label, value, note, icon: Icon }: { label: string; value: number; note: string; icon: React.ComponentType<{ className?: string }> }) {
+function CostRow({ label, value, note, icon: Icon }: { label: string; value: number; note: string; icon: ComponentType<{ className?: string }> }) {
   return <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><div className="flex items-start gap-3"><span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-white text-slate-600 shadow-sm"><Icon className="h-4 w-4" /></span><div><p className="text-sm font-semibold text-slate-800">{label}</p><p className="mt-1 text-xl font-semibold text-slate-950">{currency(value)}</p><p className="mt-1 text-xs text-slate-500">{note}</p></div></div></div>;
 }
 
