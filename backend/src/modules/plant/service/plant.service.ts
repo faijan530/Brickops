@@ -32,7 +32,7 @@ export class PlantService {
     return plant;
   }
 
-  async listPlants(tenantId: string, userId?: string, roleName = "Owner") {
+  async listPlants(tenantId: string, userId?: string, roleName?: string) {
     return this.plantRepository.listPlantsByTenantId(tenantId, userId, roleName === "Owner");
   }
 
@@ -45,7 +45,7 @@ export class PlantService {
     ipAddress?: string;
   }) {
     const responsibilityWasRequested = Object.prototype.hasOwnProperty.call(payload.updates, "responsibleUserId");
-    if (responsibilityWasRequested && payload.roleName && payload.roleName !== "Owner") {
+    if (responsibilityWasRequested && payload.roleName !== "Owner") {
       throw new AppError(
         "Only the account Owner can change plant responsibility",
         403,
@@ -53,7 +53,7 @@ export class PlantService {
       );
     }
 
-    if (payload.roleName && payload.roleName !== "Owner") {
+    if (payload.roleName !== "Owner") {
       const access = await this.plantRepository.hasActivePlantAccess(payload.tenantId, payload.plantId, payload.userId);
       if (!access) {
         throw new AppError("You are not authorized to manage this plant", 403, "PLANT_ACCESS_FORBIDDEN");
