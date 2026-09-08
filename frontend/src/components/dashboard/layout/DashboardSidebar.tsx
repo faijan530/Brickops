@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Factory,
+  History,
   LayoutDashboard,
   Receipt,
   Settings2,
@@ -41,6 +42,7 @@ type NavItem = {
   label: string;
   href?: string;
   disabled?: boolean;
+  roles?: string[];
   icon: React.ComponentType<{ className?: string }>;
 };
 
@@ -73,11 +75,12 @@ const groups: NavGroup[] = [
     label: "Management",
     icon: Users,
     items: [
+      { id: "activity", label: "Activity Center", href: "/dashboard/activity", icon: History },
+      { id: "plants", label: "Plant Control", href: "/dashboard/plants", roles: ["Owner", "Manager"], icon: Building },
       { id: "customers", label: "Customers", href: "/dashboard/customers", icon: Users },
       { id: "vendors", label: "Vendors", href: "/dashboard/vendors", icon: Building2 },
       { id: "cashiers", label: "Cashier Accounts", href: "/dashboard/cashiers", icon: ShieldUser },
-      { id: "staff", label: "Staff", href: "/dashboard/staff", icon: ShieldUser },
-      { id: "plants", label: "Plants", disabled: true, icon: Building }
+      { id: "staff", label: "Staff", href: "/dashboard/staff", icon: ShieldUser }
     ]
   },
   {
@@ -167,6 +170,10 @@ export function DashboardSidebar({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(defaultGroupState);
+  const visibleGroups = useMemo(
+    () => groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.roles || item.roles.includes(roleName)) })).filter((group) => group.items.length > 0),
+    [roleName]
+  );
 
   useEffect(() => {
     if (mobile) {
@@ -185,7 +192,7 @@ export function DashboardSidebar({
 
   useEffect(() => {
     const expandedForActive = { ...openGroups };
-    for (const group of groups) {
+    for (const group of visibleGroups) {
       const hasActive = group.items.some((item) => pathActive(pathname, item.href));
       if (hasActive) expandedForActive[group.id] = true;
     }
@@ -194,7 +201,7 @@ export function DashboardSidebar({
       localStorage.setItem("brickops-sidebar-groups", JSON.stringify(expandedForActive));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
+  }, [pathname, visibleGroups, mobile]);
 
   const sidebarWidth = mobile ? "w-[280px]" : collapsed ? "w-[78px]" : "w-[272px]";
   const nameInitial = useMemo(() => (userName?.[0] ?? "U").toUpperCase(), [userName]);
@@ -273,7 +280,7 @@ export function DashboardSidebar({
           collapsed={collapsed}
         />
 
-        {groups.map((group) => {
+        {visibleGroups.map((group) => {
           const groupHasActive = group.items.some((item) => pathActive(pathname, item.href));
           const open = openGroups[group.id];
           const GroupIcon = group.icon;
@@ -386,5 +393,3 @@ function NavLink({
     </Link>
   );
 }
-
-
