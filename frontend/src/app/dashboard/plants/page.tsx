@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Building2, CheckCircle2, ShieldCheck, UserRound, X } from "lucide-react";
+import { Building2, CheckCircle2, Plus, ShieldCheck, UserRound, X } from "lucide-react";
 import { useDashboardLayoutContext } from "@/components/dashboard/layout";
+import { AddPlantDialog } from "@/modules/plant-management/components/AddPlantDialog";
 import { useStaffList } from "@/modules/staff/hooks";
 import { useUpdatePlant } from "@/modules/plant-management/hooks";
 import { PlantDto } from "@/types/api";
@@ -17,6 +18,8 @@ export default function PlantControlPage() {
   const [responsibleUserId, setResponsibleUserId] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedPlantId, setSavedPlantId] = useState<string | null>(null);
+  const [addPlantOpen, setAddPlantOpen] = useState(false);
+  const [createdPlantName, setCreatedPlantName] = useState<string | null>(null);
 
   const staff = useMemo(() => staffQuery.data?.rows ?? [], [staffQuery.data?.rows]);
 
@@ -60,16 +63,34 @@ export default function PlantControlPage() {
   return (
     <div className="space-y-5">
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Plant Responsibility</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Plant Control</h2>
             <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Assign one primary responsible person to each plant. Assignment automatically ensures that person has active access to the plant; previous staff access is never removed automatically.
+              Add operational plants and assign one primary responsible person to each. Responsibility automatically ensures plant access; previous staff access is never removed automatically.
             </p>
           </div>
-          <span className="inline-flex w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{plants.length} plant{plants.length === 1 ? "" : "s"}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{plants.length} plant{plants.length === 1 ? "" : "s"}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCreatedPlantName(null);
+                setAddPlantOpen(true);
+              }}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#E9500E] px-4 text-sm font-semibold text-white transition hover:bg-[#d7460c]"
+            >
+              <Plus className="h-4 w-4" /> Add Plant
+            </button>
+          </div>
         </div>
       </section>
+
+      {createdPlantName ? (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          <CheckCircle2 className="h-4 w-4" /> {createdPlantName} created successfully. You can assign its responsible person below.
+        </div>
+      ) : null}
 
       {savedPlantId ? (
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
@@ -121,6 +142,12 @@ export default function PlantControlPage() {
           </article>
         ))}
       </section>
+
+      <AddPlantDialog
+        open={addPlantOpen}
+        onClose={() => setAddPlantOpen(false)}
+        onCreated={(plantName) => setCreatedPlantName(plantName)}
+      />
 
       {selectedPlant ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="assignment-title">
