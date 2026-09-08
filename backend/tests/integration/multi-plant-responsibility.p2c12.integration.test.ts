@@ -107,6 +107,14 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
   assert.ok(responsibilityAudit);
   assert.equal(responsibilityAudit.plantId, plantA.id);
 
+  // A responsible person cannot be deactivated until responsibility is reassigned/cleared.
+  const blockedDeactivation = await request
+    .patch(`/api/v1/staff/${responsible.id}/status`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ status: "INACTIVE" });
+  assert.equal(blockedDeactivation.status, 400);
+  assert.equal(blockedDeactivation.body.error.code, "RESPONSIBLE_STAFF_DEACTIVATION_RESTRICTED");
+
   // Unassigning responsibility does not silently remove the previous person's plant access.
   const unassign = await request
     .patch(`/api/v1/plants/${plantA.id}`)
@@ -119,6 +127,20 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
     where: { userId_plantId: { userId: responsible.id, plantId: plantA.id } }
   });
   assert.equal(preservedMembership?.isActive, true);
+
+  // Once responsibility is cleared, normal Staff deactivation succeeds and its real audit action is user-facing.
+  const deactivated = await request
+    .patch(`/api/v1/staff/${responsible.id}/status`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ status: "INACTIVE" });
+  assert.equal(deactivated.status, 200);
+  assert.equal(deactivated.body.data.status, "INACTIVE");
+
+  const staffActivity = await request
+    .get("/api/v1/activity?category=STAFF&pageSize=100")
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(staffActivity.status, 200);
+  assert.ok(staffActivity.body.data.rows.some((row: any) => row.action === "STAFF_DEACTIVATED"));
 
   // Responsibility management is Owner-only; Managers cannot bypass it on an assigned plant.
   const managerResponsibility = await request
