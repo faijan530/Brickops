@@ -10,15 +10,18 @@ import {
   IconPieChart,
   IconUsers,
   IconGrid,
+  IconTargetArrow,
 } from '@/design-system/components/BrickIcons';
 
 export default function TabsLayout() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const mode = useAuthAccessStore((state) => state.mode);
+  const user = useAuthAccessStore((state) => state.user);
   if (mode !== 'OPERATIONAL' && mode !== 'OFFLINE_LAST_VERIFIED') return <Redirect href="/login" />;
 
   const bottomInset = insets.bottom;
+  const isOwner = user?.role.name === 'Owner';
 
   return (
     <Tabs
@@ -141,6 +144,30 @@ export default function TabsLayout() {
                 />
               )}
               <IconUsers size={24} color={color} />
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="control"
+        options={{
+          href: isOwner ? undefined : null,
+          title: t('navigation.control', { defaultValue: 'Control' }),
+          tabBarIcon: ({ color, focused }) => (
+            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+              {focused && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -8,
+                    width: 38,
+                    height: 3.5,
+                    backgroundColor: '#07833F',
+                    borderRadius: 2,
+                  }}
+                />
+              )}
+              <IconTargetArrow size={24} color={color} />
             </View>
           ),
         }}
