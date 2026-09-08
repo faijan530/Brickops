@@ -96,6 +96,46 @@ test("integration: P2C-12.2 creates five plants safely and exposes them immediat
     });
   assert.equal(invalid.status, 400);
 
+  const whitespaceOnly = await request
+    .post("/api/v1/plants")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      name: "     ",
+      address: "Valid Industrial Area",
+      state: "Madhya Pradesh",
+      district: "Rewa"
+    });
+  assert.equal(whitespaceOnly.status, 400);
+
+  const overlong = await request
+    .post("/api/v1/plants")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      name: "P".repeat(121),
+      address: "Valid Industrial Area",
+      state: "Madhya Pradesh",
+      district: "Rewa"
+    });
+  assert.equal(overlong.status, 400);
+
+  // Payload tenantId is never authoritative. Zod strips it and the controller
+  // always uses the authenticated tenant from the access token.
+  const spoofedTenantId = "00000000-0000-4000-8000-000000000000";
+  const tenantSpoof = await request
+    .post("/api/v1/plants")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      tenantId: spoofedTenantId,
+      name: `P2C12 Tenant Safe Plant ${Date.now()}`,
+      address: "Tenant Safe Industrial Area",
+      state: "Madhya Pradesh",
+      district: "Rewa"
+    });
+  assert.equal(tenantSpoof.status, 201, JSON.stringify(tenantSpoof.body));
+  const tenantSafePlant = await prisma.plant.findUniqueOrThrow({ where: { id: tenantSpoof.body.data.id } });
+  assert.equal(tenantSafePlant.tenantId, tenantId);
+  assert.notEqual(tenantSafePlant.tenantId, spoofedTenantId);
+
   const managerRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Manager" } });
   const manager = await prisma.user.create({
     data: {
