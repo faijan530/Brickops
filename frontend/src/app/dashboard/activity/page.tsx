@@ -6,8 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, ExternalLink, Filter, History, UserRound, X } from "lucide-react";
 import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 import { ActivityCategory, ActivityRowDto } from "@/modules/activity/api";
-import { useActivity } from "@/modules/activity/hooks";
-import { useStaffList } from "@/modules/staff/hooks";
+import { useActivity, useActivityActors } from "@/modules/activity/hooks";
 import { getErrorMessage } from "@/utils/error";
 
 const allCategories: Array<{ value: ActivityCategory; label: string }> = [
@@ -36,7 +35,6 @@ export default function ActivityCenterPage() {
     const requested = searchParams.get("plantId") ?? "";
     return requested && plants.some((plant) => plant.id === requested) ? requested : "";
   }, [plants, searchParams]);
-  const staffQuery = useStaffList({ page: 1, pageSize: 100, status: "ACTIVE" });
   const [plantId, setPlantId] = useState(initialPlantId);
   const [actorUserId, setActorUserId] = useState("");
   const [category, setCategory] = useState<ActivityCategory | "">("");
@@ -46,6 +44,7 @@ export default function ActivityCenterPage() {
   const [selected, setSelected] = useState<ActivityRowDto | null>(null);
 
   const effectivePlantId = plantId || initialPlantId;
+  const actorsQuery = useActivityActors(effectivePlantId || undefined);
   const query = useActivity({
     plantId: effectivePlantId || undefined,
     actorUserId: actorUserId || undefined,
@@ -73,13 +72,13 @@ export default function ActivityCenterPage() {
         </div>
 
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <FilterSelect label="Plant" value={effectivePlantId} onChange={(value) => { setPlantId(value); resetPage(); }}>
+          <FilterSelect label="Plant" value={effectivePlantId} onChange={(value) => { setPlantId(value); setActorUserId(""); resetPage(); }}>
             <option value="">All allowed plants</option>
             {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
           </FilterSelect>
           <FilterSelect label="Person" value={actorUserId} onChange={(value) => { setActorUserId(value); resetPage(); }}>
             <option value="">All people</option>
-            {(staffQuery.data?.rows ?? []).map((person) => <option key={person.id} value={person.id}>{person.fullName}</option>)}
+            {(actorsQuery.data ?? []).map((person) => <option key={person.id} value={person.id}>{person.fullName}</option>)}
           </FilterSelect>
           <FilterSelect label="Activity" value={category} onChange={(value) => { setCategory(value as ActivityCategory | ""); resetPage(); }}>
             <option value="">All activities</option>
