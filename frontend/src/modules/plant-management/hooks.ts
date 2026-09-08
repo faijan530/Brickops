@@ -5,11 +5,14 @@ export const useCreatePlant = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreatePlantPayload) => createPlant(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["plants"] });
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["profitability"] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["plants"] }),
+        queryClient.invalidateQueries({ queryKey: ["activity"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["profitability"] }),
+        queryClient.invalidateQueries({ queryKey: ["subscription"] })
+      ]);
     }
   });
 };
