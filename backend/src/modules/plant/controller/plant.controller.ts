@@ -18,19 +18,20 @@ export class PlantController {
   };
 
   listPlants = async (req: Request, res: Response): Promise<void> => {
-    const plants = await this.plantService.listPlants(req.auth!.tenantId);
+    const plants = await this.plantService.listPlants(req.auth!.tenantId, req.auth!.userId, req.auth!.roleName);
     successResponse(res, "Plants fetched", plants);
   };
 
   updatePlant = async (req: Request, res: Response): Promise<void> => {
-    await this.plantService.updatePlant({
+    const plant = await this.plantService.updatePlant({
       tenantId: req.auth!.tenantId,
       plantId: String(req.params.id),
       userId: req.auth!.userId,
+      roleName: req.auth!.roleName,
       updates: req.body,
       ipAddress: req.ip
     });
 
-    successResponse(res, "Plant updated", {});
+    successResponse(res, "Plant updated", plant);
   };
 }
