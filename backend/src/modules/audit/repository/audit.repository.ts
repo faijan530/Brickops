@@ -5,6 +5,7 @@ export class AuditRepository {
   async createLog(input: {
     tenantId?: string;
     userId?: string;
+    plantId?: string;
     action: string;
     entityType: string;
     entityId?: string;
@@ -16,6 +17,7 @@ export class AuditRepository {
       data: {
         tenantId: input.tenantId,
         userId: input.userId,
+        plantId: input.plantId,
         action: input.action,
         entityType: input.entityType,
         entityId: input.entityId,
@@ -32,6 +34,7 @@ export class AuditRepository {
       tenantId: input.tenantId,
       userId: input.userId,
       metadata: {
+        plantId: input.plantId,
         ipAddress: input.ipAddress
       }
     });
