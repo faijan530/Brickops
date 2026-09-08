@@ -1,10 +1,12 @@
 import { Request, Response } from "express";
 import { successResponse } from "../../../shared/utils/api-response";
 import { DashboardService } from "../service/dashboard.service";
+import { DashboardProfitabilityService } from "../service/dashboard-profitability.service";
 import type { DashboardPeriod } from "../utils/dashboard-period";
 
 export class DashboardController {
   private readonly service = new DashboardService();
+  private readonly profitabilityService = new DashboardProfitabilityService();
 
   summary = async (req: Request, res: Response) => {
     const data = await this.service.summary({
@@ -58,5 +60,10 @@ export class DashboardController {
   plantComparison = async (req: Request, res: Response) => {
     const data = await this.service.plantComparison(this.analyticsInput(req));
     successResponse(res, "Dashboard plant comparison fetched", data);
+  };
+
+  profitability = async (req: Request, res: Response) => {
+    const data = await this.profitabilityService.get(this.analyticsInput(req));
+    successResponse(res, "Dashboard profitability fetched", data);
   };
 }
