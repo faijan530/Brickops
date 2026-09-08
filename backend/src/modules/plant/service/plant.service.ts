@@ -44,6 +44,15 @@ export class PlantService {
     updates: PlantUpdateInput;
     ipAddress?: string;
   }) {
+    const responsibilityWasRequested = Object.prototype.hasOwnProperty.call(payload.updates, "responsibleUserId");
+    if (responsibilityWasRequested && payload.roleName && payload.roleName !== "Owner") {
+      throw new AppError(
+        "Only the account Owner can change plant responsibility",
+        403,
+        "PLANT_RESPONSIBILITY_FORBIDDEN"
+      );
+    }
+
     if (payload.roleName && payload.roleName !== "Owner") {
       const access = await this.plantRepository.hasActivePlantAccess(payload.tenantId, payload.plantId, payload.userId);
       if (!access) {
@@ -56,7 +65,6 @@ export class PlantService {
       throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     }
 
-    const responsibilityWasRequested = Object.prototype.hasOwnProperty.call(payload.updates, "responsibleUserId");
     const responsibilityChanged =
       responsibilityWasRequested && updated.previousResponsibleUserId !== updated.plant.responsibleUserId;
 
