@@ -42,9 +42,24 @@ export type ProviderPaymentSnapshot = {
   status: string;
   method?: string | null;
   orderId?: string | null;
+  invoiceId?: string | null;
   subscriptionId?: string | null;
+  notes?: Record<string, unknown> | unknown[] | null;
   captured?: boolean | null;
   paidAt?: Date | null;
+  raw?: Record<string, unknown>;
+};
+
+export type ProviderInvoiceSnapshot = {
+  id: string;
+  status: string;
+  amountMinor: number | null;
+  amountPaidMinor: number | null;
+  currency: string | null;
+  orderId: string | null;
+  paymentId: string | null;
+  subscriptionId: string | null;
+  notes?: Record<string, unknown> | unknown[] | null;
   raw?: Record<string, unknown>;
 };
 
@@ -105,6 +120,7 @@ export interface PaymentProvider {
   createSubscription(input: ProviderSubscriptionCreateInput): Promise<ProviderSubscriptionResult>;
   verifyCheckout(input: ProviderCheckoutVerification): Promise<boolean>;
   fetchPayment(paymentId: string): Promise<ProviderPaymentSnapshot>;
+  fetchInvoice(providerInvoiceId: string): Promise<ProviderInvoiceSnapshot>;
   fetchSubscription(providerSubscriptionId: string): Promise<ProviderSubscriptionSnapshot>;
   fetchLatestSubscriptionPayment(providerSubscriptionId: string): Promise<ProviderSubscriptionPayment | null>;
   preparePaymentRecoveryCheckout(providerSubscriptionId: string): Promise<ProviderPaymentRecoveryCheckout>;

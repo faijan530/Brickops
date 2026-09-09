@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../core/prisma/client";
 import { getBillingProvider } from "../modules/billing/provider/billing-provider.factory";
 import { BillingService } from "../modules/billing/service/billing.service";
+import type { ProviderInvoiceSnapshot, ProviderPaymentSnapshot } from "../modules/billing/provider/payment-provider";
 
 type Args = {
   paymentId?: string;
@@ -10,6 +11,7 @@ type Args = {
   expectedAmount?: number;
   expectedCurrency: string;
   expectedOrderId?: string;
+  expectedInvoiceId?: string;
   apply: boolean;
 };
 
@@ -19,13 +21,17 @@ type CheckoutPreviewRow = {
   subscriptionId: string;
   requestedPlanId: string;
   priceVersionId: string;
-  billingCycle: string;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
   currency: string;
   totalDue: Prisma.Decimal;
   status: string;
   provider: string | null;
   providerSubscriptionId: string | null;
+  providerOrderId: string | null;
   providerPaymentId: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+  completedAt: Date | null;
   requestedPlanCode: string;
   currentPlanCode: string;
   currentSubscriptionStatus: string;
@@ -34,12 +40,13 @@ type CheckoutPreviewRow = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RAZORPAY_PAYMENT_RE = /^pay_[A-Za-z0-9]+$/;
 const RAZORPAY_ORDER_RE = /^order_[A-Za-z0-9]+$/;
+const RAZORPAY_INVOICE_RE = /^inv_[A-Za-z0-9]+$/;
 
 function usage() {
   console.log(
     "Usage: npm run billing:reconcile-payment -- " +
       "--payment=<pay_...> --checkout=<uuid> --expected-plan=<PLAN_CODE> --expected-amount=<amount> " +
-      "--expected-order=<order_...> [--expected-currency=INR] [--apply]"
+      "--expected-order=<order_...> [--expected-invoice=<inv_...>] [--expected-currency=INR] [--apply]"
   );
   console.log("Dry-run is the default. --apply is required before any BrickOps billing state is changed.");
 }
@@ -60,6 +67,8 @@ function parseArgs(argv: string[]): Args {
       args.expectedCurrency = token.slice("--expected-currency=".length).trim().toUpperCase();
     } else if (token.startsWith("--expected-order=")) {
       args.expectedOrderId = token.slice("--expected-order=".length).trim();
+    } else if (token.startsWith("--expected-invoice=")) {
+      args.expectedInvoiceId = token.slice("--expected-invoice=".length).trim();
     } else if (token === "--help" || token === "-h") {
       usage();
       process.exit(0);
@@ -74,11 +83,21 @@ function parseArgs(argv: string[]): Args {
   if (args.expectedAmount === undefined) throw new Error("--expected-amount is required");
   if (!/^[A-Z]{3}$/.test(args.expectedCurrency)) throw new Error("--expected-currency must be a 3-letter currency code");
   if (!args.expectedOrderId || !RAZORPAY_ORDER_RE.test(args.expectedOrderId)) throw new Error("--expected-order must be a Razorpay order id (order_...)");
+  if (args.expectedInvoiceId && !RAZORPAY_INVOICE_RE.test(args.expectedInvoiceId)) throw new Error("--expected-invoice must be a Razorpay invoice id (inv_...)");
   return args;
 }
 
 function toMinor(amount: number) {
   return Math.round((amount + Number.EPSILON) * 100);
+}
+
+function paidInvoiceAmountMatches(invoice: ProviderInvoiceSnapshot | null, expectedAmountMinor: number) {
+  return invoice?.amountMinor === expectedAmountMinor && invoice.amountPaidMinor === expectedAmountMinor;
+}
+
+function paymentCheckoutNoteMatches(payment: ProviderPaymentSnapshot, checkoutId: string) {
+  if (!payment.notes || Array.isArray(payment.notes)) return false;
+  return payment.notes.brickopsCheckoutId === checkoutId || payment.notes.brickops_checkout_id === checkoutId;
 }
 
 async function readCheckout(checkoutId: string) {
@@ -95,7 +114,11 @@ async function readCheckout(checkoutId: string) {
       c."status",
       c."provider",
       c."providerSubscriptionId",
+      c."providerOrderId",
       c."providerPaymentId",
+      c."createdAt",
+      c."expiresAt",
+      c."completedAt",
       requested_plan."code" AS "requestedPlanCode",
       current_plan."code" AS "currentPlanCode",
       subscription."status"::text AS "currentSubscriptionStatus"
@@ -110,13 +133,32 @@ async function readCheckout(checkoutId: string) {
   return rows[0] ?? null;
 }
 
-async function paymentRecordCount(provider: string, providerPaymentId: string) {
-  const rows = await prisma.$queryRaw<Array<{ count: number }>>(Prisma.sql`
-    SELECT COUNT(*)::int AS "count"
+async function localRecordCounts(provider: string, paymentId: string, orderId: string, checkoutId: string, invoiceId?: string | null) {
+  const rows = await prisma.$queryRaw<Array<{ kind: string; count: number }>>(Prisma.sql`
+    SELECT 'billingPaymentsByPayment' AS "kind", COUNT(*)::int AS "count"
     FROM billing."BillingPayment"
-    WHERE "provider" = ${provider} AND "providerPaymentId" = ${providerPaymentId}
+    WHERE "provider" = ${provider} AND "providerPaymentId" = ${paymentId}
+    UNION ALL
+    SELECT 'billingPaymentsByOrder' AS "kind", COUNT(*)::int AS "count"
+    FROM billing."BillingPayment"
+    WHERE "provider" = ${provider} AND "providerOrderId" = ${orderId}
+    UNION ALL
+    SELECT 'subscriptionInvoices' AS "kind", COUNT(*)::int AS "count"
+    FROM billing."SubscriptionInvoice"
+    WHERE "checkoutSessionId" = ${checkoutId}::uuid OR (${invoiceId ?? null} IS NOT NULL AND "providerInvoiceId" = ${invoiceId ?? null})
+    UNION ALL
+    SELECT 'paymentReceipts' AS "kind", COUNT(*)::int AS "count"
+    FROM billing."PaymentReceipt"
+    WHERE "provider" = ${provider} AND "providerPaymentId" = ${paymentId}
+    UNION ALL
+    SELECT 'subscriptionEvents' AS "kind", COUNT(*)::int AS "count"
+    FROM public."SubscriptionEvent"
+    WHERE "idempotencyKey" = ${`billing-payment-${provider}-${paymentId}`}
+      OR "metadata"::text ILIKE ${`%${paymentId}%`}
+      OR "metadata"::text ILIKE ${`%${orderId}%`}
+      OR "metadata"::text ILIKE ${`%${checkoutId}%`}
   `);
-  return rows[0]?.count ?? 0;
+  return Object.fromEntries(rows.map((row) => [row.kind, row.count])) as Record<string, number>;
 }
 
 async function main() {
@@ -128,22 +170,22 @@ async function main() {
 
   const payment = await provider.fetchPayment(args.paymentId!);
   if (payment.id !== args.paymentId) throw new Error("Razorpay returned a different payment id");
-  if (payment.status !== "captured" || payment.captured !== true) {
-    throw new Error(`Payment is not captured (status=${payment.status}, captured=${String(payment.captured)})`);
-  }
-  if (!payment.subscriptionId) throw new Error("Captured payment has no Razorpay subscription id; refusing automatic reconciliation");
-
+  const invoice = payment.subscriptionId ? null : args.expectedInvoiceId ? await provider.fetchInvoice(args.expectedInvoiceId) : null;
   const checkout = await readCheckout(args.checkoutId!);
   if (!checkout) throw new Error("BrickOps checkout was not found");
 
   const expectedAmountMinor = toMinor(args.expectedAmount!);
   const checkoutAmountMinor = toMinor(Number(checkout.totalDue));
-  const existingPaymentRecords = await paymentRecordCount(provider.name, payment.id);
-  const localPaymentStateConsistent = checkout.status === "COMPLETED"
-    ? existingPaymentRecords === 1
-    : existingPaymentRecords === 0;
-  const guards = {
+  const existing = await localRecordCounts(provider.name, payment.id, args.expectedOrderId!, checkout.id, args.expectedInvoiceId ?? payment.invoiceId);
+  const noLocalDocuments = Object.values(existing).every((count) => count === 0);
+  const completedLocalDocuments = checkout.status === "COMPLETED" &&
+    existing.billingPaymentsByPayment === 1 &&
+    existing.subscriptionInvoices === 1 &&
+    existing.paymentReceipts === 1;
+
+  const normalGuards = {
     providerMatches: checkout.provider === provider.name,
+    paymentHasSubscriptionId: Boolean(payment.subscriptionId),
     subscriptionMatches: checkout.providerSubscriptionId === payment.subscriptionId,
     paymentReferenceCompatible: !checkout.providerPaymentId || checkout.providerPaymentId === payment.id,
     amountMatchesCheckout: checkoutAmountMinor === payment.amountMinor,
@@ -152,12 +194,39 @@ async function main() {
     currencyMatchesOperatorExpectation: args.expectedCurrency === payment.currency,
     planMatchesOperatorExpectation: checkout.requestedPlanCode === args.expectedPlan,
     orderMatchesOperatorExpectation: payment.orderId === args.expectedOrderId,
-    localPaymentStateConsistent
+    localPaymentStateConsistent: checkout.status === "COMPLETED" ? existing.billingPaymentsByPayment === 1 : existing.billingPaymentsByPayment === 0
   };
+
+  const invoiceFallbackGuards = {
+    fallbackEligibleOnlyWhenPaymentSubscriptionMissing: !payment.subscriptionId,
+    expectedInvoiceProvided: Boolean(args.expectedInvoiceId),
+    exactCheckoutId: checkout.id === args.checkoutId,
+    providerMatches: checkout.provider === provider.name,
+    checkoutRequestedPlanStarter: checkout.requestedPlanCode === args.expectedPlan,
+    checkoutBillingCycleMonthly: checkout.billingCycle === "MONTHLY",
+    checkoutAmountCurrencyMatchesExpected: checkoutAmountMinor === expectedAmountMinor && checkout.currency === args.expectedCurrency,
+    paymentCaptured: payment.status === "captured" && payment.captured === true,
+    paymentAmountCurrencyMatchesExpected: payment.amountMinor === expectedAmountMinor && payment.currency === args.expectedCurrency,
+    paymentOrderMatchesExpected: payment.orderId === args.expectedOrderId,
+    paymentInvoiceMatchesExpected: payment.invoiceId === args.expectedInvoiceId,
+    paymentNotesCheckoutMatches: paymentCheckoutNoteMatches(payment, checkout.id),
+    invoiceFetched: Boolean(invoice),
+    invoicePaid: invoice?.status === "paid",
+    invoicePaymentMatchesExpected: invoice?.paymentId === payment.id,
+    invoiceOrderMatchesExpected: invoice?.orderId === args.expectedOrderId,
+    invoiceSubscriptionMatchesCheckout: invoice?.subscriptionId === checkout.providerSubscriptionId,
+    invoiceAmountCurrencyMatchesExpected: paidInvoiceAmountMatches(invoice, expectedAmountMinor) && invoice?.currency === args.expectedCurrency,
+    noConflictingLocalBillingDocuments: noLocalDocuments || completedLocalDocuments,
+    checkoutPaymentReferenceCompatible: !checkout.providerPaymentId || checkout.providerPaymentId === payment.id
+  };
+
+  const usingInvoiceFallback = !payment.subscriptionId;
+  const guards = usingInvoiceFallback ? invoiceFallbackGuards : normalGuards;
   const guardFailures = Object.entries(guards).filter(([, passed]) => !passed).map(([name]) => name);
 
-  const preview = {
+  console.log(JSON.stringify({
     mode: args.apply ? "APPLY_REQUESTED" : "DRY_RUN",
+    reconciliationPath: usingInvoiceFallback ? "INVOICE_BACKED_FALLBACK" : "NORMAL_SUBSCRIPTION_PAYMENT",
     payment: {
       id: payment.id,
       status: payment.status,
@@ -165,30 +234,50 @@ async function main() {
       amountMinor: payment.amountMinor,
       currency: payment.currency,
       orderId: payment.orderId,
+      invoiceId: payment.invoiceId,
       subscriptionId: payment.subscriptionId,
+      notes: payment.notes,
       method: payment.method
     },
+    invoice: invoice ? {
+      id: invoice.id,
+      status: invoice.status,
+      amountMinor: invoice.amountMinor,
+      amountPaidMinor: invoice.amountPaidMinor,
+      currency: invoice.currency,
+      orderId: invoice.orderId,
+      paymentId: invoice.paymentId,
+      subscriptionId: invoice.subscriptionId,
+      notes: invoice.notes
+    } : null,
     checkout: {
       id: checkout.id,
       tenantId: checkout.tenantId,
+      subscriptionId: checkout.subscriptionId,
       status: checkout.status,
+      requestedPlanId: checkout.requestedPlanId,
       requestedPlanCode: checkout.requestedPlanCode,
       billingCycle: checkout.billingCycle,
       totalDue: Number(checkout.totalDue),
       currency: checkout.currency,
       provider: checkout.provider,
       providerSubscriptionId: checkout.providerSubscriptionId,
-      providerPaymentId: checkout.providerPaymentId
+      providerOrderId: checkout.providerOrderId,
+      providerPaymentId: checkout.providerPaymentId,
+      createdAt: checkout.createdAt,
+      expiresAt: checkout.expiresAt,
+      completedAt: checkout.completedAt
     },
     subscriptionBefore: {
       planCode: checkout.currentPlanCode,
       status: checkout.currentSubscriptionStatus
     },
-    existingPaymentRecords,
+    existingLocalRecords: existing,
+    normalGuards,
+    invoiceFallbackGuards,
     guards,
     guardFailures
-  };
-  console.log(JSON.stringify(preview, null, 2));
+  }, null, 2));
 
   if (guardFailures.length > 0) {
     throw new Error(`Safety checks failed: ${guardFailures.join(", ")}`);
@@ -199,25 +288,39 @@ async function main() {
   }
 
   const billing = new BillingService();
-  const result = await billing.reconcileCheckoutPayment(payment.subscriptionId, payment.id);
+  const result = usingInvoiceFallback
+    ? await billing.reconcileCheckoutPaymentWithInvoice({
+        checkoutId: checkout.id,
+        providerPaymentId: payment.id,
+        providerOrderId: args.expectedOrderId!,
+        providerInvoiceId: args.expectedInvoiceId!,
+        providerSubscriptionId: checkout.providerSubscriptionId!,
+        expectedPlanCode: args.expectedPlan!,
+        expectedBillingCycle: "MONTHLY",
+        expectedAmountMinor,
+        expectedCurrency: args.expectedCurrency
+      })
+    : await billing.reconcileCheckoutPayment(payment.subscriptionId!, payment.id);
   if (!result) throw new Error("Billing service could not locate the checkout for the Razorpay subscription");
 
   const after = await readCheckout(args.checkoutId!);
   if (!after) throw new Error("Checkout disappeared after reconciliation");
-  const paymentRecordsAfter = await paymentRecordCount(provider.name, payment.id);
+  const afterRecords = await localRecordCounts(provider.name, payment.id, args.expectedOrderId!, checkout.id, args.expectedInvoiceId ?? payment.invoiceId);
   const verified =
     after.status === "COMPLETED" &&
     after.providerPaymentId === payment.id &&
     after.currentPlanCode === checkout.requestedPlanCode &&
     after.currentSubscriptionStatus === "ACTIVE" &&
-    paymentRecordsAfter === 1;
+    afterRecords.billingPaymentsByPayment === 1 &&
+    afterRecords.subscriptionInvoices === 1 &&
+    afterRecords.paymentReceipts === 1;
 
   console.log(JSON.stringify({
     mode: "APPLIED",
     verified,
     checkout: { id: after.id, status: after.status, providerPaymentId: after.providerPaymentId },
     subscriptionAfter: { planCode: after.currentPlanCode, status: after.currentSubscriptionStatus },
-    paymentRecordsAfter,
+    localRecordsAfter: afterRecords,
     result
   }, null, 2));
 

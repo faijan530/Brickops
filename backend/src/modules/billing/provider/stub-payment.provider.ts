@@ -3,6 +3,7 @@ import type {
   ParsedProviderWebhook,
   PaymentProvider,
   ProviderCheckoutVerification,
+  ProviderInvoiceSnapshot,
   ProviderPaymentRecoveryCheckout,
   ProviderPaymentSnapshot,
   ProviderPrice,
@@ -22,6 +23,21 @@ export class StubPaymentProvider implements PaymentProvider {
   private readonly subscriptionAmounts = new Map<string, { amountMinor: number; currency: string }>();
   private readonly paymentSubscriptions = new Map<string, string>();
   private readonly latestPaymentBySubscription = new Map<string, string>();
+  private readonly invoiceBackedPayments = new Map<string, {
+    providerSubscriptionId: string;
+    providerInvoiceId: string;
+    providerOrderId: string;
+    checkoutId: string;
+    amountMinor: number;
+    currency: string;
+    wrongPaymentSubscriptionId?: string | null;
+    invoiceSubscriptionId?: string | null;
+    invoicePaymentId?: string | null;
+    invoiceOrderId?: string | null;
+    invoiceStatus?: string;
+    invoiceAmountMinor?: number | null;
+    invoiceAmountPaidMinor?: number | null;
+  }>();
   private readonly subscriptionPlans = new Map<string, string>();
   private readonly scheduledPlans = new Map<string, string>();
   private readonly subscriptionStatuses = new Map<string, string>();
@@ -50,11 +66,71 @@ export class StubPaymentProvider implements PaymentProvider {
   }
 
   async fetchPayment(paymentId: string): Promise<ProviderPaymentSnapshot> {
+    const invoiceBacked = this.invoiceBackedPayments.get(paymentId);
+    if (invoiceBacked) {
+      return {
+        id: paymentId,
+        amountMinor: invoiceBacked.amountMinor,
+        currency: invoiceBacked.currency,
+        status: "captured",
+        method: "upi",
+        orderId: invoiceBacked.providerOrderId,
+        invoiceId: invoiceBacked.providerInvoiceId,
+        subscriptionId: invoiceBacked.wrongPaymentSubscriptionId ?? null,
+        notes: { brickopsCheckoutId: invoiceBacked.checkoutId },
+        captured: true,
+        paidAt: new Date(),
+        raw: {
+          testBoundary: true,
+          invoice_id: invoiceBacked.providerInvoiceId,
+          notes: { brickopsCheckoutId: invoiceBacked.checkoutId }
+        }
+      };
+    }
     const subscriptionId = this.paymentSubscriptions.get(paymentId);
     if (!subscriptionId) throw new Error("Unknown stub payment");
     const expected = this.subscriptionAmounts.get(subscriptionId);
     if (!expected) throw new Error("Unknown stub subscription");
-    return { id: paymentId, amountMinor: expected.amountMinor, currency: expected.currency, status: "captured", method: "upi", subscriptionId, captured: true, paidAt: new Date(), raw: { testBoundary: true } };
+    return { id: paymentId, amountMinor: expected.amountMinor, currency: expected.currency, status: "captured", method: "upi", orderId: null, invoiceId: null, subscriptionId, notes: null, captured: true, paidAt: new Date(), raw: { testBoundary: true } };
+  }
+
+  async fetchInvoice(providerInvoiceId: string): Promise<ProviderInvoiceSnapshot> {
+    const entry = Array.from(this.invoiceBackedPayments.entries()).find(([, value]) => value.providerInvoiceId === providerInvoiceId);
+    if (!entry) throw new Error("Unknown stub invoice");
+    const [paymentId, invoiceBacked] = entry;
+    const amountMinor = invoiceBacked.invoiceAmountMinor === undefined ? invoiceBacked.amountMinor : invoiceBacked.invoiceAmountMinor;
+    const amountPaidMinor = invoiceBacked.invoiceAmountPaidMinor === undefined ? invoiceBacked.amountMinor : invoiceBacked.invoiceAmountPaidMinor;
+    return {
+      id: providerInvoiceId,
+      status: invoiceBacked.invoiceStatus ?? "paid",
+      amountMinor,
+      amountPaidMinor,
+      currency: invoiceBacked.currency,
+      orderId: invoiceBacked.invoiceOrderId ?? invoiceBacked.providerOrderId,
+      paymentId: invoiceBacked.invoicePaymentId ?? paymentId,
+      subscriptionId: invoiceBacked.invoiceSubscriptionId === undefined ? invoiceBacked.providerSubscriptionId : invoiceBacked.invoiceSubscriptionId,
+      notes: [],
+      raw: { testBoundary: true }
+    };
+  }
+
+  seedInvoiceBackedPayment(input: {
+    providerSubscriptionId: string;
+    providerPaymentId: string;
+    providerInvoiceId: string;
+    providerOrderId: string;
+    checkoutId: string;
+    amountMinor: number;
+    currency: string;
+    wrongPaymentSubscriptionId?: string | null;
+    invoiceSubscriptionId?: string | null;
+    invoicePaymentId?: string | null;
+    invoiceOrderId?: string | null;
+    invoiceStatus?: string;
+    invoiceAmountMinor?: number | null;
+    invoiceAmountPaidMinor?: number | null;
+  }) {
+    this.invoiceBackedPayments.set(input.providerPaymentId, input);
   }
 
   async fetchSubscription(providerSubscriptionId: string): Promise<ProviderSubscriptionSnapshot> {
