@@ -39,7 +39,7 @@ function usage() {
   console.log(
     "Usage: npm run billing:reconcile-payment -- " +
       "--payment=<pay_...> --checkout=<uuid> --expected-plan=<PLAN_CODE> --expected-amount=<amount> " +
-      "[--expected-currency=INR] [--expected-order=<order_...>] [--apply]"
+      "--expected-order=<order_...> [--expected-currency=INR] [--apply]"
   );
   console.log("Dry-run is the default. --apply is required before any BrickOps billing state is changed.");
 }
@@ -73,7 +73,7 @@ function parseArgs(argv: string[]): Args {
   if (!args.expectedPlan) throw new Error("--expected-plan is required");
   if (args.expectedAmount === undefined) throw new Error("--expected-amount is required");
   if (!/^[A-Z]{3}$/.test(args.expectedCurrency)) throw new Error("--expected-currency must be a 3-letter currency code");
-  if (args.expectedOrderId && !RAZORPAY_ORDER_RE.test(args.expectedOrderId)) throw new Error("--expected-order must be a Razorpay order id (order_...)");
+  if (!args.expectedOrderId || !RAZORPAY_ORDER_RE.test(args.expectedOrderId)) throw new Error("--expected-order must be a Razorpay order id (order_...)");
   return args;
 }
 
@@ -138,6 +138,10 @@ async function main() {
 
   const expectedAmountMinor = toMinor(args.expectedAmount!);
   const checkoutAmountMinor = toMinor(Number(checkout.totalDue));
+  const existingPaymentRecords = await paymentRecordCount(provider.name, payment.id);
+  const localPaymentStateConsistent = checkout.status === "COMPLETED"
+    ? existingPaymentRecords === 1
+    : existingPaymentRecords === 0;
   const guards = {
     providerMatches: checkout.provider === provider.name,
     subscriptionMatches: checkout.providerSubscriptionId === payment.subscriptionId,
@@ -147,10 +151,10 @@ async function main() {
     currencyMatchesCheckout: checkout.currency === payment.currency,
     currencyMatchesOperatorExpectation: args.expectedCurrency === payment.currency,
     planMatchesOperatorExpectation: checkout.requestedPlanCode === args.expectedPlan,
-    orderMatchesOperatorExpectation: args.expectedOrderId ? payment.orderId === args.expectedOrderId : true
+    orderMatchesOperatorExpectation: payment.orderId === args.expectedOrderId,
+    localPaymentStateConsistent
   };
   const guardFailures = Object.entries(guards).filter(([, passed]) => !passed).map(([name]) => name);
-  const existingPaymentRecords = await paymentRecordCount(provider.name, payment.id);
 
   const preview = {
     mode: args.apply ? "APPLY_REQUESTED" : "DRY_RUN",
@@ -188,9 +192,6 @@ async function main() {
 
   if (guardFailures.length > 0) {
     throw new Error(`Safety checks failed: ${guardFailures.join(", ")}`);
-  }
-  if (existingPaymentRecords > 1) {
-    throw new Error("More than one BrickOps payment record already exists for this Razorpay payment; manual investigation is required");
   }
   if (!args.apply) {
     console.log("Dry-run passed. Re-run the same command with --apply to reconcile through the existing billing service.");
