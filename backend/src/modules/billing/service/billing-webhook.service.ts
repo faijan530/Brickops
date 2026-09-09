@@ -22,6 +22,17 @@ type ProviderSubscriptionRow = {
 
 type ProcessingFailure = { message: string; statusCode: number; code: string };
 
+type PendingCheckoutRow = {
+  id: string;
+  status: string;
+  providerPaymentId: string | null;
+  providerSubscriptionId: string | null;
+  billingCycle: "MONTHLY" | "YEARLY" | "CUSTOM";
+  currency: string;
+  totalDue: Prisma.Decimal;
+  requestedPlanCode: string;
+};
+
 export class BillingWebhookService {
   private readonly provider = new RazorpayPaymentProvider();
   private readonly billing = new BillingService();
@@ -160,16 +171,62 @@ export class BillingWebhookService {
         throw new AppError("Charged webhook is missing provider references", 400, "BILLING_WEBHOOK_REFERENCE_MISSING");
       }
 
-      const pendingCheckout = await prisma.$queryRaw<Array<{ id: string; status: string; providerPaymentId: string | null }>>(Prisma.sql`
-        SELECT "id", "status", "providerPaymentId"
-        FROM billing."CheckoutSession"
-        WHERE "provider" = 'razorpay' AND "providerSubscriptionId" = ${providerSubscriptionId}
-        ORDER BY "createdAt" DESC LIMIT 1
+      const pendingCheckout = await prisma.$queryRaw<PendingCheckoutRow[]>(Prisma.sql`
+        SELECT
+          c."id",
+          c."status",
+          c."providerPaymentId",
+          c."providerSubscriptionId",
+          c."billingCycle"::text AS "billingCycle",
+          c."currency",
+          c."totalDue",
+          p."code" AS "requestedPlanCode"
+        FROM billing."CheckoutSession" c
+        JOIN public."SaasPlan" p ON p."id" = c."requestedPlanId"
+        WHERE c."provider" = 'razorpay' AND c."providerSubscriptionId" = ${providerSubscriptionId}
+        ORDER BY c."createdAt" DESC
+        LIMIT 1
       `);
       const checkout = pendingCheckout[0];
 
       if (checkout && checkout.status !== "COMPLETED") {
-        const result = await this.billing.reconcileCheckoutPayment(providerSubscriptionId, providerPaymentId);
+        let result;
+        const webhookPaymentSubscriptionId = text(paymentEntity.subscription_id);
+
+        if (!webhookPaymentSubscriptionId) {
+          // Razorpay may omit payment.subscription_id even for a valid subscription charge.
+          // Re-fetch the payment server-to-server before deciding whether the invoice fallback is eligible.
+          const payment = await this.provider.fetchPayment(providerPaymentId);
+          if (payment.subscriptionId) {
+            // Provider API has the canonical subscription reference after all; preserve the normal path.
+            result = await this.billing.reconcileCheckoutPayment(providerSubscriptionId, providerPaymentId);
+          } else {
+            if (!payment.orderId || !payment.invoiceId || !checkout.providerSubscriptionId) {
+              throw new AppError("Charged payment is missing invoice-backed reconciliation references", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", {
+                userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again."
+              });
+            }
+            if (checkout.billingCycle !== "MONTHLY" && checkout.billingCycle !== "YEARLY") {
+              throw new AppError("Checkout billing cycle cannot be reconciled automatically", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED");
+            }
+
+            result = await this.billing.reconcileCheckoutPaymentWithInvoice({
+              checkoutId: checkout.id,
+              providerPaymentId,
+              providerOrderId: payment.orderId,
+              providerInvoiceId: payment.invoiceId,
+              providerSubscriptionId: checkout.providerSubscriptionId,
+              expectedPlanCode: checkout.requestedPlanCode,
+              expectedBillingCycle: checkout.billingCycle,
+              expectedAmountMinor: Math.round(Number(checkout.totalDue) * 100),
+              expectedCurrency: checkout.currency
+            });
+          }
+        } else {
+          // Existing behavior remains unchanged whenever Razorpay supplies payment.subscription_id.
+          result = await this.billing.reconcileCheckoutPayment(providerSubscriptionId, providerPaymentId);
+        }
+
         await this.applyLifecycle(providerSubscriptionId, "ACTIVE", input.eventType, input.providerEventId, eventCreatedAt, currentStart, currentEnd);
         return { kind: "CHECKOUT_RECONCILED", result };
       }

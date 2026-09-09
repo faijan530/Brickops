@@ -5,7 +5,7 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { BillingRepository, type BillingAccountRow, type CheckoutRow } from "../repository/billing.repository";
 import { getBillingProvider } from "../provider/billing-provider.factory";
-import type { ProviderPaymentSnapshot } from "../provider/payment-provider";
+import type { ProviderInvoiceSnapshot, ProviderPaymentSnapshot } from "../provider/payment-provider";
 import type { BillingAccountInput, CheckoutConfirmInput, CheckoutCreateInput } from "../validator/billing.validator";
 
 const MINUTE_MS = 60_000;
@@ -24,6 +24,18 @@ type ProviderSubscriptionRow = {
   currentEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   metadata: Record<string, unknown> | null;
+};
+
+export type InvoiceBackedCheckoutReconciliationInput = {
+  checkoutId: string;
+  providerPaymentId: string;
+  providerOrderId: string;
+  providerInvoiceId: string;
+  providerSubscriptionId: string;
+  expectedPlanCode: string;
+  expectedBillingCycle: "MONTHLY" | "YEARLY";
+  expectedAmountMinor: number;
+  expectedCurrency: string;
 };
 
 function asNumber(value: unknown) {
@@ -111,6 +123,12 @@ function checkoutView(checkout: CheckoutRow) {
     expiresAt: checkout.expiresAt,
     completedAt: checkout.completedAt
   };
+}
+
+function noteCheckoutId(notes: ProviderPaymentSnapshot["notes"]) {
+  if (!notes || Array.isArray(notes)) return null;
+  const value = notes.brickopsCheckoutId ?? notes.brickops_checkout_id;
+  return typeof value === "string" ? value : null;
 }
 
 export class BillingService {
@@ -315,7 +333,30 @@ export class BillingService {
     return this.completeCheckoutFromProvider(checkout, providerPaymentId, "WEBHOOK_RECONCILIATION");
   }
 
-  private async completeCheckoutFromProvider(checkout: CheckoutRow, providerPaymentId: string, source: "BROWSER_CALLBACK" | "WEBHOOK_RECONCILIATION") {
+  async reconcileCheckoutPaymentWithInvoice(input: InvoiceBackedCheckoutReconciliationInput) {
+    const provider = getBillingProvider();
+    if (provider.name !== "razorpay") {
+      throw new AppError("Invoice-backed repair is restricted to Razorpay", 409, "BILLING_PROVIDER_REFERENCE_MISMATCH");
+    }
+    const rows = await prisma.$queryRaw<Array<CheckoutRow & { requestedPlanCode: string }>>(Prisma.sql`
+      SELECT c.*, p."code" AS "requestedPlanCode"
+      FROM billing."CheckoutSession" c
+      JOIN public."SaasPlan" p ON p."id" = c."requestedPlanId"
+      WHERE c."id" = ${input.checkoutId}::uuid
+      LIMIT 1
+    `);
+    const checkout = rows[0];
+    if (!checkout) throw new AppError("Checkout not found", 404, "BILLING_CHECKOUT_NOT_FOUND");
+    if (checkout.status === "COMPLETED") return this.completedCheckoutResult(checkout.tenantId, checkout.id);
+
+    const payment = await provider.fetchPayment(input.providerPaymentId);
+    const invoice = await provider.fetchInvoice(input.providerInvoiceId);
+    this.assertInvoiceBackedCheckoutPayment(checkout, checkout.requestedPlanCode, payment, invoice, input);
+    await this.assertNoConflictingLocalBillingDocuments(checkout, payment, invoice);
+    return this.completeCheckoutFromProvider(checkout, input.providerPaymentId, "WEBHOOK_RECONCILIATION", invoice);
+  }
+
+  private async completeCheckoutFromProvider(checkout: CheckoutRow, providerPaymentId: string, source: "BROWSER_CALLBACK" | "WEBHOOK_RECONCILIATION", invoiceEvidence?: ProviderInvoiceSnapshot) {
     const provider = getBillingProvider();
     if (!checkout.providerSubscriptionId || checkout.provider !== provider.name) {
       throw new AppError("Payment provider mismatch", 400, "BILLING_PROVIDER_REFERENCE_MISMATCH");
@@ -323,7 +364,20 @@ export class BillingService {
 
     await this.repository.setCheckoutStatus(checkout.tenantId, checkout.id, "CONFIRMING", providerPaymentId);
     const payment = await provider.fetchPayment(providerPaymentId);
-    this.assertCheckoutPayment(checkout, payment, providerPaymentId);
+    if (invoiceEvidence) {
+      this.assertInvoiceEvidenceForCheckout(checkout, payment, invoiceEvidence);
+    } else if (!payment.subscriptionId && provider.name === "razorpay") {
+      if (!payment.invoiceId) {
+        throw new AppError("Payment is missing invoice reference for fallback reconciliation", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", {
+          userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again."
+        });
+      }
+      const invoice = await provider.fetchInvoice(payment.invoiceId);
+      this.assertInvoiceEvidenceForCheckout(checkout, payment, invoice);
+      invoiceEvidence = invoice;
+    } else {
+      this.assertCheckoutPayment(checkout, payment, providerPaymentId);
+    }
 
     return prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<CheckoutRow[]>(Prisma.sql`
@@ -404,7 +458,8 @@ export class BillingService {
         periodEnd,
         account,
         payment,
-        providerInvoiceId: null
+        invoiceProviderSubscriptionId: invoiceEvidence?.subscriptionId ?? null,
+        providerInvoiceId: invoiceEvidence?.id ?? null
       });
 
       await tx.subscriptionEvent.create({
@@ -426,6 +481,8 @@ export class BillingService {
             invoiceId: documents.invoiceId,
             receiptId: documents.receiptId,
             provider: provider.name,
+            providerInvoiceId: invoiceEvidence?.id ?? null,
+            invoiceBackedPayment: Boolean(invoiceEvidence),
             source
           }
         }
@@ -585,6 +642,102 @@ export class BillingService {
     }
   }
 
+  private assertInvoiceBackedCheckoutPayment(
+    checkout: CheckoutRow,
+    requestedPlanCode: string,
+    payment: ProviderPaymentSnapshot,
+    invoice: ProviderInvoiceSnapshot,
+    input: InvoiceBackedCheckoutReconciliationInput
+  ) {
+    const expectedCheckoutMinor = Math.round(asNumber(checkout.totalDue) * 100);
+    if (
+      checkout.id !== input.checkoutId ||
+      checkout.provider !== "razorpay" ||
+      checkout.providerSubscriptionId !== input.providerSubscriptionId ||
+      Boolean(checkout.providerPaymentId && checkout.providerPaymentId !== input.providerPaymentId) ||
+      requestedPlanCode !== input.expectedPlanCode ||
+      checkout.billingCycle !== input.expectedBillingCycle ||
+      expectedCheckoutMinor !== input.expectedAmountMinor ||
+      checkout.currency !== input.expectedCurrency ||
+      payment.id !== input.providerPaymentId ||
+      payment.status !== "captured" ||
+      payment.captured !== true ||
+      payment.amountMinor !== input.expectedAmountMinor ||
+      payment.currency !== input.expectedCurrency ||
+      payment.orderId !== input.providerOrderId ||
+      payment.invoiceId !== input.providerInvoiceId ||
+      noteCheckoutId(payment.notes) !== input.checkoutId ||
+      invoice.id !== input.providerInvoiceId ||
+      invoice.status !== "paid" ||
+      invoice.paymentId !== input.providerPaymentId ||
+      invoice.orderId !== input.providerOrderId ||
+      invoice.subscriptionId !== checkout.providerSubscriptionId ||
+      invoice.amountMinor !== input.expectedAmountMinor ||
+      invoice.amountPaidMinor !== input.expectedAmountMinor ||
+      invoice.currency !== input.expectedCurrency
+    ) {
+      throw new AppError("Invoice-backed payment does not match checkout", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", { userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again." });
+    }
+    this.assertInvoiceEvidenceForCheckout(checkout, payment, invoice);
+  }
+
+  private assertInvoiceEvidenceForCheckout(checkout: CheckoutRow, payment: ProviderPaymentSnapshot, invoice: ProviderInvoiceSnapshot) {
+    const expectedMinor = Math.round(asNumber(checkout.totalDue) * 100);
+    if (payment.subscriptionId && payment.subscriptionId !== checkout.providerSubscriptionId) {
+      throw new AppError("Provider payment does not match checkout", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", { userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again." });
+    }
+    if (
+      payment.subscriptionId ||
+      payment.status !== "captured" ||
+      payment.captured !== true ||
+      payment.amountMinor !== expectedMinor ||
+      payment.currency !== checkout.currency ||
+      !payment.orderId ||
+      !payment.invoiceId ||
+      payment.invoiceId !== invoice.id ||
+      noteCheckoutId(payment.notes) !== checkout.id ||
+      invoice.status !== "paid" ||
+      invoice.paymentId !== payment.id ||
+      invoice.orderId !== payment.orderId ||
+      invoice.subscriptionId !== checkout.providerSubscriptionId ||
+      invoice.amountMinor !== expectedMinor ||
+      invoice.amountPaidMinor !== expectedMinor ||
+      invoice.currency !== checkout.currency
+    ) {
+      throw new AppError("Provider invoice does not safely prove checkout payment", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", { userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again." });
+    }
+  }
+
+  private async assertNoConflictingLocalBillingDocuments(checkout: CheckoutRow, payment: ProviderPaymentSnapshot, invoice: ProviderInvoiceSnapshot) {
+    const provider = getBillingProvider();
+    const rows = await prisma.$queryRaw<Array<{ kind: string; count: number }>>(Prisma.sql`
+      SELECT 'payments' AS "kind", COUNT(*)::int AS "count"
+      FROM billing."BillingPayment"
+      WHERE "provider" = ${provider.name} AND ("providerPaymentId" = ${payment.id} OR "providerOrderId" = ${payment.orderId})
+      UNION ALL
+      SELECT 'invoices' AS "kind", COUNT(*)::int AS "count"
+      FROM billing."SubscriptionInvoice"
+      WHERE "checkoutSessionId" = ${checkout.id}::uuid OR "providerInvoiceId" = ${invoice.id}
+      UNION ALL
+      SELECT 'receipts' AS "kind", COUNT(*)::int AS "count"
+      FROM billing."PaymentReceipt"
+      WHERE "provider" = ${provider.name} AND "providerPaymentId" = ${payment.id}
+      UNION ALL
+      SELECT 'events' AS "kind", COUNT(*)::int AS "count"
+      FROM public."SubscriptionEvent"
+      WHERE "tenantId" = ${checkout.tenantId}::uuid AND (
+        "idempotencyKey" = ${`billing-payment-${provider.name}-${payment.id}`}
+        OR "metadata"::text ILIKE ${`%${payment.id}%`}
+        OR "metadata"::text ILIKE ${`%${checkout.id}%`}
+        OR "metadata"::text ILIKE ${`%${invoice.id}%`}
+      )
+    `);
+    const conflicts = rows.filter((row) => row.count > 0).map((row) => `${row.kind}:${row.count}`);
+    if (conflicts.length > 0) {
+      throw new AppError(`Conflicting billing documents already exist: ${conflicts.join(", ")}`, 409, "BILLING_PAYMENT_RECONCILIATION_FAILED");
+    }
+  }
+
   private async insertPaymentDocuments(tx: Prisma.TransactionClient, input: {
     tenantId: string;
     subscriptionId: string;
@@ -602,6 +755,7 @@ export class BillingService {
     periodEnd: Date;
     account: BillingAccountRow;
     payment: ProviderPaymentSnapshot;
+    invoiceProviderSubscriptionId?: string | null;
     providerInvoiceId: string | null;
   }) {
     const provider = getBillingProvider();
@@ -641,7 +795,7 @@ export class BillingService {
       ) VALUES (
         ${paymentId}::uuid, ${paymentNumber}, ${input.tenantId}::uuid, ${input.subscriptionId}::uuid, ${invoiceId}::uuid, ${input.checkoutId}::uuid,
         ${input.total}, ${input.currency}, ${input.payment.method ?? null}, ${provider.name}, ${input.payment.id}, ${input.payment.orderId ?? null},
-        ${input.payment.subscriptionId ?? null}, 'CONFIRMED', ${input.periodStart}, CAST(${JSON.stringify(input.payment.raw ?? {})} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        ${input.payment.subscriptionId ?? input.invoiceProviderSubscriptionId ?? null}, 'CONFIRMED', ${input.periodStart}, CAST(${JSON.stringify(input.payment.raw ?? {})} AS jsonb), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
       )
     `);
 

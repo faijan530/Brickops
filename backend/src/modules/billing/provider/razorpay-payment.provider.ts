@@ -169,7 +169,9 @@ export class RazorpayPaymentProvider implements PaymentProvider {
       status: String(payment.status ?? "unknown"),
       method: typeof payment.method === "string" ? payment.method : null,
       orderId: typeof payment.order_id === "string" ? payment.order_id : null,
+      invoiceId: typeof payment.invoice_id === "string" ? payment.invoice_id : null,
       subscriptionId: typeof payment.subscription_id === "string" ? payment.subscription_id : null,
+      notes: typeof payment.notes === "object" && payment.notes !== null ? payment.notes as Record<string, unknown> | unknown[] : null,
       captured: typeof payment.captured === "boolean" ? payment.captured : null,
       paidAt: paidAtSeconds ? new Date(paidAtSeconds * 1000) : null,
       raw: {
@@ -179,9 +181,37 @@ export class RazorpayPaymentProvider implements PaymentProvider {
         status: payment.status,
         method: payment.method,
         order_id: payment.order_id,
+        invoice_id: payment.invoice_id,
         subscription_id: payment.subscription_id,
+        notes: payment.notes,
         captured: payment.captured,
         created_at: payment.created_at
+      }
+    };
+  }
+
+  async fetchInvoice(providerInvoiceId: string) {
+    const invoice = await this.request<Record<string, unknown>>("GET", `/v1/invoices/${encodeURIComponent(providerInvoiceId)}`);
+    return {
+      id: String(invoice.id ?? providerInvoiceId),
+      status: String(invoice.status ?? "unknown"),
+      amountMinor: typeof invoice.amount === "number" ? invoice.amount : null,
+      amountPaidMinor: typeof invoice.amount_paid === "number" ? invoice.amount_paid : null,
+      currency: typeof invoice.currency === "string" ? invoice.currency : null,
+      orderId: typeof invoice.order_id === "string" ? invoice.order_id : null,
+      paymentId: typeof invoice.payment_id === "string" ? invoice.payment_id : null,
+      subscriptionId: typeof invoice.subscription_id === "string" ? invoice.subscription_id : null,
+      notes: typeof invoice.notes === "object" && invoice.notes !== null ? invoice.notes as Record<string, unknown> | unknown[] : null,
+      raw: {
+        id: invoice.id,
+        status: invoice.status,
+        amount: invoice.amount,
+        amount_paid: invoice.amount_paid,
+        currency: invoice.currency,
+        order_id: invoice.order_id,
+        payment_id: invoice.payment_id,
+        subscription_id: invoice.subscription_id,
+        notes: invoice.notes
       }
     };
   }
