@@ -364,8 +364,20 @@ export class BillingService {
 
     await this.repository.setCheckoutStatus(checkout.tenantId, checkout.id, "CONFIRMING", providerPaymentId);
     const payment = await provider.fetchPayment(providerPaymentId);
-    if (invoiceEvidence) this.assertInvoiceEvidenceForCheckout(checkout, payment, invoiceEvidence);
-    else this.assertCheckoutPayment(checkout, payment, providerPaymentId);
+    if (invoiceEvidence) {
+      this.assertInvoiceEvidenceForCheckout(checkout, payment, invoiceEvidence);
+    } else if (!payment.subscriptionId && provider.name === "razorpay") {
+      if (!payment.invoiceId) {
+        throw new AppError("Payment is missing invoice reference for fallback reconciliation", 409, "BILLING_PAYMENT_RECONCILIATION_FAILED", {
+          userMessage: "Your payment is still being confirmed. Please refresh the billing status instead of paying again."
+        });
+      }
+      const invoice = await provider.fetchInvoice(payment.invoiceId);
+      this.assertInvoiceEvidenceForCheckout(checkout, payment, invoice);
+      invoiceEvidence = invoice;
+    } else {
+      this.assertCheckoutPayment(checkout, payment, providerPaymentId);
+    }
 
     return prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<CheckoutRow[]>(Prisma.sql`
