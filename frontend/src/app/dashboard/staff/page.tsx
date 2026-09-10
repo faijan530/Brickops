@@ -15,8 +15,12 @@ import { ButtonLoader, TableSkeleton } from "@/components/ui/loading";
 import { errorMapper } from "@/utils/error";
 import { ShieldAlert, Plus, Search, Filter, ShieldUser, Users, LayoutGrid, Table as TableIcon } from "lucide-react";
 import { StaffDto } from "@/modules/staff/api";
+import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 
 export default function StaffPage() {
+  const { roleName } = useDashboardLayoutContext();
+  const isOwner = roleName === "Owner";
+
   const [openAddModal, setOpenAddModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<StaffDto | null>(null);
@@ -62,16 +66,19 @@ export default function StaffPage() {
   });
   const [editError, setEditError] = useState<string | null>(null);
 
-  const { data: roles } = useRoles();
-  const { data: plants } = usePlants();
-  const { data: staffList, isLoading, error, refetch } = useStaffList({
-    page,
-    pageSize: 10,
-    search: search || undefined,
-    roleId: roleFilter || undefined,
-    plantId: plantFilter || undefined,
-    status: statusFilter || undefined
-  });
+  const { data: roles } = useRoles(isOwner);
+  const { data: plants } = usePlants(isOwner);
+  const { data: staffList, isLoading, error, refetch } = useStaffList(
+    {
+      page,
+      pageSize: 10,
+      search: search || undefined,
+      roleId: roleFilter || undefined,
+      plantId: plantFilter || undefined,
+      status: statusFilter || undefined
+    },
+    isOwner
+  );
 
   const createMutation = useCreateStaff();
   const updateMutation = useUpdateStaff();
@@ -243,6 +250,32 @@ export default function StaffPage() {
       setEditForm({ ...editForm, plantIds: updated });
     }
   };
+
+  if (!isOwner) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] md:text-4xl">
+            Staff Management
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Create and manage staff members, configure roles, and assign plants.
+          </p>
+        </div>
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 h-6 w-6 text-slate-500" />
+            <div>
+              <h3 className="text-lg font-semibold text-slate-900">Staff management is restricted to the account Owner</h3>
+              <p className="mt-1 text-sm text-slate-600">
+                You do not have permission to view or manage staff accounts. Please contact your business Owner for team administration.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return <TableSkeleton rows={5} columns={6} />;

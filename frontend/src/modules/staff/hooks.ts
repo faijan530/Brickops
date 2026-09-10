@@ -69,16 +69,18 @@ export const useToggleStaffStatus = () => {
   });
 };
 
-export const useRoles = () =>
+export const useRoles = (enabled = true) =>
   useQuery({
     queryKey: staffKeys.roles(),
     queryFn: listRoles,
+    enabled,
     staleTime: 300_000
   });
 
-export const usePlants = () =>
+export const usePlants = (enabled = true) =>
   useQuery({
     queryKey: staffKeys.plants(),
     queryFn: listPlants,
+    enabled,
     staleTime: 300_000
   });

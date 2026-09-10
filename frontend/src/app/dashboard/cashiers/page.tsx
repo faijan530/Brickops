@@ -14,8 +14,10 @@ import { EmptyState } from "@/components/dashboard/widgets/EmptyState";
 import { ErrorState, RetryState } from "@/components/feedback";
 import { ButtonLoader, TableSkeleton } from "@/components/ui/loading";
 import { errorMapper } from "@/utils/error";
+import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 
 export default function CashiersPage() {
+  const { roleName } = useDashboardLayoutContext();
   const [plantFilter, setPlantFilter] = useState<string>("");
   const [openForm, setOpenForm] = useState(false);
   const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("TABLE");
@@ -332,10 +334,12 @@ export default function CashiersPage() {
                 <label className="text-sm font-medium text-slate-700">Select User</label>
                 {form.plantId && (!eligibleUsers || eligibleUsers.length === 0) ? (
                   <div className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-lg p-2.5">
-                    No eligible staff found.{" "}
-                    <Link href="/dashboard/staff" className="underline font-semibold hover:text-rose-900">
-                      Add staff first.
-                    </Link>
+                    No eligible staff found for this plant.{" "}
+                    {roleName === "Owner" && (
+                      <Link href="/dashboard/staff" className="underline font-semibold hover:text-rose-900">
+                        Add staff first.
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <select

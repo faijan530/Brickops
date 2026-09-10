@@ -80,7 +80,7 @@ const groups: NavGroup[] = [
       { id: "customers", label: "Customers", href: "/dashboard/customers", icon: Users },
       { id: "vendors", label: "Vendors", href: "/dashboard/vendors", icon: Building2 },
       { id: "cashiers", label: "Cashier Accounts", href: "/dashboard/cashiers", icon: ShieldUser },
-      { id: "staff", label: "Staff", href: "/dashboard/staff", icon: ShieldUser }
+      { id: "staff", label: "Staff", href: "/dashboard/staff", roles: ["Owner"], icon: ShieldUser }
     ]
   },
   {
