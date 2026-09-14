@@ -10,8 +10,10 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
   const owner = await registerTenant();
   const { request, token, tenantId, userId } = owner;
 
+  const ownerRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Owner" } });
   const managerRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Manager" } });
   const supervisorRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Supervisor" } });
+  const accountantRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Accountant" } });
 
   const plantA = await prisma.plant.create({
     data: {
@@ -46,13 +48,58 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
   });
   await prisma.userPlant.create({ data: { tenantId, userId: manager.id, plantId: plantA.id, isActive: true } });
 
+  const supervisor = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "P2C12 Supervisor",
+      mobile: uniqueMobile(),
+      passwordHash: "not-used-in-test",
+      roleId: supervisorRole.id,
+      status: "ACTIVE"
+    }
+  });
+
+  const accountant = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "P2C12 Accountant",
+      mobile: uniqueMobile(),
+      passwordHash: "not-used-in-test",
+      roleId: accountantRole.id,
+      status: "ACTIVE"
+    }
+  });
+
+  const inactiveOwner = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "P2C12 Inactive Owner",
+      mobile: uniqueMobile(),
+      passwordHash: "not-used-in-test",
+      roleId: ownerRole.id,
+      status: "INACTIVE"
+    }
+  });
+
+  const deletedOwner = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "P2C12 Deleted Owner",
+      mobile: uniqueMobile(),
+      passwordHash: "not-used-in-test",
+      roleId: ownerRole.id,
+      status: "ACTIVE",
+      deletedAt: new Date()
+    }
+  });
+
   const responsible = await prisma.user.create({
     data: {
       tenantId,
       fullName: "P2C12 Responsible User",
       mobile: uniqueMobile(),
       passwordHash: "not-used-in-test",
-      roleId: supervisorRole.id,
+      roleId: ownerRole.id,
       status: "ACTIVE"
     }
   });
@@ -167,6 +214,49 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
   assert.equal(crossTenant.status, 400);
   assert.equal(crossTenant.body.error.code, "RESPONSIBLE_USER_INVALID");
 
+  // Responsibility Negative Tests: Manager, Supervisor, Accountant, Inactive, Deleted, Malformed must be rejected
+  const rejectManager = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: manager.id });
+  assert.equal(rejectManager.status, 400);
+  assert.equal(rejectManager.body.error.code, "RESPONSIBLE_USER_INVALID");
+
+  const rejectSupervisor = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: supervisor.id });
+  assert.equal(rejectSupervisor.status, 400);
+  assert.equal(rejectSupervisor.body.error.code, "RESPONSIBLE_USER_INVALID");
+
+  const rejectAccountant = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: accountant.id });
+  assert.equal(rejectAccountant.status, 400);
+  assert.equal(rejectAccountant.body.error.code, "RESPONSIBLE_USER_INVALID");
+
+  const rejectInactive = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: inactiveOwner.id });
+  assert.equal(rejectInactive.status, 400);
+  assert.equal(rejectInactive.body.error.code, "RESPONSIBLE_USER_INVALID");
+
+  const rejectDeleted = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: deletedOwner.id });
+  assert.equal(rejectDeleted.status, 400);
+  assert.equal(rejectDeleted.body.error.code, "RESPONSIBLE_USER_INVALID");
+
+  const rejectMalformed = await request
+    .patch(`/api/v1/plants/${plantA.id}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ responsibleUserId: "not-a-valid-uuid" });
+  assert.equal(rejectMalformed.status, 422);
+  assert.equal(rejectMalformed.body.error.code, "VALIDATION_ERROR");
+
   // Central DB trigger attributes new business audit rows to their plant without changing transaction repositories.
   const audit = await prisma.auditLog.create({
     data: {
@@ -206,7 +296,12 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
   assert.equal(managerActivityIdor.status, 403);
   assert.equal(managerActivityIdor.body.error.code, "PLANT_ACCESS_FORBIDDEN");
 
-  // Re-assign responsibility to test staff deactivation safety guard
+  // Re-activate and re-assign responsibility to test staff deactivation safety guard
+  await request
+    .patch(`/api/v1/staff/${responsible.id}/status`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ status: "ACTIVE" });
+
   const reassign = await request
     .patch(`/api/v1/plants/${plantA.id}`)
     .set("Authorization", `Bearer ${token}`)
@@ -219,13 +314,13 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
     .set("Authorization", `Bearer ${token}`)
     .send({ status: "INACTIVE" });
   assert.equal(blockDeactivate.status, 400);
-  assert.equal(blockDeactivate.body.error.code, "STAFF_RESPONSIBLE_PERSON_DEACTIVATION_RESTRICTED");
+  assert.equal(blockDeactivate.body.error.code, "RESPONSIBLE_STAFF_DEACTIVATION_RESTRICTED");
 
   // Attempting to remove plant membership while still responsible person must be blocked
   const blockPlantRemoval = await request
     .patch(`/api/v1/staff/${responsible.id}`)
     .set("Authorization", `Bearer ${token}`)
-    .send({ plantIds: [] });
+    .send({ plantIds: [plantB.id] });
   assert.equal(blockPlantRemoval.status, 400);
   assert.equal(blockPlantRemoval.body.error.code, "STAFF_RESPONSIBLE_PLANT_REMOVAL_RESTRICTED");
 

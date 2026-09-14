@@ -22,6 +22,7 @@ export default function PlantControlPage() {
   const [createdPlantName, setCreatedPlantName] = useState<string | null>(null);
 
   const staff = useMemo(() => staffQuery.data?.rows ?? [], [staffQuery.data?.rows]);
+  const eligibleStaff = useMemo(() => staff.filter((person) => person.role.name === "Owner"), [staff]);
 
   const openAssignment = (plant: PlantDto) => {
     setSelectedPlant(plant);
@@ -168,7 +169,7 @@ export default function PlantControlPage() {
                 className="mt-2 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
               >
                 <option value="">Not assigned</option>
-                {staff.map((person) => <option key={person.id} value={person.id}>{person.fullName} · {person.role.name}</option>)}
+                {eligibleStaff.map((person) => <option key={person.id} value={person.id}>{person.fullName} · {person.role.name}</option>)}
               </select>
             </label>
 

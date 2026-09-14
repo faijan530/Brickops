@@ -129,14 +129,15 @@ export class PlantRepository {
             id: input.responsibleUserId,
             tenantId,
             status: "ACTIVE",
-            deletedAt: null
+            deletedAt: null,
+            role: { name: "Owner" }
           },
           select: { id: true }
         });
 
         if (!responsibleUser) {
           throw new AppError(
-            "Responsible person must be an active staff member from this tenant",
+            "Responsible person must be an active Owner from this tenant",
             400,
             "RESPONSIBLE_USER_INVALID"
           );
