@@ -91,6 +91,7 @@ export default function InvoiceProfilePage() {
     setMessage(null);
     setError(null);
     if (!activePlantId) return setError("Select a plant before editing invoice details.");
+    if (!profile.data) return setError("Reload the invoice profile before saving changes.");
     if (!form.businessName.trim()) return setError("Business / trade name is required.");
     if (!form.addressLine1.trim() || !form.city.trim() || !form.state.trim()) return setError("Complete the business address.");
     if (!/^\d{6}$/.test(form.postalCode.trim())) return setError("PIN code must contain exactly 6 digits.");
@@ -122,9 +123,7 @@ export default function InvoiceProfilePage() {
     return (
       <div className="space-y-4">
         <PageBackLink href="/dashboard/invoices" label="Back to Invoices" />
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-          Only Owner or Manager accounts can change business details printed on future invoices.
-        </div>
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Only Owner or Manager accounts can change business details printed on future invoices.</div>
       </div>
     );
   }
@@ -134,6 +133,19 @@ export default function InvoiceProfilePage() {
   }
 
   if (profile.isLoading) return <div className="space-y-4"><PageBackLink href="/dashboard/invoices" label="Back to Invoices" /><CardSkeleton /><CardSkeleton /></div>;
+
+  if (profile.error || !profile.data) {
+    return (
+      <div className="space-y-4">
+        <PageBackLink href="/dashboard/invoices" label="Back to Invoices" />
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+          <p className="font-semibold">Unable to load this plant&apos;s invoice profile.</p>
+          <p className="mt-1">No changes can be saved until the existing profile loads successfully.</p>
+          <button type="button" onClick={() => void profile.refetch()} className="mt-3 rounded-xl border border-rose-300 bg-white px-4 py-2 font-semibold text-rose-700">Retry</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-24 md:pb-8">
@@ -147,13 +159,12 @@ export default function InvoiceProfilePage() {
         <Link href="/dashboard/sales/gst-settings" className="inline-flex self-start rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-[#1D4ED8] hover:bg-slate-50">GST & Tax Settings</Link>
       </div>
 
-      {profile.error ? <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">Unable to load this plant&apos;s invoice profile. Check access and try again.</div> : null}
       {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div> : null}
       {message ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div> : null}
 
-      <section className={`rounded-2xl border p-4 ${profile.data?.readiness.ready ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
-        <div className="font-semibold text-slate-900">Invoice profile: {profile.data?.readiness.ready ? "Ready" : "Setup required"}</div>
-        {!profile.data?.readiness.ready ? <p className="mt-1 text-sm text-slate-700">Complete the required business name, address, city, state and PIN before relying on the profile for customer-facing invoices.</p> : null}
+      <section className={`rounded-2xl border p-4 ${profile.data.readiness.ready ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
+        <div className="font-semibold text-slate-900">Invoice profile: {profile.data.readiness.ready ? "Ready" : "Setup required"}</div>
+        {!profile.data.readiness.ready ? <p className="mt-1 text-sm text-slate-700">Complete the required business name, address, city, state and PIN before relying on the profile for customer-facing invoices.</p> : null}
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
@@ -166,7 +177,7 @@ export default function InvoiceProfilePage() {
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Business / Trade Name" required><input value={form.businessName} onChange={(e) => set("businessName", e.target.value)} /></Field>
             <Field label="Legal Name (Optional)"><input value={form.legalName} onChange={(e) => set("legalName", e.target.value)} /></Field>
-            <Field label="GSTIN (Read-only)"><input disabled value={profile.data?.gstin ?? "Not configured"} /></Field>
+            <Field label="GSTIN (Read-only)"><input disabled value={profile.data.gstin ?? "Not configured"} /></Field>
             <Field label="Phone"><input inputMode="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
             <Field label="Billing Email"><input inputMode="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></Field>
           </div>
@@ -204,7 +215,7 @@ export default function InvoiceProfilePage() {
             <h2 className="mt-3 text-2xl font-bold text-slate-900">{form.businessName.trim() || "Business Name"}</h2>
             {form.legalName.trim() && form.legalName.trim() !== form.businessName.trim() ? <p className="mt-1 text-sm text-slate-600">Legal Name: {form.legalName}</p> : null}
             <p className="mt-3 text-sm leading-6 text-slate-700">{previewAddress || "Complete the business address to preview it here."}</p>
-            {profile.data?.gstin ? <p className="mt-2 text-sm font-semibold text-slate-800">GSTIN: {profile.data.gstin}{form.stateCode ? ` · State Code ${form.stateCode}` : ""}</p> : <p className="mt-2 text-sm text-slate-500">Non-GST / GSTIN not configured</p>}
+            {profile.data.gstin ? <p className="mt-2 text-sm font-semibold text-slate-800">GSTIN: {profile.data.gstin}{form.stateCode ? ` · State Code ${form.stateCode}` : ""}</p> : <p className="mt-2 text-sm text-slate-500">Non-GST / GSTIN not configured</p>}
             <div className="mt-3 text-sm text-slate-600">
               {form.phone.trim() ? <div>{form.phone}</div> : null}
               {form.email.trim() ? <div>{form.email}</div> : null}
