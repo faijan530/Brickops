@@ -5,6 +5,19 @@ import { GstTaxService } from "../../sales/service/gst-tax.service";
 import { amountToIndianCurrencyWords } from "./amount-in-words";
 import { buildInvoicePdf } from "./invoice-pdf";
 
+type ProfessionalTaxSnapshot = {
+  sellerBusinessName?: string | null;
+  sellerPhone?: string | null;
+  sellerEmail?: string | null;
+  sellerState?: string | null;
+  sellerPostalCode?: string | null;
+  invoiceTerms?: string | null;
+  buyerMobile?: string | null;
+  buyerEmail?: string | null;
+  buyerState?: string | null;
+  buyerPostalCode?: string | null;
+};
+
 export class InvoiceService {
   private readonly gstTaxService = new GstTaxService();
 
@@ -65,17 +78,27 @@ export class InvoiceService {
   async getInvoicePdf(tenantId: string, userId: string, saleId: string) {
     const invoice = await this.getAuthorizedSnapshot(tenantId, userId, saleId);
     const taxSnapshot = await this.gstTaxService.getTaxSnapshot(tenantId, saleId);
+    const identity = (taxSnapshot ?? {}) as typeof taxSnapshot & ProfessionalTaxSnapshot;
     const taxLines = (taxSnapshot?.lines ?? []) as Array<any>;
     return buildInvoicePdf({
-      companyName: taxSnapshot?.sellerLegalName ?? "BrickOps",
+      companyName: identity?.sellerBusinessName ?? taxSnapshot?.sellerLegalName ?? "BrickOps",
+      sellerLegalName: taxSnapshot?.sellerLegalName ?? null,
       sellerGstin: taxSnapshot?.sellerGstin ?? null,
       sellerAddress: taxSnapshot?.sellerAddress ?? null,
+      sellerState: identity?.sellerState ?? null,
       sellerStateCode: taxSnapshot?.sellerStateCode ?? null,
+      sellerPostalCode: identity?.sellerPostalCode ?? null,
+      sellerPhone: identity?.sellerPhone ?? null,
+      sellerEmail: identity?.sellerEmail ?? null,
       invoiceNumber: invoice.invoiceNumber,
       documentType: taxSnapshot?.documentType ?? (invoice.invoiceType === "GST" ? "LEGACY_GST_INVOICE" : "NON_GST_INVOICE"),
-      customerName: invoice.customerName,
+      customerName: taxSnapshot?.buyerName ?? invoice.customerName,
       customerGstin: taxSnapshot?.buyerGstin ?? invoice.customerGstin,
       customerAddress: taxSnapshot?.buyerAddress ?? invoice.customerAddress,
+      customerMobile: identity?.buyerMobile ?? invoice.customerMobile,
+      customerEmail: identity?.buyerEmail ?? null,
+      customerState: identity?.buyerState ?? null,
+      customerPostalCode: identity?.buyerPostalCode ?? null,
       buyerStateCode: taxSnapshot?.buyerStateCode ?? null,
       placeOfSupplyStateCode: taxSnapshot?.placeOfSupplyStateCode ?? null,
       salesDate: invoice.salesDate.toISOString(),
@@ -106,7 +129,8 @@ export class InvoiceService {
       paid: invoice.totalAmount.sub(invoice.dueAmount).toString(),
       due: invoice.dueAmount.toString(),
       pricingTaxMode: taxSnapshot?.pricingTaxMode ?? null,
-      transportationNotes: invoice.transportNotes
+      transportationNotes: invoice.transportNotes,
+      invoiceTerms: identity?.invoiceTerms ?? null
     });
   }
 }
