@@ -68,11 +68,31 @@ export class InvoiceService {
       ] } : {}),
       ...(input.dateFrom || input.dateTo ? { salesDate: { ...(input.dateFrom ? { gte: new Date(input.dateFrom) } : {}), ...(input.dateTo ? { lte: new Date(input.dateTo) } : {}) } } : {})
     };
-    const [rows, total] = await prisma.$transaction([
+    const [rows, total, totals] = await prisma.$transaction([
       prisma.invoiceSnapshot.findMany({ where, orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
-      prisma.invoiceSnapshot.count({ where })
+      prisma.invoiceSnapshot.count({ where }),
+      prisma.invoiceSnapshot.aggregate({
+        where,
+        _sum: { totalAmount: true, dueAmount: true }
+      })
     ]);
-    return { rows, total, page, pageSize };
+
+    const totalInvoiced = totals._sum.totalAmount ?? new Prisma.Decimal(0);
+    const outstanding = totals._sum.dueAmount ?? new Prisma.Decimal(0);
+    const collected = totalInvoiced.sub(outstanding);
+
+    return {
+      rows,
+      total,
+      page,
+      pageSize,
+      summary: {
+        invoiceRecords: total,
+        totalInvoiced: totalInvoiced.toString(),
+        collected: collected.toString(),
+        outstanding: outstanding.toString()
+      }
+    };
   }
 
   async getInvoicePdf(tenantId: string, userId: string, saleId: string) {
