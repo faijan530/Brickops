@@ -33,6 +33,7 @@ export function buildInvoicePdf(input: {
   sgstAmount?: string | null;
   igstAmount?: string | null;
   grandTotal: string;
+  amountInWords?: string | null;
   paid: string;
   due: string;
   pricingTaxMode?: string | null;
@@ -83,6 +84,7 @@ export function buildInvoicePdf(input: {
   if (input.igstAmount !== null && input.igstAmount !== undefined) line(`IGST: ${input.igstAmount}`);
   line(`GST Total: ${input.gstAmount}`);
   line(`Grand Total: ${input.grandTotal}`, 11);
+  if (input.amountInWords) line(`Amount in Words: ${input.amountInWords}`, 8);
   line(`Received: ${input.paid} | Due: ${input.due}`);
   if (input.transportationNotes) line(`Transportation Notes: ${input.transportationNotes}`);
   if (input.documentType === "TAX_INVOICE") line("Tax values are preserved from the confirmed GST V2 invoice snapshot.", 8);
