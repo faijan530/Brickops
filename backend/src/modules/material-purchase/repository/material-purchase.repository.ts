@@ -293,7 +293,7 @@ export class MaterialPurchaseRepository {
         }
       });
       return { purchase, reused: false };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 
   deleteWithFinancials(input: {
@@ -473,7 +473,7 @@ export class MaterialPurchaseRepository {
       });
 
       return { success: true };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 }
 

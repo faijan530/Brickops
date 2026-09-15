@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
+import { signAccessToken } from "../../src/modules/auth/utils/jwt";
 import { registerTenant } from "../helpers/vendor-test.utils";
 
 test("integration: expense create is idempotent and writes immutable ledger + dashboard summary", async () => {
@@ -92,6 +93,35 @@ test("integration: expense update + cancel preserve plant isolation and append-o
     ["EXPENSE_CREATED", "EXPENSE_UPDATED", "EXPENSE_CANCELLED"]
   );
 
-  const forbiddenList = await request.get(`/api/v1/expenses?plantId=${blockedPlant.id}`).set("Authorization", `Bearer ${token}`);
+  const managerRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Manager" } });
+  const manager = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "Expense Plant Manager",
+      mobile: `8${Math.floor(100000000 + Math.random() * 900000000)}`,
+      passwordHash: "not-used",
+      roleId: managerRole.id,
+      status: "ACTIVE"
+    }
+  });
+  await prisma.userPlant.create({ data: { tenantId, userId: manager.id, plantId: plant.id, isActive: true } });
+  const managerSession = await prisma.session.create({
+    data: {
+      tenantId,
+      userId: manager.id,
+      refreshTokenId: `mgr-expense-${Date.now()}`,
+      status: "ACTIVE",
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+    }
+  });
+  const managerToken = signAccessToken({
+    sub: manager.id,
+    tenantId,
+    roleId: managerRole.id,
+    roleName: "Manager",
+    sessionId: managerSession.id
+  });
+
+  const forbiddenList = await request.get(`/api/v1/expenses?plantId=${blockedPlant.id}`).set("Authorization", `Bearer ${managerToken}`);
   assert.equal(forbiddenList.status, 403);
 });

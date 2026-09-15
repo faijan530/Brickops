@@ -180,7 +180,7 @@ export class ProductionRecipeService {
       });
 
         return created;
-      });
+      }, { maxWait: 10000, timeout: 20000 });
     } catch (error: any) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new AppError("Another default recipe already exists for this brick size. Refresh and try again.", 409, "PRODUCTION_RECIPE_DEFAULT_CONFLICT");
@@ -301,7 +301,7 @@ export class ProductionRecipeService {
       });
 
         return updated;
-      });
+      }, { maxWait: 10000, timeout: 20000 });
     } catch (error: any) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new AppError("Another default recipe already exists for this brick size. Refresh and try again.", 409, "PRODUCTION_RECIPE_DEFAULT_CONFLICT");

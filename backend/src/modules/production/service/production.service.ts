@@ -193,8 +193,8 @@ export class ProductionService {
       quantityProduced: new Prisma.Decimal(input.quantityProduced),
       materialConsumptions: input.materialConsumptions.map((mc) => ({
         materialId: mc.materialId,
-        quantityConsumed: new Prisma.Decimal(mc.quantityConsumed),
-        calculatedQuantity: typeof mc.calculatedQuantity === "number" ? new Prisma.Decimal(mc.calculatedQuantity) : undefined,
+        quantityConsumed: mc.quantityConsumed,
+        calculatedQuantity: typeof mc.calculatedQuantity === "number" ? mc.calculatedQuantity : undefined,
         isOverridden: mc.isOverridden,
         overrideReason: mc.overrideReason?.trim() || undefined
       }))

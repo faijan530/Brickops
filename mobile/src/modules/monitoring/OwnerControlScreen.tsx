@@ -379,7 +379,7 @@ function ResponsibilityModal(props: {
             <View><Text style={styles.modalTitle}>Responsible person</Text><Text style={styles.modalSubtitle}>{props.plant?.name ?? ''}</Text></View>
             <Pressable onPress={props.onClose} accessibilityRole="button" accessibilityLabel="Close"><X size={22} color="#475569" /></Pressable>
           </View>
-          <Text style={styles.modalHelp}>Selecting a person automatically ensures plant access. The previous person's access is not removed.</Text>
+          <Text style={styles.modalHelp}>Selecting a person automatically ensures plant access. The previous person&apos;s access is not removed.</Text>
           <ScrollView
             style={styles.staffList}
             contentContainerStyle={styles.staffListContent}

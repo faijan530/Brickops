@@ -94,7 +94,7 @@ test("integration: P2C-12.2 creates five plants safely and exposes them immediat
       state: "M",
       district: "R"
     });
-  assert.equal(invalid.status, 400);
+  assert.equal(invalid.status, 422);
 
   const whitespaceOnly = await request
     .post("/api/v1/plants")
@@ -105,7 +105,7 @@ test("integration: P2C-12.2 creates five plants safely and exposes them immediat
       state: "Madhya Pradesh",
       district: "Rewa"
     });
-  assert.equal(whitespaceOnly.status, 400);
+  assert.equal(whitespaceOnly.status, 422);
 
   const overlong = await request
     .post("/api/v1/plants")
@@ -116,7 +116,7 @@ test("integration: P2C-12.2 creates five plants safely and exposes them immediat
       state: "Madhya Pradesh",
       district: "Rewa"
     });
-  assert.equal(overlong.status, 400);
+  assert.equal(overlong.status, 422);
 
   // Payload tenantId is never authoritative. Zod strips it and the controller
   // always uses the authenticated tenant from the access token.

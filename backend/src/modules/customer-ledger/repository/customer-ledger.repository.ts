@@ -390,7 +390,7 @@ export class CustomerLedgerRepository {
       });
 
       return { ledger, reused: false };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 
   createSaleWithSettlement(input: {
@@ -519,6 +519,6 @@ export class CustomerLedgerRepository {
       });
 
       return { saleLedger, payment, reused: false };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 }

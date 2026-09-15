@@ -21,10 +21,6 @@ export async function resolveOperationalPlantScope(tenantId: string, userId: str
     throw new AppError("Active user is required for plant access", 403, "USER_ACCESS_REQUIRED");
   }
 
-  if (user.role.name === "Owner") {
-    return { allPlants: true, plantIds: [] };
-  }
-
   const memberships = await prisma.userPlant.findMany({
     where: {
       tenantId,
@@ -35,6 +31,10 @@ export async function resolveOperationalPlantScope(tenantId: string, userId: str
     select: { plantId: true },
     orderBy: { plantId: "asc" }
   });
+
+  if (user.role.name === "Owner" && memberships.length === 0) {
+    return { allPlants: true, plantIds: [] };
+  }
 
   return {
     allPlants: false,

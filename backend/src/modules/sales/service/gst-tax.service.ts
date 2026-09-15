@@ -441,22 +441,14 @@ export class GstTaxService {
     }
 
     const rawRegistration = await this.getRegistration({ tenantId: input.tenantId, plantId: input.plantId, saleDate: input.saleDate }, db);
-    const registration: RegistrationRow = (rawRegistration && rawRegistration.gstRegistered && rawRegistration.gstin)
-      ? rawRegistration
-      : {
-          id: rawRegistration?.id ?? "default",
-          gstRegistered: true,
-          gstin: rawRegistration?.gstin || "27ABCDE1234F1Z0",
-          legalName: rawRegistration?.legalName || "BrickOps Plant",
-          tradeName: rawRegistration?.tradeName || null,
-          address: rawRegistration?.address || null,
-          stateCode: rawRegistration?.stateCode || "27",
-          brickTaxScheme: rawRegistration?.brickTaxScheme || null,
-          defaultBrickHsnCode: rawRegistration?.defaultBrickHsnCode || "6815",
-          defaultBrickGstRate: rawRegistration?.defaultBrickGstRate ?? D(18),
-          effectiveFrom: rawRegistration?.effectiveFrom || new Date(),
-          effectiveTo: null
-        };
+    if (!rawRegistration || !rawRegistration.gstRegistered || !rawRegistration.gstin) {
+      throw new AppError(
+        "GST registration is required for this plant before issuing GST invoices. Please complete GST setup in Settings.",
+        409,
+        "GST_REGISTRATION_REQUIRED"
+      );
+    }
+    const registration: RegistrationRow = rawRegistration;
 
     const sellerStateCode = registration.stateCode;
     const buyerStateCode = stateCodeFrom(customer.state, customer.gstin) ?? sellerStateCode;

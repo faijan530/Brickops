@@ -295,7 +295,8 @@ export class CustomerPaymentRepository {
     return prisma.$transaction(async (tx) => {
       return this.createPaymentWithLedgerAndSummaryTx(tx, input);
     }, {
-      timeout: 15000
+      maxWait: 10000,
+      timeout: 20000
     });
   }
 
@@ -873,7 +874,8 @@ export class CustomerPaymentRepository {
         affectedSaleIds: [...saleIds]
       };
     }, {
-      timeout: 15000
+      maxWait: 10000,
+      timeout: 20000
     });
   }
 }
