@@ -10,6 +10,7 @@ Authoritative requirement:
 ## Files
 
 - `P2A-E13-LOCAL-QA-PLAYBOOK.md` — exact local setup, build, automated test, manual QA, positive/negative/security/regression scenarios, defect-fix and retest workflow.
+- `P2A-E13-INDEPENDENT-REVIEW-FINDINGS.md` — backend, web/UIUX and mobile findings discovered during the post-implementation review, fixes made, and mandatory final retest gates.
 - `P2A-E13-QA-REPORT-TEMPLATE.md` — evidence-oriented report template to complete before merge consideration.
 
 ## Non-negotiable QA rules
@@ -24,5 +25,6 @@ Authoritative requirement:
 8. Record commands actually executed and their real results. Do not claim tests passed if they were skipped or not run.
 9. Validate both **new invoices** and **legacy invoices**.
 10. Tenant logo is optional in P2A-E13. Absence of a logo must produce a clean text business header, not an empty/broken placeholder.
+11. Complete the independent-review retest gates, especially snapshot immutability, cancelled/void rendering, document-type parity, state/GST consistency and failed-profile-load protection.
 
-Start with `P2A-E13-LOCAL-QA-PLAYBOOK.md`.
+Start with `P2A-E13-LOCAL-QA-PLAYBOOK.md`, then use `P2A-E13-INDEPENDENT-REVIEW-FINDINGS.md` as the final focused regression checklist.
