@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import supertest from "supertest";
-import { createBrickOpsRateLimiter, loginAccountIpKey } from "../../src/core/middleware/rate-limit.middleware";
+import {
+  createBrickOpsRateLimiter,
+  loginAccountIpKey,
+  passwordRecoveryAccountIpKey
+} from "../../src/core/middleware/rate-limit.middleware";
 
 const policy = (name: string, max: number, skipSuccessfulRequests = false) => ({
   name,
@@ -102,6 +106,29 @@ test("rate limit: failed login bucket is isolated by account plus client IP", as
     .set("X-Forwarded-For", sharedPlantIp)
     .send({ identifier: badB.identifier, password: "correct-password" });
   assert.equal(successfulB.status, 200);
+});
+
+test("rate limit: password recovery key hides mobile and isolates accounts and IPs", () => {
+  const makeRequest = (mobile: string, ip: string) => ({
+    body: { mobile },
+    ip,
+    socket: { remoteAddress: ip }
+  } as unknown as express.Request);
+
+  const mobileA = "9876543210";
+  const mobileB = "9876543211";
+  const ipA = "203.0.113.36";
+  const ipB = "203.0.113.37";
+
+  const keyA1 = passwordRecoveryAccountIpKey(makeRequest(mobileA, ipA));
+  const keyA2 = passwordRecoveryAccountIpKey(makeRequest(mobileA, ipA));
+  const keyDifferentMobile = passwordRecoveryAccountIpKey(makeRequest(mobileB, ipA));
+  const keyDifferentIp = passwordRecoveryAccountIpKey(makeRequest(mobileA, ipB));
+
+  assert.equal(keyA1, keyA2, "same mobile and IP must deterministically share a recovery bucket");
+  assert.notEqual(keyA1, keyDifferentMobile, "different accounts on one network must have independent recovery buckets");
+  assert.notEqual(keyA1, keyDifferentIp, "the same account from different client IPs must have independent buckets");
+  assert.equal(keyA1.includes(mobileA), false, "rate-limit storage must not contain the raw mobile number");
 });
 
 test("rate limit: a high emergency ceiling does not reproduce the historical 200-request outage", async () => {

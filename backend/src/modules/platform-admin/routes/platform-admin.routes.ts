@@ -5,15 +5,21 @@ import { platformAdminAuthMiddleware } from "../../platform-admin-auth/middlewar
 import { requirePlatformRoles } from "../../platform-admin-auth/middleware/platform-admin-role.middleware";
 import { PlatformAdminController } from "../controller/platform-admin.controller";
 import {
+  listPasswordRecoveryRequestsSchema,
   listPlatformLeadsSchema,
   listPlatformTenantsSchema,
+  passwordRecoveryRequestDetailSchema,
   platformDashboardSchema,
+  platformGenerateRecoveryCodeSchema,
+  platformRecordRecoveryShareSchema,
+  platformRecoveryReasonSchema,
   platformTenantBusinessResetPreviewSchema,
   platformTenantBusinessResetSchema,
   platformTenantDeletionSchema,
   platformTenantDetailSchema,
   platformTenantLifecycleReasonSchema,
   platformTenantLifecycleSchema,
+  platformVerifyRecoverySchema,
   updatePlatformLeadStatusSchema
 } from "../validator/platform-admin.validator";
 
@@ -44,5 +50,13 @@ router.post("/tenants/:tenantId/deletion-cancel", requirePlatformRoles("SUPER_AD
 router.post("/tenants/:tenantId/deletion-finalize", requirePlatformRoles("SUPER_ADMIN"), validateRequest(platformTenantDeletionSchema), asyncHandler(controller.finalizeTenantDeletion));
 router.get("/leads", validateRequest(listPlatformLeadsSchema), asyncHandler(controller.leads));
 router.patch("/leads/:leadId/status", requirePlatformRoles("SUPER_ADMIN"), validateRequest(updatePlatformLeadStatusSchema), asyncHandler(controller.updateLeadStatus));
+
+router.get("/password-recovery-requests", validateRequest(listPasswordRecoveryRequestsSchema), asyncHandler(controller.passwordRecoveryRequests));
+router.get("/password-recovery-requests/:requestId", validateRequest(passwordRecoveryRequestDetailSchema), asyncHandler(controller.passwordRecoveryRequest));
+router.post("/password-recovery-requests/:requestId/verify", validateRequest(platformVerifyRecoverySchema), asyncHandler(controller.verifyPasswordRecovery));
+router.post("/password-recovery-requests/:requestId/generate-code", validateRequest(platformGenerateRecoveryCodeSchema), asyncHandler(controller.generatePasswordRecoveryCode));
+router.post("/password-recovery-requests/:requestId/record-share", validateRequest(platformRecordRecoveryShareSchema), asyncHandler(controller.recordPasswordRecoveryShare));
+router.post("/password-recovery-requests/:requestId/reject", validateRequest(platformRecoveryReasonSchema), asyncHandler(controller.rejectPasswordRecovery));
+router.post("/password-recovery-requests/:requestId/cancel", validateRequest(platformRecoveryReasonSchema), asyncHandler(controller.cancelPasswordRecovery));
 
 export { router as platformAdminRoutes };

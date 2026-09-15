@@ -3,6 +3,7 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { getRequestContext } from "../../../core/logger";
 import { prisma } from "../../../core/prisma/client";
 import { successResponse } from "../../../shared/utils/api-response";
+import { PasswordRecoveryService } from "../../auth/service/password-recovery.service";
 import { PlatformAdminService } from "../service/platform-admin.service";
 import { PlatformLeadService } from "../service/platform-lead.service";
 import { TenantBusinessResetService } from "../service/tenant-business-reset.service";
@@ -15,10 +16,12 @@ export class PlatformAdminController {
   private readonly leadService = new PlatformLeadService();
   private readonly tenantLifecycleService = new TenantLifecycleService();
   private readonly tenantBusinessResetService = new TenantBusinessResetService();
+  private readonly passwordRecoveryService = new PasswordRecoveryService();
 
   private meta(req: Request) {
     return {
       actorId: req.platformAuth!.platformAdminId,
+      platformAdminId: req.platformAuth!.platformAdminId,
       correlationId: getRequestContext()?.requestId,
       ipAddress: req.ip,
       userAgent: req.headers["user-agent"]
@@ -75,4 +78,19 @@ export class PlatformAdminController {
   };
   leads = async (req: Request, res: Response) => successResponse(res, "Enquiries fetched", await this.leadService.list(req.query as any));
   updateLeadStatus = async (req: Request, res: Response) => successResponse(res, "Enquiry status updated", await this.leadService.updateStatus(routeParam(req.params.leadId), req.body.status, { ...req.body, ...this.meta(req) }));
+
+  passwordRecoveryRequests = async (req: Request, res: Response) =>
+    successResponse(res, "Password recovery requests fetched", await this.passwordRecoveryService.listAdmin(req.query as any));
+  passwordRecoveryRequest = async (req: Request, res: Response) =>
+    successResponse(res, "Password recovery request fetched", await this.passwordRecoveryService.adminDetail(routeParam(req.params.requestId)));
+  verifyPasswordRecovery = async (req: Request, res: Response) =>
+    successResponse(res, "Password recovery identity verified", await this.passwordRecoveryService.verifyByAdmin(routeParam(req.params.requestId), req.body, this.meta(req)));
+  generatePasswordRecoveryCode = async (req: Request, res: Response) =>
+    successResponse(res, "Temporary recovery code generated", await this.passwordRecoveryService.generateAdminCode(routeParam(req.params.requestId), this.meta(req), req.body.expiryHours ?? 24));
+  recordPasswordRecoveryShare = async (req: Request, res: Response) =>
+    successResponse(res, "Recovery code share recorded", await this.passwordRecoveryService.recordManualShare(routeParam(req.params.requestId), req.body, this.meta(req)));
+  rejectPasswordRecovery = async (req: Request, res: Response) =>
+    successResponse(res, "Password recovery request rejected", await this.passwordRecoveryService.rejectByAdmin(routeParam(req.params.requestId), req.body.reason, this.meta(req)));
+  cancelPasswordRecovery = async (req: Request, res: Response) =>
+    successResponse(res, "Password recovery request cancelled", await this.passwordRecoveryService.cancelByAdmin(routeParam(req.params.requestId), req.body.reason, this.meta(req)));
 }

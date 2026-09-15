@@ -166,9 +166,17 @@ function LoginContent() {
 
             {/* Password Field */}
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-semibold text-[#0F172A]">
-                Password
-              </label>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label htmlFor="password" className="block text-sm font-semibold text-[#0F172A]">
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-sm font-semibold text-[#E9500E] transition hover:text-[#D44407] hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div
                 className={`flex h-[54px] w-full items-center gap-3 rounded-xl border bg-white px-4 transition ${
                   errors.password
@@ -200,16 +208,6 @@ function LoginContent() {
               {errors.password ? (
                 <p className="mt-1.5 text-xs font-medium text-red-600">{errors.password.message}</p>
               ) : null}
-            </div>
-
-            {/* Need login help */}
-            <div className="flex justify-end pt-0.5">
-              <Link
-                href="/contact"
-                className="text-sm font-medium text-[#E9500E] transition hover:text-[#D44407] hover:underline"
-              >
-                Need login help?
-              </Link>
             </div>
 
             {/* Primary Login CTA */}

@@ -42,6 +42,16 @@ export const loginAuth = async (payload: { identifier: string; password: string;
   return data.data;
 };
 
+export const requestPasswordRecovery = async (mobile: string) => {
+  const { data } = await apiClient.post<ApiResponse<Record<string, never>>>("/auth/forgot-password", { mobile });
+  return data.message;
+};
+
+export const resetPasswordWithRecoveryCode = async (payload: { mobile: string; code: string; newPassword: string }) => {
+  const { data } = await apiClient.post<ApiResponse<Record<string, never>>>("/auth/reset-password", payload);
+  return data.message;
+};
+
 export const logoutAuth = async (sessionId: string) => {
   await apiClient.post<ApiResponse<unknown>>("/auth/logout", { sessionId });
 };
