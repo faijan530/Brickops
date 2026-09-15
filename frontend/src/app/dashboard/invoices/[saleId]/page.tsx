@@ -52,6 +52,7 @@ export default function InvoiceDetailPage() {
   const showTaxBreakdown = tax?.documentType === "TAX_INVOICE";
   const showHsn = showTaxBreakdown || tax?.documentType === "BILL_OF_SUPPLY";
   const label = documentLabel(tax?.documentType, row?.invoiceType);
+  const isCancelled = row?.salesStatus === "CANCELLED";
 
   const onDownload = async () => {
     setDownloadPending(true);
@@ -76,6 +77,13 @@ export default function InvoiceDetailPage() {
       <div className="print:hidden"><PageBackLink href="/dashboard/sales" label="Back to Sales" /></div>
 
       <section className="invoice-print-root invoice-sheet rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 print:rounded-none print:border-0 print:p-0 print:shadow-none">
+        {isCancelled ? (
+          <div className="invoice-print-section mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-800">
+            <p className="text-sm font-extrabold tracking-wide">CANCELLED / VOID</p>
+            <p className="mt-1 text-xs">Retained for document history only. Original invoice values remain unchanged and must not be treated as an active receivable.</p>
+          </div>
+        ) : null}
+
         <header className="invoice-print-section flex flex-col gap-4 border-b border-dashed border-slate-300 pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">{sellerName}</h1>
@@ -90,7 +98,7 @@ export default function InvoiceDetailPage() {
             <p className="inline-flex rounded-lg border border-orange-200 bg-orange-50 px-3 py-1 text-xl font-semibold tracking-wide text-orange-700">{label}</p>
             <p className="text-sm text-slate-700">Invoice No: <strong className="text-slate-900">{row.invoiceNumber}</strong></p>
             <p className="text-sm text-slate-700">Invoice Date: <strong className="text-slate-900">{new Date(row.salesDate).toLocaleDateString("en-IN")}</strong></p>
-            <p className="text-sm text-slate-700">Payment: <strong>{paymentStatus}</strong></p>
+            <p className="text-sm text-slate-700">Payment: <strong className={isCancelled ? "text-rose-700" : undefined}>{isCancelled ? "VOID" : paymentStatus}</strong></p>
             {isGstV2 ? <p className="text-xs text-slate-500">Tax Engine: GST V2 · {tax.pricingTaxMode === "INCLUSIVE_OF_TAX" ? "Tax-inclusive rates" : "Tax-exclusive rates"}</p> : null}
           </div>
         </header>
@@ -113,11 +121,10 @@ export default function InvoiceDetailPage() {
             {tax?.placeOfSupplyStateCode ? <p className="text-xs font-medium text-slate-700">Place of Supply: {tax.placeOfSupplyStateCode}</p> : null}
           </section>
 
-          <section className={`invoice-print-section rounded-xl border p-4 ${numericDue <= 0 ? "border-emerald-200 bg-emerald-50/70" : "border-rose-200 bg-rose-50/70"}`}>
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">Outstanding Amount</h2>
-            <p className={`mt-1 text-4xl font-bold ${numericDue <= 0 ? "text-emerald-700" : "text-rose-600"}`}>{formatInr(row.dueAmount)}</p>
+          <section className={`invoice-print-section rounded-xl border p-4 ${isCancelled ? "border-rose-200 bg-rose-50/70" : numericDue <= 0 ? "border-emerald-200 bg-emerald-50/70" : "border-rose-200 bg-rose-50/70"}`}>
+            {isCancelled ? <><h2 className="text-sm font-semibold uppercase tracking-wide text-rose-700">Document Status</h2><p className="mt-1 text-4xl font-bold text-rose-700">VOID</p></> : <><h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">Outstanding Amount</h2><p className={`mt-1 text-4xl font-bold ${numericDue <= 0 ? "text-emerald-700" : "text-rose-600"}`}>{formatInr(row.dueAmount)}</p></>}
             <div className="mt-3 border-t border-dashed border-slate-300 pt-3 text-sm">
-              <SummaryLine label="Received" value={formatInr(numericReceived)} />
+              <SummaryLine label="Received at issue" value={formatInr(numericReceived)} />
               <SummaryLine label="Cash/Current Receipt" value={formatInr(numericCashPaid)} />
               <SummaryLine label="Advance Used" value={formatInr(numericAdvanceUsed)} />
             </div>
@@ -157,8 +164,8 @@ export default function InvoiceDetailPage() {
             <div className="my-1 border-t border-dashed border-slate-300" />
             <SummaryLine label="Grand Total" value={formatInr(row.totalAmount)} strong />
             {row.amountInWords ? <p className="pt-1 text-xs leading-5 text-slate-600"><strong>Amount in words:</strong> {row.amountInWords}</p> : null}
-            <SummaryLine label="Received" value={formatInr(numericReceived)} />
-            <SummaryLine label="Outstanding" value={formatInr(row.dueAmount)} strong={numericDue > 0} />
+            <SummaryLine label="Received at issue" value={formatInr(numericReceived)} />
+            <SummaryLine label={isCancelled ? "Outstanding at issue" : "Outstanding"} value={formatInr(row.dueAmount)} strong={!isCancelled && numericDue > 0} />
           </div>
         </section>
 
