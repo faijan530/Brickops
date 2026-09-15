@@ -83,8 +83,10 @@ BEGIN
        AND "tenantId" = NEW."tenantId"
      LIMIT 1;
 
-    SELECT "name", "mobile", "gstin", "address", "state",
-           "billingAddress", "billingStateCode"
+    -- billingAddress is an additive GST V2 column. Buyer state code is already
+    -- calculated and persisted by the GST V2 tax service; do not depend on a
+    -- non-existent Customer.billingStateCode column here.
+    SELECT "name", "mobile", "gstin", "address", "state", "billingAddress"
       INTO customer_row
       FROM "Customer"
      WHERE "id" = sale_row."customerId"
@@ -150,7 +152,15 @@ BEGIN
     NEW."buyerName" := COALESCE(NEW."buyerName", customer_row."name");
     NEW."buyerGstin" := COALESCE(NEW."buyerGstin", customer_row."gstin");
     NEW."buyerAddress" := COALESCE(NEW."buyerAddress", customer_row."billingAddress", customer_row."address");
-    NEW."buyerStateCode" := COALESCE(NEW."buyerStateCode", customer_row."billingStateCode");
+    -- Preserve the buyerStateCode calculated by GST V2. For old/legacy paths
+    -- where it is absent, GSTIN still gives us a deterministic state-code fallback.
+    NEW."buyerStateCode" := COALESCE(
+        NEW."buyerStateCode",
+        CASE
+            WHEN customer_row."gstin" ~ '^[0-9]{2}' THEN substring(customer_row."gstin" FROM 1 FOR 2)
+            ELSE NULL
+        END
+    );
     NEW."buyerMobile" := customer_row."mobile";
     NEW."buyerState" := customer_row."state";
 
