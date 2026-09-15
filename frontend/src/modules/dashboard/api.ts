@@ -169,6 +169,61 @@ export type DashboardPlantComparisonDto = {
   }>;
 };
 
+export type ProfitabilityConfidence = "HIGH" | "PARTIAL" | "LOW";
+
+export type ProfitabilityMetricsDto = {
+  netSalesRevenue: number;
+  billedAmount: number;
+  gstCollected: number;
+  collections: number;
+  salesDue: number;
+  purchaseSpend: number;
+  productionQuantity: number;
+  productionMaterialCostIncurred: number;
+  estimatedBrickMaterialCogs: number;
+  materialResaleCogs: number;
+  labourCost: number;
+  operatingExpenses: number;
+  estimatedOperatingProfit: number;
+  operatingMarginPct: number | null;
+  brickSoldQuantity: number;
+  brickCostedQuantity: number;
+  brickCostCoveragePct: number;
+  materialResaleUntrustedCount: number;
+  confidence: ProfitabilityConfidence;
+  warnings: string[];
+};
+
+export type DashboardProfitabilityDto = {
+  metadata: {
+    period: DashboardPeriod;
+    dateFrom: string;
+    dateTo: string;
+    timezone: string;
+    generatedAt: string;
+    scope: { type: "PLANT" | "ALL_ALLOWED"; plantId: string | null; plantIds: string[] };
+    methodology: "ESTIMATED_OPERATING_PROFITABILITY_V1";
+    accountingNote: string;
+  };
+  summary: ProfitabilityMetricsDto;
+  plants: Array<ProfitabilityMetricsDto & {
+    plant: {
+      id: string;
+      name: string;
+      responsibleUser: { id: string; name: string; roleName: string } | null;
+    };
+    entryCounts: {
+      production: number;
+      sales: number;
+      purchases: number;
+      expenses: number;
+      labour: number;
+      collections: number;
+    };
+    materialResaleItemCount: number;
+  }>;
+};
+
 export const dashboardApi = {
   getSummary: async (params?: { plantId?: string }) =>
     (await apiClient.get<ApiResponse<DashboardSummaryDto>>("/dashboard/summary", { params })).data.data,
@@ -181,5 +236,7 @@ export const dashboardApi = {
   getActionItems: async (params?: DashboardAnalyticsParams) =>
     (await apiClient.get<ApiResponse<DashboardActionItemsDto>>("/dashboard/action-items", { params })).data.data,
   getPlantComparison: async (params?: DashboardAnalyticsParams) =>
-    (await apiClient.get<ApiResponse<DashboardPlantComparisonDto>>("/dashboard/plant-comparison", { params })).data.data
+    (await apiClient.get<ApiResponse<DashboardPlantComparisonDto>>("/dashboard/plant-comparison", { params })).data.data,
+  getProfitability: async (params?: DashboardAnalyticsParams) =>
+    (await apiClient.get<ApiResponse<DashboardProfitabilityDto>>("/dashboard/profitability", { params })).data.data
 };

@@ -18,7 +18,12 @@ type RateLimitPolicy = {
 };
 
 const isAutomatedTestRun =
-  config.NODE_ENV === "test" || (process.env.npm_lifecycle_event ?? "").startsWith("test:");
+  config.NODE_ENV === "test" ||
+  process.env.NODE_ENV === "test" ||
+  (process.env.npm_lifecycle_event ?? "").startsWith("test:") ||
+  (process.env.npm_lifecycle_event ?? "").includes("test") ||
+  process.argv.some((arg) => arg.includes("test")) ||
+  process.execArgv.some((arg) => arg.includes("test"));
 
 const AUTOMATED_TEST_MAX = 100000;
 

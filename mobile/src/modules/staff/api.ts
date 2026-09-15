@@ -94,5 +94,5 @@ export const staffApi = {
 
   roles: () => apiRequest<RoleOption[]>('/staff/options/roles'),
 
-  plants: () => apiRequest<PlantOption[]>('/staff/options/plants'),
+  plants: () => apiRequest<PlantOption[]>('/plants'),
 };

@@ -9,6 +9,7 @@ import { dashboardAlertsQuerySchema, dashboardAnalyticsQuerySchema, dashboardSum
 const router = Router();
 const controller = new DashboardController();
 const dashboardRoles = requireRoles("Owner", "Manager", "Supervisor", "Accountant");
+const profitabilityRoles = requireRoles("Owner", "Manager", "Accountant");
 
 router.get(
   "/summary",
@@ -56,6 +57,14 @@ router.get(
   dashboardRoles,
   validateRequest(dashboardAnalyticsQuerySchema),
   asyncHandler(controller.plantComparison)
+);
+
+router.get(
+  "/profitability",
+  jwtAuthMiddleware,
+  profitabilityRoles,
+  validateRequest(dashboardAnalyticsQuerySchema),
+  asyncHandler(controller.profitability)
 );
 
 export { router as dashboardRoutes };

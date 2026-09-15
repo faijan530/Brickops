@@ -912,7 +912,7 @@ export function LabourFormScreen() {
                 {filteredCategories.length === 0 && categorySearch ? (
                   <View style={styles.emptySearchWrap}>
                     <Text style={styles.emptySearchText}>
-                      No category matching "{categorySearch}"
+                      No category matching &quot;{categorySearch}&quot;
                     </Text>
                   </View>
                 ) : null}

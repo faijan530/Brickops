@@ -25,10 +25,11 @@ export const useStaffList = (filters: {
   roleId?: string;
   plantId?: string;
   status?: string;
-}) =>
+}, enabled = true) =>
   useQuery({
     queryKey: staffKeys.list(filters),
     queryFn: () => listStaff(filters),
+    enabled,
     placeholderData: (previousData) => previousData,
     staleTime: 10_000
   });
@@ -39,7 +40,6 @@ export const useCreateStaff = () => {
     mutationFn: (payload: CreateStaffPayload) => createStaff(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: staffKeys.lists() });
-      // Invalidate cashier list too since staff creation could create a cashier
       queryClient.invalidateQueries({ queryKey: ["cashiers"] });
     }
   });
@@ -69,16 +69,18 @@ export const useToggleStaffStatus = () => {
   });
 };
 
-export const useRoles = () =>
+export const useRoles = (enabled = true) =>
   useQuery({
     queryKey: staffKeys.roles(),
     queryFn: listRoles,
+    enabled,
     staleTime: 300_000
   });
 
-export const usePlants = () =>
+export const usePlants = (enabled = true) =>
   useQuery({
     queryKey: staffKeys.plants(),
     queryFn: listPlants,
+    enabled,
     staleTime: 300_000
   });

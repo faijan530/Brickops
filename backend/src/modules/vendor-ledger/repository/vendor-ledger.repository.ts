@@ -258,7 +258,7 @@ export class VendorLedgerRepository {
       });
 
       return { ledger, reused: false };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 
   getLastBalance(tenantId: string, vendorId: string) {

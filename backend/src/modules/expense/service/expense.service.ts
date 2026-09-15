@@ -1,14 +1,13 @@
 import { ExpensePaymentMethod, ExpenseStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { ExpenseRepository } from "../repository/expense.repository";
 
 export class ExpenseService {
   private readonly repo = new ExpenseRepository();
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access expenses for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
+  private ensurePlantAccess(scope: Awaited<ReturnType<typeof resolveOperationalPlantScope>>, plantId: string) {
+    assertOperationalPlantAccess(scope, plantId, "You are not authorized to access expenses for this plant");
   }
 
   async create(input: {
@@ -27,17 +26,17 @@ export class ExpenseService {
     ipAddress?: string;
     cashierId?: string;
   }) {
-    const [plant, category, userPlants, paidByUser] = await Promise.all([
+    const [plant, category, plantScope, paidByUser] = await Promise.all([
       this.repo.findPlant(input.tenantId, input.plantId),
       this.repo.findCategory(input.tenantId, input.categoryId),
-      this.repo.listUserPlants(input.tenantId, input.userId),
+      resolveOperationalPlantScope(input.tenantId, input.userId),
       input.paidByUserId ? this.repo.findUser(input.tenantId, input.paidByUserId) : Promise.resolve(null)
     ]);
 
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
     if (!category) throw new AppError("Expense category not found or inactive", 404, "EXPENSE_CATEGORY_NOT_FOUND");
     if (input.paidByUserId && !paidByUser) throw new AppError("Paid by user not found or inactive", 404, "EXPENSE_PAID_BY_USER_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    this.ensurePlantAccess(plantScope, input.plantId);
 
     return this.repo.create({
       ...input,
@@ -59,17 +58,17 @@ export class ExpenseService {
     page?: number;
     pageSize?: number;
   }) {
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
-    const plantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (input.plantId) this.ensurePlantAccess(plantScope, input.plantId);
+    const plantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
     return this.repo.list({ ...input, plantIds });
   }
 
   async getById(tenantId: string, userId: string, expenseId: string) {
     const expense = await this.repo.findById(tenantId, expenseId);
     if (!expense) throw new AppError("Expense not found", 404, "EXPENSE_NOT_FOUND");
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    this.ensurePlantAccess(userPlants, expense.plantId);
+    const plantScope = await resolveOperationalPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, expense.plantId);
     return expense;
   }
 
@@ -93,8 +92,8 @@ export class ExpenseService {
   }) {
     const existing = await this.repo.findById(input.tenantId, input.expenseId);
     if (!existing) throw new AppError("Expense not found", 404, "EXPENSE_NOT_FOUND");
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, existing.plantId);
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    this.ensurePlantAccess(plantScope, existing.plantId);
 
     if (input.updates.categoryId) {
       const category = await this.repo.findCategory(input.tenantId, input.updates.categoryId);
@@ -132,9 +131,9 @@ export class ExpenseService {
   }
 
   async recent(input: { tenantId: string; userId: string; plantId?: string; take?: number }) {
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
-    const plantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (input.plantId) this.ensurePlantAccess(plantScope, input.plantId);
+    const plantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
     return this.repo.recent({ tenantId: input.tenantId, plantId: input.plantId, plantIds, take: input.take });
   }
 }

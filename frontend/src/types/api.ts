@@ -38,4 +38,12 @@ export interface PlantDto {
   district: string;
   mobile?: string | null;
   isDefault: boolean;
+  status?: "ACTIVE" | "INACTIVE";
+  responsibleUserId?: string | null;
+  responsibleUser?: {
+    id: string;
+    fullName: string;
+    status: "ACTIVE" | "INACTIVE";
+    role: { id: string; name: string };
+  } | null;
 }

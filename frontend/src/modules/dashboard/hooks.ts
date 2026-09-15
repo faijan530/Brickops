@@ -68,6 +68,15 @@ export function useDashboardPlantComparison(params?: DashboardAnalyticsParams, e
   });
 }
 
+export function useDashboardProfitability(params?: DashboardAnalyticsParams, enabled = true) {
+  return useQuery({
+    queryKey: ["dashboard", "profitability", JSON.stringify(params ?? {})],
+    queryFn: () => dashboardApi.getProfitability(params),
+    enabled,
+    ...queryOptions
+  });
+}
+
 export function useDashboardAlerts(params?: { plantId?: string; unresolvedOnly?: boolean }) {
   const scope = `${dashboardScopeKey()}:${params?.plantId ?? "all"}`;
   const cached = useDashboardStore((s) => s.alertsByScope[scope]);

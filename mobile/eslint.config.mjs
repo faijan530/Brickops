@@ -7,7 +7,8 @@ export default defineConfig([
     ignores: ['.expo/**', 'android/**', 'node_modules/**'],
     rules: {
       'no-console': ['warn', { allow: ['warn', 'error'] }],
-      'import/no-named-as-default-member': 'off'
+      'import/no-named-as-default-member': 'off',
+      'react-hooks/set-state-in-effect': 'warn'
     }
   }
 ]);

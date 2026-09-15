@@ -21,7 +21,12 @@ type PreviewValueRow = {
 export class ProductionRepository {
   listUserPlants(tenantId: string, userId: string) {
     return prisma.userPlant.findMany({
-      where: { tenantId, userId },
+      where: {
+        tenantId,
+        userId,
+        isActive: true,
+        plant: { status: "ACTIVE", deletedAt: null }
+      },
       select: { plantId: true }
     });
   }
@@ -313,8 +318,8 @@ export class ProductionRepository {
     quantityProduced: Prisma.Decimal;
     materialConsumptions: Array<{
       materialId: string;
-      quantityConsumed: Prisma.Decimal;
-      calculatedQuantity?: Prisma.Decimal;
+      quantityConsumed: number;
+      calculatedQuantity?: number;
       isOverridden?: boolean;
       overrideReason?: string;
     }>;

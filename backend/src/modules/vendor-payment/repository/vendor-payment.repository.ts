@@ -62,7 +62,7 @@ export class VendorPaymentRepository {
   }) {
     return prisma.$transaction(async (tx) => {
       return this.createPaymentWithLedgerAndSummaryTx(tx, input);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 
   async createPaymentWithLedgerAndSummaryTx(
@@ -505,7 +505,7 @@ export class VendorPaymentRepository {
       });
 
       return { success: true };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   }
 }
 

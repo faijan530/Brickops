@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../src/core/prisma/client";
+import { signAccessToken } from "../../src/modules/auth/utils/jwt";
 import { registerTenant, createVendor } from "../helpers/vendor-test.utils";
 
 async function setupMaterialContext(tenantId: string, userId: string, request?: any, token?: string) {
@@ -169,22 +170,50 @@ test("integration: material purchase idempotency and plant authorization", async
 
   const allowed = await prisma.plant.create({ data: { tenantId, name: `Allowed ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
   const denied = await prisma.plant.create({ data: { tenantId, name: `Denied ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
-  await prisma.userPlant.create({ data: { tenantId, userId, plantId: allowed.id, isActive: true } });
+
+  const managerRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Manager" } });
+  const manager = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "MP Plant Manager",
+      mobile: `8${Math.floor(100000000 + Math.random() * 900000000)}`,
+      passwordHash: "not-used",
+      roleId: managerRole.id,
+      status: "ACTIVE"
+    }
+  });
+  await prisma.userPlant.create({ data: { tenantId, userId: manager.id, plantId: allowed.id, isActive: true } });
+  const managerSession = await prisma.session.create({
+    data: {
+      tenantId,
+      userId: manager.id,
+      refreshTokenId: `mgr-mp-${Date.now()}`,
+      status: "ACTIVE",
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+    }
+  });
+  const managerToken = signAccessToken({
+    sub: manager.id,
+    tenantId,
+    roleId: managerRole.id,
+    roleName: "Manager",
+    sessionId: managerSession.id
+  });
 
   const unit = await prisma.unit.create({ data: { tenantId, name: `Ton ${Date.now()}`, code: `TN${Math.floor(Math.random() * 9999)}`, status: "ACTIVE" } });
   const material = await prisma.materialType.create({ data: { tenantId, name: `Sand ${Date.now()}`, unitId: unit.id, status: "ACTIVE" } });
 
   const key = `mp-idem-${Date.now()}`;
   const body = { plantId: allowed.id, vendorId, materialId: material.id, quantity: 1, rate: 100, paymentStatus: "DUE", paidAmount: 0, purchaseDate: new Date().toISOString(), idempotencyKey: key };
-  const first = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(body);
-  const second = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send(body);
+  const first = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${managerToken}`).send(body);
+  const second = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${managerToken}`).send(body);
   assert.equal(first.status, 201);
   assert.equal(second.status, 200);
 
   const persisted = await prisma.materialPurchase.findMany({ where: { tenantId, idempotencyKey: key } });
   assert.equal(persisted.length, 1);
 
-  const unauthorized = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${token}`).send({ ...body, idempotencyKey: `${key}-x`, plantId: denied.id });
+  const unauthorized = await request.post("/api/v1/material-purchases").set("Authorization", `Bearer ${managerToken}`).send({ ...body, idempotencyKey: `${key}-x`, plantId: denied.id });
   assert.equal(unauthorized.status, 403);
 });
 
@@ -216,7 +245,35 @@ test("integration: material purchase list/get respect plant membership", async (
 
   const allowed = await prisma.plant.create({ data: { tenantId, name: `Allowed L ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
   const denied = await prisma.plant.create({ data: { tenantId, name: `Denied L ${Date.now()}`, address: "A", state: "MP", district: "Rewa", status: "ACTIVE" } });
-  await prisma.userPlant.create({ data: { tenantId, userId, plantId: allowed.id, isActive: true } });
+
+  const managerRole = await prisma.role.findFirstOrThrow({ where: { tenantId, name: "Manager" } });
+  const manager = await prisma.user.create({
+    data: {
+      tenantId,
+      fullName: "MP List Plant Manager",
+      mobile: `8${Math.floor(100000000 + Math.random() * 900000000)}`,
+      passwordHash: "not-used",
+      roleId: managerRole.id,
+      status: "ACTIVE"
+    }
+  });
+  await prisma.userPlant.create({ data: { tenantId, userId: manager.id, plantId: allowed.id, isActive: true } });
+  const managerSession = await prisma.session.create({
+    data: {
+      tenantId,
+      userId: manager.id,
+      refreshTokenId: `mgr-mpl-${Date.now()}`,
+      status: "ACTIVE",
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+    }
+  });
+  const managerToken = signAccessToken({
+    sub: manager.id,
+    tenantId,
+    roleId: managerRole.id,
+    roleName: "Manager",
+    sessionId: managerSession.id
+  });
 
   const unit = await prisma.unit.create({ data: { tenantId, name: `Unit L ${Date.now()}`, code: `UL${Math.floor(Math.random() * 9999)}`, status: "ACTIVE" } });
   const material = await prisma.materialType.create({ data: { tenantId, name: `Material L ${Date.now()}`, unitId: unit.id, status: "ACTIVE" } });
@@ -242,14 +299,14 @@ test("integration: material purchase list/get respect plant membership", async (
     }
   });
 
-  const listDeniedPlant = await request.get(`/api/v1/material-purchases?plantId=${denied.id}`).set("Authorization", `Bearer ${token}`);
+  const listDeniedPlant = await request.get(`/api/v1/material-purchases?plantId=${denied.id}`).set("Authorization", `Bearer ${managerToken}`);
   assert.equal(listDeniedPlant.status, 403);
 
-  const listAll = await request.get("/api/v1/material-purchases?page=1&pageSize=50").set("Authorization", `Bearer ${token}`);
+  const listAll = await request.get("/api/v1/material-purchases?page=1&pageSize=50").set("Authorization", `Bearer ${managerToken}`);
   assert.equal(listAll.status, 200);
   assert.ok(listAll.body.data.every((row: { plantId: string }) => row.plantId === allowed.id));
 
-  const getDeniedPurchase = await request.get(`/api/v1/material-purchases/${deniedPurchase.id}`).set("Authorization", `Bearer ${token}`);
+  const getDeniedPurchase = await request.get(`/api/v1/material-purchases/${deniedPurchase.id}`).set("Authorization", `Bearer ${managerToken}`);
   assert.equal(getDeniedPurchase.status, 403);
 });
 

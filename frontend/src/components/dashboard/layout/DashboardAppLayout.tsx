@@ -16,6 +16,7 @@ import { PlantDto } from "@/types/api";
 type DashboardLayoutContextValue = {
   userName: string;
   roleName: string;
+  plants: PlantDto[];
   activePlant: PlantDto | null;
   onboarding: {
     plantSetupCompleted: boolean;
@@ -29,6 +30,8 @@ const DashboardLayoutContext = createContext<DashboardLayoutContextValue | null>
 
 const titleMap: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Dashboard", subtitle: "Welcome to your operational workspace" },
+  "/dashboard/activity": { title: "Activity Center", subtitle: "See meaningful business activity across the plants you can access." },
+  "/dashboard/plants": { title: "Plant Control", subtitle: "Manage plant responsibility and monitor ownership across your operations." },
   "/dashboard/action-items": { title: "Action Center", subtitle: "Review the business items that need attention." },
   "/dashboard/reports": { title: "Reports", subtitle: "Operational and financial reporting across your allowed plant scope." },
   "/dashboard/subscription": { title: "Subscription", subtitle: "Review your BrickOps plan, limits, trial and access status." },
@@ -153,6 +156,7 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
         value={{
           userName: user.fullName,
           roleName: user.role?.name ?? "Owner",
+          plants: plants ?? [],
           activePlant,
           onboarding
         }}

@@ -42,7 +42,7 @@ export default function NewSalePage() {
   const [notes, setNotes] = useState("");
   const [transportCharge, setTransportCharge] = useState("0");
   const [transportNotes, setTransportNotes] = useState("");
-  const [invoiceType, setInvoiceType] = useState<"GST" | "NON_GST">("NON_GST");
+  const [invoiceType, setInvoiceType] = useState<"GST" | "NON_GST">("GST");
   const [pricingTaxMode, setPricingTaxMode] = useState<PricingTaxMode>("EXCLUSIVE_OF_TAX");
   const [taxPreview, setTaxPreview] = useState<GstTaxPreview | null>(null);
   const [taxPreviewError, setTaxPreviewError] = useState<string | null>(null);

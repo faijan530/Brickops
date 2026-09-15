@@ -50,79 +50,81 @@ export class TenantRepository {
     planCode: string;
     billingCycle: "MONTHLY" | "YEARLY";
   }) {
-    return prisma.$transaction(async (tx) => {
-      const existingUser = await tx.user.findFirst({
-        where: { OR: [{ mobile: input.mobile }, ...(input.email ? [{ email: input.email.toLowerCase() }] : [])] }
-      });
-      if (existingUser) {
-        throw new AppError("Account already exists. Please login.", 409, "AUTH_DUPLICATE_ACCOUNT");
-      }
+    const passwordHash = await hashPassword(input.password);
 
-      if (input.gstin) {
-        const existingTenantByGstin = await tx.tenant.findFirst({ where: { gstin: input.gstin } });
-        if (existingTenantByGstin) {
-          throw new AppError("GSTIN already registered", 409, "TENANT_DUPLICATE_GSTIN");
+    return prisma.$transaction(
+      async (tx) => {
+        const existingUser = await tx.user.findFirst({
+          where: { OR: [{ mobile: input.mobile }, ...(input.email ? [{ email: input.email.toLowerCase() }] : [])] }
+        });
+        if (existingUser) {
+          throw new AppError("Account already exists. Please login.", 409, "AUTH_DUPLICATE_ACCOUNT");
         }
-      }
 
-      const normalizedPlanCode = input.planCode.trim().toUpperCase();
-      if (normalizedPlanCode === "LEGACY" || (normalizedPlanCode === "FREE" && !config.ENABLE_FREE_PLAN)) {
-        throw new AppError("Selected plan is not available for new registration", 422, "SAAS_PLAN_NOT_SELF_SERVE", {
-          userMessage: "Please choose one of the current BrickOps paid plans."
-        });
-      }
-
-      const selectedPlan = await tx.saasPlan.findUnique({ where: { code: normalizedPlanCode } });
-      const isEnabledFreePlan = normalizedPlanCode === "FREE" && config.ENABLE_FREE_PLAN;
-      if (!selectedPlan || (!isEnabledFreePlan && (selectedPlan.status !== "ACTIVE" || !selectedPlan.isPublic))) {
-        throw new AppError("Selected plan is unavailable", 404, "SAAS_PLAN_NOT_AVAILABLE", {
-          userMessage: "This plan is no longer available. Please refresh pricing and choose another plan."
-        });
-      }
-
-      const currentPrices = await tx.$queryRaw<CurrentPublicPriceRow[]>(Prisma.sql`
-        SELECT v."id", v."amount", v."currency"
-        FROM billing."SaasPriceVersion" v
-        WHERE v."planId" = ${selectedPlan.id}::uuid
-          AND v."billingCycle" = ${input.billingCycle}::public."SaasBillingCycle"
-          AND v."validFrom" <= CURRENT_TIMESTAMP
-          AND (v."validTo" IS NULL OR v."validTo" > CURRENT_TIMESTAMP)
-        ORDER BY v."isDefault" DESC, v."version" DESC
-        LIMIT 1
-      `);
-      const selectedPrice = currentPrices[0];
-      if (!selectedPrice || (!isEnabledFreePlan && Number(selectedPrice.amount) <= 0) || (isEnabledFreePlan && Number(selectedPrice.amount) !== 0)) {
-        throw new AppError("Selected plan price is unavailable", 409, "SAAS_PLAN_PRICE_NOT_AVAILABLE", {
-          userMessage: "The selected billing option is currently unavailable. Please choose another billing option or contact BrickOps."
-        });
-      }
-
-      const tenant = await tx.tenant.create({
-        data: {
-          businessName: input.businessName,
-          businessType: input.businessType ?? "Brick Manufacturing",
-          gstin: input.gstin ?? null
+        if (input.gstin) {
+          const existingTenantByGstin = await tx.tenant.findFirst({ where: { gstin: input.gstin } });
+          if (existingTenantByGstin) {
+            throw new AppError("GSTIN already registered", 409, "TENANT_DUPLICATE_GSTIN");
+          }
         }
-      });
 
-      const roles = await Promise.all(
-        DEFAULT_ROLES.map((name) => tx.role.create({ data: { tenantId: tenant.id, name, permissions: [] } }))
-      );
-      const ownerRole = roles.find((role) => role.name === "Owner");
-      if (!ownerRole) throw new Error("Owner role not seeded");
+        const normalizedPlanCode = input.planCode.trim().toUpperCase();
+        if (normalizedPlanCode === "LEGACY" || (normalizedPlanCode === "FREE" && !config.ENABLE_FREE_PLAN)) {
+          throw new AppError("Selected plan is not available for new registration", 422, "SAAS_PLAN_NOT_SELF_SERVE", {
+            userMessage: "Please choose one of the current BrickOps paid plans."
+          });
+        }
 
-      const passwordHash = await hashPassword(input.password);
-      const owner = await tx.user.create({
-        data: {
-          tenantId: tenant.id,
-          fullName: input.ownerName,
-          mobile: input.mobile,
-          email: input.email?.toLowerCase(),
-          passwordHash,
-          roleId: ownerRole.id
-        },
-        include: { role: true }
-      });
+        const selectedPlan = await tx.saasPlan.findUnique({ where: { code: normalizedPlanCode } });
+        const isEnabledFreePlan = normalizedPlanCode === "FREE" && config.ENABLE_FREE_PLAN;
+        if (!selectedPlan || (!isEnabledFreePlan && (selectedPlan.status !== "ACTIVE" || !selectedPlan.isPublic))) {
+          throw new AppError("Selected plan is unavailable", 404, "SAAS_PLAN_NOT_AVAILABLE", {
+            userMessage: "This plan is no longer available. Please refresh pricing and choose another plan."
+          });
+        }
+
+        const currentPrices = await tx.$queryRaw<CurrentPublicPriceRow[]>(Prisma.sql`
+          SELECT v."id", v."amount", v."currency"
+          FROM billing."SaasPriceVersion" v
+          WHERE v."planId" = ${selectedPlan.id}::uuid
+            AND v."billingCycle" = ${input.billingCycle}::public."SaasBillingCycle"
+            AND v."validFrom" <= CURRENT_TIMESTAMP
+            AND (v."validTo" IS NULL OR v."validTo" > CURRENT_TIMESTAMP)
+          ORDER BY v."isDefault" DESC, v."version" DESC
+          LIMIT 1
+        `);
+        const selectedPrice = currentPrices[0];
+        if (!selectedPrice || (!isEnabledFreePlan && Number(selectedPrice.amount) <= 0) || (isEnabledFreePlan && Number(selectedPrice.amount) !== 0)) {
+          throw new AppError("Selected plan price is unavailable", 409, "SAAS_PLAN_PRICE_NOT_AVAILABLE", {
+            userMessage: "The selected billing option is currently unavailable. Please choose another billing option or contact BrickOps."
+          });
+        }
+
+        const tenant = await tx.tenant.create({
+          data: {
+            businessName: input.businessName,
+            businessType: input.businessType ?? "Brick Manufacturing",
+            gstin: input.gstin ?? null
+          }
+        });
+
+        const roles = await Promise.all(
+          DEFAULT_ROLES.map((name) => tx.role.create({ data: { tenantId: tenant.id, name, permissions: [] } }))
+        );
+        const ownerRole = roles.find((role) => role.name === "Owner");
+        if (!ownerRole) throw new Error("Owner role not seeded");
+
+        const owner = await tx.user.create({
+          data: {
+            tenantId: tenant.id,
+            fullName: input.ownerName,
+            mobile: input.mobile,
+            email: input.email?.toLowerCase(),
+            passwordHash,
+            roleId: ownerRole.id
+          },
+          include: { role: true }
+        });
 
       const onboardingStatus = await tx.onboardingStatus.create({
         data: {
@@ -180,6 +182,8 @@ export class TenantRepository {
       });
 
       return { tenant, owner, onboardingStatus, subscription, plan: selectedPlan, selectedPrice };
-    });
+    },
+    { maxWait: 10000, timeout: 20000 }
+  );
   }
 }
