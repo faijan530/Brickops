@@ -85,6 +85,30 @@ test("unit: bill of supply keeps HSN without GST amount columns", () => {
   assert.doesNotMatch(pdf, /GST Total:/);
 });
 
+test("unit: cancelled invoice is visibly retained as void", () => {
+  const pdf = buildInvoicePdf({
+    ...base,
+    documentType: "TAX_INVOICE",
+    documentStatus: "CANCELLED",
+    items: [{
+      name: "Fly Ash Brick",
+      hsnCode: "6815",
+      quantity: "100",
+      rate: "10.00",
+      taxableValue: "1000.00",
+      gstRate: "18.00",
+      cgstAmount: "90.00",
+      sgstAmount: "90.00",
+      igstAmount: "0.00",
+      amount: "1000.00"
+    }]
+  }).toString("utf8");
+
+  assert.match(pdf, /CANCELLED \/ VOID/);
+  assert.match(pdf, /retained for document history/);
+  assert.match(pdf, /INV-2026-000001/);
+});
+
 test("unit: long tax invoice paginates without dropping final items", () => {
   const items = Array.from({ length: 70 }, (_, index) => ({
     name: `Fly Ash Brick Batch ${index + 1}`,
