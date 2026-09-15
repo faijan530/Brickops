@@ -19,7 +19,7 @@ const documentLabel = (documentType?: string | null, invoiceType?: string | null
   if (documentType === "TAX_INVOICE") return "TAX INVOICE";
   if (documentType === "BILL_OF_SUPPLY") return "BILL OF SUPPLY";
   if (documentType === "NON_GST_INVOICE") return "NON-GST INVOICE";
-  return invoiceType === "GST" ? "GST INVOICE (LEGACY)" : "SALES RECEIPT";
+  return invoiceType === "GST" ? "GST INVOICE (LEGACY)" : "INVOICE";
 };
 
 export default function InvoiceDetailPage() {
