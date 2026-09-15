@@ -129,6 +129,7 @@ export class InvoiceProfileService {
       !clean(effective.addressLine1) ? "addressLine1" : null,
       !clean(effective.city) ? "city" : null,
       !clean(effective.state) ? "state" : null,
+      !clean(effective.stateCode) ? "stateCode" : null,
       !clean(effective.postalCode) ? "postalCode" : null
     ].filter((value): value is string => Boolean(value));
 
@@ -164,8 +165,17 @@ export class InvoiceProfileService {
     }
 
     const stateCode = providedStateCode ?? derivedStateCode;
+    if (!stateCode) {
+      throw new AppError(
+        "Select a valid Indian state so its state code can be determined",
+        400,
+        "INVOICE_PROFILE_STATE_CODE_REQUIRED",
+        { field: "state" }
+      );
+    }
+
     const registration = await this.gstTaxService.getRegistration({ tenantId: input.tenantId, plantId: input.plantId });
-    if (registration?.gstRegistered && stateCode && registration.stateCode !== stateCode) {
+    if (registration?.gstRegistered && registration.stateCode !== stateCode) {
       throw new AppError(
         "Invoice profile state must match this plant's GST registration state",
         400,
