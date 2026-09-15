@@ -157,7 +157,7 @@ export class InvoiceProfileService {
       );
     }
 
-    const rows = await prisma.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
+    await prisma.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
       INSERT INTO "BusinessInvoiceProfile" (
         "id", "tenantId", "plantId", "businessName", "legalName",
         "addressLine1", "addressLine2", "city", "district", "state", "stateCode", "postalCode",
@@ -184,6 +184,8 @@ export class InvoiceProfileService {
       RETURNING *
     `);
 
-    return rows[0]!;
+    // Keep GET and PUT contracts identical for web/mobile clients. This also
+    // re-evaluates GSTIN and readiness from their authoritative sources.
+    return this.getProfile(input.tenantId, input.userId, input.plantId);
   }
 }
