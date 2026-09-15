@@ -112,10 +112,20 @@ export function buildInvoicePdf(input: {
       ? "BILL OF SUPPLY"
       : "INVOICE";
 
+  const showTaxBreakdown = input.documentType === "TAX_INVOICE";
+  const showHsn = showTaxBreakdown || input.documentType === "BILL_OF_SUPPLY";
+  const itemHeading = showTaxBreakdown
+    ? "Item | HSN | Qty | Rate | Taxable | GST% | CGST | SGST | IGST"
+    : showHsn
+      ? "Item | HSN | Qty | Rate | Amount"
+      : "Item | Qty | Rate | Amount";
+
   const renderContinuationHeader = () => {
     line(`${input.companyName}  |  ${documentTitle} ${input.invoiceNumber}`, 10, "F2");
     spacer(4);
   };
+
+  const renderItemHeading = () => line(itemHeading, 8, "F2", 36, 120);
 
   // Text-first professional header: logo is intentionally optional in P2A-E13.
   line(input.companyName, 16, "F2", 36, 70);
@@ -153,22 +163,22 @@ export function buildInvoicePdf(input: {
   if (input.placeOfSupplyStateCode) line(`Place of Supply State Code: ${input.placeOfSupplyStateCode}`, 8);
 
   spacer(10);
-  const hasGstLines = input.items.some((row) => row.gstRate !== null && row.gstRate !== undefined);
-  const itemHeading = hasGstLines
-    ? "Item | HSN | Qty | Rate | Taxable | GST% | CGST | SGST | IGST"
-    : "Item | Qty | Rate | Amount";
-  line(itemHeading, 8, "F2", 36, 120);
+  renderItemHeading();
 
   for (const row of input.items) {
-    if (page.y < 82) {
+    const itemLine = showTaxBreakdown
+      ? `${row.name} | ${row.hsnCode ?? "-"} | ${row.quantity} | ${row.rate} | ${row.taxableValue ?? row.amount} | ${row.gstRate ?? "0"} | ${row.cgstAmount ?? "0"} | ${row.sgstAmount ?? "0"} | ${row.igstAmount ?? "0"}`
+      : showHsn
+        ? `${row.name} | ${row.hsnCode ?? "-"} | ${row.quantity} | ${row.rate} | ${row.amount}`
+        : `${row.name} | ${row.quantity} | ${row.rate} | ${row.amount}`;
+    const wrappedItemLines = wrapText(itemLine, 118);
+    const requiredHeight = Math.max(1, wrappedItemLines.length) * 13;
+    if (page.y - requiredHeight < 48) {
       page = newPage();
       renderContinuationHeader();
-      line(itemHeading, 8, "F2", 36, 120);
+      renderItemHeading();
     }
-    const itemLine = hasGstLines
-      ? `${row.name} | ${row.hsnCode ?? "-"} | ${row.quantity} | ${row.rate} | ${row.taxableValue ?? row.amount} | ${row.gstRate ?? "0"} | ${row.cgstAmount ?? "0"} | ${row.sgstAmount ?? "0"} | ${row.igstAmount ?? "0"}`
-      : `${row.name} | ${row.quantity} | ${row.rate} | ${row.amount}`;
-    line(itemLine, 8, "F1", 36, 118);
+    for (const part of wrappedItemLines.length ? wrappedItemLines : [""]) rawLine(part, 8, "F1", 36);
   }
 
   // Keep the important totals block together instead of splitting it awkwardly.
@@ -182,11 +192,11 @@ export function buildInvoicePdf(input: {
   if (input.transportationCharge !== "0" && input.transportationCharge !== "0.00") {
     line(`Transportation Charge: ${input.transportationCharge}`);
   }
-  if (hasGstLines) line(`Taxable Amount: ${input.taxableAmount}`);
-  if (input.cgstAmount !== null && input.cgstAmount !== undefined && input.cgstAmount !== "0" && input.cgstAmount !== "0.00") line(`CGST: ${input.cgstAmount}`);
-  if (input.sgstAmount !== null && input.sgstAmount !== undefined && input.sgstAmount !== "0" && input.sgstAmount !== "0.00") line(`SGST: ${input.sgstAmount}`);
-  if (input.igstAmount !== null && input.igstAmount !== undefined && input.igstAmount !== "0" && input.igstAmount !== "0.00") line(`IGST: ${input.igstAmount}`);
-  if (hasGstLines) line(`GST Total: ${input.gstAmount}`);
+  if (showTaxBreakdown) line(`Taxable Amount: ${input.taxableAmount}`);
+  if (showTaxBreakdown && input.cgstAmount !== null && input.cgstAmount !== undefined && input.cgstAmount !== "0" && input.cgstAmount !== "0.00") line(`CGST: ${input.cgstAmount}`);
+  if (showTaxBreakdown && input.sgstAmount !== null && input.sgstAmount !== undefined && input.sgstAmount !== "0" && input.sgstAmount !== "0.00") line(`SGST: ${input.sgstAmount}`);
+  if (showTaxBreakdown && input.igstAmount !== null && input.igstAmount !== undefined && input.igstAmount !== "0" && input.igstAmount !== "0.00") line(`IGST: ${input.igstAmount}`);
+  if (showTaxBreakdown) line(`GST Total: ${input.gstAmount}`);
   line(`GRAND TOTAL: ${input.grandTotal}`, 12, "F2");
   if (input.amountInWords) line(`Amount in Words: ${input.amountInWords}`, 8, "F1", 36, 105);
   line(`Paid: ${input.paid}  |  Outstanding: ${input.due}`, 10, "F2");
