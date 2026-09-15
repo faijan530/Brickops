@@ -1,4 +1,4 @@
-import { InvoiceType, Prisma } from "@prisma/client";
+import { InvoiceType, Prisma, SalesStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { GstTaxService } from "../../sales/service/gst-tax.service";
@@ -30,7 +30,10 @@ export class InvoiceService {
   private async getAuthorizedSnapshot(tenantId: string, userId: string, saleId: string) {
     const snapshot = await prisma.invoiceSnapshot.findFirst({
       where: { tenantId, saleId },
-      include: { items: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } }
+      include: {
+        items: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+        sale: { select: { salesStatus: true } }
+      }
     });
     if (!snapshot) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
     const userPlants = await prisma.userPlant.findMany({ where: { tenantId, userId }, select: { plantId: true } });
@@ -41,8 +44,10 @@ export class InvoiceService {
   async getInvoice(tenantId: string, userId: string, saleId: string) {
     const snapshot = await this.getAuthorizedSnapshot(tenantId, userId, saleId);
     const taxSnapshot = await this.gstTaxService.getTaxSnapshot(tenantId, saleId);
+    const { sale, ...invoice } = snapshot;
     return {
-      ...snapshot,
+      ...invoice,
+      salesStatus: sale.salesStatus,
       amountInWords: amountToIndianCurrencyWords(snapshot.totalAmount.toString()),
       taxSnapshot
     };
@@ -68,26 +73,45 @@ export class InvoiceService {
       ] } : {}),
       ...(input.dateFrom || input.dateTo ? { salesDate: { ...(input.dateFrom ? { gte: new Date(input.dateFrom) } : {}), ...(input.dateTo ? { lte: new Date(input.dateTo) } : {}) } } : {})
     };
-    const [rows, total, totals] = await prisma.$transaction([
-      prisma.invoiceSnapshot.findMany({ where, orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+    const activeWhere: Prisma.InvoiceSnapshotWhereInput = {
+      ...where,
+      sale: { salesStatus: SalesStatus.COMPLETED }
+    };
+    const cancelledWhere: Prisma.InvoiceSnapshotWhereInput = {
+      ...where,
+      sale: { salesStatus: SalesStatus.CANCELLED }
+    };
+
+    const [rows, total, totals, cancelledInvoices] = await prisma.$transaction([
+      prisma.invoiceSnapshot.findMany({
+        where,
+        include: { sale: { select: { salesStatus: true } } },
+        orderBy: [{ salesDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize
+      }),
       prisma.invoiceSnapshot.count({ where }),
       prisma.invoiceSnapshot.aggregate({
-        where,
+        where: activeWhere,
         _sum: { totalAmount: true, dueAmount: true }
-      })
+      }),
+      prisma.invoiceSnapshot.count({ where: cancelledWhere })
     ]);
 
     const totalInvoiced = totals._sum.totalAmount ?? new Prisma.Decimal(0);
     const outstanding = totals._sum.dueAmount ?? new Prisma.Decimal(0);
     const collected = totalInvoiced.sub(outstanding);
+    const normalizedRows = rows.map(({ sale, ...invoice }) => ({ ...invoice, salesStatus: sale.salesStatus }));
 
     return {
-      rows,
+      rows: normalizedRows,
       total,
       page,
       pageSize,
       summary: {
         invoiceRecords: total,
+        cancelledInvoices,
+        activeInvoices: total - cancelledInvoices,
         totalInvoiced: totalInvoiced.toString(),
         collected: collected.toString(),
         outstanding: outstanding.toString()
@@ -112,6 +136,7 @@ export class InvoiceService {
       sellerEmail: identity?.sellerEmail ?? null,
       invoiceNumber: invoice.invoiceNumber,
       documentType: taxSnapshot?.documentType ?? (invoice.invoiceType === "GST" ? "LEGACY_GST_INVOICE" : "NON_GST_INVOICE"),
+      documentStatus: invoice.sale.salesStatus,
       customerName: taxSnapshot?.buyerName ?? invoice.customerName,
       customerGstin: taxSnapshot?.buyerGstin ?? invoice.customerGstin,
       customerAddress: taxSnapshot?.buyerAddress ?? invoice.customerAddress,
