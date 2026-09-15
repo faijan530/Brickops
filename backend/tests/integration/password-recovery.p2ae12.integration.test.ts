@@ -86,14 +86,6 @@ test("P2A-E12 password recovery: production recovery lifecycle is enumeration-sa
   `);
   assert.equal(Number(activeChallenges[0]?.count ?? 0), 1, "only the newest challenge may remain active");
 
-  const staleCode = await account.request.post("/api/v1/auth/reset-password").send({
-    mobile: account.mobile,
-    code: firstGenerated.temporaryRecoveryCode,
-    newPassword
-  });
-  assert.equal(staleCode.status, 400, JSON.stringify(staleCode.body));
-  assert.equal(staleCode.body.errorCode, "INVALID_OR_EXPIRED_RECOVERY_CODE");
-
   const stored = await prisma.$queryRaw<Array<{ codeDigest: string; attemptCount: number; maxAttempts: number }>>(Prisma.sql`
     SELECT "codeDigest", "attemptCount", "maxAttempts"
     FROM "PasswordRecoveryChallenge"
@@ -105,6 +97,14 @@ test("P2A-E12 password recovery: production recovery lifecycle is enumeration-sa
   assert.notEqual(stored[0].codeDigest, recoveryCode, "plaintext recovery code must never be stored");
   assert.equal(stored[0].attemptCount, 0);
   assert.equal(stored[0].maxAttempts, 5);
+
+  const staleCode = await account.request.post("/api/v1/auth/reset-password").send({
+    mobile: account.mobile,
+    code: firstGenerated.temporaryRecoveryCode,
+    newPassword
+  });
+  assert.equal(staleCode.status, 400, JSON.stringify(staleCode.body));
+  assert.equal(staleCode.body.errorCode, "INVALID_OR_EXPIRED_RECOVERY_CODE");
 
   const shared = await admin.request
     .post(`/api/v1/platform-admin/password-recovery-requests/${recovery.id}/record-share`)
