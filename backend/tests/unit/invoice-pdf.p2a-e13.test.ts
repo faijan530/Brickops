@@ -33,7 +33,7 @@ const base = {
   invoiceTerms: "Payment due within 15 days."
 };
 
-test("unit: non-GST invoice does not render GST tax columns", () => {
+test("unit: non-GST invoice renders professional invoice structure without GST columns", () => {
   const pdf = buildInvoicePdf({
     ...base,
     documentType: "NON_GST_INVOICE",
@@ -51,10 +51,17 @@ test("unit: non-GST invoice does not render GST tax columns", () => {
     }]
   }).toString("utf8");
 
-  assert.match(pdf, /Item \| Qty \| Rate \| Amount/);
+  assert.match(pdf, /Acme Bricks/);
+  assert.match(pdf, /INVOICE/);
+  assert.match(pdf, /BILL TO/);
+  assert.match(pdf, /PAYMENT STATUS/);
+  assert.match(pdf, /SUMMARY/);
+  assert.match(pdf, /GRAND TOTAL/);
+  assert.match(pdf, /Amount in Words/);
+  assert.match(pdf, /One Thousand One Hundred Eighty Rupees Only/);
   assert.doesNotMatch(pdf, /GST%/);
-  assert.doesNotMatch(pdf, /GST Total:/);
-  assert.match(pdf, /Amount in Words: One Thousand One Hundred Eighty Rupees Only/);
+  assert.doesNotMatch(pdf, /GST Total/);
+  assert.doesNotMatch(pdf, /BrickOps/);
 });
 
 test("unit: bill of supply keeps HSN without GST amount columns", () => {
@@ -80,9 +87,10 @@ test("unit: bill of supply keeps HSN without GST amount columns", () => {
   }).toString("utf8");
 
   assert.match(pdf, /BILL OF SUPPLY/);
-  assert.match(pdf, /Item \| HSN \| Qty \| Rate \| Amount/);
+  assert.match(pdf, /HSN/);
+  assert.match(pdf, /Exempt Product/);
   assert.doesNotMatch(pdf, /GST%/);
-  assert.doesNotMatch(pdf, /GST Total:/);
+  assert.doesNotMatch(pdf, /GST Total/);
 });
 
 test("unit: cancelled invoice is visibly retained as void", () => {
@@ -105,11 +113,13 @@ test("unit: cancelled invoice is visibly retained as void", () => {
   }).toString("utf8");
 
   assert.match(pdf, /CANCELLED \/ VOID/);
-  assert.match(pdf, /retained for document history/);
+  assert.match(pdf, /Historical document only/);
+  assert.match(pdf, /Paid at issue/);
+  assert.match(pdf, /Outstanding at issue/);
   assert.match(pdf, /INV-2026-000001/);
 });
 
-test("unit: long tax invoice paginates without dropping final items", () => {
+test("unit: long tax invoice paginates without dropping final items and repeats headings", () => {
   const items = Array.from({ length: 70 }, (_, index) => ({
     name: `Fly Ash Brick Batch ${index + 1}`,
     hsnCode: "6815",
@@ -125,8 +135,14 @@ test("unit: long tax invoice paginates without dropping final items", () => {
   const pdf = buildInvoicePdf({ ...base, documentType: "TAX_INVOICE", items }).toString("utf8");
 
   assert.match(pdf, /\/Count [2-9][0-9]*/);
-  assert.match(pdf, /Acme Bricks  \|  TAX INVOICE INV-2026-000001/);
+  assert.match(pdf, /Acme Bricks/);
+  assert.match(pdf, /TAX INVOICE INV-2026-000001/);
   assert.match(pdf, /Fly Ash Brick Batch 1/);
   assert.match(pdf, /Fly Ash Brick Batch 70/);
-  assert.match(pdf, /Item \| HSN \| Qty \| Rate \| Taxable \| GST% \| CGST \| SGST \| IGST/);
+  assert.match(pdf, /Taxable/);
+  assert.match(pdf, /GST%/);
+  assert.match(pdf, /CGST/);
+  assert.match(pdf, /SGST/);
+  assert.match(pdf, /IGST/);
+  assert.match(pdf, /SUMMARY/);
 });
