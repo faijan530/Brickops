@@ -134,7 +134,28 @@ export class InvoiceProfileService {
     const city = input.city.trim();
     const state = input.state.trim();
     const postalCode = input.postalCode.trim();
-    const stateCode = clean(input.stateCode) ?? stateCodeFrom(state);
+    const providedStateCode = clean(input.stateCode);
+    const derivedStateCode = stateCodeFrom(state);
+
+    if (providedStateCode && derivedStateCode && providedStateCode !== derivedStateCode) {
+      throw new AppError(
+        "State code does not match the selected state",
+        400,
+        "INVOICE_PROFILE_STATE_MISMATCH",
+        { field: "stateCode", expectedStateCode: derivedStateCode }
+      );
+    }
+
+    const stateCode = providedStateCode ?? derivedStateCode;
+    const registration = await this.gstTaxService.getRegistration({ tenantId: input.tenantId, plantId: input.plantId });
+    if (registration?.gstRegistered && stateCode && registration.stateCode !== stateCode) {
+      throw new AppError(
+        "Invoice profile state must match this plant's GST registration state",
+        400,
+        "INVOICE_PROFILE_GST_STATE_MISMATCH",
+        { field: "stateCode", expectedStateCode: registration.stateCode }
+      );
+    }
 
     const rows = await prisma.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
       INSERT INTO "BusinessInvoiceProfile" (
