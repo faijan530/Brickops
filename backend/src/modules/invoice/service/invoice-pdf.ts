@@ -5,7 +5,11 @@ type PdfPage = {
   y: number;
 };
 
-const cleanText = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+const cleanText = (value: string) => value
+  .replace(/[\u0000-\u001f\u007f]/g, " ")
+  .replace(/[\u2013\u2014]/g, "-")
+  .replace(/\s+/g, " ")
+  .trim();
 const esc = (text: string) => cleanText(text).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 
 function wrapText(value: string, maxChars: number) {
@@ -87,26 +91,38 @@ export function buildInvoicePdf(input: {
 }) {
   const pages: PdfPage[] = [];
   const newPage = () => {
-    const page: PdfPage = { commands: [], y: 806 };
-    pages.push(page);
-    return page;
+    const entry: PdfPage = { commands: [], y: 806 };
+    pages.push(entry);
+    return entry;
   };
   let page = newPage();
 
-  const rawLine = (value: string, size = 9, font: FontKey = "F1", x = 36) => {
-    page.commands.push(`BT /${font} ${size} Tf ${x} ${page.y} Td (${esc(value)}) Tj ET`);
-    page.y -= size + 5;
+  const cmd = (value: string) => page.commands.push(value);
+  const textAt = (value: string, x: number, y: number, size = 9, font: FontKey = "F1") => {
+    cmd(`BT /${font} ${size} Tf ${x} ${y} Td (${esc(value)}) Tj ET`);
   };
-
-  const line = (value: string, size = 9, font: FontKey = "F1", x = 36, maxChars = 100) => {
-    const wrapped = wrapText(value, maxChars);
-    for (const part of wrapped.length ? wrapped : [""]) {
-      if (page.y < 48) page = newPage();
-      rawLine(part, size, font, x);
+  const approxWidth = (value: string, size: number) => cleanText(value).length * size * 0.5;
+  const textRight = (value: string, right: number, y: number, size = 9, font: FontKey = "F1") => {
+    textAt(value, Math.max(36, right - approxWidth(value, size)), y, size, font);
+  };
+  const hline = (y: number, x1 = 36, x2 = 559, gray = 0.75, width = 0.6) => {
+    cmd(`${gray} G ${width} w ${x1} ${y} m ${x2} ${y} l S 0 G`);
+  };
+  const rect = (x: number, y: number, width: number, height: number, fill = 0.96, stroke = 0.82) => {
+    cmd(`${fill} g ${x} ${y} ${width} ${height} re f 0 g ${stroke} G 0.6 w ${x} ${y} ${width} ${height} re S 0 G`);
+  };
+  const rule = () => {
+    hline(page.y);
+    page.y -= 10;
+  };
+  const writeWrapped = (value: string, x: number, size: number, maxChars: number, lineHeight = size + 4, font: FontKey = "F1") => {
+    const lines = wrapText(value, maxChars);
+    for (const part of lines) {
+      textAt(part, x, page.y, size, font);
+      page.y -= lineHeight;
     }
   };
 
-  const spacer = (points = 8) => { page.y -= points; };
   const documentTitle = input.documentType === "TAX_INVOICE"
     ? "TAX INVOICE"
     : input.documentType === "BILL_OF_SUPPLY"
@@ -115,117 +131,235 @@ export function buildInvoicePdf(input: {
         ? "GST INVOICE"
         : "INVOICE";
   const isCancelled = input.documentStatus === "CANCELLED";
-
   const showTaxBreakdown = input.documentType === "TAX_INVOICE";
   const showHsn = showTaxBreakdown || input.documentType === "BILL_OF_SUPPLY";
-  const itemHeading = showTaxBreakdown
-    ? "Item | HSN | Qty | Rate | Taxable | GST% | CGST | SGST | IGST"
-    : showHsn
-      ? "Item | HSN | Qty | Rate | Amount"
-      : "Item | Qty | Rate | Amount";
 
   const renderContinuationHeader = () => {
-    line(`${input.companyName}  |  ${documentTitle} ${input.invoiceNumber}${isCancelled ? "  |  CANCELLED" : ""}`, 10, "F2");
-    spacer(4);
+    textAt(input.companyName, 36, 806, 10, "F2");
+    textRight(`${documentTitle} ${input.invoiceNumber}${isCancelled ? " - VOID" : ""}`, 559, 806, 9, "F2");
+    page.y = 786;
+    hline(780);
+    page.y = 768;
   };
 
-  const renderItemHeading = () => line(itemHeading, 8, "F2", 36, 120);
-
-  // Text-first professional header: logo is intentionally optional in P2A-E13.
-  line(input.companyName, 16, "F2", 36, 70);
-  if (input.sellerLegalName && cleanText(input.sellerLegalName) !== cleanText(input.companyName)) {
-    line(`Legal Name: ${input.sellerLegalName}`, 8);
-  }
-  if (input.sellerAddress) line(input.sellerAddress, 9, "F1", 36, 105);
-  const sellerLocation = [input.sellerState, input.sellerPostalCode].filter(Boolean).join(" - ");
-  if (sellerLocation && !input.sellerAddress?.includes(sellerLocation)) line(sellerLocation, 9);
-  if (input.sellerGstin) {
-    line(`GSTIN: ${input.sellerGstin}${input.sellerStateCode ? `  |  State Code: ${input.sellerStateCode}` : ""}`, 9);
-  }
-  const sellerContact = [input.sellerPhone ? `Phone: ${input.sellerPhone}` : null, input.sellerEmail ? `Email: ${input.sellerEmail}` : null]
-    .filter(Boolean)
-    .join("  |  ");
-  if (sellerContact) line(sellerContact, 8);
-
-  spacer(8);
-  line(documentTitle, 14, "F2");
-  if (isCancelled) line("CANCELLED / VOID — retained for document history", 12, "F2");
-  line(`Invoice No: ${input.invoiceNumber}  |  Invoice Date: ${input.salesDate.slice(0, 10)}`, 9, "F2");
-  if (input.pricingTaxMode) line(`Pricing: ${input.pricingTaxMode === "INCLUSIVE_OF_TAX" ? "Tax Inclusive" : "Tax Exclusive"}`, 8);
-
-  spacer(8);
-  line("BILL TO", 10, "F2");
-  line(input.customerName, 10, "F2");
-  if (input.customerAddress) line(input.customerAddress, 9, "F1", 36, 105);
-  const customerLocation = [input.customerState, input.customerPostalCode].filter(Boolean).join(" - ");
-  if (customerLocation && !input.customerAddress?.includes(customerLocation)) line(customerLocation, 9);
-  const customerContact = [input.customerMobile ? `Phone: ${input.customerMobile}` : null, input.customerEmail ? `Email: ${input.customerEmail}` : null]
-    .filter(Boolean)
-    .join("  |  ");
-  if (customerContact) line(customerContact, 8);
-  if (input.customerGstin) line(`GSTIN: ${input.customerGstin}`, 9);
-  if (input.buyerStateCode) line(`Customer State Code: ${input.buyerStateCode}`, 8);
-  if (input.placeOfSupplyStateCode) line(`Place of Supply State Code: ${input.placeOfSupplyStateCode}`, 8);
-
-  spacer(10);
-  renderItemHeading();
-
-  for (const row of input.items) {
-    const itemLine = showTaxBreakdown
-      ? `${row.name} | ${row.hsnCode ?? "-"} | ${row.quantity} | ${row.rate} | ${row.taxableValue ?? row.amount} | ${row.gstRate ?? "0"} | ${row.cgstAmount ?? "0"} | ${row.sgstAmount ?? "0"} | ${row.igstAmount ?? "0"}`
-      : showHsn
-        ? `${row.name} | ${row.hsnCode ?? "-"} | ${row.quantity} | ${row.rate} | ${row.amount}`
-        : `${row.name} | ${row.quantity} | ${row.rate} | ${row.amount}`;
-    const wrappedItemLines = wrapText(itemLine, 118);
-    const requiredHeight = Math.max(1, wrappedItemLines.length) * 13;
-    if (page.y - requiredHeight < 48) {
-      page = newPage();
-      renderContinuationHeader();
-      renderItemHeading();
-    }
-    for (const part of wrappedItemLines.length ? wrappedItemLines : [""]) rawLine(part, 8, "F1", 36);
-  }
-
-  // Keep the important totals block together instead of splitting it awkwardly.
-  if (page.y < 230) {
+  const ensureSpace = (height: number, continuation = true) => {
+    if (page.y - height >= 48) return false;
     page = newPage();
-    renderContinuationHeader();
+    if (continuation) renderContinuationHeader();
+    return true;
+  };
+
+  const sectionTitle = (title: string) => {
+    ensureSpace(28);
+    rect(36, page.y - 15, 523, 20, 0.96, 0.9);
+    textAt(title, 44, page.y - 9, 9, "F2");
+    page.y -= 28;
+  };
+
+  // Professional text-first header. P2A-E13 intentionally does not require a logo.
+  textAt(input.companyName, 36, page.y, 18, "F2");
+  textRight(documentTitle, 559, page.y, 15, "F2");
+  page.y -= 22;
+  if (input.sellerLegalName && cleanText(input.sellerLegalName) !== cleanText(input.companyName)) {
+    textAt(`Legal Name: ${input.sellerLegalName}`, 36, page.y, 8);
+    page.y -= 12;
   }
-  spacer(10);
-  line("TOTALS", 10, "F2");
-  line(`Items Total: ${input.itemsTotal}`);
+  for (const addressLine of wrapText(input.sellerAddress ?? "", 70).slice(0, 3)) {
+    textAt(addressLine, 36, page.y, 8.5);
+    page.y -= 12;
+  }
+  const sellerLocation = [input.sellerState, input.sellerPostalCode].filter(Boolean).join(" - ");
+  if (sellerLocation && !cleanText(input.sellerAddress ?? "").includes(cleanText(sellerLocation))) {
+    textAt(sellerLocation, 36, page.y, 8.5);
+    page.y -= 12;
+  }
+  const sellerTax = [
+    input.sellerGstin ? `GSTIN: ${input.sellerGstin}` : null,
+    input.sellerStateCode ? `State Code: ${input.sellerStateCode}` : null
+  ].filter(Boolean).join("  |  ");
+  if (sellerTax) {
+    textAt(sellerTax, 36, page.y, 8.5, "F2");
+    page.y -= 12;
+  }
+  const sellerContact = [
+    input.sellerPhone ? `Phone: ${input.sellerPhone}` : null,
+    input.sellerEmail ? `Email: ${input.sellerEmail}` : null
+  ].filter(Boolean).join("  |  ");
+  if (sellerContact) {
+    textAt(sellerContact, 36, page.y, 8);
+    page.y -= 12;
+  }
+
+  textRight(`Invoice No: ${input.invoiceNumber}`, 559, 758, 9, "F2");
+  textRight(`Date: ${input.salesDate.slice(0, 10)}`, 559, 744, 9);
+  if (isCancelled) textRight("CANCELLED / VOID", 559, 730, 11, "F2");
+  page.y = Math.min(page.y, 716);
+  rule();
+
+  // Customer and payment context.
+  const boxTop = page.y;
+  const boxHeight = 112;
+  rect(36, boxTop - boxHeight, 326, boxHeight, 1, 0.82);
+  rect(370, boxTop - boxHeight, 189, boxHeight, 1, 0.82);
+  textAt("BILL TO", 46, boxTop - 17, 9, "F2");
+  textAt(input.customerName, 46, boxTop - 34, 11, "F2");
+  let billY = boxTop - 48;
+  for (const addressLine of wrapText(input.customerAddress ?? "", 49).slice(0, 2)) {
+    textAt(addressLine, 46, billY, 8);
+    billY -= 11;
+  }
+  const customerLocation = [input.customerState, input.customerPostalCode].filter(Boolean).join(" - ");
+  if (customerLocation && !cleanText(input.customerAddress ?? "").includes(cleanText(customerLocation))) {
+    textAt(customerLocation, 46, billY, 8);
+    billY -= 11;
+  }
+  if (input.customerMobile) {
+    textAt(`Phone: ${input.customerMobile}`, 46, billY, 8);
+    billY -= 11;
+  }
+  if (input.customerEmail) {
+    textAt(`Email: ${input.customerEmail}`, 46, billY, 8);
+    billY -= 11;
+  }
+  if (input.customerGstin) {
+    textAt(`GSTIN: ${input.customerGstin}`, 46, billY, 8, "F2");
+    billY -= 11;
+  }
+  if (input.buyerStateCode) textAt(`State Code: ${input.buyerStateCode}`, 46, billY, 8);
+
+  textAt("PAYMENT STATUS", 380, boxTop - 17, 8, "F2");
+  const paymentStatus = isCancelled
+    ? "VOID"
+    : Number(input.due || 0) <= 0
+      ? "PAID"
+      : Number(input.paid || 0) > 0
+        ? "PARTIAL"
+        : "DUE";
+  textAt(paymentStatus, 380, boxTop - 37, 14, "F2");
+  if (input.placeOfSupplyStateCode) textAt(`Place of Supply: ${input.placeOfSupplyStateCode}`, 380, boxTop - 56, 8);
+  if (input.pricingTaxMode) {
+    textAt(input.pricingTaxMode === "INCLUSIVE_OF_TAX" ? "Tax Inclusive" : "Tax Exclusive", 380, boxTop - 70, 8);
+  }
+  if (isCancelled) textAt("Historical document only", 380, boxTop - 86, 8, "F2");
+  page.y = boxTop - boxHeight - 16;
+
+  const renderTableHeader = () => {
+    const y = page.y;
+    rect(36, y - 20, 523, 22, 0.93, 0.78);
+    if (showTaxBreakdown) {
+      const headings: Array<[string, number]> = [
+        ["Item", 42], ["HSN", 211], ["Qty", 257], ["Rate", 296], ["Taxable", 344],
+        ["GST%", 401], ["CGST", 444], ["SGST", 486], ["IGST", 526]
+      ];
+      for (const [label, x] of headings) textAt(label, x, y - 13, 7, "F2");
+    } else if (showHsn) {
+      const headings: Array<[string, number]> = [["Item", 42], ["HSN", 282], ["Qty", 346], ["Rate", 397], ["Amount", 492]];
+      for (const [label, x] of headings) textAt(label, x, y - 13, 7.5, "F2");
+    } else {
+      const headings: Array<[string, number]> = [["Item", 42], ["Qty", 337], ["Rate", 402], ["Amount", 494]];
+      for (const [label, x] of headings) textAt(label, x, y - 13, 7.5, "F2");
+    }
+    page.y -= 24;
+  };
+
+  const renderTableRow = (row: typeof input.items[number]) => {
+    const nameLines = wrapText(row.name, showTaxBreakdown ? 27 : showHsn ? 38 : 46).slice(0, 3);
+    const rowHeight = Math.max(22, nameLines.length * 10 + 8);
+    const moved = ensureSpace(rowHeight + 26);
+    if (moved) renderTableHeader();
+    const top = page.y;
+    hline(top, 36, 559, 0.88, 0.4);
+    let nameY = top - 13;
+    for (const nameLine of nameLines) {
+      textAt(nameLine, 42, nameY, 7.5);
+      nameY -= 10;
+    }
+
+    if (showTaxBreakdown) {
+      textAt(row.hsnCode ?? "-", 211, top - 13, 7);
+      textRight(row.quantity, 286, top - 13, 7);
+      textRight(row.rate, 337, top - 13, 7);
+      textRight(row.taxableValue ?? row.amount, 393, top - 13, 7);
+      textRight(row.gstRate ?? "0", 433, top - 13, 7);
+      textRight(row.cgstAmount ?? "0", 477, top - 13, 7);
+      textRight(row.sgstAmount ?? "0", 518, top - 13, 7);
+      textRight(row.igstAmount ?? "0", 558, top - 13, 7);
+    } else if (showHsn) {
+      textAt(row.hsnCode ?? "-", 282, top - 13, 7.5);
+      textRight(row.quantity, 382, top - 13, 7.5);
+      textRight(row.rate, 466, top - 13, 7.5);
+      textRight(row.amount, 556, top - 13, 7.5);
+    } else {
+      textRight(row.quantity, 389, top - 13, 7.5);
+      textRight(row.rate, 466, top - 13, 7.5);
+      textRight(row.amount, 556, top - 13, 7.5);
+    }
+    page.y = top - rowHeight;
+  };
+
+  renderTableHeader();
+  for (const row of input.items) renderTableRow(row);
+  hline(page.y, 36, 559, 0.78, 0.7);
+  page.y -= 18;
+
+  // Keep totals together and visually distinct from the item table.
+  ensureSpace(210);
+  sectionTitle("SUMMARY");
+  const totals: Array<[string, string]> = [["Items Total", input.itemsTotal]];
   if (input.transportationCharge !== "0" && input.transportationCharge !== "0.00") {
-    line(`Transportation Charge: ${input.transportationCharge}`);
+    totals.push(["Transportation", input.transportationCharge]);
   }
-  if (showTaxBreakdown) line(`Taxable Amount: ${input.taxableAmount}`);
-  if (showTaxBreakdown && input.cgstAmount !== null && input.cgstAmount !== undefined && input.cgstAmount !== "0" && input.cgstAmount !== "0.00") line(`CGST: ${input.cgstAmount}`);
-  if (showTaxBreakdown && input.sgstAmount !== null && input.sgstAmount !== undefined && input.sgstAmount !== "0" && input.sgstAmount !== "0.00") line(`SGST: ${input.sgstAmount}`);
-  if (showTaxBreakdown && input.igstAmount !== null && input.igstAmount !== undefined && input.igstAmount !== "0" && input.igstAmount !== "0.00") line(`IGST: ${input.igstAmount}`);
-  if (showTaxBreakdown) line(`GST Total: ${input.gstAmount}`);
-  line(`GRAND TOTAL: ${input.grandTotal}`, 12, "F2");
-  if (input.amountInWords) line(`Amount in Words: ${input.amountInWords}`, 8, "F1", 36, 105);
-  line(`Paid: ${input.paid}  |  Outstanding: ${input.due}`, 10, "F2");
+  if (showTaxBreakdown) {
+    totals.push(["Taxable Amount", input.taxableAmount]);
+    if (Number(input.cgstAmount || 0)) totals.push(["CGST", input.cgstAmount!]);
+    if (Number(input.sgstAmount || 0)) totals.push(["SGST", input.sgstAmount!]);
+    if (Number(input.igstAmount || 0)) totals.push(["IGST", input.igstAmount!]);
+    totals.push(["GST Total", input.gstAmount]);
+  }
+  for (const [label, value] of totals) {
+    textAt(label, 350, page.y, 8);
+    textRight(value, 559, page.y, 8, "F2");
+    page.y -= 14;
+  }
+  hline(page.y + 4, 350, 559, 0.7, 0.7);
+  textAt("GRAND TOTAL", 350, page.y - 8, 10, "F2");
+  textRight(input.grandTotal, 559, page.y - 8, 12, "F2");
+  page.y -= 30;
+
+  if (input.amountInWords) {
+    textAt("Amount in Words", 36, page.y, 8, "F2");
+    page.y -= 12;
+    writeWrapped(input.amountInWords, 36, 8, 90, 11);
+    page.y -= 3;
+  }
+  textAt(isCancelled ? "Paid at issue" : "Paid", 350, page.y, 8);
+  textRight(input.paid, 559, page.y, 8, "F2");
+  page.y -= 14;
+  textAt(isCancelled ? "Outstanding at issue" : "Outstanding", 350, page.y, 8);
+  textRight(input.due, 559, page.y, 8, "F2");
+  page.y -= 20;
 
   if (input.transportationNotes) {
-    spacer(8);
-    line(`Transportation Notes: ${input.transportationNotes}`, 8, "F1", 36, 105);
+    ensureSpace(50);
+    sectionTitle("TRANSPORTATION NOTES");
+    writeWrapped(input.transportationNotes, 44, 8, 95, 11);
+    page.y -= 4;
   }
   if (input.invoiceTerms) {
-    spacer(8);
-    line("Terms / Notes", 9, "F2");
-    line(input.invoiceTerms, 8, "F1", 36, 105);
+    ensureSpace(50);
+    sectionTitle("TERMS / NOTES");
+    writeWrapped(input.invoiceTerms, 44, 8, 95, 11);
+    page.y -= 4;
   }
-  if (input.documentType === "TAX_INVOICE") {
-    spacer(6);
-    line("Tax values are preserved from the confirmed GST V2 invoice snapshot.", 7);
-  }
+
+  ensureSpace(30, false);
+  hline(page.y, 36, 559, 0.82, 0.5);
+  page.y -= 14;
+  textAt("Thank you for your business.", 36, page.y, 8, "F2");
+  textRight("Computer-generated invoice", 559, page.y, 7);
 
   const pageContents = pages.map((entry) => entry.commands.join("\n"));
   const pageCount = pageContents.length;
-
-  // Object layout: 1 regular font, 2 bold font, then all content streams,
-  // pages root, page objects, catalog. Page objects can safely reference the
-  // already-known future pages-root object id.
   const regularFontId = 1;
   const boldFontId = 2;
   const firstContentId = 3;
@@ -239,10 +373,8 @@ export function buildInvoicePdf(input: {
   for (const content of pageContents) {
     objects.push(`<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`);
   }
-
   const pageIds = Array.from({ length: pageCount }, (_, index) => firstPageId + index);
   objects.push(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageCount} >>`);
-
   for (let index = 0; index < pageCount; index += 1) {
     const contentId = firstContentId + index;
     objects.push(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${regularFontId} 0 R /F2 ${boldFontId} 0 R >> >> /Contents ${contentId} 0 R >>`);
@@ -258,7 +390,9 @@ export function buildInvoicePdf(input: {
   const xrefPos = Buffer.byteLength(pdf, "utf8");
   pdf += `xref\n0 ${objects.length + 1}\n`;
   pdf += "0000000000 65535 f \n";
-  for (let index = 1; index < xref.length; index += 1) pdf += `${String(xref[index]).padStart(10, "0")} 00000 n \n`;
+  for (let index = 1; index < xref.length; index += 1) {
+    pdf += `${String(xref[index]).padStart(10, "0")} 00000 n \n`;
+  }
   pdf += `trailer << /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
   return Buffer.from(pdf, "utf8");
 }
