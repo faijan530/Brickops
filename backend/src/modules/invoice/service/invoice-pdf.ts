@@ -47,6 +47,7 @@ export function buildInvoicePdf(input: {
   sellerEmail?: string | null;
   invoiceNumber: string;
   documentType?: string | null;
+  documentStatus?: string | null;
   customerName: string;
   customerGstin?: string | null;
   customerAddress?: string | null;
@@ -110,7 +111,10 @@ export function buildInvoicePdf(input: {
     ? "TAX INVOICE"
     : input.documentType === "BILL_OF_SUPPLY"
       ? "BILL OF SUPPLY"
-      : "INVOICE";
+      : input.documentType === "LEGACY_GST_INVOICE"
+        ? "GST INVOICE"
+        : "INVOICE";
+  const isCancelled = input.documentStatus === "CANCELLED";
 
   const showTaxBreakdown = input.documentType === "TAX_INVOICE";
   const showHsn = showTaxBreakdown || input.documentType === "BILL_OF_SUPPLY";
@@ -121,7 +125,7 @@ export function buildInvoicePdf(input: {
       : "Item | Qty | Rate | Amount";
 
   const renderContinuationHeader = () => {
-    line(`${input.companyName}  |  ${documentTitle} ${input.invoiceNumber}`, 10, "F2");
+    line(`${input.companyName}  |  ${documentTitle} ${input.invoiceNumber}${isCancelled ? "  |  CANCELLED" : ""}`, 10, "F2");
     spacer(4);
   };
 
@@ -145,6 +149,7 @@ export function buildInvoicePdf(input: {
 
   spacer(8);
   line(documentTitle, 14, "F2");
+  if (isCancelled) line("CANCELLED / VOID — retained for document history", 12, "F2");
   line(`Invoice No: ${input.invoiceNumber}  |  Invoice Date: ${input.salesDate.slice(0, 10)}`, 9, "F2");
   if (input.pricingTaxMode) line(`Pricing: ${input.pricingTaxMode === "INCLUSIVE_OF_TAX" ? "Tax Inclusive" : "Tax Exclusive"}`, 8);
 
