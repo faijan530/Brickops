@@ -30,5 +30,7 @@ import "./vendor-ledger.service.test";
 import "./vendor-payment.service.test";
 import "./vendor.validators.test";
 import "./invoice-ledger.validator.test";
+import "./invoice-amount-in-words.p2a-e13.test";
+import "./invoice-pdf.p2a-e13.test";
 import "./labour-calc.test";
 import "./labour-category.test";
