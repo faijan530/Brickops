@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { InvoiceListParams, salesApi, SalesLedgerListParams, SalesListParams } from "./api";
+import { InvoiceListParams, salesApi, SalesLedgerListParams, SalesListParams, UpdateInvoiceProfilePayload } from "./api";
 import { useAuthStore } from "@/store/auth.store";
 import { useEffect } from "react";
 import { useSalesStore } from "./store";
@@ -11,6 +11,7 @@ const keys = {
   sale: (saleId?: string) => ["sales", "detail", saleId ?? "none"] as const,
   invoice: (saleId?: string) => ["invoice", saleId ?? "none"] as const,
   invoices: (params?: InvoiceListParams) => ["invoices", JSON.stringify(params ?? {})] as const,
+  invoiceProfile: (plantId?: string) => ["invoice-profile", plantId ?? "none"] as const,
   salesLedger: (saleId?: string, params?: SalesLedgerListParams) => ["sales-ledger", saleId ?? "none", JSON.stringify(params ?? {})] as const
 };
 
@@ -57,6 +58,26 @@ export function useInvoiceList(params?: InvoiceListParams) {
     enabled: Boolean(token),
     placeholderData: keepPreviousData,
     ...baseQueryOptions
+  });
+}
+
+export function useInvoiceProfile(plantId?: string) {
+  const token = useAuthStore((s) => s.accessToken);
+  return useQuery({
+    queryKey: keys.invoiceProfile(plantId),
+    queryFn: () => salesApi.getInvoiceProfile(plantId!),
+    enabled: Boolean(token && plantId),
+    ...baseQueryOptions
+  });
+}
+
+export function useUpdateInvoiceProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateInvoiceProfilePayload) => salesApi.updateInvoiceProfile(payload),
+    onSuccess: async (row) => {
+      await qc.invalidateQueries({ queryKey: keys.invoiceProfile(row.plantId) });
+    }
   });
 }
 
