@@ -37,5 +37,8 @@ import "./material-resale-costing.p2ae10.integration.test";
 import "./material-resale.p2ae10.integration.test";
 import "./tenant-business-reset.p2ae10.integration.test";
 import "./gst-v2.integration.test";
+import "./multi-plant-responsibility.p2c12.integration.test";
+import "./multi-plant-creation.p2c12.integration.test";
+import "./dashboard-profitability.p2c12.integration.test";
 import "./password-recovery.p2ae12.integration.test";
 import "./password-recovery-stale-flow.p2ae12.integration.test";
