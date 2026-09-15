@@ -24,6 +24,8 @@ type InvoiceProfileRow = {
   updatedAt: Date;
 };
 
+type QueryClient = Pick<Prisma.TransactionClient, "$queryRaw">;
+
 export type UpdateInvoiceProfileInput = {
   tenantId: string;
   userId: string;
@@ -47,6 +49,21 @@ const clean = (value?: string | null) => {
   return normalized ? normalized : null;
 };
 
+const auditProfile = (row: InvoiceProfileRow) => ({
+  businessName: row.businessName,
+  legalName: row.legalName,
+  addressLine1: row.addressLine1,
+  addressLine2: row.addressLine2,
+  city: row.city,
+  district: row.district,
+  state: row.state,
+  stateCode: row.stateCode,
+  postalCode: row.postalCode,
+  phone: row.phone,
+  email: row.email,
+  invoiceTerms: row.invoiceTerms
+});
+
 export class InvoiceProfileService {
   private readonly gstTaxService = new GstTaxService();
 
@@ -67,8 +84,8 @@ export class InvoiceProfileService {
     return plant;
   }
 
-  private async getSavedProfile(tenantId: string, plantId: string) {
-    const rows = await prisma.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
+  private async getSavedProfile(tenantId: string, plantId: string, db: QueryClient = prisma) {
+    const rows = await db.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
       SELECT *
       FROM "BusinessInvoiceProfile"
       WHERE "tenantId" = ${tenantId}::uuid
@@ -157,32 +174,49 @@ export class InvoiceProfileService {
       );
     }
 
-    await prisma.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
-      INSERT INTO "BusinessInvoiceProfile" (
-        "id", "tenantId", "plantId", "businessName", "legalName",
-        "addressLine1", "addressLine2", "city", "district", "state", "stateCode", "postalCode",
-        "phone", "email", "invoiceTerms", "createdAt", "updatedAt"
-      ) VALUES (
-        ${randomUUID()}::uuid, ${input.tenantId}::uuid, ${input.plantId}::uuid, ${businessName}, ${clean(input.legalName)},
-        ${addressLine1}, ${clean(input.addressLine2)}, ${city}, ${clean(input.district)}, ${state}, ${stateCode}, ${postalCode},
-        ${clean(input.phone)}, ${clean(input.email)?.toLowerCase() ?? null}, ${clean(input.invoiceTerms)}, NOW(), NOW()
-      )
-      ON CONFLICT ("tenantId", "plantId") DO UPDATE SET
-        "businessName" = EXCLUDED."businessName",
-        "legalName" = EXCLUDED."legalName",
-        "addressLine1" = EXCLUDED."addressLine1",
-        "addressLine2" = EXCLUDED."addressLine2",
-        "city" = EXCLUDED."city",
-        "district" = EXCLUDED."district",
-        "state" = EXCLUDED."state",
-        "stateCode" = EXCLUDED."stateCode",
-        "postalCode" = EXCLUDED."postalCode",
-        "phone" = EXCLUDED."phone",
-        "email" = EXCLUDED."email",
-        "invoiceTerms" = EXCLUDED."invoiceTerms",
-        "updatedAt" = NOW()
-      RETURNING *
-    `);
+    await prisma.$transaction(async (tx) => {
+      const previous = await this.getSavedProfile(input.tenantId, input.plantId, tx);
+      const rows = await tx.$queryRaw<InvoiceProfileRow[]>(Prisma.sql`
+        INSERT INTO "BusinessInvoiceProfile" (
+          "id", "tenantId", "plantId", "businessName", "legalName",
+          "addressLine1", "addressLine2", "city", "district", "state", "stateCode", "postalCode",
+          "phone", "email", "invoiceTerms", "createdAt", "updatedAt"
+        ) VALUES (
+          ${randomUUID()}::uuid, ${input.tenantId}::uuid, ${input.plantId}::uuid, ${businessName}, ${clean(input.legalName)},
+          ${addressLine1}, ${clean(input.addressLine2)}, ${city}, ${clean(input.district)}, ${state}, ${stateCode}, ${postalCode},
+          ${clean(input.phone)}, ${clean(input.email)?.toLowerCase() ?? null}, ${clean(input.invoiceTerms)}, NOW(), NOW()
+        )
+        ON CONFLICT ("tenantId", "plantId") DO UPDATE SET
+          "businessName" = EXCLUDED."businessName",
+          "legalName" = EXCLUDED."legalName",
+          "addressLine1" = EXCLUDED."addressLine1",
+          "addressLine2" = EXCLUDED."addressLine2",
+          "city" = EXCLUDED."city",
+          "district" = EXCLUDED."district",
+          "state" = EXCLUDED."state",
+          "stateCode" = EXCLUDED."stateCode",
+          "postalCode" = EXCLUDED."postalCode",
+          "phone" = EXCLUDED."phone",
+          "email" = EXCLUDED."email",
+          "invoiceTerms" = EXCLUDED."invoiceTerms",
+          "updatedAt" = NOW()
+        RETURNING *
+      `);
+      const saved = rows[0]!;
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          plantId: input.plantId,
+          action: previous ? "INVOICE_PROFILE_UPDATED" : "INVOICE_PROFILE_CREATED",
+          entityType: "business_invoice_profile",
+          entityId: saved.id,
+          ...(previous ? { oldValue: auditProfile(previous) as never } : {}),
+          newValue: auditProfile(saved) as never
+        }
+      });
+    });
 
     // Keep GET and PUT contracts identical for web/mobile clients. This also
     // re-evaluates GSTIN and readiness from their authoritative sources.
