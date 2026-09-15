@@ -79,6 +79,9 @@ export function SaleDetailScreen() {
   const sale = q.data;
   const tax = sale?.taxSnapshot ?? null;
   const snapshotLines = (tax?.lines ?? []) as SnapshotLine[];
+  const showTaxBreakdown = tax?.documentType === 'TAX_INVOICE';
+  const showHsn = showTaxBreakdown || tax?.documentType === 'BILL_OF_SUPPLY';
+  const showRegisteredDocumentIdentity = showTaxBreakdown || tax?.documentType === 'BILL_OF_SUPPLY';
   const isMaterialSale = useMemo(
     () => Boolean(sale?.items?.some((item) => item.itemType === 'MATERIAL' || item.materialId)),
     [sale?.items],
@@ -155,6 +158,8 @@ export function SaleDetailScreen() {
         {q.isLoading ? <><SkeletonBox height={140} borderRadius={16} /><SkeletonBox height={120} borderRadius={16} /></> : null}
         {q.isError ? <View style={styles.error}><Text style={styles.errorText}>{(q.error as any)?.userMessage ?? (q.error as any)?.message ?? 'Unable to load this sale.'}</Text></View> : null}
         {sale ? <>
+          {isCancelled ? <View style={styles.voidBanner}><Text style={styles.voidBannerTitle}>CANCELLED / VOID</Text><Text style={styles.voidBannerText}>This document is retained for history only. Its original values are not recalculated.</Text></View> : null}
+
           <MotionView delay={20} duration={240} translateY={6}>
             <View style={styles.card}>
               <View style={styles.rowBetween}>
@@ -162,8 +167,8 @@ export function SaleDetailScreen() {
                   <Text style={styles.eyebrow}>Customer</Text>
                   <Text style={styles.customer}>{sale.customer?.name || sale.customerName || sale.customerId}</Text>
                   {(sale.customer?.mobile || sale.customerMobile) ? <Text style={styles.muted}>+91 {sale.customer?.mobile || sale.customerMobile}</Text> : null}
-                  {tax?.buyerGstin ? <Text style={styles.taxMeta}>GSTIN: {tax.buyerGstin}</Text> : null}
-                  {tax?.buyerStateCode ? <Text style={styles.taxMeta}>Buyer State Code: {tax.buyerStateCode}</Text> : null}
+                  {showRegisteredDocumentIdentity && tax?.buyerGstin ? <Text style={styles.taxMeta}>GSTIN: {tax.buyerGstin}</Text> : null}
+                  {showRegisteredDocumentIdentity && tax?.buyerStateCode ? <Text style={styles.taxMeta}>Buyer State Code: {tax.buyerStateCode}</Text> : null}
                 </View>
                 <View style={styles.badges}>
                   <StatusBadge tone={statusKind} label={statusLabel} />
@@ -181,24 +186,34 @@ export function SaleDetailScreen() {
                 />
               </View>
               <Text style={styles.date}>Date: {formatDate(sale.salesDate, locale)}</Text>
-              {tax ? <Text style={styles.snapshotNote}>GST V2 · {tax.pricingTaxMode === 'INCLUSIVE_OF_TAX' ? 'Entered price included GST' : 'GST was added to entered price'} · Tax values preserved from the posted invoice snapshot.</Text> : <Text style={styles.snapshotNote}>Legacy invoice · shown from historical sale values without recalculating tax from current GST settings.</Text>}
+              {tax ? (
+                <Text style={styles.snapshotNote}>
+                  {showTaxBreakdown
+                    ? `GST V2 · ${tax.pricingTaxMode === 'INCLUSIVE_OF_TAX' ? 'Entered price included GST' : 'GST was added to entered price'} · Tax values preserved from the posted invoice snapshot.`
+                    : tax.documentType === 'BILL_OF_SUPPLY'
+                      ? 'GST V2 Bill of Supply · HSN/document identity preserved from the posted snapshot; no GST amount is charged.'
+                      : 'Non-GST invoice · document identity and original values are preserved from the posted snapshot.'}
+                </Text>
+              ) : <Text style={styles.snapshotNote}>Legacy invoice · shown from historical sale values without recalculating tax from current GST settings.</Text>}
             </View>
           </MotionView>
 
-          {tax ? <MotionView delay={35} duration={250} translateY={7}>
+          {showRegisteredDocumentIdentity && tax ? <MotionView delay={35} duration={250} translateY={7}>
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>GST Details</Text>
+              <Text style={styles.sectionTitle}>{showTaxBreakdown ? 'GST Details' : 'Bill of Supply Details'}</Text>
               <TaxRow label="Seller GSTIN" value={tax.sellerGstin || '-'} />
               <TaxRow label="Seller State" value={tax.sellerStateCode || '-'} />
               <TaxRow label="Buyer GSTIN" value={tax.buyerGstin || 'Unregistered customer'} />
               <TaxRow label="Buyer State" value={tax.buyerStateCode || '-'} />
               <TaxRow label="Place of Supply" value={tax.placeOfSupplyStateCode || '-'} />
-              <View style={styles.divider} />
-              <TaxRow label="Taxable Amount" value={money(tax.taxableValue, locale)} />
-              <TaxRow label="CGST" value={money(tax.cgstAmount, locale)} />
-              <TaxRow label="SGST" value={money(tax.sgstAmount, locale)} />
-              <TaxRow label="IGST" value={money(tax.igstAmount, locale)} />
-              <TaxRow label="Total GST" value={money(tax.totalTaxAmount, locale)} strong />
+              {showTaxBreakdown ? <>
+                <View style={styles.divider} />
+                <TaxRow label="Taxable Amount" value={money(tax.taxableValue, locale)} />
+                <TaxRow label="CGST" value={money(tax.cgstAmount, locale)} />
+                <TaxRow label="SGST" value={money(tax.sgstAmount, locale)} />
+                <TaxRow label="IGST" value={money(tax.igstAmount, locale)} />
+                <TaxRow label="Total GST" value={money(tax.totalTaxAmount, locale)} strong />
+              </> : null}
             </View>
           </MotionView> : null}
 
@@ -214,8 +229,8 @@ export function SaleDetailScreen() {
                   <View style={styles.flex}>
                     <Text style={styles.itemName}>{name}</Text>
                     <Text style={styles.muted}>{formatNumber(Number(item.quantity), locale)} {unit} × {money(item.rate, locale)}</Text>
-                    {snapshot ? <Text style={styles.taxMeta}>HSN {snapshot.hsnCode || '-'} · {snapshot.taxability || '-'} · GST {Number(snapshot.gstRate ?? 0)}%</Text> : null}
-                    {snapshot ? <Text style={styles.taxMeta}>Taxable {money(snapshot.taxableValue, locale)} · CGST {money(snapshot.cgstAmount, locale)} · SGST {money(snapshot.sgstAmount, locale)} · IGST {money(snapshot.igstAmount, locale)}</Text> : null}
+                    {showHsn && snapshot ? <Text style={styles.taxMeta}>HSN {snapshot.hsnCode || '-'} · {snapshot.taxability || '-'}</Text> : null}
+                    {showTaxBreakdown && snapshot ? <Text style={styles.taxMeta}>GST {Number(snapshot.gstRate ?? 0)}% · Taxable {money(snapshot.taxableValue, locale)} · CGST {money(snapshot.cgstAmount, locale)} · SGST {money(snapshot.sgstAmount, locale)} · IGST {money(snapshot.igstAmount, locale)}</Text> : null}
                     {material && item.costTrustedSnapshot && item.costAmountSnapshot != null ? <Text style={styles.cost}>COGS snapshot: {money(item.costAmountSnapshot, locale)}</Text> : null}
                   </View>
                   <Text style={styles.itemAmount}>{money(item.amount, locale)}</Text>
@@ -229,8 +244,8 @@ export function SaleDetailScreen() {
               <Text style={styles.sectionTitle}>Settlement</Text>
               {sale.subtotalAmount != null ? <TaxRow label="Items Total" value={money(sale.subtotalAmount, locale)} /> : null}
               {sale.transportCharge != null ? <TaxRow label="Transportation" value={money(sale.transportCharge, locale)} /> : null}
-              {sale.taxableAmount != null ? <TaxRow label="Taxable Amount" value={money(sale.taxableAmount, locale)} /> : null}
-              {sale.gstAmount != null ? <TaxRow label="GST" value={money(sale.gstAmount, locale)} /> : null}
+              {showTaxBreakdown && sale.taxableAmount != null ? <TaxRow label="Taxable Amount" value={money(sale.taxableAmount, locale)} /> : null}
+              {showTaxBreakdown && sale.gstAmount != null ? <TaxRow label="GST" value={money(sale.gstAmount, locale)} /> : null}
               <TaxRow label="Grand Total" value={money(sale.totalAmount, locale)} strong />
               <TaxRow label="Received" value={money(sale.paidAmount, locale)} />
               <TaxRow
@@ -299,6 +314,9 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1, backgroundColor: '#F8F9FA' },
   body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 84, gap: 14 },
   card: { backgroundColor: '#FFF', borderRadius: 16, borderWidth: 1, borderColor: '#ECEEF2', padding: 16, gap: 10 },
+  voidBanner: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderRadius: 14, padding: 13, gap: 3 },
+  voidBannerTitle: { color: '#B91C1C', fontSize: 14, fontWeight: '900', letterSpacing: 0.4 },
+  voidBannerText: { color: '#991B1B', fontSize: 12, lineHeight: 17 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   flex: { flex: 1 },
   badges: { alignItems: 'flex-end', gap: 6 },
