@@ -2,6 +2,7 @@ import { InvoiceType, Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { GstTaxService } from "../../sales/service/gst-tax.service";
+import { amountToIndianCurrencyWords } from "./amount-in-words";
 import { buildInvoicePdf } from "./invoice-pdf";
 
 export class InvoiceService {
@@ -27,7 +28,11 @@ export class InvoiceService {
   async getInvoice(tenantId: string, userId: string, saleId: string) {
     const snapshot = await this.getAuthorizedSnapshot(tenantId, userId, saleId);
     const taxSnapshot = await this.gstTaxService.getTaxSnapshot(tenantId, saleId);
-    return { ...snapshot, taxSnapshot };
+    return {
+      ...snapshot,
+      amountInWords: amountToIndianCurrencyWords(snapshot.totalAmount.toString()),
+      taxSnapshot
+    };
   }
 
   async listInvoices(input: { tenantId: string; userId: string; plantId?: string; customerName?: string; invoiceType?: InvoiceType; search?: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
@@ -97,6 +102,7 @@ export class InvoiceService {
       sgstAmount: taxSnapshot?.sgstAmount?.toString?.() ?? null,
       igstAmount: taxSnapshot?.igstAmount?.toString?.() ?? null,
       grandTotal: invoice.totalAmount.toString(),
+      amountInWords: amountToIndianCurrencyWords(invoice.totalAmount.toString()),
       paid: invoice.totalAmount.sub(invoice.dueAmount).toString(),
       due: invoice.dueAmount.toString(),
       pricingTaxMode: taxSnapshot?.pricingTaxMode ?? null,
