@@ -6,6 +6,6 @@ export function downloadAndShareInvoice(saleId: string, invoiceNumber?: string):
     path: `/invoices/${saleId}/pdf`,
     fileName: `${name}.pdf`,
     mimeType: 'application/pdf',
-    shareTitle: invoiceNumber ?? 'BrickOps Invoice'
+    shareTitle: invoiceNumber ? `Invoice ${invoiceNumber}` : 'Invoice',
   });
 }
