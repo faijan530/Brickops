@@ -9,7 +9,6 @@ import { useInvoiceBySaleId } from "@/modules/sales/hooks";
 import { useSalesStore } from "@/modules/sales/store";
 import { useAuthStore } from "@/store/auth.store";
 import { PageBackLink } from "@/components/dashboard/navigation/PageBackLink";
-import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 
 const RS = "\u20B9";
 const inr = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -27,7 +26,6 @@ export default function InvoiceDetailPage() {
   const params = useParams<{ saleId: string }>();
   const saleId = params.saleId;
   const user = useAuthStore((s) => s.user);
-  const { activePlant } = useDashboardLayoutContext();
   const scopeSaleKey = user ? `${user.tenantId}:${user.id}:${saleId}` : "anonymous";
   const cache = useSalesStore((s) => s.invoiceCacheByScopeSale[scopeSaleKey] as any);
   const cacheUpdatedAt = useSalesStore((s) => s.cacheUpdatedAtByScopeSale[scopeSaleKey]);
@@ -36,6 +34,7 @@ export default function InvoiceDetailPage() {
 
   const row = invoice.data ?? cache;
   const tax = row?.taxSnapshot as any;
+  const documentIdentity = row?.documentIdentity as any;
   const taxLines = useMemo(() => (tax?.lines ?? []) as any[], [tax?.lines]);
   const itemRows = useMemo(() => row?.items ?? [], [row?.items]);
   const isOfflineFallback = Boolean(invoice.error && cache);
@@ -44,15 +43,23 @@ export default function InvoiceDetailPage() {
   const numericCashPaid = n(row?.paidAmount);
   const numericAdvanceUsed = Math.max(0, numericReceived - numericCashPaid);
   const paymentStatus: "PAID" | "PARTIAL" | "DUE" = numericDue <= 0 ? "PAID" : numericReceived > 0 ? "PARTIAL" : "DUE";
-  const sellerName = tax?.sellerBusinessName || tax?.sellerLegalName || activePlant?.name || "Company";
-  const sellerAddress = tax?.sellerAddress || [activePlant?.address, activePlant?.district, activePlant?.state].filter(Boolean).join(", ") || "-";
-  const sellerGstin = tax?.sellerGstin || null;
+  const sellerName = documentIdentity?.businessName || tax?.sellerBusinessName || tax?.sellerLegalName || "Business";
+  const sellerLegalName = documentIdentity?.legalName || tax?.sellerLegalName || null;
+  const sellerAddress = documentIdentity?.address || tax?.sellerAddress || "-";
+  const sellerGstin = documentIdentity?.gstin || tax?.sellerGstin || null;
+  const sellerState = documentIdentity?.state || tax?.sellerState || null;
+  const sellerStateCode = documentIdentity?.stateCode || tax?.sellerStateCode || null;
+  const sellerPostalCode = documentIdentity?.postalCode || tax?.sellerPostalCode || null;
+  const sellerPhone = documentIdentity?.phone || tax?.sellerPhone || null;
+  const sellerEmail = documentIdentity?.email || tax?.sellerEmail || null;
+  const invoiceTerms = documentIdentity?.invoiceTerms || tax?.invoiceTerms || null;
   const buyerGstin = tax?.buyerGstin || row?.customerGstin || null;
   const isGstV2 = tax?.taxEngineVersion === "GST_V2";
   const showTaxBreakdown = tax?.documentType === "TAX_INVOICE";
   const showHsn = showTaxBreakdown || tax?.documentType === "BILL_OF_SUPPLY";
   const label = documentLabel(tax?.documentType, row?.invoiceType);
   const isCancelled = row?.salesStatus === "CANCELLED";
+  const isLegacyIdentityFallback = documentIdentity?.source === "LEGACY_CURRENT_PROFILE";
 
   const onDownload = async () => {
     setDownloadPending(true);
@@ -87,12 +94,12 @@ export default function InvoiceDetailPage() {
         <header className="invoice-print-section flex flex-col gap-4 border-b border-dashed border-slate-300 pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">{sellerName}</h1>
-            {tax?.sellerLegalName && tax.sellerLegalName !== sellerName ? <p className="text-sm font-medium text-slate-700">Legal Name: {tax.sellerLegalName}</p> : null}
+            {sellerLegalName && sellerLegalName !== sellerName ? <p className="text-sm font-medium text-slate-700">Legal Name: {sellerLegalName}</p> : null}
             <p className="max-w-xl text-sm text-slate-700">{sellerAddress}</p>
-            {tax?.sellerState || tax?.sellerPostalCode ? <p className="text-sm text-slate-700">{[tax?.sellerState, tax?.sellerPostalCode].filter(Boolean).join(" - ")}</p> : null}
+            {sellerState || sellerPostalCode ? <p className="text-sm text-slate-700">{[sellerState, sellerPostalCode].filter(Boolean).join(" - ")}</p> : null}
             {sellerGstin ? <p className="text-sm font-medium text-slate-800">GSTIN: {sellerGstin}</p> : null}
-            {tax?.sellerStateCode ? <p className="text-xs text-slate-600">State Code: {tax.sellerStateCode}</p> : null}
-            {tax?.sellerPhone || tax?.sellerEmail ? <p className="text-xs text-slate-600">{[tax?.sellerPhone ? `Phone: ${tax.sellerPhone}` : null, tax?.sellerEmail ? `Email: ${tax.sellerEmail}` : null].filter(Boolean).join(" · ")}</p> : null}
+            {sellerStateCode ? <p className="text-xs text-slate-600">State Code: {sellerStateCode}</p> : null}
+            {sellerPhone || sellerEmail ? <p className="text-xs text-slate-600">{[sellerPhone ? `Phone: ${sellerPhone}` : null, sellerEmail ? `Email: ${sellerEmail}` : null].filter(Boolean).join(" · ")}</p> : null}
           </div>
           <div className="space-y-2 text-left sm:text-right">
             <p className="inline-flex rounded-lg border border-orange-200 bg-orange-50 px-3 py-1 text-xl font-semibold tracking-wide text-orange-700">{label}</p>
@@ -104,7 +111,10 @@ export default function InvoiceDetailPage() {
         </header>
 
         <div className="mt-4 flex flex-col gap-3 print:hidden sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-600">{isOfflineFallback ? `Offline snapshot view. Cached ${cacheUpdatedAt ? new Date(cacheUpdatedAt).toLocaleString() : "recently"}.` : "Invoice values and identity are rendered from the saved invoice/tax snapshot."}</p>
+          <div className="space-y-1">
+            <p className="text-sm text-slate-600">{isOfflineFallback ? `Offline snapshot view. Cached ${cacheUpdatedAt ? new Date(cacheUpdatedAt).toLocaleString() : "recently"}.` : "Invoice values and identity are rendered from the saved invoice/tax snapshot."}</p>
+            {isLegacyIdentityFallback ? <p className="text-xs text-amber-700">Legacy invoice: seller display identity is taken from the current invoice profile because the original invoice predates identity snapshotting. Historical invoice amounts and tax values are unchanged.</p> : null}
+          </div>
           <div className="flex gap-2"><button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={() => window.print()} type="button">Print</button><ButtonLoader className="onboard-btn-primary" isLoading={downloadPending} loadingText="Preparing..." onClick={onDownload} type="button">Download PDF</ButtonLoader></div>
         </div>
 
@@ -170,7 +180,7 @@ export default function InvoiceDetailPage() {
         </section>
 
         {row.transportNotes ? <section className="invoice-print-section mt-5 rounded-xl border border-slate-200 p-4"><h2 className="text-base font-semibold text-slate-900">Transportation Notes</h2><p className="mt-1 text-sm text-slate-700">{row.transportNotes}</p></section> : null}
-        {tax?.invoiceTerms ? <section className="invoice-print-section mt-5 rounded-xl border border-slate-200 p-4"><h2 className="text-base font-semibold text-slate-900">Terms / Notes</h2><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{tax.invoiceTerms}</p></section> : null}
+        {invoiceTerms ? <section className="invoice-print-section mt-5 rounded-xl border border-slate-200 p-4"><h2 className="text-base font-semibold text-slate-900">Terms / Notes</h2><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{invoiceTerms}</p></section> : null}
         <footer className="invoice-print-section mt-6 border-t border-slate-200 pt-4 text-center"><p className="text-sm font-medium text-slate-700">Thank You For Your Business</p><p className="mt-1 text-xs text-slate-500">Computer-generated document. Issued identity and tax values are preserved from the posted invoice snapshot.</p></footer>
       </section>
 
