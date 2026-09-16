@@ -3,12 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { CashierDetailScreen } from '@/modules/cashier/CashierDetailScreen';
 import { cashierApi } from '@/modules/cashier/api';
 
 export default function Route() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const user = useAuthAccessStore((s) => s.user);
   const role = user?.role?.name;
   const canAddFunds = role === 'Owner' || role === 'Manager';
@@ -20,47 +22,55 @@ export default function Route() {
 
   return (
     <View style={styles.container}>
-      <CashierDetailScreen />
+      <View style={styles.detailContainer}>
+        <CashierDetailScreen />
+      </View>
       {canAddFunds && cashier?.isActive ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add funds to cashier"
-          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-          onPress={() =>
-            router.push({
-              pathname: '/cashiers/[id]/add-funds',
-              params: { id: id! },
-            })
-          }
-        >
-          <Plus size={18} color="#FFFFFF" strokeWidth={2.6} />
-          <Text style={styles.fabText}>Add Funds</Text>
-        </Pressable>
+        <View style={[styles.actionBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add funds to cashier"
+            style={({ pressed }) => [styles.addFundsButton, pressed && styles.addFundsButtonPressed]}
+            onPress={() =>
+              router.push({
+                pathname: '/cashiers/[id]/add-funds',
+                params: { id: id! },
+              })
+            }
+          >
+            <Plus size={18} color="#FFFFFF" strokeWidth={2.6} />
+            <Text style={styles.addFundsText}>Add Funds</Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  fab: {
-    position: 'absolute',
-    right: 18,
-    bottom: 22,
-    minHeight: 48,
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  detailContainer: { flex: 1 },
+  actionBar: {
+    paddingTop: 10,
     paddingHorizontal: 16,
-    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  addFundsButton: {
+    minHeight: 48,
+    borderRadius: 14,
     backgroundColor: '#0D8A58',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 5,
+    elevation: 3,
   },
-  fabPressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
-  fabText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
+  addFundsButtonPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
+  addFundsText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 });
