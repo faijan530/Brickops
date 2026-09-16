@@ -81,6 +81,7 @@ export function validateCashierFundingForm(form: CashierFundingForm): string | n
   const amount = Number(form.amount);
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount greater than zero.';
   if (amount > 999_999_999_999.99) return 'Amount is above the supported limit.';
+  if (Number(amount.toFixed(2)) !== amount) return 'Amount can have at most two decimal places.';
 
   if (form.sourceName.trim().length < 2) {
     return `${fundingSourceNameLabel(form.sourceType)} must be at least 2 characters.`;
