@@ -124,7 +124,7 @@ export class CashierRepository {
       orderBy: { createdAt: "desc" }
     });
 
-    const [aggregates, fundingAggregates] = await Promise.all([
+    const [aggregates, fundingAggregates, collectionAggregates] = await Promise.all([
       prisma.cashierLedger.groupBy({
         by: ["cashierId"],
         where: {
@@ -144,21 +144,27 @@ export class CashierRepository {
           referenceType: { in: fundingReferenceTypes }
         },
         _sum: { creditAmount: true }
+      }),
+      prisma.cashierLedger.groupBy({
+        by: ["cashierId"],
+        where: {
+          tenantId,
+          status: CashierLedgerStatus.ACTIVE,
+          transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT
+        },
+        _sum: { creditAmount: true }
       })
     ]);
 
     return cashiers.map((cashier) => {
       const agg = aggregates.find((a) => a.cashierId === cashier.id);
       const fundingAgg = fundingAggregates.find((a) => a.cashierId === cashier.id);
+      const collectionAgg = collectionAggregates.find((a) => a.cashierId === cashier.id);
       const creditSum = agg?._sum.creditAmount ?? new Prisma.Decimal(0);
       const totalDebit = agg?._sum.debitAmount ?? new Prisma.Decimal(0);
       const totalFundsAdded = fundingAgg?._sum.creditAmount ?? new Prisma.Decimal(0);
+      const totalCredit = collectionAgg?._sum.creditAmount ?? new Prisma.Decimal(0);
       const currentBalance = creditSum.sub(totalDebit);
-
-      // Preserve the existing "collections" meaning of totalCredit: opening balance and
-      // explicitly classified non-sales funding must not inflate customer collections.
-      const collections = creditSum.sub(cashier.openingBalance).sub(totalFundsAdded);
-      const totalCredit = collections.greaterThan(0) ? collections : new Prisma.Decimal(0);
 
       return {
         ...cashier,
@@ -176,7 +182,7 @@ export class CashierRepository {
     });
     if (!cashier) return null;
 
-    const [aggregate, fundingAggregate] = await Promise.all([
+    const [aggregate, fundingAggregate, collectionAggregate] = await Promise.all([
       prisma.cashierLedger.aggregate({
         where: {
           tenantId,
@@ -196,16 +202,23 @@ export class CashierRepository {
           referenceType: { in: fundingReferenceTypes }
         },
         _sum: { creditAmount: true }
+      }),
+      prisma.cashierLedger.aggregate({
+        where: {
+          tenantId,
+          cashierId,
+          status: CashierLedgerStatus.ACTIVE,
+          transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT
+        },
+        _sum: { creditAmount: true }
       })
     ]);
 
     const creditSum = aggregate._sum.creditAmount ?? new Prisma.Decimal(0);
     const totalDebit = aggregate._sum.debitAmount ?? new Prisma.Decimal(0);
     const totalFundsAdded = fundingAggregate._sum.creditAmount ?? new Prisma.Decimal(0);
+    const totalCredit = collectionAggregate._sum.creditAmount ?? new Prisma.Decimal(0);
     const currentBalance = creditSum.sub(totalDebit);
-
-    const collections = creditSum.sub(cashier.openingBalance).sub(totalFundsAdded);
-    const totalCredit = collections.greaterThan(0) ? collections : new Prisma.Decimal(0);
 
     return {
       openingBalance: cashier.openingBalance,
@@ -354,7 +367,7 @@ export class CashierRepository {
             existing.referenceType === referenceType &&
             existing.creditAmount.equals(input.amount) &&
             existing.debitAmount.equals(0) &&
-            Math.abs(existing.transactionDate.getTime() - input.transactionDate.getTime()) < 1000 &&
+            existing.transactionDate.getTime() === input.transactionDate.getTime() &&
             (existing.remarks ?? "") === ledgerRemarks;
 
           if (!sameRequest) {
@@ -400,7 +413,7 @@ export class CashierRepository {
             existing.referenceType === referenceType &&
             existing.creditAmount.equals(input.amount) &&
             existing.debitAmount.equals(0) &&
-            Math.abs(existing.transactionDate.getTime() - input.transactionDate.getTime()) < 1000 &&
+            existing.transactionDate.getTime() === input.transactionDate.getTime() &&
             (existing.remarks ?? "") === ledgerRemarks;
 
           if (!sameRequest) {
