@@ -21,6 +21,7 @@ export interface CashierDto {
     name: string;
   };
   totalCredit: string;
+  totalFundsAdded?: string;
   totalDebit: string;
   currentBalance: string;
 }
@@ -33,6 +34,12 @@ export type CashierLedgerTransactionType =
   | "EXPENSE_REVERSAL"
   | "MANUAL_CREDIT"
   | "MANUAL_DEBIT";
+
+export type CashierFundingSourceType =
+  | "OWNER_CONTRIBUTION"
+  | "LOAN_RECEIVED"
+  | "ACCOUNT_TRANSFER"
+  | "OTHER_RECEIPT";
 
 export type CashierLedgerStatus = "ACTIVE" | "REVERSED";
 
@@ -54,6 +61,7 @@ export interface CashierLedgerDto {
   idempotencyKey?: string | null;
   createdAt: string;
   runningBalance: string;
+  fundingSourceType?: CashierFundingSourceType;
   createdByUser: {
     id: string;
     fullName: string;
@@ -63,6 +71,7 @@ export interface CashierLedgerDto {
 export interface CashierSummaryDto {
   openingBalance: string;
   totalCredit: string;
+  totalFundsAdded?: string;
   totalDebit: string;
   currentBalance: string;
 }
@@ -106,6 +115,38 @@ export const getCashierLedger = async (
   const response = await apiClient.get<
     ApiResponse<{ rows: CashierLedgerDto[]; total: number; page: number; pageSize: number }>
   >(`/cashiers/${id}/ledger`, { params });
+  return response.data.data;
+};
+
+export interface CashierFundingDto {
+  id: string;
+  ledgerId: string;
+  cashierId: string;
+  sourceType: CashierFundingSourceType;
+  sourceName: string;
+  amount: string;
+  transactionDate: string;
+  referenceNumber?: string | null;
+  remarks?: string | null;
+  duplicate: boolean;
+}
+
+export const addCashierFunds = async (
+  cashierId: string,
+  payload: {
+    sourceType: CashierFundingSourceType;
+    sourceName: string;
+    amount: number;
+    transactionDate: string;
+    referenceNumber?: string;
+    remarks?: string;
+    idempotencyKey: string;
+  }
+) => {
+  const response = await apiClient.post<ApiResponse<CashierFundingDto>>(
+    `/cashiers/${cashierId}/funds`,
+    payload
+  );
   return response.data.data;
 };
 
