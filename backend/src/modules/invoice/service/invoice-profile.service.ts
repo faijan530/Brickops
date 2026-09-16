@@ -160,7 +160,7 @@ export class InvoiceProfileService {
         "State code does not match the selected state",
         400,
         "INVOICE_PROFILE_STATE_MISMATCH",
-        { field: "stateCode", expectedStateCode: derivedStateCode }
+        { field: "stateCode" }
       );
     }
 
@@ -180,7 +180,7 @@ export class InvoiceProfileService {
         "Invoice profile state must match this plant's GST registration state",
         400,
         "INVOICE_PROFILE_GST_STATE_MISMATCH",
-        { field: "stateCode", expectedStateCode: registration.stateCode }
+        { field: "stateCode" }
       );
     }
 

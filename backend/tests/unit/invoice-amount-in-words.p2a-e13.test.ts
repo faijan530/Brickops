@@ -1,7 +1,9 @@
+import test, { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import { amountToIndianCurrencyWords } from "../../src/modules/invoice/service/amount-in-words";
 
 describe("P2A-E13 invoice amount in words", () => {
-  it.each([
+  const cases: Array<[string, string]> = [
     ["0", "Zero Rupees Only"],
     ["1", "One Rupee Only"],
     ["19", "Nineteen Rupees Only"],
@@ -16,17 +18,26 @@ describe("P2A-E13 invoice amount in words", () => {
     ["12345678", "One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight Rupees Only"],
     ["56000.50", "Fifty Six Thousand Rupees and Fifty Paise Only"],
     ["1.01", "One Rupee and One Paise Only"]
-  ])("formats %s using the Indian numbering system", (input, expected) => {
-    expect(amountToIndianCurrencyWords(input)).toBe(expected);
-  });
+  ];
+
+  for (const [input, expected] of cases) {
+    it(`formats ${input} using the Indian numbering system`, () => {
+      assert.strictEqual(amountToIndianCurrencyWords(input), expected);
+    });
+  }
 
   it("does not use floating point for large persisted amounts", () => {
-    expect(amountToIndianCurrencyWords("999999999.99")).toBe(
+    assert.strictEqual(
+      amountToIndianCurrencyWords("999999999.99"),
       "Ninety Nine Crore Ninety Nine Lakh Ninety Nine Thousand Nine Hundred Ninety Nine Rupees and Ninety Nine Paise Only"
     );
   });
 
   it("rejects malformed values instead of guessing", () => {
-    expect(() => amountToIndianCurrencyWords("₹1,000")).toThrow("Invalid monetary amount");
+    assert.throws(
+      () => amountToIndianCurrencyWords("₹1,000"),
+      /Invalid monetary amount/
+    );
   });
 });
+
