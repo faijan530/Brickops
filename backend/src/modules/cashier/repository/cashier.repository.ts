@@ -327,66 +327,95 @@ export class CashierRepository {
     idempotencyKey: string;
     createdBy: string;
   }) {
-    return prisma.$transaction(async (tx) => {
-      const cashier = await tx.cashier.findFirst({
-        where: { id: input.cashierId, tenantId: input.tenantId }
-      });
-      if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
-      if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
+    const referenceType = fundingReferenceType(input.sourceType);
+    const normalizedIdempotencyKey = `${input.tenantId}:CASHIER_FUNDING:${input.idempotencyKey}`;
+    const remarksParts = [
+      `Source: ${input.sourceName}`,
+      input.referenceNumber ? `Reference: ${input.referenceNumber}` : undefined,
+      input.remarks ? `Note: ${input.remarks}` : undefined
+    ].filter(Boolean);
+    const ledgerRemarks = remarksParts.join(" | ");
 
-      const referenceType = fundingReferenceType(input.sourceType);
-      const normalizedIdempotencyKey = `${input.tenantId}:CASHIER_FUNDING:${input.idempotencyKey}`;
-      const remarksParts = [
-        `Source: ${input.sourceName}`,
-        input.referenceNumber ? `Reference: ${input.referenceNumber}` : undefined,
-        input.remarks ? `Note: ${input.remarks}` : undefined
-      ].filter(Boolean);
-      const ledgerRemarks = remarksParts.join(" | ");
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const cashier = await tx.cashier.findFirst({
+          where: { id: input.cashierId, tenantId: input.tenantId }
+        });
+        if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+        if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
 
-      const existing = await tx.cashierLedger.findFirst({
-        where: { tenantId: input.tenantId, idempotencyKey: normalizedIdempotencyKey }
-      });
+        const existing = await tx.cashierLedger.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: normalizedIdempotencyKey }
+        });
 
-      if (existing) {
-        const sameRequest =
-          existing.cashierId === input.cashierId &&
-          existing.referenceType === referenceType &&
-          existing.creditAmount.equals(input.amount) &&
-          existing.debitAmount.equals(0) &&
-          existing.transactionDate.getTime() === input.transactionDate.getTime() &&
-          (existing.remarks ?? "") === ledgerRemarks;
+        if (existing) {
+          const sameRequest =
+            existing.cashierId === input.cashierId &&
+            existing.referenceType === referenceType &&
+            existing.creditAmount.equals(input.amount) &&
+            existing.debitAmount.equals(0) &&
+            Math.abs(existing.transactionDate.getTime() - input.transactionDate.getTime()) < 1000 &&
+            (existing.remarks ?? "") === ledgerRemarks;
 
-        if (!sameRequest) {
-          throw new AppError(
-            "This idempotency key was already used for a different funding request",
-            409,
-            "CASHIER_FUNDING_IDEMPOTENCY_CONFLICT"
-          );
+          if (!sameRequest) {
+            throw new AppError(
+              "This idempotency key was already used for a different funding request",
+              409,
+              "CASHIER_FUNDING_IDEMPOTENCY_CONFLICT"
+            );
+          }
+
+          return { ledger: existing, duplicate: true };
         }
 
-        return { ledger: existing, duplicate: true };
+        const ledger = await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: input.cashierId,
+            transactionType: CashierLedgerTransactionType.MANUAL_CREDIT,
+            referenceType,
+            referenceId: null,
+            creditAmount: input.amount,
+            debitAmount: new Prisma.Decimal(0),
+            transactionDate: input.transactionDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: ledgerRemarks,
+            createdBy: input.createdBy,
+            idempotencyKey: normalizedIdempotencyKey
+          }
+        });
+
+        return { ledger, duplicate: false };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const existing = await prisma.cashierLedger.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: normalizedIdempotencyKey }
+        });
+
+        if (existing) {
+          const sameRequest =
+            existing.cashierId === input.cashierId &&
+            existing.referenceType === referenceType &&
+            existing.creditAmount.equals(input.amount) &&
+            existing.debitAmount.equals(0) &&
+            Math.abs(existing.transactionDate.getTime() - input.transactionDate.getTime()) < 1000 &&
+            (existing.remarks ?? "") === ledgerRemarks;
+
+          if (!sameRequest) {
+            throw new AppError(
+              "This idempotency key was already used for a different funding request",
+              409,
+              "CASHIER_FUNDING_IDEMPOTENCY_CONFLICT"
+            );
+          }
+
+          return { ledger: existing, duplicate: true };
+        }
       }
-
-      const ledger = await tx.cashierLedger.create({
-        data: {
-          tenantId: input.tenantId,
-          plantId: cashier.plantId,
-          cashierId: input.cashierId,
-          transactionType: CashierLedgerTransactionType.MANUAL_CREDIT,
-          referenceType,
-          referenceId: null,
-          creditAmount: input.amount,
-          debitAmount: new Prisma.Decimal(0),
-          transactionDate: input.transactionDate,
-          status: CashierLedgerStatus.ACTIVE,
-          remarks: ledgerRemarks,
-          createdBy: input.createdBy,
-          idempotencyKey: normalizedIdempotencyKey
-        }
-      });
-
-      return { ledger, duplicate: false };
-    });
+      throw error;
+    }
   }
 
   async createHandover(input: {

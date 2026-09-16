@@ -7,6 +7,7 @@ import { PlusCircle, WalletCards, X } from "lucide-react";
 import { useAddCashierFunds, useCashiers, useCashierSummary } from "@/modules/cashier/hooks";
 import type { CashierFundingSourceType } from "@/modules/cashier/api";
 import { errorMapper } from "@/utils/error";
+import { useAuthStore } from "@/store/auth.store";
 
 const SOURCE_OPTIONS: Array<{
   value: CashierFundingSourceType;
@@ -55,13 +56,16 @@ export default function CashiersLayout({ children }: { children: ReactNode }) {
     return match?.[1] ?? "";
   }, [pathname]);
 
+  const userRole = useAuthStore((state) => state.user?.role?.name);
+  const canAddFunds = userRole === "Owner" || userRole === "Manager";
+
   const { data: cashiers } = useCashiers();
   const { data: summary } = useCashierSummary(cashierId);
   const cashier = cashiers?.find((item) => item.id === cashierId);
 
   return (
     <>
-      {cashierId && cashier?.isActive ? (
+      {cashierId && cashier?.isActive && canAddFunds ? (
         <CashierFundingPanel
           cashierId={cashierId}
           cashierName={cashier.user.fullName}

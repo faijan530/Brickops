@@ -264,6 +264,7 @@ export class CashierService {
       await this.auditRepo.createLog({
         tenantId,
         userId,
+        plantId: cashier.plantId,
         action: "CASHIER_FUNDS_ADDED",
         entityType: "cashier_ledger",
         entityId: result.ledger.id,

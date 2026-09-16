@@ -284,6 +284,7 @@ export default function CashierAccountPage() {
             >
               <option value="">All Types</option>
               <option value="OPENING_BALANCE">Opening Balance</option>
+              <option value="MANUAL_CREDIT">Added Funds</option>
               <option value="CUSTOMER_PAYMENT">Customer Payment</option>
               <option value="CUSTOMER_PAYMENT_REVERSAL">Payment Reversal</option>
               <option value="EXPENSE">Expense</option>
@@ -371,7 +372,7 @@ export default function CashierAccountPage() {
                           row.status
                         )}`}
                       >
-                        {getTypeLabel(row.transactionType, row.status)}
+                        {getTypeLabel(row.transactionType, row.status, row.fundingSourceType)}
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-500 font-medium">By {row.createdByUser.fullName}</span>
@@ -527,7 +528,7 @@ export default function CashierAccountPage() {
                           row.status
                         )}`}
                       >
-                        {getTypeLabel(row.transactionType, row.status)}
+                        {getTypeLabel(row.transactionType, row.status, row.fundingSourceType)}
                       </span>
                     </td>
                     <td className="px-6 py-4 font-mono text-xs max-w-[120px] truncate" title={row.referenceId ?? ""}>
@@ -750,10 +751,24 @@ function formatMoney(amount: string | number) {
   }).format(numeric);
 }
 
-function getTypeLabel(type: string, status: string) {
+function getTypeLabel(type: string, status: string, fundingSourceType?: string) {
   if (status === "REVERSED") {
     if (type === "CUSTOMER_PAYMENT") return "Reversed Credit";
     if (type === "EXPENSE") return "Cancelled Debit";
+  }
+  if (type === "MANUAL_CREDIT" && fundingSourceType) {
+    switch (fundingSourceType) {
+      case "OWNER_CONTRIBUTION":
+        return "Owner Funds";
+      case "LOAN_RECEIVED":
+        return "Borrowed Money";
+      case "ACCOUNT_TRANSFER":
+        return "Account Transfer";
+      case "OTHER_RECEIPT":
+        return "Other Receipt";
+      default:
+        break;
+    }
   }
   switch (type) {
     case "OPENING_BALANCE":
@@ -769,7 +784,7 @@ function getTypeLabel(type: string, status: string) {
     case "MANUAL_DEBIT":
       return "Cash Handover";
     case "MANUAL_CREDIT":
-      return "Manual Credit";
+      return "Added Funds";
     default:
       return type;
   }
