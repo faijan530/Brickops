@@ -71,6 +71,7 @@ export type AddCashierFundsPayload = {
 
 export type CashierFundingResult = {
   id: string;
+  ledgerId: string;
   cashierId: string;
   sourceType: CashierFundingSourceType;
   sourceName: string;
@@ -78,7 +79,7 @@ export type CashierFundingResult = {
   transactionDate: string;
   referenceNumber?: string | null;
   remarks?: string | null;
-  duplicate?: boolean;
+  duplicate: boolean;
 };
 
 function qs(p: Record<string, string | number | boolean | undefined>) {
