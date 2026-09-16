@@ -57,7 +57,10 @@ export const addCashierFundsSchema = z.object({
       .number()
       .finite()
       .positive("Amount must be greater than zero")
-      .max(999999999999.99, "Amount exceeds the supported limit"),
+      .max(999999999999.99, "Amount exceeds the supported limit")
+      .refine((value) => Number(value.toFixed(2)) === value, {
+        message: "Amount can have at most two decimal places"
+      }),
     transactionDate: z.string().datetime(),
     referenceNumber: z.string().trim().max(100).optional(),
     remarks: z.string().trim().max(1000).optional(),
