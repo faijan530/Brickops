@@ -35,6 +35,11 @@ test('cashier funding exposes all approved source classifications', () => {
 test('cashier funding validates financial and audit fields', () => {
   assert.equal(validateCashierFundingForm(validForm()), null);
   assert.equal(validateCashierFundingForm(validForm({ amount: '0' })), 'Enter an amount greater than zero.');
+  assert.equal(
+    validateCashierFundingForm(validForm({ amount: '100.123' })),
+    'Amount can have at most two decimal places.'
+  );
+  assert.equal(validateCashierFundingForm(validForm({ amount: '100.12' })), null);
   assert.equal(validateCashierFundingForm(validForm({ sourceName: 'A' })), 'Provided By must be at least 2 characters.');
   assert.equal(validateCashierFundingForm(validForm({ transactionDate: '2026-02-31' })), 'Enter a valid transaction date.');
   assert.equal(
