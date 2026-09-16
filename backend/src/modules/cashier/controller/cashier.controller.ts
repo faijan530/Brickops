@@ -73,6 +73,31 @@ export class CashierController {
     successResponse(res, "Cashier ledger history fetched successfully", data);
   };
 
+  addFunds = async (req: Request, res: Response): Promise<void> => {
+    const funding = await this.service.addFunds(
+      req.auth!.tenantId,
+      req.auth!.userId,
+      String(req.params.id),
+      {
+        sourceType: req.body.sourceType,
+        sourceName: req.body.sourceName,
+        amount: req.body.amount,
+        transactionDate: req.body.transactionDate,
+        referenceNumber: req.body.referenceNumber,
+        remarks: req.body.remarks,
+        idempotencyKey: req.body.idempotencyKey,
+        ipAddress: req.ip
+      }
+    );
+
+    successResponse(
+      res,
+      funding.duplicate ? "Cashier funds request already recorded" : "Funds added to cashier successfully",
+      funding,
+      funding.duplicate ? StatusCodes.OK : StatusCodes.CREATED
+    );
+  };
+
   recordHandover = async (req: Request, res: Response): Promise<void> => {
     const handover = await this.service.recordHandover(req.auth!.tenantId, req.auth!.userId, {
       cashierId: req.body.cashierId,
