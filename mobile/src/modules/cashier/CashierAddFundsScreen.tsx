@@ -47,7 +47,11 @@ import {
 } from './funding';
 
 function todayDate() {
-  return new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function emptyForm(): CashierFundingForm {
@@ -65,6 +69,7 @@ export function CashierAddFundsScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = (useAppStore((s) => s.locale) ?? 'en-IN') as SupportedLocale;
+  const accessMode = useAuthAccessStore((s) => s.mode);
   const user = useAuthAccessStore((s) => s.user);
   const role = user?.role?.name;
   const canManage = role === 'Owner' || role === 'Manager';
@@ -155,6 +160,18 @@ export function CashierAddFundsScreen() {
       setBusy(false);
     }
   };
+
+  if (accessMode === 'BOOTSTRAPPING') {
+    return (
+      <Screen scroll={false} style={styles.screenSafeArea} contentStyle={styles.screenContent}>
+        <Header title="Add Funds" subtitle="External cash funding" />
+        <View style={styles.blockedBody}>
+          <ActivityIndicator size="large" color="#0D8A58" />
+          <Text style={styles.blockedText}>Checking your access…</Text>
+        </View>
+      </Screen>
+    );
+  }
 
   if (!canManage) {
     return (
