@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Building2, CreditCard, Gauge, Inbox, LogOut, Menu, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
+import { BarChart3, Building2, CreditCard, Gauge, Inbox, KeyRound, LogOut, Menu, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { platformLogout } from "@/modules/platform-admin/api";
 import { usePlatformAdminStore } from "@/store/platform-admin.store";
@@ -12,6 +12,7 @@ const nav = [
   { href: "/platform-admin/usage", label: "Usage", icon: Gauge },
   { href: "/platform-admin/tenants", label: "Tenants", icon: Building2 },
   { href: "/platform-admin/leads", label: "Enquiries", icon: Inbox },
+  { href: "/platform-admin/password-recovery", label: "Password recovery", icon: KeyRound },
   { href: "/platform-admin/plans", label: "Plans", icon: CreditCard },
   { href: "/platform-admin/plan-policies", label: "Plan policies", icon: SlidersHorizontal }
 ];

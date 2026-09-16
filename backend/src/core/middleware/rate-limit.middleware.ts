@@ -40,6 +40,17 @@ export const loginAccountIpKey = (req: Request): string => {
 };
 
 /**
+ * Recovery endpoints use the same privacy-preserving account+IP principle as
+ * login, but are keyed by the submitted mobile number and use separate buckets.
+ */
+export const passwordRecoveryAccountIpKey = (req: Request): string => {
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown-ip";
+  const rawMobile = typeof req.body?.mobile === "string" ? req.body.mobile.trim() : "unknown-account";
+  const accountHash = createHash("sha256").update(rawMobile).digest("hex").slice(0, 32);
+  return `${ip}:${accountHash}`;
+};
+
+/**
  * Shared BrickOps rate-limit builder.
  *
  * Normal automated suites use a deliberately high ceiling so existing regression
@@ -136,6 +147,26 @@ export const refreshRateLimiter = createBrickOpsRateLimiter({
   errorCode: "AUTH_REFRESH_RATE_LIMITED",
   message: "Too many refresh requests",
   userMessage: "Too many session refresh requests. Please try again shortly."
+});
+
+export const forgotPasswordRateLimiter = createBrickOpsRateLimiter({
+  name: "AUTH_PASSWORD_RECOVERY_REQUEST_ACCOUNT_IP",
+  windowMinutes: config.RATE_LIMIT_PASSWORD_RECOVERY_REQUEST_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_PASSWORD_RECOVERY_REQUEST_MAX,
+  errorCode: "PASSWORD_RECOVERY_RATE_LIMITED",
+  message: "Too many password recovery requests",
+  userMessage: "Too many password recovery requests. Please try again later.",
+  keyGenerator: passwordRecoveryAccountIpKey
+});
+
+export const resetPasswordRateLimiter = createBrickOpsRateLimiter({
+  name: "AUTH_PASSWORD_RECOVERY_RESET_ACCOUNT_IP",
+  windowMinutes: config.RATE_LIMIT_PASSWORD_RECOVERY_RESET_WINDOW_MINUTES,
+  max: config.RATE_LIMIT_PASSWORD_RECOVERY_RESET_MAX,
+  errorCode: "PASSWORD_RECOVERY_RESET_RATE_LIMITED",
+  message: "Too many password reset attempts",
+  userMessage: "Too many password reset attempts. Please try again later.",
+  keyGenerator: passwordRecoveryAccountIpKey
 });
 
 export const publicLeadRateLimiter = createBrickOpsRateLimiter({

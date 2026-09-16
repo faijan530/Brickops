@@ -8,6 +8,12 @@ export const authApi = {
   register: (input: RegisterInput) => apiRequest<AuthSessionResult>('/auth/register', {
     method: 'POST', auth: false, body: JSON.stringify(input)
   }),
+  forgotPassword: (mobile: string) => apiRequest<Record<string, never>>('/auth/forgot-password', {
+    method: 'POST', auth: false, body: JSON.stringify({ mobile })
+  }),
+  resetPassword: (input: { mobile: string; code: string; newPassword: string }) => apiRequest<Record<string, never>>('/auth/reset-password', {
+    method: 'POST', auth: false, body: JSON.stringify(input)
+  }),
   logout: (sessionId: string) => apiRequest<Record<string, never>>('/auth/logout', {
     method: 'POST', body: JSON.stringify({ sessionId })
   }),

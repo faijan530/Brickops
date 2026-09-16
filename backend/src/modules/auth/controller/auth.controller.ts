@@ -2,9 +2,11 @@ import { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 import { successResponse } from "../../../shared/utils/api-response";
 import { AuthService } from "../service/auth.service";
+import { PasswordRecoveryService } from "../service/password-recovery.service";
 
 export class AuthController {
   private readonly authService = new AuthService();
+  private readonly passwordRecoveryService = new PasswordRecoveryService();
 
   register = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.register({
@@ -24,6 +26,16 @@ export class AuthController {
     });
 
     successResponse(res, "Login successful", result);
+  };
+
+  forgotPassword = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.passwordRecoveryService.requestRecovery(req.body);
+    successResponse(res, result.message, {});
+  };
+
+  resetPassword = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.passwordRecoveryService.completeRecovery(req.body);
+    successResponse(res, result.message, {});
   };
 
   logout = async (req: Request, res: Response): Promise<void> => {

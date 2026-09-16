@@ -157,6 +157,14 @@ export function LoginScreen() {
                 {t('auth.password', { defaultValue: 'Password' })}{' '}
                 <Text style={styles.requiredStar}>*</Text>
               </Text>
+              <PressableMotion
+                scaleOnPress={0.96}
+                onPress={() => router.push('/forgot-password')}
+                accessibilityRole="button"
+                accessibilityLabel="Forgot password"
+              >
+                <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+              </PressableMotion>
             </View>
             <View style={styles.inputContainer}>
               <View style={styles.inputLeadingIcon}>
@@ -299,6 +307,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  forgotPasswordText: {
+    color: '#07833F',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   requiredStar: {
     color: '#E11D48',

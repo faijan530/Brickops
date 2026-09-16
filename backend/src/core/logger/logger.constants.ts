@@ -12,6 +12,11 @@ export const LOG_REDACT_PATHS = [
   "req.headers['x-api-key']",
   "req.headers['x-access-token']",
   "req.body.password",
+  "req.body.newPassword",
+  "req.body.code",
+  "req.body.otp",
+  "req.body.recoveryCode",
+  "req.body.temporaryRecoveryCode",
   "req.body.refreshToken",
   "req.body.token",
   "res.headers['set-cookie']"

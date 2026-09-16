@@ -41,6 +41,14 @@ const envSchema = z.object({
   RATE_LIMIT_EXPORT_MAX: z.coerce.number().int().min(10).max(10000).default(120),
   RATE_LIMIT_EXPORT_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
 
+  // Password recovery gets independent account+IP buckets so recovery abuse does
+  // not consume normal login capacity and does not expose raw mobile numbers.
+  RATE_LIMIT_PASSWORD_RECOVERY_REQUEST_MAX: z.coerce.number().int().min(1).max(100).default(5),
+  RATE_LIMIT_PASSWORD_RECOVERY_REQUEST_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+  RATE_LIMIT_PASSWORD_RECOVERY_RESET_MAX: z.coerce.number().int().min(3).max(100).default(10),
+  RATE_LIMIT_PASSWORD_RECOVERY_RESET_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  PASSWORD_RECOVERY_HMAC_SECRET: z.string().min(32).optional(),
+
   // Separate platform-admin trust boundary. Optional at process startup so existing tenant
   // workloads are not bricked by a missing new secret; platform-admin auth fails closed
   // until these are configured.

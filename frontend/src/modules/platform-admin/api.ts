@@ -128,6 +128,41 @@ export type PlatformLeadList = {
   summary: Record<PublicLeadStatus, number>;
 };
 
+export type PasswordRecoveryStatus = "PENDING" | "VERIFIED" | "CODE_ISSUED" | "COMPLETED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+export type PasswordRecoveryShareChannel = "CALL" | "MANUAL_SMS" | "MANUAL_WHATSAPP" | "OTHER";
+
+export type PasswordRecoveryRequestRow = {
+  id: string;
+  userId: string;
+  tenantId: string | null;
+  status: PasswordRecoveryStatus;
+  method: "ADMIN_ASSISTED" | "SMS_OTP" | "EMAIL_OTP";
+  requestedAt: string;
+  reviewedByAdminId: string | null;
+  reviewedAt: string | null;
+  verificationNote: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  fullName: string;
+  mobile: string;
+  email: string | null;
+  businessName: string;
+  challengeId: string | null;
+  challengeExpiresAt: string | null;
+  challengeSharedAt: string | null;
+  challengeAttemptCount: number | null;
+  challengeMaxAttempts: number | null;
+};
+
+export type PasswordRecoveryList = {
+  rows: PasswordRecoveryRequestRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export const platformLogin = async (input: { email: string; password: string }) =>
   (await platformAdminClient.post<ApiResponse<PlatformLoginResponse>>("/platform-admin/auth/login", input)).data.data;
 
@@ -169,6 +204,30 @@ export const getPlatformLeads = async (params: Record<string, string | number | 
 
 export const updatePlatformLeadStatus = async (leadId: string, status: PublicLeadStatus, reason?: string) =>
   (await platformAdminClient.patch<ApiResponse<PlatformLeadRow>>(`/platform-admin/leads/${leadId}/status`, { status, ...(reason ? { reason } : {}) })).data.data;
+
+export const getPasswordRecoveryRequests = async (params: { page?: number; pageSize?: number; status?: PasswordRecoveryStatus }) =>
+  (await platformAdminClient.get<ApiResponse<PasswordRecoveryList>>("/platform-admin/password-recovery-requests", { params })).data.data;
+
+export const getPasswordRecoveryRequest = async (requestId: string) =>
+  (await platformAdminClient.get<ApiResponse<PasswordRecoveryRequestRow>>(`/platform-admin/password-recovery-requests/${requestId}`)).data.data;
+
+export const verifyPasswordRecoveryRequest = async (requestId: string, verificationNote?: string) =>
+  (await platformAdminClient.post<ApiResponse<PasswordRecoveryRequestRow>>(`/platform-admin/password-recovery-requests/${requestId}/verify`, {
+    verificationConfirmed: true,
+    ...(verificationNote ? { verificationNote } : {})
+  })).data.data;
+
+export const generatePasswordRecoveryCode = async (requestId: string) =>
+  (await platformAdminClient.post<ApiResponse<{ temporaryRecoveryCode: string; challengeId: string; expiresAt: string }>>(`/platform-admin/password-recovery-requests/${requestId}/generate-code`, { expiryHours: 24 })).data.data;
+
+export const recordPasswordRecoveryShare = async (requestId: string, challengeId: string, channel: PasswordRecoveryShareChannel) =>
+  (await platformAdminClient.post<ApiResponse<PasswordRecoveryRequestRow>>(`/platform-admin/password-recovery-requests/${requestId}/record-share`, { channel, challengeId })).data.data;
+
+export const rejectPasswordRecoveryRequest = async (requestId: string, reason: string) =>
+  (await platformAdminClient.post<ApiResponse<PasswordRecoveryRequestRow>>(`/platform-admin/password-recovery-requests/${requestId}/reject`, { reason })).data.data;
+
+export const cancelPasswordRecoveryRequest = async (requestId: string, reason: string) =>
+  (await platformAdminClient.post<ApiResponse<PasswordRecoveryRequestRow>>(`/platform-admin/password-recovery-requests/${requestId}/cancel`, { reason })).data.data;
 
 export const getSaasPlans = async (params?: Record<string, string | boolean | undefined>) =>
   (await platformAdminClient.get<ApiResponse<SaasPlan[]>>("/platform-admin/plans", { params })).data.data;

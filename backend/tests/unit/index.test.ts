@@ -17,6 +17,7 @@ import "./jwt.test";
 import "./material-adjustment.service.test";
 import "./material-purchase.service.test";
 import "./password.test";
+import "./password-recovery.validator.test";
 import "./platform-admin-mfa.test";
 import "./public-lead.test";
 import "./production-recipe.validator.test";
