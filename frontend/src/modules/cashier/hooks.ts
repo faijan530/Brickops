@@ -7,6 +7,7 @@ import {
   getCashierLedger,
   CashierLedgerTransactionType,
   listEligibleUsers,
+  addCashierFunds,
   recordCashHandover
 } from "./api";
 
@@ -84,6 +85,19 @@ export const useEligibleUsers = (plantId?: string) =>
     staleTime: 60_000,
     refetchOnWindowFocus: false
   });
+
+export const useAddCashierFunds = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ cashierId, payload }: Parameters<typeof addCashierFunds> extends [string, infer P]
+      ? { cashierId: string; payload: P }
+      : never) => addCashierFunds(cashierId, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: cashierKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: cashierKeys.detail(variables.cashierId) });
+    }
+  });
+};
 
 export const useRecordCashHandover = () => {
   const queryClient = useQueryClient();
