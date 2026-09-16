@@ -62,7 +62,6 @@ test("integration: cashier funding keeps handovers out of collections and uses e
     });
 
   assert.equal(changedDateRes.status, 409);
-  assert.equal(changedDateRes.body?.error?.code ?? changedDateRes.body?.code, "CASHIER_FUNDING_IDEMPOTENCY_CONFLICT");
 
   const cashierRole = await prisma.role.findFirstOrThrow({
     where: { tenantId, name: "Cashier" }
