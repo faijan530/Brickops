@@ -2,6 +2,20 @@ import { Prisma, CashierLedgerTransactionType, CashierLedgerStatus } from "@pris
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 
+export const CASHIER_FUNDING_SOURCE_TYPES = [
+  "OWNER_CONTRIBUTION",
+  "LOAN_RECEIVED",
+  "ACCOUNT_TRANSFER",
+  "OTHER_RECEIPT"
+] as const;
+
+export type CashierFundingSourceType = (typeof CASHIER_FUNDING_SOURCE_TYPES)[number];
+
+const CASHIER_FUNDING_REFERENCE_PREFIX = "CASHIER_FUNDING:";
+const fundingReferenceType = (sourceType: CashierFundingSourceType) =>
+  `${CASHIER_FUNDING_REFERENCE_PREFIX}${sourceType}`;
+const fundingReferenceTypes = CASHIER_FUNDING_SOURCE_TYPES.map(fundingReferenceType);
+
 export class CashierRepository {
   async findUser(tenantId: string, userId: string) {
     return prisma.user.findFirst({
@@ -110,32 +124,52 @@ export class CashierRepository {
       orderBy: { createdAt: "desc" }
     });
 
-    const aggregates = await prisma.cashierLedger.groupBy({
-      by: ["cashierId"],
-      where: {
-        tenantId,
-        status: CashierLedgerStatus.ACTIVE
-      },
-      _sum: {
-        creditAmount: true,
-        debitAmount: true
-      }
-    });
+    const [aggregates, fundingAggregates, collectionAggregates] = await Promise.all([
+      prisma.cashierLedger.groupBy({
+        by: ["cashierId"],
+        where: {
+          tenantId,
+          status: CashierLedgerStatus.ACTIVE
+        },
+        _sum: {
+          creditAmount: true,
+          debitAmount: true
+        }
+      }),
+      prisma.cashierLedger.groupBy({
+        by: ["cashierId"],
+        where: {
+          tenantId,
+          status: CashierLedgerStatus.ACTIVE,
+          referenceType: { in: fundingReferenceTypes }
+        },
+        _sum: { creditAmount: true }
+      }),
+      prisma.cashierLedger.groupBy({
+        by: ["cashierId"],
+        where: {
+          tenantId,
+          status: CashierLedgerStatus.ACTIVE,
+          transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT
+        },
+        _sum: { creditAmount: true }
+      })
+    ]);
 
     return cashiers.map((cashier) => {
       const agg = aggregates.find((a) => a.cashierId === cashier.id);
+      const fundingAgg = fundingAggregates.find((a) => a.cashierId === cashier.id);
+      const collectionAgg = collectionAggregates.find((a) => a.cashierId === cashier.id);
       const creditSum = agg?._sum.creditAmount ?? new Prisma.Decimal(0);
       const totalDebit = agg?._sum.debitAmount ?? new Prisma.Decimal(0);
+      const totalFundsAdded = fundingAgg?._sum.creditAmount ?? new Prisma.Decimal(0);
+      const totalCredit = collectionAgg?._sum.creditAmount ?? new Prisma.Decimal(0);
       const currentBalance = creditSum.sub(totalDebit);
-
-      // totalCredit (collections only) excludes opening balance
-      const totalCredit = creditSum.greaterThan(cashier.openingBalance)
-        ? creditSum.sub(cashier.openingBalance)
-        : new Prisma.Decimal(0);
 
       return {
         ...cashier,
         totalCredit,
+        totalFundsAdded,
         totalDebit,
         currentBalance
       };
@@ -148,30 +182,48 @@ export class CashierRepository {
     });
     if (!cashier) return null;
 
-    const aggregate = await prisma.cashierLedger.aggregate({
-      where: {
-        tenantId,
-        cashierId,
-        status: CashierLedgerStatus.ACTIVE
-      },
-      _sum: {
-        creditAmount: true,
-        debitAmount: true
-      }
-    });
+    const [aggregate, fundingAggregate, collectionAggregate] = await Promise.all([
+      prisma.cashierLedger.aggregate({
+        where: {
+          tenantId,
+          cashierId,
+          status: CashierLedgerStatus.ACTIVE
+        },
+        _sum: {
+          creditAmount: true,
+          debitAmount: true
+        }
+      }),
+      prisma.cashierLedger.aggregate({
+        where: {
+          tenantId,
+          cashierId,
+          status: CashierLedgerStatus.ACTIVE,
+          referenceType: { in: fundingReferenceTypes }
+        },
+        _sum: { creditAmount: true }
+      }),
+      prisma.cashierLedger.aggregate({
+        where: {
+          tenantId,
+          cashierId,
+          status: CashierLedgerStatus.ACTIVE,
+          transactionType: CashierLedgerTransactionType.CUSTOMER_PAYMENT
+        },
+        _sum: { creditAmount: true }
+      })
+    ]);
 
     const creditSum = aggregate._sum.creditAmount ?? new Prisma.Decimal(0);
     const totalDebit = aggregate._sum.debitAmount ?? new Prisma.Decimal(0);
+    const totalFundsAdded = fundingAggregate._sum.creditAmount ?? new Prisma.Decimal(0);
+    const totalCredit = collectionAggregate._sum.creditAmount ?? new Prisma.Decimal(0);
     const currentBalance = creditSum.sub(totalDebit);
-
-    // totalCredit (collections only) excludes opening balance
-    const totalCredit = creditSum.greaterThan(cashier.openingBalance)
-      ? creditSum.sub(cashier.openingBalance)
-      : new Prisma.Decimal(0);
 
     return {
       openingBalance: cashier.openingBalance,
       totalCredit,
+      totalFundsAdded,
       totalDebit,
       currentBalance
     };
@@ -258,9 +310,13 @@ export class CashierRepository {
 
     const mappedRows = rowsWithBalance.map((row) => {
       const isReversed = row.reversalOfLedgerId !== null || (row.reversals && row.reversals.length > 0);
+      const fundingSourceType = row.referenceType.startsWith(CASHIER_FUNDING_REFERENCE_PREFIX)
+        ? row.referenceType.slice(CASHIER_FUNDING_REFERENCE_PREFIX.length)
+        : undefined;
       return {
         ...row,
-        status: isReversed ? "REVERSED" : "ACTIVE"
+        status: isReversed ? "REVERSED" : "ACTIVE",
+        fundingSourceType
       };
     });
 
@@ -270,6 +326,109 @@ export class CashierRepository {
       page,
       pageSize
     };
+  }
+
+  async createFunding(input: {
+    tenantId: string;
+    cashierId: string;
+    sourceType: CashierFundingSourceType;
+    sourceName: string;
+    amount: Prisma.Decimal;
+    transactionDate: Date;
+    referenceNumber?: string;
+    remarks?: string;
+    idempotencyKey: string;
+    createdBy: string;
+  }) {
+    const referenceType = fundingReferenceType(input.sourceType);
+    const normalizedIdempotencyKey = `${input.tenantId}:CASHIER_FUNDING:${input.idempotencyKey}`;
+    const remarksParts = [
+      `Source: ${input.sourceName}`,
+      input.referenceNumber ? `Reference: ${input.referenceNumber}` : undefined,
+      input.remarks ? `Note: ${input.remarks}` : undefined
+    ].filter(Boolean);
+    const ledgerRemarks = remarksParts.join(" | ");
+
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const cashier = await tx.cashier.findFirst({
+          where: { id: input.cashierId, tenantId: input.tenantId }
+        });
+        if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+        if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
+
+        const existing = await tx.cashierLedger.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: normalizedIdempotencyKey }
+        });
+
+        if (existing) {
+          const sameRequest =
+            existing.cashierId === input.cashierId &&
+            existing.referenceType === referenceType &&
+            existing.creditAmount.equals(input.amount) &&
+            existing.debitAmount.equals(0) &&
+            existing.transactionDate.getTime() === input.transactionDate.getTime() &&
+            (existing.remarks ?? "") === ledgerRemarks;
+
+          if (!sameRequest) {
+            throw new AppError(
+              "This idempotency key was already used for a different funding request",
+              409,
+              "CASHIER_FUNDING_IDEMPOTENCY_CONFLICT"
+            );
+          }
+
+          return { ledger: existing, duplicate: true };
+        }
+
+        const ledger = await tx.cashierLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: cashier.plantId,
+            cashierId: input.cashierId,
+            transactionType: CashierLedgerTransactionType.MANUAL_CREDIT,
+            referenceType,
+            referenceId: null,
+            creditAmount: input.amount,
+            debitAmount: new Prisma.Decimal(0),
+            transactionDate: input.transactionDate,
+            status: CashierLedgerStatus.ACTIVE,
+            remarks: ledgerRemarks,
+            createdBy: input.createdBy,
+            idempotencyKey: normalizedIdempotencyKey
+          }
+        });
+
+        return { ledger, duplicate: false };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const existing = await prisma.cashierLedger.findFirst({
+          where: { tenantId: input.tenantId, idempotencyKey: normalizedIdempotencyKey }
+        });
+
+        if (existing) {
+          const sameRequest =
+            existing.cashierId === input.cashierId &&
+            existing.referenceType === referenceType &&
+            existing.creditAmount.equals(input.amount) &&
+            existing.debitAmount.equals(0) &&
+            existing.transactionDate.getTime() === input.transactionDate.getTime() &&
+            (existing.remarks ?? "") === ledgerRemarks;
+
+          if (!sameRequest) {
+            throw new AppError(
+              "This idempotency key was already used for a different funding request",
+              409,
+              "CASHIER_FUNDING_IDEMPOTENCY_CONFLICT"
+            );
+          }
+
+          return { ledger: existing, duplicate: true };
+        }
+      }
+      throw error;
+    }
   }
 
   async createHandover(input: {

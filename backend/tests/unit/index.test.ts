@@ -4,6 +4,7 @@ import "./billing-plan-change.p2a03.test";
 import "./billing-recovery.p2a03.test";
 import "./saas-plan-public-features.p2a03.test";
 import "./plan-usage.p2c11.test";
+import "./cashier-funding.validator.test";
 import "./customer-payment.service.test";
 import "./customer-reconciliation.test";
 import "./customer-outstanding-report-pdf.test";

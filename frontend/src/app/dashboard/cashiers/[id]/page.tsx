@@ -371,7 +371,7 @@ export default function CashierAccountPage() {
                           row.status
                         )}`}
                       >
-                        {getTypeLabel(row.transactionType, row.status)}
+                        {getTypeLabel(row.transactionType, row.status, row.fundingSourceType, row.referenceType)}
                       </span>
                     </div>
                     <span className="text-[11px] text-slate-500 font-medium">By {row.createdByUser.fullName}</span>
@@ -527,7 +527,7 @@ export default function CashierAccountPage() {
                           row.status
                         )}`}
                       >
-                        {getTypeLabel(row.transactionType, row.status)}
+                        {getTypeLabel(row.transactionType, row.status, row.fundingSourceType, row.referenceType)}
                       </span>
                     </td>
                     <td className="px-6 py-4 font-mono text-xs max-w-[120px] truncate" title={row.referenceId ?? ""}>
@@ -750,10 +750,27 @@ function formatMoney(amount: string | number) {
   }).format(numeric);
 }
 
-function getTypeLabel(type: string, status: string) {
+function getTypeLabel(type: string, status: string, fundingSourceType?: string, referenceType?: string) {
   if (status === "REVERSED") {
     if (type === "CUSTOMER_PAYMENT") return "Reversed Credit";
     if (type === "EXPENSE") return "Cancelled Debit";
+  }
+  if (type === "MANUAL_CREDIT" && fundingSourceType) {
+    switch (fundingSourceType) {
+      case "OWNER_CONTRIBUTION":
+        return "Owner Funds";
+      case "LOAN_RECEIVED":
+        return "Borrowed Money";
+      case "ACCOUNT_TRANSFER":
+        return "Account Transfer";
+      case "OTHER_RECEIPT":
+        return "Other Receipt";
+      default:
+        break;
+    }
+  }
+  if (type === "MANUAL_CREDIT" && referenceType === "CASH_HANDOVER") {
+    return "Cash Handover Received";
   }
   switch (type) {
     case "OPENING_BALANCE":

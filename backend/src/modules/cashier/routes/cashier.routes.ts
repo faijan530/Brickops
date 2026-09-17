@@ -8,6 +8,7 @@ import {
   createCashierSchema,
   updateCashierSchema,
   getCashierLedgerSchema,
+  addCashierFundsSchema,
   createCashierHandoverSchema
 } from "../validator/cashier.validator";
 
@@ -42,6 +43,14 @@ router.get(
   jwtAuthMiddleware,
   requireRoles("Owner", "Manager"),
   asyncHandler(controller.listUsers)
+);
+
+router.post(
+  "/:id/funds",
+  jwtAuthMiddleware,
+  requireRoles("Owner", "Manager"),
+  validateRequest(addCashierFundsSchema),
+  asyncHandler(controller.addFunds)
 );
 
 router.patch(

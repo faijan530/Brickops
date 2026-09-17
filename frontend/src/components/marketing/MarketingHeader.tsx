@@ -3,12 +3,20 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogIn, Menu, Play, X, Layers, Sparkles } from "lucide-react";
+import { ChevronDown, LogIn, Menu, Play, X, Layers, Sparkles, Smartphone, Download } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { MarketingNavGroup } from "@/modules/marketing/types";
 
 const plansHref = "/pricing";
 const watchDemoHref = "https://youtu.be/bc1BbvlWmNY";
+
+const BRICKOPS_ANDROID_APP = {
+  version: "1.0.0",
+  size: "116 MB",
+  platform: "Android",
+  downloadUrl:
+    "https://drive.usercontent.google.com/download?id=1eCl17ekSSwZAjX3KAkWhG1Eu62HjH_PX&export=download&confirm=t",
+};
 
 export function MarketingHeader({
   navigation,
@@ -21,6 +29,7 @@ export function MarketingHeader({
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [openDesktopGroup, setOpenDesktopGroup] = useState<string | null>(null);
   const [openMobileGroups, setOpenMobileGroups] = useState<Record<string, boolean>>({});
@@ -44,9 +53,9 @@ export function MarketingHeader({
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
+    document.body.style.overflow = (menuOpen || downloadModalOpen) ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [menuOpen]);
+  }, [menuOpen, downloadModalOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -194,6 +203,15 @@ export function MarketingHeader({
             >
               View Plans
             </Link>
+
+            {/* Download App Button */}
+            <button
+              onClick={() => setDownloadModalOpen(true)}
+              className="group inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300/90 bg-white px-4 text-sm font-bold text-[#0F1B33] shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+            >
+              <Smartphone className="h-4 w-4 text-slate-600 transition-colors group-hover:text-[#0F1B33]" />
+              <span>Download App</span>
+            </button>
 
             {/* Login Button — Moved to Far Right End */}
             <Link
@@ -345,6 +363,14 @@ export function MarketingHeader({
                 Book a Free Demo
               </Link>
 
+              <button
+                onClick={() => { setMenuOpen(false); setDownloadModalOpen(true); }}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 text-sm font-bold text-[#0F1B33] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+              >
+                <Smartphone className="h-4 w-4" />
+                <span>Download App</span>
+              </button>
+
               <Link
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50/60 px-5 text-sm font-bold text-[#E9500E] hover:bg-orange-100/60"
                 href={loginHref}
@@ -358,7 +384,78 @@ export function MarketingHeader({
           </div>
         </div>
       ) : null}
+      {/* Download Modal Overlay */}
+      <DownloadModal isOpen={downloadModalOpen} onClose={() => setDownloadModalOpen(false)} />
     </>
+  );
+}
+
+function DownloadModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in-0 duration-200" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="download-modal-title"
+        className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl bg-white p-6 shadow-2xl animate-in zoom-in-95 fade-in-0 duration-200"
+      >
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-200"
+          aria-label="Close modal"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-[#0F1B33]">
+            <Smartphone className="h-8 w-8" />
+          </div>
+          <h2 id="download-modal-title" className="mb-1 text-2xl font-bold text-[#0F1B33]">Get BrickOps on Mobile</h2>
+          <p className="mb-6 text-sm text-slate-500">Manage your brick plant anytime, anywhere.</p>
+          
+          <div className="mb-6 w-full rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="mb-3 text-sm font-bold text-slate-800">Official BrickOps Android Application</h3>
+            <div className="grid grid-cols-3 gap-2 divide-x divide-slate-200 border-t border-slate-200 pt-3 text-xs text-slate-600">
+              <div className="flex flex-col"><span className="font-semibold text-slate-900">Version</span>{BRICKOPS_ANDROID_APP.version}</div>
+              <div className="flex flex-col"><span className="font-semibold text-slate-900">Size</span>{BRICKOPS_ANDROID_APP.size}</div>
+              <div className="flex flex-col"><span className="font-semibold text-slate-900">Platform</span>{BRICKOPS_ANDROID_APP.platform}</div>
+            </div>
+          </div>
+
+          <a
+            href={BRICKOPS_ANDROID_APP.downloadUrl}
+            className="mb-6 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#E9500E] via-[#F05A17] to-[#D9470A] px-5 py-3.5 text-base font-bold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-orange-200"
+          >
+            <Download className="h-5 w-5" />
+            Download APK
+          </a>
+
+          <div className="flex flex-col items-center gap-2">
+            <img 
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(BRICKOPS_ANDROID_APP.downloadUrl)}`}
+              alt="QR Code to download APK"
+              className="h-32 w-32 rounded-xl border border-slate-200 p-2 shadow-sm"
+            />
+            <span className="text-xs font-medium text-slate-400">Scan with your phone to download</span>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -44,6 +44,42 @@ export const getCashierLedgerSchema = z.object({
   })
 });
 
+export const addCashierFundsSchema = z.object({
+  body: z.object({
+    sourceType: z.enum([
+      "OWNER_CONTRIBUTION",
+      "LOAN_RECEIVED",
+      "ACCOUNT_TRANSFER",
+      "OTHER_RECEIPT"
+    ]),
+    sourceName: z.string().trim().min(2, "Source is required").max(160),
+    amount: z.coerce
+      .number()
+      .finite()
+      .positive("Amount must be greater than zero")
+      .max(999999999999.99, "Amount exceeds the supported limit")
+      .refine((value) => Number(value.toFixed(2)) === value, {
+        message: "Amount can have at most two decimal places"
+      }),
+    transactionDate: z.string().datetime(),
+    referenceNumber: z.string().trim().max(100).optional(),
+    remarks: z.string().trim().max(1000).optional(),
+    idempotencyKey: z.string().uuid("A valid idempotency key is required")
+  }).superRefine((body, ctx) => {
+    if (body.sourceType === "OTHER_RECEIPT" && !body.remarks?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["remarks"],
+        message: "Remarks are required for Other Source"
+      });
+    }
+  }),
+  params: z.object({
+    id: z.string().uuid()
+  }),
+  query: z.object({})
+});
+
 export const createCashierHandoverSchema = z.object({
   body: z.object({
     cashierId: z.string().uuid(),

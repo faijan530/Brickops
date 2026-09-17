@@ -1,6 +1,9 @@
 import { Prisma, CashierLedgerTransactionType } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
-import { CashierRepository } from "../repository/cashier.repository";
+import {
+  CashierRepository,
+  CashierFundingSourceType
+} from "../repository/cashier.repository";
 import { AuditRepository } from "../../audit/repository/audit.repository";
 
 export class CashierService {
@@ -218,6 +221,80 @@ export class CashierService {
       roleName: user.role.name,
       plants: user.memberships.map((m) => m.plant.name)
     }));
+  }
+
+  async addFunds(
+    tenantId: string,
+    userId: string,
+    cashierId: string,
+    input: {
+      sourceType: CashierFundingSourceType;
+      sourceName: string;
+      amount: number;
+      transactionDate: string;
+      referenceNumber?: string;
+      remarks?: string;
+      idempotencyKey: string;
+      ipAddress?: string;
+    }
+  ) {
+    const cashier = await this.repo.findById(tenantId, cashierId);
+    if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
+    if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
+
+    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+
+    const amount = new Prisma.Decimal(input.amount);
+    const transactionDate = new Date(input.transactionDate);
+    const result = await this.repo.createFunding({
+      tenantId,
+      cashierId,
+      sourceType: input.sourceType,
+      sourceName: input.sourceName.trim(),
+      amount,
+      transactionDate,
+      referenceNumber: input.referenceNumber?.trim() || undefined,
+      remarks: input.remarks?.trim() || undefined,
+      idempotencyKey: input.idempotencyKey,
+      createdBy: userId
+    });
+
+    if (!result.duplicate) {
+      await this.auditRepo.createLog({
+        tenantId,
+        userId,
+        plantId: cashier.plantId,
+        action: "CASHIER_FUNDS_ADDED",
+        entityType: "cashier_ledger",
+        entityId: result.ledger.id,
+        ipAddress: input.ipAddress,
+        newValue: {
+          cashierId,
+          plantId: cashier.plantId,
+          sourceType: input.sourceType,
+          sourceName: input.sourceName.trim(),
+          amount: amount.toString(),
+          transactionDate: transactionDate.toISOString(),
+          referenceNumber: input.referenceNumber?.trim() || null,
+          remarks: input.remarks?.trim() || null,
+          referenceType: result.ledger.referenceType
+        }
+      });
+    }
+
+    return {
+      id: result.ledger.id,
+      ledgerId: result.ledger.id,
+      cashierId,
+      sourceType: input.sourceType,
+      sourceName: input.sourceName.trim(),
+      amount: result.ledger.creditAmount.toString(),
+      transactionDate: result.ledger.transactionDate.toISOString(),
+      referenceNumber: input.referenceNumber?.trim() || null,
+      remarks: input.remarks?.trim() || null,
+      duplicate: result.duplicate
+    };
   }
 
   async recordHandover(
