@@ -164,6 +164,58 @@ export interface InvoiceListParams {
   pageSize?: number;
 }
 
+export interface InvoiceListSummary {
+  invoiceRecords: number;
+  totalInvoiced: string | number;
+  collected: string | number;
+  outstanding: string | number;
+}
+
+export interface InvoiceListResponse<T = any> {
+  rows: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: InvoiceListSummary;
+}
+
+export interface InvoiceProfile {
+  id: string | null;
+  tenantId: string;
+  plantId: string;
+  businessName: string;
+  legalName: string | null;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  district: string | null;
+  state: string;
+  stateCode: string | null;
+  postalCode: string;
+  phone: string | null;
+  email: string | null;
+  invoiceTerms: string | null;
+  gstin: string | null;
+  saved: boolean;
+  readiness: { ready: boolean; missingRequired: string[] };
+}
+
+export interface UpdateInvoiceProfilePayload {
+  plantId: string;
+  businessName: string;
+  legalName?: string | null;
+  addressLine1: string;
+  addressLine2?: string | null;
+  city: string;
+  district?: string | null;
+  state: string;
+  stateCode?: string | null;
+  postalCode: string;
+  phone?: string | null;
+  email?: string | null;
+  invoiceTerms?: string | null;
+}
+
 export interface SalesLedgerListParams {
   page?: number;
   pageSize?: number;
@@ -215,7 +267,11 @@ export const salesApi = {
     const response = await apiClient.get(`/invoices/${saleId}/pdf`, { responseType: "blob" });
     return URL.createObjectURL(response.data);
   },
-  listInvoices: async (params?: InvoiceListParams) => (await apiClient.get<ApiResponse<SalesListResponse>>("/invoices", { params })).data.data,
+  listInvoices: async (params?: InvoiceListParams) => (await apiClient.get<ApiResponse<InvoiceListResponse>>("/invoices", { params })).data.data,
+  getInvoiceProfile: async (plantId: string) =>
+    (await apiClient.get<ApiResponse<InvoiceProfile>>("/invoices/profile", { params: { plantId } })).data.data,
+  updateInvoiceProfile: async (payload: UpdateInvoiceProfilePayload) =>
+    (await apiClient.put<ApiResponse<InvoiceProfile>>("/invoices/profile", payload)).data.data,
   getSalesLedger: async (saleId: string, params?: SalesLedgerListParams) =>
     (await apiClient.get<ApiResponse<SalesListResponse>>(`/sales-ledger/${saleId}`, { params })).data.data,
   getFinishedStockAvailability: async (plantId: string, brickSizeIds: string[]) =>

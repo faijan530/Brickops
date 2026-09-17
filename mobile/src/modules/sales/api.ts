@@ -171,10 +171,20 @@ export type SaleTaxSnapshot = {
   sellerLegalName: string | null;
   sellerAddress: string | null;
   sellerStateCode: string | null;
+  sellerBusinessName?: string | null;
+  sellerPhone?: string | null;
+  sellerEmail?: string | null;
+  sellerState?: string | null;
+  sellerPostalCode?: string | null;
+  invoiceTerms?: string | null;
   buyerGstin: string | null;
   buyerName: string | null;
   buyerAddress: string | null;
   buyerStateCode: string | null;
+  buyerMobile?: string | null;
+  buyerEmail?: string | null;
+  buyerState?: string | null;
+  buyerPostalCode?: string | null;
   placeOfSupplyStateCode: string | null;
   taxableValue: string | number;
   cgstAmount: string | number;
@@ -183,6 +193,43 @@ export type SaleTaxSnapshot = {
   totalTaxAmount: string | number;
   roundOff: string | number;
   lines: Array<Record<string, unknown>>;
+};
+
+export type InvoiceProfile = {
+  id: string | null;
+  tenantId: string;
+  plantId: string;
+  businessName: string;
+  legalName: string | null;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  district: string | null;
+  state: string;
+  stateCode: string | null;
+  postalCode: string;
+  phone: string | null;
+  email: string | null;
+  invoiceTerms: string | null;
+  gstin: string | null;
+  saved: boolean;
+  readiness: { ready: boolean; missingRequired: string[] };
+};
+
+export type InvoiceProfilePayload = {
+  plantId: string;
+  businessName: string;
+  legalName?: string | null;
+  addressLine1: string;
+  addressLine2?: string | null;
+  city: string;
+  district?: string | null;
+  state: string;
+  stateCode?: string | null;
+  postalCode: string;
+  phone?: string | null;
+  email?: string | null;
+  invoiceTerms?: string | null;
 };
 
 export type SaleMaterialOption = {
@@ -259,6 +306,20 @@ export type SaleList = {
     totalDue: string | number;
   };
 };
+
+export type InvoiceList = {
+  rows: Sale[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: {
+    invoiceRecords: number;
+    totalInvoiced: string | number;
+    collected: string | number;
+    outstanding: string | number;
+  };
+};
+
 export type CustomerOption = {
   id: string;
   name: string;
@@ -300,6 +361,9 @@ export const salesApi = {
     apiRequest<GstRegistration>('/sales/gst/registration', { method: 'PUT', body: JSON.stringify(p) }),
   saveItemTaxProfile: (p: GstItemProfilePayload) =>
     apiRequest<{ id: string; updated?: boolean }>('/sales/gst/item-profile', { method: 'PUT', body: JSON.stringify(p) }),
+  invoiceProfile: (plantId: string) => apiRequest<InvoiceProfile>(`/invoices/profile${q({ plantId })}`),
+  saveInvoiceProfile: (p: InvoiceProfilePayload) =>
+    apiRequest<InvoiceProfile>('/invoices/profile', { method: 'PUT', body: JSON.stringify(p) }),
   list: (plantId?: string, salesStatus?: 'COMPLETED' | 'CANCELLED') =>
     apiRequest<SaleList>(`/sales${q({ plantId, salesStatus, page: 1, pageSize: 100 })}`),
   listAllWithCancelled: async (plantId?: string): Promise<SaleList> => {
@@ -336,7 +400,7 @@ export const salesApi = {
       idempotencyKey: key,
     }),
   invoice: (saleId: string) => apiRequest<any>(`/invoices/${saleId}`),
-  invoices: (plantId?: string) => apiRequest<SaleList>(`/invoices${q({ plantId, page: 1, pageSize: 100 })}`),
+  invoices: (plantId?: string) => apiRequest<InvoiceList>(`/invoices${q({ plantId, page: 1, pageSize: 100 })}`),
   ledger: (saleId: string) => apiRequest<SaleList>(`/sales-ledger/${saleId}?page=1&pageSize=100`),
   customers: () => apiRequest<CustomerOption[]>('/customers'),
   customerSummary: (customerId: string) => apiRequest<CustomerSummary | null>(`/customer-summary/${customerId}`),

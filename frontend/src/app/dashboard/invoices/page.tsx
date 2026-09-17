@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { FileText, IndianRupee, RotateCcw, Search } from "lucide-react";
 import { CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { EmptyState, RetryState } from "@/components/feedback";
@@ -26,6 +26,8 @@ export default function InvoicesPage() {
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
   const activePlantId = useAuthStore((s) => s.activePlantId);
+  const roleName = useAuthStore((s) => s.user?.role?.name);
+  const canManageProfile = roleName === "Owner" || roleName === "Manager";
 
   const invoices = useInvoiceList({
     plantId: activePlantId || undefined,
@@ -41,13 +43,11 @@ export default function InvoicesPage() {
   const currentPage = invoices.data?.page ?? page;
   const currentPageSize = invoices.data?.pageSize ?? 20;
   const currentTotal = invoices.data?.total ?? rows.length;
-
-  const summary = useMemo(() => {
-    return {
-      totalInvoices: rows.length,
-      totalValue: rows.reduce((sum: number, row: any) => sum + Number(row.totalAmount ?? 0), 0)
-    };
-  }, [rows]);
+  const summary = invoices.data?.summary;
+  const totalInvoices = summary?.invoiceRecords ?? currentTotal;
+  const totalValue = Number(summary?.totalInvoiced ?? 0);
+  const totalCollected = Number(summary?.collected ?? 0);
+  const totalOutstanding = Number(summary?.outstanding ?? 0);
 
   const resetFilters = () => {
     setSearch("");
@@ -60,7 +60,9 @@ export default function InvoicesPage() {
   if (invoices.isLoading) {
     return (
       <div className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <CardSkeleton />
+          <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
         </div>
@@ -75,30 +77,23 @@ export default function InvoicesPage() {
 
   return (
     <div className="space-y-6 pb-24 md:pb-4">
-      <section className="space-y-1">
-        <h1 className="text-3xl font-semibold text-slate-900">Invoices</h1>
-        <p className="text-sm text-slate-600">View and manage customer invoices.</p>
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-semibold text-slate-900">Invoices</h1>
+          <p className="text-sm text-slate-600">Customer invoices and payment status for the full filtered result set.</p>
+        </div>
+        {canManageProfile ? (
+          <Link href="/dashboard/sales/invoice-profile" className="inline-flex self-start rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-[#1D4ED8] hover:bg-slate-50">
+            Business & Invoice Profile
+          </Link>
+        ) : null}
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2">
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="rounded-2xl bg-blue-50 p-4 text-blue-700">
-            <FileText className="h-7 w-7" />
-          </div>
-          <div>
-            <p className="text-sm text-slate-600">Total Invoices</p>
-            <p className="text-3xl font-semibold text-blue-700">{numberFormatter.format(summary.totalInvoices)}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="rounded-2xl bg-emerald-50 p-4 text-emerald-700">
-            <IndianRupee className="h-7 w-7" />
-          </div>
-          <div>
-            <p className="text-sm text-slate-600">Total Invoice Value</p>
-            <p className="text-3xl font-semibold text-emerald-700">{currencyFormatter.format(summary.totalValue)}</p>
-          </div>
-        </div>
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <MetricCard icon={<FileText className="h-6 w-6" />} label="Total Invoices" value={numberFormatter.format(totalInvoices)} tone="blue" />
+        <MetricCard icon={<IndianRupee className="h-6 w-6" />} label="Total Invoiced" value={currencyFormatter.format(totalValue)} tone="slate" />
+        <MetricCard icon={<IndianRupee className="h-6 w-6" />} label="Collected" value={currencyFormatter.format(totalCollected)} tone="emerald" />
+        <MetricCard icon={<IndianRupee className="h-6 w-6" />} label="Outstanding" value={currencyFormatter.format(totalOutstanding)} tone="amber" />
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -168,7 +163,7 @@ export default function InvoicesPage() {
                 <div key={row.id} className="border-b border-slate-100 p-4 last:border-b-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-base font-semibold text-slate-900">{row.invoiceNumber}</p>
+                      <Link href={`/dashboard/invoices/${row.saleId}`} className="truncate text-base font-semibold text-slate-900 hover:text-[#1D4ED8]">{row.invoiceNumber}</Link>
                       <p className="mt-1 text-sm text-slate-600">{row.customerName}</p>
                     </div>
                     <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
@@ -197,7 +192,7 @@ export default function InvoicesPage() {
               ))}
             </div>
 
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden overflow-x-auto md:block">
               <table className="min-w-full table-fixed text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-left text-slate-700">
                   <tr>
@@ -212,7 +207,7 @@ export default function InvoicesPage() {
                 <tbody>
                   {rows.map((row: any) => (
                     <tr key={row.id} className="border-b border-slate-100 last:border-b-0">
-                      <td className="px-5 py-4 font-semibold text-slate-900">{row.invoiceNumber}</td>
+                      <td className="px-5 py-4 font-semibold text-slate-900"><Link href={`/dashboard/invoices/${row.saleId}`} className="hover:text-[#1D4ED8]">{row.invoiceNumber}</Link></td>
                       <td className="px-5 py-4 text-slate-700">{row.customerName}</td>
                       <td className="px-5 py-4 text-slate-700">{new Date(row.salesDate).toLocaleDateString("en-IN")}</td>
                       <td className="px-5 py-4">
@@ -262,6 +257,24 @@ export default function InvoicesPage() {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function MetricCard({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string; tone: "blue" | "slate" | "emerald" | "amber" }) {
+  const tones = {
+    blue: "bg-blue-50 text-blue-700",
+    slate: "bg-slate-100 text-slate-700",
+    emerald: "bg-emerald-50 text-emerald-700",
+    amber: "bg-amber-50 text-amber-700"
+  } as const;
+  return (
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <div className={`rounded-xl p-3 ${tones[tone]}`}>{icon}</div>
+      <div className="min-w-0">
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="mt-1 truncate text-xl font-semibold text-slate-900">{value}</p>
+      </div>
     </div>
   );
 }
