@@ -10,7 +10,10 @@ import {
   IMPORTANT_NOTIFICATION_CHANNEL,
   URGENT_NOTIFICATION_CHANNEL,
   PUSH_TOKEN_STORAGE_KEY,
+  PUSH_TOKEN_REGISTERED_AT_KEY,
   isSafeMobileNotificationPath,
+  isValidNotificationId,
+  shouldRegisterPushToken,
   notificationChannelForPriority,
   handleTokenDisableSafe
 } from './push-policy';
@@ -19,6 +22,7 @@ export {
   IMPORTANT_NOTIFICATION_CHANNEL,
   URGENT_NOTIFICATION_CHANNEL,
   PUSH_TOKEN_STORAGE_KEY,
+  PUSH_TOKEN_REGISTERED_AT_KEY,
   isSafeMobileNotificationPath,
   notificationChannelForPriority
 };
@@ -88,12 +92,22 @@ export async function registerExpoPushDevice() {
     }
 
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await notificationsApi.registerDevice({
-      platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
-      provider: 'EXPO',
-      token,
-    });
-    await SecureStore.setItemAsync(PUSH_TOKEN_STORAGE_KEY, token);
+    const [storedToken, registeredAt] = await Promise.all([
+      SecureStore.getItemAsync(PUSH_TOKEN_STORAGE_KEY),
+      SecureStore.getItemAsync(PUSH_TOKEN_REGISTERED_AT_KEY),
+    ]);
+
+    if (shouldRegisterPushToken({ token, storedToken, registeredAt })) {
+      await notificationsApi.registerDevice({
+        platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
+        provider: 'EXPO',
+        token,
+      });
+      await Promise.all([
+        SecureStore.setItemAsync(PUSH_TOKEN_STORAGE_KEY, token),
+        SecureStore.setItemAsync(PUSH_TOKEN_REGISTERED_AT_KEY, String(Date.now())),
+      ]);
+    }
     return token;
   } catch (error) {
     // Native push registration is an assistive channel. It must never prevent the
@@ -114,16 +128,31 @@ export async function unregisterExpoPushDevice() {
       (error) => telemetry.captureError(error, 'notifications.push.disable')
     );
   } finally {
-    await SecureStore.deleteItemAsync(PUSH_TOKEN_STORAGE_KEY);
+    await Promise.all([
+      SecureStore.deleteItemAsync(PUSH_TOKEN_STORAGE_KEY),
+      SecureStore.deleteItemAsync(PUSH_TOKEN_REGISTERED_AT_KEY),
+    ]);
   }
 }
 
-function openNotificationResponse(response: Notifications.NotificationResponse) {
+async function openNotificationResponse(response: Notifications.NotificationResponse) {
   const identifier = response.notification.request.identifier;
   if (identifier && identifier === lastHandledNotificationIdentifier) return;
 
-  const mobilePath = response.notification.request.content.data?.mobilePath;
-  if (!isSafeMobileNotificationPath(mobilePath)) return;
+  const data = response.notification.request.content.data;
+  const mobilePath = data?.mobilePath;
+  const notificationId = data?.notificationId;
+  if (!isSafeMobileNotificationPath(mobilePath) || !isValidNotificationId(notificationId)) return;
+
+  // Bind a push tap to the current authenticated inbox before navigating. This
+  // prevents a stale notification from a previous account on the same device
+  // from deep-linking into the newly signed-in account.
+  try {
+    await notificationsApi.markRead(notificationId);
+  } catch (error) {
+    telemetry.captureError(error, 'notifications.push.tapAuthorization');
+    return;
+  }
 
   lastHandledNotificationIdentifier = identifier || null;
   router.push(mobilePath as never);
@@ -132,14 +161,16 @@ function openNotificationResponse(response: Notifications.NotificationResponse) 
 export async function handleLastNotificationResponse() {
   try {
     const response = await Notifications.getLastNotificationResponseAsync();
-    if (response) openNotificationResponse(response);
+    if (response) await openNotificationResponse(response);
   } catch (error) {
     telemetry.captureError(error, 'notifications.push.lastResponse');
   }
 }
 
 export function installNotificationResponseListener() {
-  return Notifications.addNotificationResponseReceivedListener(openNotificationResponse);
+  return Notifications.addNotificationResponseReceivedListener((response) => {
+    void openNotificationResponse(response);
+  });
 }
 
 export function installPushTokenRefreshListener() {
