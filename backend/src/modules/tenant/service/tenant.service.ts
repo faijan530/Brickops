@@ -4,10 +4,12 @@ import {
   TenantRepository,
   type TenantProfileUpdateInput
 } from "../repository/tenant.repository";
+import { TenantLogoService } from "./tenant-logo.service";
 
 export class TenantService {
   private readonly tenantRepository = new TenantRepository();
   private readonly auditRepository = new AuditRepository();
+  private readonly tenantLogoService = new TenantLogoService();
 
   async getMyTenant(tenantId: string) {
     const [tenant, owner] = await Promise.all([
@@ -26,7 +28,8 @@ export class TenantService {
     if (!profile) {
       throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
     }
-    return profile;
+    const logo = await this.tenantLogoService.status(tenantId);
+    return { ...profile, logo };
   }
 
   async updateMyProfile(input: {
@@ -65,6 +68,7 @@ export class TenantService {
       ipAddress: input.ipAddress
     });
 
-    return updated;
+    const logo = await this.tenantLogoService.status(input.tenantId);
+    return { ...updated, logo };
   }
 }
