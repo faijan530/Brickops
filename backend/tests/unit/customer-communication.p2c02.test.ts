@@ -75,3 +75,26 @@ test("unit: p2c-02 active receipt labels account balance as current, not histori
   assert.match(pdf, /Current outstanding: 1750\.00/);
   assert.doesNotMatch(pdf, /Remaining outstanding:/);
 });
+
+
+test("unit: p2c-02 payment receipt sanitizes control characters and safely wraps long notes", () => {
+  const malicious = "Customer)\n0 0 m (" + "x".repeat(180);
+  const pdf = buildCustomerPaymentReceiptPdf({
+    businessName: "Plant Business",
+    receiptNumber: "PAY-20260918-87654321",
+    customerName: malicious,
+    customerMobile: "9876543210",
+    amount: "500.00",
+    paymentMethod: "UPI",
+    paymentDate: "2026-09-18T08:00:00.000Z",
+    currentOutstanding: "1000.00",
+    availableAdvance: "0.00",
+    status: "ACTIVE",
+    receivedBy: "Owner",
+    notes: malicious
+  }).toString("utf8");
+
+  assert.doesNotMatch(pdf, /Customer\\\)\n0 0 m/);
+  assert.match(pdf, /Customer\\\) 0 0 m/);
+  assert.match(pdf, /Current outstanding: 1000\.00/);
+});
