@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../../src/core/prisma/client";
+import { NotificationsRepository } from "../../src/modules/notifications/repository/notifications.repository";
 import { NotificationsService } from "../../src/modules/notifications/service/notifications.service";
 import { signAccessToken } from "../../src/modules/auth/utils/jwt";
 import { registerTenant } from "../helpers/vendor-test.utils";
@@ -88,6 +89,18 @@ test("integration: P2A-05 N01 notification API security, targeting, dedupe and u
   await prisma.userPlant.create({
     data: { tenantId, userId: inactiveManager.id, plantId: plantB.id, isActive: true }
   });
+  await prisma.notificationDevice.create({
+    data: {
+      tenantId,
+      userId: inactiveManager.id,
+      platform: "ANDROID",
+      provider: "EXPO",
+      token: `ExpoPushToken[n01-inactive-${Date.now()}-${Math.random()}]`,
+      enabled: true
+    }
+  });
+  const inactiveDevices = await new NotificationsRepository().listEnabledDevices(tenantId, [inactiveManager.id]);
+  assert.equal(inactiveDevices.length, 0, "Enabled device rows for inactive/deleted users must not be selected");
 
   const plantNotificationId = await service.publish({
     tenantId,
