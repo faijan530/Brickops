@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   IMPORTANT_NOTIFICATION_CHANNEL,
+  PUSH_TOKEN_REREGISTER_MS,
   URGENT_NOTIFICATION_CHANNEL,
   canRegisterPushToken,
   handleTokenDisableSafe,
   isSafeMobileNotificationPath,
+  isValidNotificationId,
   notificationChannelForPriority,
+  shouldRegisterPushToken,
   shouldRequestPermission
 } from '../src/modules/notifications/push-policy.ts';
 
@@ -46,7 +49,7 @@ test('notificationChannelForPriority maps priorities to appropriate urgency chan
 
 test('shouldRequestPermission evaluates permission status accurately', () => {
   assert.equal(shouldRequestPermission('granted'), false);
-  assert.equal(shouldRequestPermission('denied'), true);
+  assert.equal(shouldRequestPermission('denied'), false);
   assert.equal(shouldRequestPermission('undetermined'), true);
   assert.equal(shouldRequestPermission(null), true);
   assert.equal(shouldRequestPermission(undefined), true);
@@ -113,4 +116,26 @@ test('inbox filter and unread count logic partitions notifications accurately', 
   const updated = notifications.map((n) => (n.id === '1' ? { ...n, readAt: new Date().toISOString() } : n));
   const newUnreadCount = updated.filter((n) => !n.readAt).length;
   assert.equal(newUnreadCount, 1);
+});
+
+
+test('isValidNotificationId accepts only UUID notification identities', () => {
+  assert.equal(isValidNotificationId('11111111-1111-4111-8111-111111111111'), true);
+  assert.equal(isValidNotificationId('not-a-uuid'), false);
+  assert.equal(isValidNotificationId(null), false);
+});
+
+test('shouldRegisterPushToken avoids duplicate startup registration but refreshes stale registration', () => {
+  const now = 2_000_000_000_000;
+  const token = 'ExpoPushToken[current]';
+
+  assert.equal(shouldRegisterPushToken({ token, storedToken: null, registeredAt: null, now }), true);
+  assert.equal(shouldRegisterPushToken({ token, storedToken: 'ExpoPushToken[old]', registeredAt: String(now), now }), true);
+  assert.equal(shouldRegisterPushToken({ token, storedToken: token, registeredAt: String(now - 1000), now }), false);
+  assert.equal(shouldRegisterPushToken({
+    token,
+    storedToken: token,
+    registeredAt: String(now - PUSH_TOKEN_REREGISTER_MS),
+    now,
+  }), true);
 });
