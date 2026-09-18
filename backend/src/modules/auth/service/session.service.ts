@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 
@@ -22,6 +23,25 @@ function deviceSummary(userAgent: string | null) {
             : null;
 
   return browser ? `${platform} · ${browser}` : platform;
+}
+
+type SessionDb = Pick<Prisma.TransactionClient, "session">;
+
+export async function revokeAllActiveUserSessions(
+  input: { userId: string; tenantId?: string },
+  db: SessionDb = prisma
+) {
+  return db.session.updateMany({
+    where: {
+      userId: input.userId,
+      ...(input.tenantId ? { tenantId: input.tenantId } : {}),
+      status: "ACTIVE"
+    },
+    data: {
+      status: "REVOKED",
+      revokedAt: new Date()
+    }
+  });
 }
 
 export class SessionService {
