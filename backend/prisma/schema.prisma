@@ -289,6 +289,7 @@ model Tenant {
   notificationRecipients         NotificationRecipient[]
   notificationPreferences        NotificationPreference[]
   notificationDevices            NotificationDevice[]
+  notificationOutbox              NotificationOutbox[]
 
   @@index([createdAt])
 }
@@ -1954,6 +1955,35 @@ model PlatformAdminAuditLog {
   @@index([action, createdAt])
 }
 
+
+enum NotificationOutboxStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model NotificationOutbox {
+  id            String                   @id @default(uuid()) @db.Uuid
+  tenantId      String                   @db.Uuid
+  eventCode     String
+  aggregateType String
+  aggregateId   String
+  payload       Json                     @default("{}")
+  status        NotificationOutboxStatus @default(PENDING)
+  attempts      Int                      @default(0)
+  availableAt   DateTime                 @default(now())
+  processedAt   DateTime?
+  dedupeKey     String
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @default(now()) @updatedAt
+  tenant        Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([status, availableAt])
+  @@index([tenantId, status, availableAt])
+  @@index([tenantId, aggregateType, aggregateId])
+}
 
 model Notification {
   id            String                  @id @default(uuid()) @db.Uuid
