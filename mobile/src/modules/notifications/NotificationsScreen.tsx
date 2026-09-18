@@ -15,22 +15,40 @@ export function NotificationsScreen() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<'all' | 'unread'>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const query = useQuery({ queryKey: ['notifications', status], queryFn: () => notificationsApi.list(status) });
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    try { await query.refetch(); } finally { setRefreshing(false); }
+    try {
+      const result = await query.refetch();
+      setActionError(result.error ? 'Unable to refresh notifications.' : null);
+    } finally {
+      setRefreshing(false);
+    }
   }, [query]);
 
   const markAll = async () => {
-    await notificationsApi.markAllRead();
-    await qc.invalidateQueries({ queryKey: ['notifications'] });
+    try {
+      await notificationsApi.markAllRead();
+      setActionError(null);
+      await qc.invalidateQueries({ queryKey: ['notifications'] });
+    } catch {
+      setActionError('Unable to mark notifications as read.');
+    }
   };
 
   const open = async (item: MobileNotification) => {
-    if (!item.readAt) await notificationsApi.markRead(item.id);
-    await qc.invalidateQueries({ queryKey: ['notifications'] });
-    if (isSafeMobileNotificationPath(item.mobilePath)) router.push(item.mobilePath as never);
+    const destination = isSafeMobileNotificationPath(item.mobilePath) ? item.mobilePath : null;
+    try {
+      if (!item.readAt) await notificationsApi.markRead(item.id);
+      setActionError(null);
+      await qc.invalidateQueries({ queryKey: ['notifications'] });
+    } catch {
+      setActionError('Unable to update this notification.');
+    } finally {
+      if (destination) router.push(destination as never);
+    }
   };
 
   const rows = query.data?.rows ?? [];
@@ -54,6 +72,15 @@ export function NotificationsScreen() {
         </View>
         {unread > 0 ? <PressableMotion style={styles.markAll} onPress={markAll}><CheckCheck size={16} color="#FFFFFF" /><Text style={styles.markAllText}>Read all</Text></PressableMotion> : null}
       </View>
+
+      {query.isError || actionError ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.errorText}>{actionError ?? 'Unable to load notifications.'}</Text>
+          <PressableMotion style={styles.retryButton} onPress={() => void refresh()}>
+            <Text style={styles.retryText}>Retry</Text>
+          </PressableMotion>
+        </View>
+      ) : null}
 
       {query.isLoading ? <Text style={styles.empty}>Loading notifications…</Text> : rows.length === 0 ? (
         <View style={styles.emptyCard}><Bell size={32} color="#94A3B8" /><Text style={styles.emptyTitle}>{status === 'unread' ? 'No unread notifications' : 'No notifications yet'}</Text><Text style={styles.emptyText}>Routine save confirmations stay transient. Important activity appears here.</Text></View>
@@ -106,5 +133,9 @@ const styles = StyleSheet.create({
   emptyCard: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, borderRadius: 18, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
   emptyTitle: { color: '#334155', fontSize: 16, fontWeight: '700' },
   emptyText: { maxWidth: 280, textAlign: 'center', color: '#64748B', fontSize: 13, lineHeight: 18 },
-  empty: { color: '#64748B', padding: 24, textAlign: 'center' }
+  empty: { color: '#64748B', padding: 24, textAlign: 'center' },
+  errorCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 14, borderWidth: 1, borderColor: '#FECACA', backgroundColor: '#FEF2F2', padding: 12 },
+  errorText: { flex: 1, color: '#B91C1C', fontSize: 12.5, fontWeight: '700' },
+  retryButton: { borderRadius: 9, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#FCA5A5', paddingHorizontal: 10, paddingVertical: 7 },
+  retryText: { color: '#B91C1C', fontSize: 12, fontWeight: '800' }
 });
