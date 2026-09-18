@@ -413,6 +413,7 @@ model Plant {
   labourLedgers                  LabourLedger[]
   labourAccountSummaries         LabourAccountSummary[]
   notifications                  Notification[]
+  conditionStates                NotificationConditionState[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
