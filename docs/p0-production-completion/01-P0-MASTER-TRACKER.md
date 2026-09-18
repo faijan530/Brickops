@@ -54,21 +54,22 @@ N00–N06 are complete and removed from active development rows.
 
 | ID | Remaining task | Status |
 |---|---|---|
-| A01 | Own-session visibility + revoke one/revoke others + ownership-safe logout certification | VERIFYING |
-| A02 | Tenant business profile + timezone/locale/settings | BLOCKED |
+| A01 | Own-session visibility + revoke one/revoke others + ownership-safe logout certification | DONE |
+| A02 | Tenant business profile + timezone/locale/settings | NOT_STARTED |
 | A03 | Tenant logo storage/API/UI | BLOCKED |
 | A04 | Plant metadata + default-plant semantics | BLOCKED |
 | A05 | Active-plant validation/reselection + inactivation/access-removal safety | BLOCKED |
 | A06 | Canonical onboarding progress/resume/backfill completion | BLOCKED |
 | A07 | Web/Mobile/security/E2E/regression certification | BLOCKED |
 
-Current A01 reality:
-- implementation already exists on this branch;
-- `GET /api/v1/auth/sessions`;
-- `POST /api/v1/auth/sessions/:id/revoke`;
-- `POST /api/v1/auth/sessions/revoke-others`;
-- shared ownership-scoped session service;
-- tracker remains VERIFYING until focused BOLA/idempotency/current-session/password-reset regression evidence is added.
+A01 completion evidence:
+- required session endpoints are present;
+- shared ownership-scoped session service is present;
+- logout uses authenticated session identity, not a body-supplied target;
+- staff access/status changes and password reset reuse shared revoke-all behavior;
+- inactive-user fresh-login defect fixed in `db152976`;
+- focused BOLA/idempotency/current-session/revoke-race coverage added;
+- certification: `39-A01-SESSION-CERTIFICATION.md`.
 
 ### P2B-05D Production Operations Completion
 
@@ -170,8 +171,8 @@ Independent tracks may progress when they do not violate these gates, but only o
 
 ## 6. Recommended next execution order
 
-1. Finish **N07** certification; do not add more Notification features unless a concrete defect is found.
-2. Finish **A01 verification** because implementation already exists and tracker was stale.
+1. **N07 DONE** — do not add more Notification features unless a concrete defect is found.
+2. **A01 DONE** — session management/security certification complete.
 3. Continue **A02 → A07**.
 4. In parallel only when explicitly selected:
    - D00;
