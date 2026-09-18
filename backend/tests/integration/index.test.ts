@@ -44,7 +44,7 @@ import "./dashboard-profitability.p2c12.integration.test";
 import "./password-recovery.p2ae12.integration.test";
 import "./password-recovery-stale-flow.p2ae12.integration.test";
 import "./auth-sessions.p2b05a.integration.test";
-import "./tenant-profile.p2b05a.integration.test";
+import "./tenant-profile.p2b05a.integration.test";\nimport "./tenant-logo.p2b05a.integration.test";
 
 import "./notifications.p2a05.integration.test";
 
