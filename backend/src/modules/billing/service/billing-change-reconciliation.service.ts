@@ -191,7 +191,7 @@ export class BillingChangeReconciliationService {
       const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
       if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
 
-      await tx.tenantSubscription.update({
+      const after = await tx.tenantSubscription.update({
         where: { tenantId: locked.tenantId },
         data: {
           status: "CANCELLED",
@@ -244,6 +244,13 @@ export class BillingChangeReconciliationService {
         },
         update: {}
       });
+
+      await enqueueSubscriptionTransitionNotification({
+        before: subscription,
+        after,
+        eventType: "SUBSCRIPTION_CANCELLED",
+        idempotencyKey
+      }, tx);
 
       return { applied: true, changeRequestId: locked.changeRequestId, planId: subscription.planId, status: "CANCELLED" as const };
     });
