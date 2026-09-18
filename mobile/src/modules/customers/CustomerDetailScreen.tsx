@@ -171,7 +171,7 @@ export function CustomerDetailScreen() {
           customerName: receipt.payment.customer.name,
           receiptNumber: receipt.receiptNumber,
           amount: receipt.payment.amount,
-          remainingOutstanding: receipt.remainingOutstanding,
+          currentOutstanding: receipt.currentOutstanding,
           status: receipt.payment.status,
         }),
         mobile: receipt.payment.customer.mobile,
