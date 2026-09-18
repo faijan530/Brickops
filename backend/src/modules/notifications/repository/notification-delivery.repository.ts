@@ -82,7 +82,6 @@ export class NotificationDeliveryRepository {
       )
       ON CONFLICT ("outboxId", "userId", "channel") DO UPDATE SET
         "notificationId" = COALESCE("NotificationDelivery"."notificationId", EXCLUDED."notificationId"),
-        "provider" = EXCLUDED."provider",
         "updatedAt" = "NotificationDelivery"."updatedAt"
       RETURNING
         "id", "tenantId", "outboxId", "notificationId", "userId",
