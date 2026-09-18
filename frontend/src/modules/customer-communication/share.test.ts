@@ -30,7 +30,7 @@ describe("P2C-02 customer communication templates", () => {
       customerName: "Customer One",
       receiptNumber: "PAY-20260902-ABCDEF12",
       amount: 1250,
-      remainingOutstanding: 2500,
+      currentOutstanding: 2500,
       status: "REVERSED"
     });
     expect(message).toContain("REVERSED");
