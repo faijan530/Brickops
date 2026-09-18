@@ -38,42 +38,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 export class NotificationsService {
   private readonly repo = new NotificationsRepository();
 
-  private async syncOperationalAlerts(tenantId: string) {
-    const alerts = await prisma.alert.findMany({
-      where: {
-        tenantId,
-        isResolved: false,
-        severity: { in: ["HIGH", "CRITICAL"] },
-        createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }
-      },
-      orderBy: { createdAt: "desc" },
-      take: 50
-    });
-
-    for (const alert of alerts) {
-      const lowStock = alert.alertType.toUpperCase().includes("STOCK");
-      await this.publish({
-        tenantId,
-        plantId: alert.plantId ?? undefined,
-        eventType: `OPERATIONAL_ALERT_${alert.alertType}`,
-        category: lowStock ? "INVENTORY" : "OPERATIONS",
-        title: lowStock ? "Stock needs attention" : "Operational alert",
-        message: alert.message,
-        priority: alert.severity === "CRITICAL" ? "URGENT" : "HIGH",
-        roleNames: ["Owner", "Manager", "Supervisor", "Accountant"],
-        referenceType: alert.referenceType,
-        referenceId: alert.referenceId ?? undefined,
-        webPath: lowStock ? "/dashboard/inventory" : "/dashboard/alerts",
-        mobilePath: "/action-centre",
-        metadata: { alertId: alert.id, alertType: alert.alertType },
-        dedupeKey: `OPERATIONAL_ALERT:${alert.id}`,
-        includeActor: true
-      });
-    }
-  }
-
   async list(input: { tenantId: string; userId: string; status?: string; page?: number; pageSize?: number }) {
-    await this.syncOperationalAlerts(input.tenantId);
     const requestedPage = Number.isFinite(input.page) ? Math.trunc(input.page as number) : 1;
     const requestedPageSize = Number.isFinite(input.pageSize) ? Math.trunc(input.pageSize as number) : 20;
     const page = Math.max(1, requestedPage);
@@ -84,7 +49,6 @@ export class NotificationsService {
   }
 
   async unreadCount(tenantId: string, userId: string) {
-    await this.syncOperationalAlerts(tenantId);
     return { unreadCount: await this.repo.unreadCount(tenantId, userId) };
   }
 
