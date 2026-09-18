@@ -1,7 +1,6 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { NotificationsRepository } from "../repository/notifications.repository";
-import { ExpoPushService } from "./expo-push.service";
 import { NotificationPriority, PRIORITY_RANK, shouldDeliverInApp, shouldDeliverPush } from "./notification-policy";
 import { notificationStreamBroker } from "./notification-stream";
 import { buildNotificationRecipientWhere } from "./notification-targeting";
@@ -38,7 +37,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 
 export class NotificationsService {
   private readonly repo = new NotificationsRepository();
-  private readonly push = new ExpoPushService();
 
   private async syncOperationalAlerts(tenantId: string) {
     const alerts = await prisma.alert.findMany({
@@ -227,25 +225,9 @@ export class NotificationsService {
     const materialized = await this.materialize(input);
     if (!materialized || !materialized.created) return null;
 
-    if (materialized.pushUserIds.length) {
-      const devices = await this.repo.listEnabledDevices(input.tenantId, materialized.pushUserIds);
-      const result = await this.push.send({
-        notificationId: materialized.notificationId,
-        eventType: input.eventType,
-        category: input.category,
-        title: input.title,
-        message: input.message,
-        priority: input.priority,
-        mobilePath: input.mobilePath,
-        webPath: input.webPath,
-        devices
-      });
-      for (const token of result.invalidTokens) {
-        const device = devices.find((row) => row.token === token);
-        if (device) await this.repo.disableDevice(input.tenantId, device.userId, token);
-      }
-    }
-
+    // External providers are worker-only. This helper remains available for
+    // immediate in-app materialization (for example legacy Alert promotion)
+    // without making a request wait on network/provider I/O.
     return materialized.notificationId;
   }
 }
