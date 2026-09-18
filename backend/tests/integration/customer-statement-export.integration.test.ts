@@ -1,0 +1,144 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { prisma } from "../../src/core/prisma/client";
+import { CustomerStatementService } from "../../src/modules/customer-statement/service/customer-statement.service";
+import { buildCustomerStatementPdf } from "../../src/modules/customer-statement/service/customer-statement-pdf";
+import { registerTenant } from "../helpers/vendor-test.utils";
+
+test("integration: unified customer statement export is itemized, read-only, complete, and balance-safe", async () => {
+  const { request, token, tenantId, userId } = await registerTenant();
+
+  const plant = await prisma.plant.create({
+    data: {
+      tenantId,
+      name: `Statement Plant ${Date.now()}`,
+      address: "Village-kam, Post-Tiyara",
+      state: "Madhya Pradesh",
+      district: "Singrauli",
+      mobile: "7999109862",
+      status: "ACTIVE"
+    }
+  });
+  await prisma.userPlant.create({
+    data: { tenantId, userId, plantId: plant.id, isActive: true }
+  });
+
+  const brick = await prisma.brickSize.create({
+    data: {
+      tenantId,
+      name: "8 Inch Brick",
+      sizeLabel: "8 Inch",
+      status: "ACTIVE"
+    }
+  });
+  await prisma.finishedGoodsStock.create({
+    data: {
+      tenantId,
+      plantId: plant.id,
+      brickSizeId: brick.id,
+      availableQuantity: 5000
+    }
+  });
+
+  const customer = await request
+    .post("/api/v1/customers")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      name: `Statement Buyer ${Date.now()}`,
+      mobile: `98${Math.floor(10000000 + Math.random() * 89999999)}`,
+      address: "Singrauli, Madhya Pradesh"
+    });
+  assert.equal(customer.status, 201);
+  const customerId = customer.body.data.id as string;
+
+  const sale = await request
+    .post("/api/v1/sales")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId: plant.id,
+      customerId,
+      salesDate: new Date().toISOString(),
+      idempotencyKey: `statement-export-sale-${Date.now()}`,
+      invoiceType: "NON_GST",
+      receivedAmount: 0,
+      transportCharge: 40,
+      items: [{ brickSizeId: brick.id, quantity: 1000, rate: 5 }]
+    });
+  assert.equal(sale.status, 201, JSON.stringify(sale.body));
+
+  const payment = await request
+    .post("/api/v1/customer-payments")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      customerId,
+      amount: 3000,
+      paymentMethod: "UPI",
+      paymentDate: new Date().toISOString(),
+      notes: `Settlement for sale ${sale.body.data.id}`,
+      idempotencyKey: `statement-export-pay-${Date.now()}`
+    });
+  assert.equal(payment.status, 201, JSON.stringify(payment.body));
+
+  const before = {
+    ledger: await prisma.customerLedger.count({ where: { tenantId, customerId } }),
+    sales: await prisma.sale.count({ where: { tenantId, customerId } }),
+    payments: await prisma.customerPayment.count({ where: { tenantId, customerId } })
+  };
+
+  const service = new CustomerStatementService();
+  const screen = await service.getStatement({ tenantId, customerId, page: 1, pageSize: 1 });
+  assert.equal(screen.statement.openingBalance, 0);
+  assert.equal(screen.statement.closingBalance, 2040);
+  assert.equal(screen.ledger.pageSize, 1);
+
+  const exported = await service.getStatementExport({ tenantId, customerId });
+  assert.equal(exported.summary.openingBalance, 0);
+  assert.equal(exported.summary.totalBilling, 5040);
+  assert.equal(exported.summary.paymentsReceived, 3000);
+  assert.equal(exported.summary.closingBalance, 2040);
+  assert.equal(exported.transactions.length, before.ledger);
+  assert.equal(exported.transactions.at(-1)?.balanceAfter, exported.summary.closingBalance);
+
+  const saleTx = exported.transactions.find((row) => row.type === "SALE");
+  assert.ok(saleTx?.sale);
+  assert.match(saleTx.reference, /^INV-/);
+  assert.equal(saleTx.sale.items.length, 1);
+  assert.equal(saleTx.sale.items[0].name, "8 Inch Brick");
+  assert.equal(saleTx.sale.items[0].quantity, 1000);
+  assert.equal(saleTx.sale.items[0].rate, 5);
+  assert.equal(saleTx.sale.items[0].amount, 5000);
+  assert.equal(saleTx.sale.transportCharge, 40);
+  assert.equal(saleTx.sale.totalAmount, 5040);
+
+  const paymentTx = exported.transactions.find((row) => row.type === "PAYMENT");
+  assert.ok(paymentTx);
+  assert.match(paymentTx.reference, /^RCPT-/);
+  assert.equal(paymentTx.paymentMethod, "UPI");
+  assert.equal(paymentTx.credit, 3000);
+  assert.equal(paymentTx.note, "Payment settlement");
+  assert.ok(!String(paymentTx.note).includes(sale.body.data.id));
+
+  assert.deepEqual(exported.materialSummary, [
+    { name: "8 Inch Brick", code: "8 Inch", quantity: 1000, unit: "pcs" }
+  ]);
+
+  const pdf = buildCustomerStatementPdf(exported);
+  const pdfText = pdf.toString("latin1");
+  assert.match(pdfText, /8 Inch Brick/);
+  assert.match(pdfText, /Invoice Total/);
+  assert.match(pdfText, /UPI Payment/);
+  assert.doesNotMatch(pdfText, /Generated by BrickOps/i);
+
+  const after = {
+    ledger: await prisma.customerLedger.count({ where: { tenantId, customerId } }),
+    sales: await prisma.sale.count({ where: { tenantId, customerId } }),
+    payments: await prisma.customerPayment.count({ where: { tenantId, customerId } })
+  };
+  assert.deepEqual(after, before);
+
+  const futureFrom = new Date(Date.now() + 60_000).toISOString();
+  const ranged = await service.getStatement({ tenantId, customerId, dateFrom: futureFrom, page: 1, pageSize: 20 });
+  assert.equal(ranged.statement.openingBalance, 2040);
+  assert.equal(ranged.statement.closingBalance, 2040);
+  assert.equal(ranged.ledger.total, 0);
+});

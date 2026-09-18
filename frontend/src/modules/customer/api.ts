@@ -308,5 +308,10 @@ export const downloadCustomerStatementPdf = async (customerId: string, params?: 
     params,
     responseType: "blob"
   });
-  return response.data as Blob;
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  const match = disposition.match(/filename="([^"]+)"/i);
+  return {
+    blob: response.data as Blob,
+    fileName: match?.[1] ?? `customer-statement-${customerId}.pdf`
+  };
 };
