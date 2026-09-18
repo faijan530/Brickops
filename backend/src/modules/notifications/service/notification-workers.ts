@@ -2,6 +2,12 @@ import { logger } from "../../../core/logger";
 import { notificationDeliveryWorker } from "./notification-delivery.worker";
 import { notificationOutboxWorker } from "./notification-outbox.worker";
 
+let wakeNotificationWorker: (() => void) | null = null;
+
+export function requestNotificationWorkerRun() {
+  wakeNotificationWorker?.();
+}
+
 function positiveInt(value: string | undefined, fallback: number, max: number) {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 && parsed <= max ? parsed : fallback;
@@ -45,6 +51,8 @@ export function startNotificationWorkers() {
     }
   };
 
+  wakeNotificationWorker = () => { void run(); };
+
   const startup = setTimeout(() => { void run(); }, 10_000);
   const timer = setInterval(() => { void run(); }, intervalSeconds * 1000);
   startup.unref?.();
@@ -52,6 +60,7 @@ export function startNotificationWorkers() {
 
   logger.info({ intervalSeconds }, "notification worker started");
   return () => {
+    wakeNotificationWorker = null;
     clearTimeout(startup);
     clearInterval(timer);
   };
