@@ -112,7 +112,7 @@ export function SaleDetailScreen() {
       });
       setShareMessage(
         sale.salesStatus === 'CANCELLED'
-          ? `CANCELLED / HISTORICAL DOCUMENT\n${baseMessage}\nThis sale has been cancelled in BrickOps.`
+          ? `CANCELLED / HISTORICAL DOCUMENT\n${baseMessage}\nThis sale has been cancelled.`
           : baseMessage,
       );
       setShareOpen(true);
@@ -137,7 +137,7 @@ export function SaleDetailScreen() {
       const status = await shareAuthenticatedPdf({
         path: `/invoices/${sale.id}/pdf`,
         fileName: `${sale.invoiceNumber || `invoice-${sale.id}`}.pdf`,
-        title: sale.invoiceNumber ? `Invoice ${sale.invoiceNumber}` : 'BrickOps Invoice',
+        title: sale.invoiceNumber ? `Invoice ${sale.invoiceNumber}` : 'Invoice',
       });
       setShareStatus(status);
       await recordInvoiceShare();
