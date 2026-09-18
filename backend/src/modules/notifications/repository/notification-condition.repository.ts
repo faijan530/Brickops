@@ -35,8 +35,20 @@ export class NotificationConditionRepository {
     referenceId: string;
     fingerprint: string;
     onActivated?: (state: NotificationConditionStateRow, tx: Prisma.TransactionClient) => Promise<void>;
-  }) {
-    return prisma.$transaction(async (tx) => {
+  }, tx?: Prisma.TransactionClient) {
+    if (tx) return this.activateWithTx(input, tx);
+    return prisma.$transaction((transaction) => this.activateWithTx(input, transaction));
+  }
+
+  private async activateWithTx(input: {
+    tenantId: string;
+    plantId?: string | null;
+    conditionType: string;
+    referenceType: string;
+    referenceId: string;
+    fingerprint: string;
+    onActivated?: (state: NotificationConditionStateRow, tx: Prisma.TransactionClient) => Promise<void>;
+  }, tx: Prisma.TransactionClient) {
       const lockKey = conditionLockKey(input);
       await tx.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
@@ -112,16 +124,23 @@ export class NotificationConditionRepository {
       const state = rows[0]!;
       if (activated && input.onActivated) await input.onActivated(state, tx);
       return { state, activated };
-    });
   }
-
   async clear(input: {
     tenantId: string;
     conditionType: string;
     referenceType: string;
     referenceId: string;
-  }) {
-    return prisma.$transaction(async (tx) => {
+  }, tx?: Prisma.TransactionClient) {
+    if (tx) return this.clearWithTx(input, tx);
+    return prisma.$transaction((transaction) => this.clearWithTx(input, transaction));
+  }
+
+  private async clearWithTx(input: {
+    tenantId: string;
+    conditionType: string;
+    referenceType: string;
+    referenceId: string;
+  }, tx: Prisma.TransactionClient) {
       const lockKey = conditionLockKey(input);
       await tx.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
@@ -148,7 +167,6 @@ export class NotificationConditionRepository {
       `);
 
       return rows[0] ?? null;
-    });
   }
 }
 
