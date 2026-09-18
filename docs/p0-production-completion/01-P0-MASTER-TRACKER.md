@@ -89,6 +89,15 @@ A03 completion evidence:
 - Mobile real API parity retained for A07 UI completion;
 - certification: `41-A03-TENANT-LOGO-CERTIFICATION.md`.
 
+A04 completion evidence:
+- additive plant latitude/longitude/timezone;
+- migration repairs legacy defaults and enforces one default;
+- first-plant/default fallback/reactivation policy is deterministic;
+- Owner-only transactional `POST /api/v1/plants/:id/set-default`;
+- Web/Mobile shared plant clients extended;
+- focused concurrency/security/regression coverage;
+- certification: `42-A04-PLANT-METADATA-DEFAULT-CERTIFICATION.md`.
+
 ### P2B-05D Production Operations Completion
 
 | ID | Remaining task | Status |
