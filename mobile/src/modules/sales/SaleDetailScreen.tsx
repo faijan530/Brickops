@@ -157,7 +157,7 @@ export function SaleDetailScreen() {
       const status = await openWhatsAppMessage({
         message: editedMessage,
         mobile: sale.customer?.mobile || sale.customerMobile,
-        title: sale.invoiceNumber ? `Invoice ${sale.invoiceNumber}` : 'BrickOps Invoice',
+        title: sale.invoiceNumber ? `Invoice ${sale.invoiceNumber}` : 'Invoice',
       });
       setShareStatus(status);
       await recordInvoiceShare();
