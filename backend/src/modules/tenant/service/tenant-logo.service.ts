@@ -55,7 +55,7 @@ export class TenantLogoService {
     if (!storageKey) return { available: false, url: null };
 
     try {
-      const object = await this.storage.get(tenantId, storageKey);
+      const object = await this.storage.stat(tenantId, storageKey);
       return {
         available: Boolean(object),
         url: object ? LOGO_URL : null
