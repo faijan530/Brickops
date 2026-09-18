@@ -1,3 +1,4 @@
+import { inflateSync } from "node:zlib";
 import { AppError } from "../../../core/exceptions/app-error";
 
 export const MAX_TENANT_LOGO_BYTES = 512 * 1024;
@@ -63,6 +64,8 @@ function inspectPng(bytes: Buffer): ImageInfo {
   let sawHeader = false;
   let sawData = false;
   let sawEnd = false;
+  let colorChannels = 0;
+  const idatChunks: Buffer[] = [];
 
   while (offset + 12 <= bytes.length) {
     const length = bytes.readUInt32BE(offset);
@@ -83,15 +86,25 @@ function inspectPng(bytes: Buffer): ImageInfo {
       if (sawHeader || length !== 13) throw logoValidationError("PNG logo header is invalid.");
       width = bytes.readUInt32BE(dataStart);
       height = bytes.readUInt32BE(dataStart + 4);
+      const bitDepth = bytes[dataStart + 8];
+      const colorType = bytes[dataStart + 9];
       const compression = bytes[dataStart + 10];
       const filter = bytes[dataStart + 11];
       const interlace = bytes[dataStart + 12];
-      if (compression !== 0 || filter !== 0 || (interlace !== 0 && interlace !== 1)) {
-        throw logoValidationError("PNG logo uses an unsupported encoding.");
+      if (
+        bitDepth !== 8
+        || (colorType !== 2 && colorType !== 6)
+        || compression !== 0
+        || filter !== 0
+        || interlace !== 0
+      ) {
+        throw logoValidationError("PNG logo must be a non-interlaced 8-bit RGB or RGBA image.");
       }
+      colorChannels = colorType === 6 ? 4 : 3;
       sawHeader = true;
     } else if (type === "IDAT") {
       sawData = true;
+      idatChunks.push(bytes.subarray(dataStart, dataEnd));
     } else if (type === "IEND") {
       if (length !== 0) throw logoValidationError("PNG logo end marker is invalid.");
       sawEnd = true;
@@ -102,11 +115,31 @@ function inspectPng(bytes: Buffer): ImageInfo {
     offset = next;
   }
 
-  if (!sawHeader || !sawData || !sawEnd || offset !== bytes.length) {
+  if (!sawHeader || !sawData || !sawEnd || offset !== bytes.length || !colorChannels) {
     throw logoValidationError("PNG logo is incomplete or contains trailing data.");
   }
 
   validateDimensions(width, height);
+
+  try {
+    const decoded = inflateSync(Buffer.concat(idatChunks), {
+      maxOutputLength: height * (1 + width * colorChannels)
+    });
+    const expectedLength = height * (1 + width * colorChannels);
+    if (decoded.length !== expectedLength) {
+      throw logoValidationError("PNG logo pixel data does not match its dimensions.");
+    }
+    const rowLength = 1 + width * colorChannels;
+    for (let row = 0; row < height; row += 1) {
+      if (decoded[row * rowLength] > 4) {
+        throw logoValidationError("PNG logo uses an invalid scanline filter.");
+      }
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw logoValidationError("PNG logo pixel data is corrupt.");
+  }
+
   return { mimeType: "image/png", width, height };
 }
 
