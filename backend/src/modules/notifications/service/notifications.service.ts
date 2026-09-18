@@ -130,7 +130,10 @@ export class NotificationsService {
     const provider = input.provider.toUpperCase();
     if (!["WEB", "ANDROID", "IOS"].includes(platform)) throw new AppError("Unsupported notification device platform", 400, "NOTIFICATION_DEVICE_PLATFORM_INVALID");
     if (!["EXPO", "FCM", "APNS", "WEB_PUSH"].includes(provider)) throw new AppError("Unsupported notification provider", 400, "NOTIFICATION_DEVICE_PROVIDER_INVALID");
-    await this.repo.registerDevice({ ...input, platform, provider, token: input.token.trim() });
+    const changed = await this.repo.registerDevice({ ...input, platform, provider, token: input.token.trim() });
+    if (!changed) {
+      throw new AppError("Push token is already registered to another active account", 409, "NOTIFICATION_DEVICE_TOKEN_IN_USE");
+    }
     return { registered: true };
   }
 
