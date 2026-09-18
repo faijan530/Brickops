@@ -14,6 +14,9 @@ export class PlantService {
     state: string;
     district: string;
     mobile?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    timezone?: string | null;
     ipAddress?: string;
   }) {
     return this.plantRepository.createPlant(payload);
@@ -47,7 +50,12 @@ export class PlantService {
       }
     }
 
-    const updated = await this.plantRepository.updatePlant(payload.tenantId, payload.plantId, payload.updates);
+    const updated = await this.plantRepository.updatePlant(
+      payload.tenantId,
+      payload.plantId,
+      payload.updates,
+      { userId: payload.userId, ipAddress: payload.ipAddress }
+    );
     if (updated.count === 0) {
       throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
     }
@@ -86,5 +94,28 @@ export class PlantService {
     }
 
     return updated.plant;
+  }
+
+  async setDefaultPlant(payload: {
+    tenantId: string;
+    plantId: string;
+    userId: string;
+    roleName?: string;
+    ipAddress?: string;
+  }) {
+    if (payload.roleName !== "Owner") {
+      throw new AppError(
+        "Only the account Owner can change the default plant",
+        403,
+        "PLANT_DEFAULT_FORBIDDEN"
+      );
+    }
+
+    return this.plantRepository.setDefaultPlant({
+      tenantId: payload.tenantId,
+      plantId: payload.plantId,
+      userId: payload.userId,
+      ipAddress: payload.ipAddress
+    });
   }
 }
