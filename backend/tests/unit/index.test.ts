@@ -38,3 +38,5 @@ import "./invoice-amount-in-words.p2a-e13.test";
 import "./invoice-pdf.p2a-e13.test";
 import "./labour-calc.test";
 import "./labour-category.test";
+import "./notification-policy.test";
+import "./notification-targeting.test";
