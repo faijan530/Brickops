@@ -1,5 +1,6 @@
 import { logger } from "../../../core/logger";
 import { lowStockNotificationEvaluator } from "./low-stock-notification.evaluator";
+import { subscriptionRiskNotificationEvaluator } from "./subscription-risk-notification.evaluator";
 
 function positiveInt(value: string | undefined, fallback: number, max: number) {
   const parsed = Number(value);
@@ -9,6 +10,7 @@ function positiveInt(value: string | undefined, fallback: number, max: number) {
 export async function runNotificationEvaluatorsOnce() {
   const batchSize = positiveInt(process.env.NOTIFICATION_EVALUATOR_BATCH_SIZE, 100, 500);
   const lowStock = await lowStockNotificationEvaluator.runOnce(batchSize);
+  const subscriptionRisk = await subscriptionRiskNotificationEvaluator.runOnce(batchSize);
 
   if (lowStock.activated > 0 || lowStock.cleared > 0) {
     logger.info({
@@ -18,7 +20,15 @@ export async function runNotificationEvaluatorsOnce() {
     }, "notification evaluator cycle changed condition state");
   }
 
-  return { lowStock };
+  if (subscriptionRisk.activated > 0 || subscriptionRisk.cleared > 0) {
+    logger.info({
+      module: "notification-evaluator",
+      evaluator: "subscription-risk",
+      subscriptionRisk
+    }, "notification evaluator cycle changed condition state");
+  }
+
+  return { lowStock, subscriptionRisk };
 }
 
 export function startNotificationEvaluators() {
