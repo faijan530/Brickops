@@ -10,13 +10,15 @@ This directory is the single execution authority for consolidating all already-d
 
 ## Required execution order
 
-1. Read `00-AGENT-EXECUTION-RULES.md`.
-2. Read `01-P0-MASTER-TRACKER.md`.
-3. Read the row for the current task in `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` **before editing code**.
-4. If consolidation is not complete, execute the first non-DONE `INT-xx` task from `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
-5. After `INT-13 P0_CONSOLIDATED_BASELINE_READY`, execute only dependency-unblocked P0 tasks.
-6. Finish with `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
-7. Only after final certification open the PR from `integration/p0-production-ready` to `release/phase-2`.
+1. Read `16-LOW-REASONING-AGENT-RUNBOOK.md`.
+2. Read `00-AGENT-EXECUTION-RULES.md`.
+3. Read `01-P0-MASTER-TRACKER.md`.
+4. Read the row for the current task in `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` **before editing code**.
+5. Consult `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` whenever the task touches a product/business boundary.
+6. If consolidation is not complete, execute the first non-DONE `INT-xx` task from `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
+7. After `INT-13 P0_CONSOLIDATED_BASELINE_READY`, execute only dependency-unblocked P0 tasks.
+8. Finish with `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
+9. Only after final certification open the PR from `integration/p0-production-ready` to `release/phase-2`.
 
 ## Core rule
 
