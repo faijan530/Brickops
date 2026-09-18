@@ -37,6 +37,7 @@ export function pushBodyForCategory(category: string, message: string) {
     : message;
 }
 
+/** @deprecated Use the durable NotificationDeliveryWorker provider boundary instead. */
 export class ExpoPushService {
   async send(input: PushInput): Promise<{ invalidTokens: string[] }> {
     const devices = input.devices.filter((device) => device.provider.toUpperCase() === "EXPO" && EXPO_TOKEN_RE.test(device.token));
@@ -89,7 +90,10 @@ export class ExpoPushService {
       } catch (error) {
         // Push is an external side effect. A provider/network outage must never make
         // the underlying BrickOps business transaction fail.
-        logger.warn({ error, eventType: input.eventType }, "expo push transport failed");
+        logger.warn({
+          eventType: input.eventType,
+          errorName: error instanceof Error ? error.name : "UnknownError"
+        }, "expo push transport failed");
       }
     }
 
