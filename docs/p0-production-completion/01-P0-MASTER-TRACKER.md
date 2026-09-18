@@ -28,9 +28,9 @@ No old P0 feature branch remains an active development branch after consolidatio
 | INT-08 | WhatsApp semantic integration audit | DONE | audit 23-INT08; current-balance/filename/PDF-text/branding/zero-due fixes committed; shared source auth+Unicode gaps carried forward; no CI/workflow |
 | INT-09 | Verify P2C-11 already contained; do not re-merge | DONE | feature head fully contained (integration +480/-0); audit 24-INT09; runtime periodic enforcement still OFF by default; no CI/workflow |
 | INT-10 | Verify P2C-12 already contained; do not re-merge | DONE | feature head fully contained (+287/-0); responsibility assignee defect fixed c7e35a96 + test 43fd163d + Web b080262f; audit 25-INT10; no CI/workflow |
-| INT-11 | Search for any other unique already-developed P0 work | NOT_STARTED | |
-| INT-12 | Combined consolidated baseline verification | NOT_STARTED | |
-| INT-13 | Declare P0_CONSOLIDATED_BASELINE_READY | BLOCKED | needs INT-01…12 |
+| INT-11 | Search for any other unique already-developed P0 work | DONE | audit 26-INT11; no additional safe P0 branch merge required; Sales Edit excluded by immutable-sale authority; stale profile branches are reference only; no CI/workflow |
+| INT-12 | Combined consolidated baseline verification | DONE | manual/static audit 27-INT12; branch +198/-0 vs release; branding + Owner-scope consolidation defects fixed; executable suites not run here; no CI/workflow |
+| INT-13 | Declare P0_CONSOLIDATED_BASELINE_READY | IN_PROGRESS | INT-00…12 evidence review started |
 
 No new implementation task below should begin before INT-13 unless the user explicitly changes sequencing.
 
