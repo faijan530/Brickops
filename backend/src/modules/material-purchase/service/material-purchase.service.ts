@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { MaterialPurchaseRepository } from "../repository/material-purchase.repository";
 
@@ -95,7 +96,7 @@ export class MaterialPurchaseService {
       if (!input.cashierId) throw new AppError("Cashier is required for cash payments", 400, "MATERIAL_PURCHASE_CASHIER_REQUIRED");
     }
 
-    return this.repo.createWithFinancials({
+    const result = await this.repo.createWithFinancials({
       tenantId: input.tenantId,
       plantId: input.plantId,
       vendorId: input.vendorId,
@@ -122,6 +123,17 @@ export class MaterialPurchaseService {
       useAdvance: input.useAdvance,
       advanceApplyAmount: typeof input.advanceApplyAmount === "number" ? new Prisma.Decimal(input.advanceApplyAmount) : undefined
     });
+
+    if (!result.reused) {
+      await businessNotificationHooks.materialPurchaseRecorded({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: input.plantId,
+        purchaseId: result.purchase.id,
+        totalAmount: result.purchase.totalAmount
+      });
+    }
+    return result;
   }
 
   async delete(input: { tenantId: string; purchaseId: string; userId: string; reason: string; ipAddress?: string; }) {
@@ -131,6 +143,14 @@ export class MaterialPurchaseService {
     const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
     this.ensurePlantAccess(plantScope, purchase.plantId);
 
-    return this.repo.deleteWithFinancials(input);
+    const result = await this.repo.deleteWithFinancials(input);
+    await businessNotificationHooks.materialPurchaseDeleted({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      plantId: purchase.plantId,
+      purchaseId: purchase.id,
+      reason: input.reason
+    });
+    return result;
   }
 }
