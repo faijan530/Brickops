@@ -21,7 +21,7 @@ export class TenantController {
     const logo = await this.tenantLogoService.get(req.auth!.tenantId);
     res.setHeader("Content-Type", logo.mimeType);
     res.setHeader("Content-Length", String(logo.sizeBytes));
-    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Content-Disposition", "inline");
     res.status(200).send(logo.bytes);
   };
