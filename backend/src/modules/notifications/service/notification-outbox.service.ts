@@ -7,7 +7,7 @@ const MAX_PAYLOAD_BYTES = 16 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FORBIDDEN_PAYLOAD_KEY = /(password|passcode|otp|token|secret|authorization|cookie|api[_-]?key|tenant[_-]?id)/i;
 
-type OutboxDb = Pick<Prisma.TransactionClient, "$queryRaw">;
+export type NotificationOutboxDb = Pick<Prisma.TransactionClient, "$queryRaw">;
 
 type OutboxRow = {
   id: string;
@@ -120,7 +120,7 @@ export function normalizeNotificationOutboxInput(input: NotificationOutboxInput)
 }
 
 export class NotificationOutboxService {
-  async enqueue(input: NotificationOutboxInput, db: OutboxDb = prisma): Promise<OutboxRow> {
+  async enqueue(input: NotificationOutboxInput, db: NotificationOutboxDb = prisma): Promise<OutboxRow> {
     const normalized = normalizeNotificationOutboxInput(input);
     const id = randomUUID();
 
