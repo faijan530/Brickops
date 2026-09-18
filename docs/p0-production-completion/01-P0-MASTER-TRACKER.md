@@ -1,72 +1,78 @@
-# BrickOps — ALL P0 Production Completion Master Tracker
+# BrickOps — P0 Remaining Development Tracker
 
 Status: ACTIVE  
 Authoritative working branch: `integration/p0-production-ready`  
-Created from: `release/phase-2@fe468f426923d04e36dcaf486efc9f0fb286fdad`  
+Base/current main integration branch: `release/phase-2@fe468f426923d04e36dcaf486efc9f0fb286fdad`  
 Final target: PR back to `release/phase-2` only after full P0 certification.
 
-## 1. Program policy
+## 1. Purpose
 
-For this program `release/phase-2` is treated as the current main integration branch. `master` is intentionally ignored until later reconciliation.
+This file is the **active development tracker only**.
 
-All existing P0 code is first consolidated into this one branch. Then every remaining task is implemented on this same branch using tiny, immediately committed changes.
+It intentionally excludes work that is already delivered, already consolidated, or already completed/audited.
 
-No old P0 feature branch remains an active development branch after consolidation.
+Completed evidence remains preserved under `docs/p0-production-completion/` and must not be rebuilt.
 
-## 2. Stage A — Mandatory consolidation first
+### Removed from active development tracking
 
-| ID | Task | Status | Evidence |
-|---|---|---|---|
-| INT-00 | Create integration/p0-production-ready from current release/phase-2 | DONE | base fe468f426923d04e36dcaf486efc9f0fb286fdad |
-| INT-01 | Install authoritative tracker + full PRD/DLD pack | DONE | 20/20 required docs present; all 114 executable task IDs mapped to testing rows; single-branch consistency audit PASS |
-| INT-02 | Re-audit/freeze all historical P0 source branches | DONE | audit commit 29b5dd3f; Customer Statement CLEAN_AHEAD, Notifications/WhatsApp DIVERGED, P2C-11/12 ALREADY_CONTAINED |
-| INT-03 | Merge unified Customer Statement/PDF branch | DONE | PR #45 merged as 2991e431; source now 0 commits ahead; manual diff/source/test review PASS; no CI/workflow used |
-| INT-04 | Verify integrated Customer Statement baseline | DONE | manual audit 19-INT04; period-scoped advance defect fixed in aef187b9/e79146cf/52511c09; no CI/workflow |
-| INT-05 | Controlled merge of stale Notifications branch | DONE | controlled port complete; PR #46 closed unmerged; audit 20-INT05; forward migration 20260918160000; no CI/workflow |
-| INT-06 | Notifications semantic integration audit | DONE | audit 21-INT06; targeting/token/pagination/deep-link/urgent-policy fixes committed; no CI/workflow |
-| INT-07 | Controlled merge of stale WhatsApp/Communication branch | DONE | controlled port complete; all 28 PR #47 files accounted for; PR closed unmerged; audit 22-INT07; no CI/workflow |
-| INT-08 | WhatsApp semantic integration audit | DONE | audit 23-INT08; current-balance/filename/PDF-text/branding/zero-due fixes committed; shared source auth+Unicode gaps carried forward; no CI/workflow |
-| INT-09 | Verify P2C-11 already contained; do not re-merge | DONE | feature head fully contained (integration +480/-0); audit 24-INT09; runtime periodic enforcement still OFF by default; no CI/workflow |
-| INT-10 | Verify P2C-12 already contained; do not re-merge | DONE | feature head fully contained (+287/-0); responsibility assignee defect fixed c7e35a96 + test 43fd163d + Web b080262f; audit 25-INT10; no CI/workflow |
-| INT-11 | Search for any other unique already-developed P0 work | DONE | audit 26-INT11; no additional safe P0 branch merge required; Sales Edit excluded by immutable-sale authority; stale profile branches are reference only; no CI/workflow |
-| INT-12 | Combined consolidated baseline verification | DONE | manual/static audit 27-INT12; branch +198/-0 vs release; branding + Owner-scope consolidation defects fixed; executable suites not run here; no CI/workflow |
-| INT-13 | Declare P0_CONSOLIDATED_BASELINE_READY | DONE | declaration 28-INT13; Stage-A evidence complete at manual/static level; historical branches frozen; final executable release gate remains REL01/REL02 |
+The following are **not development tasks anymore**:
 
-No new implementation task below should begin before INT-13 unless the user explicitly changes sequencing.
+- INT-00…INT-13 — consolidation completed; evidence: docs 18–28.
+- N00…N06 — Notifications implementation tasks completed; evidence: docs 29–35.
+- A00 — Auth/Tenant/Plant/Onboarding baseline reconciliation completed; evidence: doc 37.
+- P2C-11 — already contained in `release/phase-2`; regression only.
+- P2C-12 / P2C-12.2 — already contained in `release/phase-2`; regression only.
 
-Detailed instructions: `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
-Mandatory testing for every task: `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`.
-Mandatory low-reasoning workflow: `16-LOW-REASONING-AGENT-RUNBOOK.md`.
-Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
+Do not recreate any of the above from old feature branches.
 
-## 3. Stage B — P0 prerequisite/completion modules
+## 2. Current branch reality
 
-### P2A-05 Notifications
-| ID | Task | Status |
+Live comparison:
+
+```text
+release/phase-2
+  fe468f426923d04e36dcaf486efc9f0fb286fdad
+
+integration/p0-production-ready
+  371+ commits ahead at latest reconciliation
+  0 commits behind release/phase-2
+```
+
+The integration branch is the sole P0 development source of truth.
+
+## 3. Active P0 development queue
+
+### P2A-05 Notifications & Alerts
+
+| ID | Remaining task | Status |
 |---|---|---|
-| N00 | Post-consolidation notification baseline audit | DONE |
-| N01 | Notification schema/API baseline hardening | DONE |
-| N02 | Web bell/center/preferences/SSE certification | DONE |
-| N03 | Mobile notification center/push/deep-link certification | DONE |
-| N04 | Durable NotificationOutbox + enqueue boundary | DONE |
-| N05 | NotificationDelivery + retry worker + provider boundary | DONE |
-| N06 | Scheduled/actionable evaluators + stale-event suppression | DONE |
 | N07 | Final P2A-05 security/concurrency/E2E certification | VERIFYING |
 
-### P2B-05A Auth/Tenant/Plant/Onboarding
-| ID | Task | Status |
+N00–N06 are complete and removed from active development rows.
+
+### P2B-05A Auth / Tenant / Plant / Onboarding Completion
+
+| ID | Remaining task | Status |
 |---|---|---|
-| A00 | Reconcile already-implemented scope on consolidated branch | DONE |
-| A01 | Own-session visibility + revoke/revoke-others | BLOCKED |
+| A01 | Own-session visibility + revoke one/revoke others + ownership-safe logout certification | VERIFYING |
 | A02 | Tenant business profile + timezone/locale/settings | BLOCKED |
 | A03 | Tenant logo storage/API/UI | BLOCKED |
-| A04 | Plant metadata + default plant semantics | BLOCKED |
-| A05 | Active-plant invalidation/reselection + inactivation safety | BLOCKED |
-| A06 | Onboarding progress/resume completion | BLOCKED |
-| A07 | UI/security/E2E/regression certification | BLOCKED |
+| A04 | Plant metadata + default-plant semantics | BLOCKED |
+| A05 | Active-plant validation/reselection + inactivation/access-removal safety | BLOCKED |
+| A06 | Canonical onboarding progress/resume/backfill completion | BLOCKED |
+| A07 | Web/Mobile/security/E2E/regression certification | BLOCKED |
 
-### P2B-05D Production Completion
-| ID | Task | Status |
+Current A01 reality:
+- implementation already exists on this branch;
+- `GET /api/v1/auth/sessions`;
+- `POST /api/v1/auth/sessions/:id/revoke`;
+- `POST /api/v1/auth/sessions/revoke-others`;
+- shared ownership-scoped session service;
+- tracker remains VERIFYING until focused BOLA/idempotency/current-session/password-reset regression evidence is added.
+
+### P2B-05D Production Operations Completion
+
+| ID | Remaining task | Status |
 |---|---|---|
 | D00 | Machine/Shift master prerequisite slice if still absent | NOT_STARTED |
 | D01 | Machine/shift/supervisor/planned-qty production references | BLOCKED |
@@ -78,93 +84,154 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 | D07 | History filters/reports/dashboard/alerts integration | BLOCKED |
 | D08 | Final P2B-05D certification | BLOCKED |
 
-## 4. Stage C — Live P0 Customer Statement/PDF
+### Unified Customer Statement / PDF
 
-| ID | Task | Status |
+| ID | Remaining task | Status |
 |---|---|---|
-| CS00 | Post-consolidation statement baseline audit | NOT_STARTED |
-| CS01 | Authoritative export dataset | BLOCKED |
-| CS02 | Production PDF layout/content/identity | BLOCKED |
+| CS00 | Reconcile integrated statement implementation against final requirements | NOT_STARTED |
+| CS01 | Authoritative export dataset certification/gap closure | BLOCKED |
+| CS02 | Production PDF layout/content/plant identity certification | BLOCKED |
 | CS03 | Security/large-statement/HTTP hardening | BLOCKED |
-| CS04 | Web download/print parity | BLOCKED |
-| CS05 | Mobile same-endpoint download/share parity | BLOCKED |
+| CS04 | Web exact-server-PDF parity | BLOCKED |
+| CS05 | Mobile exact-same-endpoint download/share parity | BLOCKED |
 | CS06 | Financial/date/transport/itemization regression | BLOCKED |
 | CS07 | Final unified statement certification | BLOCKED |
 
-## 5. Stage D — Phase 2C P0 modules
+Note: substantial statement implementation is already consolidated on this branch. CS00 must classify PRESENT/PARTIAL/MISSING first; do not rebuild existing statement code.
 
-### P2C-01 Curing & Ready Stock
-C01-00…C01-08 are BLOCKED until INT-13 and P2B-05D completion.
+### P2C-01 Curing & Ready-to-Sell Stock
 
-### P2C-02 WhatsApp/Customer Communication
-W00…W07 are BLOCKED until INT-13. W03 Statement Sharing additionally depends on CS07.
+C01-00…C01-08 remain development work, gated by D08.
 
-### P2C-03 Referral/Credits
-R03-00…R03-09 are BLOCKED until INT-13.
+### P2C-02 WhatsApp / Customer Communication
 
-### P2C-05 Adoption
-AD05-00…AD05-08 are BLOCKED until INT-13 and A07.
+W00…W07 remain completion/certification work.
 
-### P2C-04 Acquisition
-AC04-00…AC04-08 are BLOCKED until INT-13, R03-09 and AD05-08.
+Substantial implementation is already consolidated on this branch. W00 must reconcile current code before any new implementation.
 
-### Minimum P2C-07 Support Knowledge Prerequisite
-H07-00…H07-04 are BLOCKED until INT-13.
+W03 statement sharing additionally depends on CS07.
 
-### P2C-10 Support
-SUP10-00…SUP10-12 are BLOCKED until INT-13, N07 and H07-04.
+### P2C-03 Referral Rewards / Promotions / Subscription Credits
 
-### Already delivered
-- P2C-11 Plan Entitlements/Usage/Tenant Analytics — already in release baseline; no duplicate implementation.
-- P2C-12 Multi-Plant Responsibility/Owner Monitoring — already in release baseline; no duplicate implementation.
+R03-00…R03-09 remain development work.
 
-## 6. Dependency graph after consolidation
+### P2C-05 Trial Activation & Adoption Tracking
+
+AD05-00…AD05-08 remain development work and depend on A07.
+
+### P2C-04 Acquisition Attribution / Campaign / Partner Codes
+
+AC04-00…AC04-08 remain development work and depend on R03-09 + AD05-08.
+
+### Minimum P2C-07 Contextual Help Prerequisite
+
+H07-00…H07-04 remain development work.
+
+Only the minimum support prerequisite slice is P0.
+
+### P2C-10 Customer Support & Assisted Service
+
+SUP10-00…SUP10-12 remain development work and depend on N07 + H07-04.
+
+## 4. Explicit Phase-2 exclusions
+
+These capabilities are already in the `release/phase-2` base and therefore **must not be reimplemented from this tracker**:
+
+### P2C-11 — Plan Entitlements / Usage Metering / Tenant Analytics
+
+- already delivered through PR #36;
+- historical feature branch has zero unique commits against release;
+- keep only regression evidence in final release certification.
+
+### P2C-12 / P2C-12.2 — Multi-Plant Responsibility / Owner Monitoring / Multi-Plant Creation
+
+- already delivered through PR #41/current Phase-2 code;
+- backend, Web and Mobile implementation already exists;
+- reopen only a concrete regression or unmet acceptance criterion;
+- keep only regression evidence in final release certification.
+
+## 5. Active dependency graph
 
 ```text
-INT-13
- ├─ N00…N07 ────────────────┐
- ├─ A00…A07 → AD05… ────────┼→ AC04…
- ├─ D00…D08 → C01…          │
- ├─ CS00…CS07 → W03         │
- ├─ W00…W07                 │
- ├─ R03…R03-09 ─────────────┘
- └─ H07… + N07 → SUP10…
+N07 ───────────────────────────────→ P2C-10
+H07-00…H07-04 ────────────────────→ P2C-10
+
+A01 → A02/A03/A04/A05/A06 → A07
+A07 ───────────────────────────────→ P2C-05 → P2C-04
+
+D00 → D01…D08 ────────────────────→ P2C-01
+
+CS00…CS07 ────────────────────────→ P2C-02 W03
+
+P2C-03 ───────────────────────────→ P2C-04
 ```
 
-Independent tasks may be selected after INT-13, but only one task is executed/committed at a time on this branch.
+Independent tracks may progress when they do not violate these gates, but only one bounded task is implemented/verified/committed at a time.
 
-## 7. Stage E — Final combined certification
+## 6. Recommended next execution order
 
-| ID | Task | Status |
+1. Finish **N07** certification; do not add more Notification features unless a concrete defect is found.
+2. Finish **A01 verification** because implementation already exists and tracker was stale.
+3. Continue **A02 → A07**.
+4. In parallel only when explicitly selected:
+   - D00;
+   - CS00;
+   - W00;
+   - R03-00;
+   - H07-00.
+5. Then dependency-gated modules:
+   - D08 → C01;
+   - A07 → AD05 → AC04;
+   - R03 → AC04;
+   - N07 + H07 → SUP10.
+6. Final REL00…REL03 certification.
+7. PR `integration/p0-production-ready → release/phase-2`.
+
+## 7. Final release certification
+
+| ID | Remaining task | Status |
 |---|---|---|
-| REL00 | Confirm every required P0 task DONE/NOT_REQUIRED with evidence | BLOCKED |
+| REL00 | Confirm every active required P0 task DONE/NOT_REQUIRED with evidence | BLOCKED |
 | REL01 | DB migration + tenant/plant/security/integrity certification | BLOCKED |
-| REL02 | Combined backend/web/mobile regression & E2E | BLOCKED |
+| REL02 | Combined backend/Web/Mobile regression & E2E, including P2C-11/P2C-12 regression | BLOCKED |
 | REL03 | Production release-candidate review for PR to release/phase-2 | BLOCKED |
 
-## 8. All-P0 Definition of Done
+## 8. Active Definition of Done
 
-P0 is complete only when:
-- INT-00…INT-13 DONE;
-- N00…N07 DONE;
-- A00…A07 DONE;
-- D00 DONE or NOT_REQUIRED, D01…D08 DONE;
+The P0 development program is ready for release only when:
+
+- N07 DONE;
+- A01…A07 DONE;
+- D00 DONE or NOT_REQUIRED and D01…D08 DONE;
 - CS00…CS07 DONE;
 - C01-00…C01-08 DONE;
 - W00…W07 DONE;
 - R03-00…R03-09 DONE;
 - AD05-00…AD05-08 DONE;
 - AC04-00…AC04-08 DONE;
-- H07 prerequisite DONE;
+- H07-00…H07-04 DONE;
 - SUP10-00…SUP10-12 DONE;
-- P2C-11/P2C-12 regression evidence valid;
+- P2C-11/P2C-12 regression evidence remains valid;
 - REL00…REL03 DONE;
-- no unresolved P0 migration, data-integrity, security, billing, stock, financial, notification, document-parity, support/privacy or cross-platform defect remains.
+- no unresolved P0 data-integrity/security/billing/stock/financial/notification/document/support/privacy/cross-platform defect remains.
 
 Then and only then:
-`integration/p0-production-ready → PR → release/phase-2`.
 
+`integration/p0-production-ready → PR → release/phase-2`
 
-## 9. Mandatory evidence for every DONE task
+## 9. Execution rules
 
-Use the evidence format from `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`. Every DONE code task must record implementation commit(s), migration (if any), focused tests, regression tests, static/build checks, security/isolation checks, concurrency/idempotency checks where required, manual verification where required, PASS/FAIL, and known limitations. Missing mandatory evidence means the task remains VERIFYING, not DONE.
+For each active task:
+
+1. Read this tracker.
+2. Read the task PRD/DLD.
+3. Verify current branch + exact implementation first.
+4. Do not rebuild anything already present.
+5. One small bounded change at a time.
+6. Manual/static review as required by current program policy.
+7. Commit immediately after each safe change.
+8. Record focused evidence.
+9. Update task status.
+10. Continue only to the next allowed tracker task.
+
+No CI. No GitHub workflow changes.
