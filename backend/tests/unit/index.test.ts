@@ -44,5 +44,6 @@ import "./notification-delivery.test";
 import "./notification-push-content.test";
 import "./notification-targeting.test";
 import "./notifications.validator.test";
+import "./subscription-risk-notification.test";
 
 import "./customer-communication.p2c02.test";
