@@ -20,7 +20,7 @@ test("notification targeting is tenant scoped and suppresses the actor by defaul
   });
 });
 
-test("notification targeting applies plant membership and only permits membership-less Owners globally", () => {
+test("notification targeting keeps Owner tenant-wide and requires active plant membership for non-Owners", () => {
   const where = buildNotificationRecipientWhere({
     tenantId: "tenant-a",
     plantId: "plant-1",
@@ -34,12 +34,16 @@ test("notification targeting applies plant membership and only permits membershi
     AND: [
       { OR: [{ role: { name: { in: ["Supervisor"] } } }] },
       { OR: [
-        { memberships: { some: { plantId: "plant-1", isActive: true } } },
+        { role: { name: "Owner" } },
         {
-          AND: [
-            { role: { name: "Owner" } },
-            { memberships: { none: { isActive: true } } }
-          ]
+          memberships: {
+            some: {
+              tenantId: "tenant-a",
+              plantId: "plant-1",
+              isActive: true,
+              plant: { tenantId: "tenant-a", status: "ACTIVE", deletedAt: null }
+            }
+          }
         }
       ] }
     ]
