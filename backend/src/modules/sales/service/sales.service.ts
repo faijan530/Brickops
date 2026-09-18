@@ -1,5 +1,6 @@
 import { SalesStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { SalesRepository } from "../repository/sales.repository";
 import { MaterialSaleRepository } from "../repository/material-sale.repository";
@@ -20,6 +21,27 @@ export class SalesService {
 
   private isMaterialItem(item: SaleCreateItem): item is MaterialSaleItem {
     return item.itemType === "MATERIAL" || "materialId" in item;
+  }
+
+  private async notifyCreated(input: { tenantId: string; userId: string; plantId: string }, result: unknown) {
+    const envelope = result as {
+      sale?: { id?: string; invoiceNumber?: string | null; totalAmount?: unknown };
+      id?: string;
+      invoiceNumber?: string | null;
+      totalAmount?: unknown;
+      reused?: boolean;
+    };
+    if (envelope.reused) return;
+    const sale = envelope.sale ?? envelope;
+    if (!sale.id) return;
+    await businessNotificationHooks.saleCreated({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      plantId: input.plantId,
+      saleId: sale.id,
+      invoiceNumber: sale.invoiceNumber,
+      totalAmount: sale.totalAmount
+    });
   }
 
   private async enrichMaterialItems<T extends { id: string; items?: any[] }>(tenantId: string, rows: T[]): Promise<T[]> {
@@ -72,7 +94,7 @@ export class SalesService {
     this.ensurePlantAccess(plantScope, input.plantId);
 
     if (materialItems.length > 0) {
-      return this.materialRepo.create({
+      const result = await this.materialRepo.create({
         tenantId: input.tenantId,
         userId: input.userId,
         plantId: input.plantId,
@@ -90,6 +112,8 @@ export class SalesService {
         cashierId: input.cashierId,
         useAdvance: input.useAdvance
       });
+      await this.notifyCreated(input, result);
+      return result;
     }
 
     const bricks = await this.repo.findActiveBricks(input.tenantId, brickItems.map((row) => row.brickSizeId));
@@ -98,7 +122,7 @@ export class SalesService {
     }
 
     try {
-      return await this.repo.create({
+      const result = await this.repo.create({
         tenantId: input.tenantId,
         userId: input.userId,
         plantId: input.plantId,
@@ -116,6 +140,8 @@ export class SalesService {
         cashierId: input.cashierId,
         useAdvance: input.useAdvance
       });
+      await this.notifyCreated(input, result);
+      return result;
     } catch (error: any) {
       if (error.message?.includes("Insufficient finished stock")) {
         throw new AppError(error.message, 400, "INSUFFICIENT_FINISHED_STOCK");
@@ -267,12 +293,26 @@ export class SalesService {
     if (await this.materialRepo.isMaterialSale(input.tenantId, input.saleId)) {
       const updated = await this.materialRepo.cancel(input);
       if (!updated) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
+      await businessNotificationHooks.saleCancelled({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: sale.plantId,
+        saleId: input.saleId,
+        invoiceNumber: sale.invoiceNumber
+      });
       return updated;
     }
 
     try {
       const updated = await this.repo.cancel(input);
       if (!updated) throw new AppError("Sale not found", 404, "SALE_NOT_FOUND");
+      await businessNotificationHooks.saleCancelled({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: sale.plantId,
+        saleId: input.saleId,
+        invoiceNumber: sale.invoiceNumber
+      });
       return updated;
     } catch (error: any) {
       if (error.message?.startsWith("Invalid status transition")) throw new AppError(error.message, 400, "SALE_STATUS_INVALID_TRANSITION");
