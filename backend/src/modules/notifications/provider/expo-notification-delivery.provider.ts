@@ -1,7 +1,7 @@
 import { pushBodyForCategory } from "../service/expo-push.service";
 import {
-  NotificationDeliveryProvider,
   NotificationProviderError,
+  type NotificationDeliveryProvider,
   type NotificationProviderSendInput,
   type NotificationProviderSendResult
 } from "./notification-delivery.provider";
