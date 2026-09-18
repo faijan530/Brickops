@@ -45,3 +45,5 @@ import "./password-recovery.p2ae12.integration.test";
 import "./password-recovery-stale-flow.p2ae12.integration.test";
 
 import "./notifications.p2a05.integration.test";
+
+import "./notification-outbox.p2a05.integration.test";
