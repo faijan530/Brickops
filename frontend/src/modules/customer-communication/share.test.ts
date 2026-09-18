@@ -37,6 +37,19 @@ describe("P2C-02 customer communication templates", () => {
     expect(message).not.toContain("Payment received from");
   });
 
+  it("labels active receipt balance as current", () => {
+    const message = buildReceiptShareMessage({
+      businessName: "Plant Business",
+      customerName: "Customer One",
+      receiptNumber: "PAY-1",
+      amount: 1000,
+      currentOutstanding: 1750,
+      status: "ACTIVE"
+    });
+    expect(message).toContain("Current outstanding:");
+    expect(message).not.toContain("Remaining outstanding:");
+  });
+
   it("builds a concise invoice message from authoritative values supplied by the sale surface", () => {
     const message = buildInvoiceShareMessage({
       businessName: "BrickOps Demo",
