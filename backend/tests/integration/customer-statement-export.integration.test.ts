@@ -97,6 +97,7 @@ test("integration: unified customer statement export is itemized, read-only, com
   assert.equal(exported.summary.paymentsReceived, 3000);
   assert.equal(exported.summary.closingBalance, 2040);
   assert.equal(exported.transactions.length, before.ledger);
+  assert.equal(exported.transactions.at(-1)?.balanceAfter, exported.summary.closingBalance);
 
   const saleTx = exported.transactions.find((row) => row.type === "SALE");
   assert.ok(saleTx?.sale);
