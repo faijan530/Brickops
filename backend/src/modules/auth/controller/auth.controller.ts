@@ -40,7 +40,7 @@ export class AuthController {
 
   logout = async (req: Request, res: Response): Promise<void> => {
     await this.authService.logout({
-      sessionId: req.body.sessionId,
+      sessionId: req.auth!.sessionId,
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
       ipAddress: req.ip
