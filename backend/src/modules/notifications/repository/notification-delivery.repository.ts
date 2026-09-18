@@ -102,8 +102,13 @@ export class NotificationDeliveryRepository {
         WHERE "attemptCount" < ${MAX_DELIVERY_ATTEMPTS}
           AND (
             (
-              "status" IN ('PENDING'::"NotificationDeliveryStatus", 'FAILED'::"NotificationDeliveryStatus")
+              "status" = 'PENDING'::"NotificationDeliveryStatus"
               AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= CURRENT_TIMESTAMP)
+            )
+            OR (
+              "status" = 'FAILED'::"NotificationDeliveryStatus"
+              AND "nextAttemptAt" IS NOT NULL
+              AND "nextAttemptAt" <= CURRENT_TIMESTAMP
             )
             OR (
               "status" = 'PROCESSING'::"NotificationDeliveryStatus"
@@ -184,10 +189,6 @@ export class NotificationDeliveryRepository {
         "failedAt" = CURRENT_TIMESTAMP,
         "lastErrorCode" = ${input.errorCode.slice(0, 160)},
         "nextAttemptAt" = ${nextAttemptAt},
-        "attemptCount" = CASE
-          WHEN ${canRetry} THEN "attemptCount"
-          ELSE GREATEST("attemptCount", ${MAX_DELIVERY_ATTEMPTS})
-        END,
         "updatedAt" = CURRENT_TIMESTAMP
       WHERE "id" = ${input.deliveryId}::uuid
         AND "status" = 'PROCESSING'::"NotificationDeliveryStatus"
