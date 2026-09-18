@@ -33,13 +33,13 @@ export function buildReceiptShareMessage(input: {
   customerName: string;
   receiptNumber: string;
   amount: number | string;
-  remainingOutstanding: number | string;
+  currentOutstanding: number | string;
   status: 'ACTIVE' | 'REVERSED';
 }) {
   if (input.status === 'REVERSED') {
-    return `${input.businessName}\nPayment receipt ${input.receiptNumber} for ${input.customerName} is REVERSED.\nThe attached/shared receipt reflects the current payment status.\nCurrent outstanding: ${formatShareAmount(input.remainingOutstanding)}.`;
+    return `${input.businessName}\nPayment receipt ${input.receiptNumber} for ${input.customerName} is REVERSED.\nThe attached/shared receipt reflects the current payment status.\nCurrent outstanding: ${formatShareAmount(input.currentOutstanding)}.`;
   }
-  return `${input.businessName}\nPayment received from ${input.customerName}: ${formatShareAmount(input.amount)}\nReceipt: ${input.receiptNumber}\nCurrent outstanding: ${formatShareAmount(input.remainingOutstanding)}\nPlease find the receipt attached/shared for reference.`;
+  return `${input.businessName}\nPayment received from ${input.customerName}: ${formatShareAmount(input.amount)}\nReceipt: ${input.receiptNumber}\nCurrent outstanding: ${formatShareAmount(input.currentOutstanding)}\nPlease find the receipt attached/shared for reference.`;
 }
 
 export function buildOrderShareMessage(input: {
