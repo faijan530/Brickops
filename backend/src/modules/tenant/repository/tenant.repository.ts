@@ -52,7 +52,28 @@ function addUtcDays(start: Date, days: number) {
 
 export class TenantRepository {
   async getTenantById(tenantId: string) {
-    return prisma.tenant.findUnique({ where: { id: tenantId } });
+    return prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        id: true,
+        businessName: true,
+        legalName: true,
+        businessType: true,
+        gstin: true,
+        address: true,
+        state: true,
+        district: true,
+        pincode: true,
+        mobile: true,
+        email: true,
+        defaultTimezone: true,
+        defaultLocale: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        deletedAt: true
+      }
+    });
   }
 
   async getTenantProfile(tenantId: string) {
