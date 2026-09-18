@@ -73,7 +73,7 @@ export class CustomerPaymentReceiptService {
         cashier: payment.cashier ? { id: payment.cashier.id, name: payment.cashier.name } : null,
         allocations: payment.allocations.map((row) => ({ saleId: row.saleId, amount: row.amount.toString() }))
       },
-      remainingOutstanding: remainingOutstanding.toFixed(2),
+      currentOutstanding: remainingOutstanding.toFixed(2),
       availableAdvance: availableAdvance.toFixed(2)
     };
   }
@@ -88,7 +88,7 @@ export class CustomerPaymentReceiptService {
       amount: receipt.payment.amount,
       paymentMethod: receipt.payment.paymentMethod,
       paymentDate: receipt.payment.paymentDate,
-      remainingOutstanding: receipt.remainingOutstanding,
+      currentOutstanding: receipt.currentOutstanding,
       availableAdvance: receipt.availableAdvance,
       status: receipt.payment.status,
       receivedBy: receipt.payment.receivedBy,
