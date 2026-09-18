@@ -37,35 +37,51 @@ export class NotificationsRepository {
     metadata?: unknown;
     dedupeKey?: string;
     recipientUserIds: string[];
-  }) {
-    const id = randomUUID();
+  }): Promise<{ id: string; created: boolean }> {
+    const proposedId = randomUUID();
 
     return prisma.$transaction(async (tx) => {
-      const inserted = await tx.$executeRaw`
+      const inserted = await tx.$queryRaw<Array<{ id: string }>>\`
         INSERT INTO "Notification" (
           "id", "tenantId", "plantId", "eventType", "category", "title", "message", "priority",
           "referenceType", "referenceId", "webPath", "mobilePath", "actorUserId", "metadata", "dedupeKey"
         ) VALUES (
-          ${id}::uuid, ${input.tenantId}::uuid, ${input.plantId ?? null}::uuid, ${input.eventType}, ${input.category},
-          ${input.title}, ${input.message}, ${input.priority}, ${input.referenceType ?? null},
-          ${input.referenceId ?? null}::uuid, ${input.webPath ?? null}, ${input.mobilePath ?? null},
-          ${input.actorUserId ?? null}::uuid, ${JSON.stringify(input.metadata ?? {})}::jsonb, ${input.dedupeKey ?? null}
+          \${proposedId}::uuid, \${input.tenantId}::uuid, \${input.plantId ?? null}::uuid, \${input.eventType}, \${input.category},
+          \${input.title}, \${input.message}, \${input.priority}, \${input.referenceType ?? null},
+          \${input.referenceId ?? null}::uuid, \${input.webPath ?? null}, \${input.mobilePath ?? null},
+          \${input.actorUserId ?? null}::uuid, \${JSON.stringify(input.metadata ?? {})}::jsonb, \${input.dedupeKey ?? null}
         )
         ON CONFLICT ("tenantId", "dedupeKey") DO NOTHING
-      `;
+        RETURNING "id"
+      \`;
 
-      // A dedupe conflict is a normal idempotent outcome. It must never surface as a
-      // PostgreSQL/Prisma error when an inbox refresh re-promotes the same alert.
-      if (!inserted) return null;
+      let notificationId = inserted[0]?.id;
+      const created = Boolean(notificationId);
+
+      if (!notificationId && input.dedupeKey) {
+        const existing = await tx.$queryRaw<Array<{ id: string }>>\`
+          SELECT "id"
+          FROM "Notification"
+          WHERE "tenantId" = \${input.tenantId}::uuid
+            AND "dedupeKey" = \${input.dedupeKey}
+          LIMIT 1
+        \`;
+        notificationId = existing[0]?.id;
+      }
+
+      if (!notificationId) {
+        throw new Error("Notification persistence failed to return an identity");
+      }
 
       for (const userId of input.recipientUserIds) {
-        await tx.$executeRaw`
+        await tx.$executeRaw\`
           INSERT INTO "NotificationRecipient" ("id", "tenantId", "notificationId", "userId")
-          VALUES (${randomUUID()}::uuid, ${input.tenantId}::uuid, ${id}::uuid, ${userId}::uuid)
+          VALUES (\${randomUUID()}::uuid, \${input.tenantId}::uuid, \${notificationId}::uuid, \${userId}::uuid)
           ON CONFLICT ("notificationId", "userId") DO NOTHING
-        `;
+        \`;
       }
-      return id;
+
+      return { id: notificationId, created };
     });
   }
 
