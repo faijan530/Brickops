@@ -37,6 +37,20 @@ export type NotificationPreference = {
   minimumPriority: NotificationPriority;
 };
 
+export function safeNotificationWebPath(value: unknown) {
+  return typeof value === "string"
+    && value.startsWith("/")
+    && !value.startsWith("//")
+    && !value.includes("://")
+    ? value
+    : "/dashboard/notifications";
+}
+
+export function notificationStreamReconnectDelay(attempt: number) {
+  const safeAttempt = Math.max(0, Math.min(5, Math.trunc(attempt)));
+  return Math.min(30_000, 1_000 * (2 ** safeAttempt));
+}
+
 export async function getNotifications(status: "all" | "unread" = "all", page = 1, pageSize = 20) {
   const response = await apiClient.get<ApiResponse<NotificationList>>("/notifications", { params: { status, page, pageSize } });
   return response.data.data;
@@ -77,21 +91,41 @@ export async function registerNotificationDevice(input: { platform: "WEB" | "AND
 
 export function subscribeToNotifications(onEvent: (event: { type: string; data: any }) => void) {
   const controller = new AbortController();
-  const token = useAuthStore.getState().accessToken;
   const baseURL = String(apiClient.defaults.baseURL ?? "").replace(/\/$/, "");
-  if (!token || !baseURL) return () => controller.abort();
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
+  let attempt = 0;
 
-  void (async () => {
+  const scheduleReconnect = () => {
+    if (stopped || controller.signal.aborted || reconnectTimer) return;
+    const delay = notificationStreamReconnectDelay(attempt);
+    attempt += 1;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      void connect();
+    }, delay);
+  };
+
+  const connect = async () => {
+    if (stopped || controller.signal.aborted || !baseURL) return;
+    const token = useAuthStore.getState().accessToken;
+    if (!token) return;
+
     try {
       const response = await fetch(`${baseURL}/notifications/stream`, {
         headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
         signal: controller.signal
       });
-      if (!response.ok || !response.body) return;
+      if (!response.ok || !response.body) {
+        scheduleReconnect();
+        return;
+      }
+
+      attempt = 0;
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      while (!controller.signal.aborted) {
+      while (!stopped && !controller.signal.aborted) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -102,13 +136,27 @@ export function subscribeToNotifications(onEvent: (event: { type: string; data: 
           const eventType = frame.split("\n").find((line) => line.startsWith("event:"))?.slice(6).trim();
           const dataLine = frame.split("\n").find((line) => line.startsWith("data:"));
           if (!eventType || !dataLine) continue;
-          try { onEvent({ type: eventType, data: JSON.parse(dataLine.slice(5).trim()) }); } catch { /* ignore malformed frame */ }
+          try {
+            onEvent({ type: eventType, data: JSON.parse(dataLine.slice(5).trim()) });
+          } catch {
+            // Ignore a malformed frame; persistent inbox/fallback refresh remains authoritative.
+          }
         }
       }
+      scheduleReconnect();
     } catch (error) {
-      if (!controller.signal.aborted) console.warn("Notification stream disconnected", error);
+      if (!stopped && !controller.signal.aborted) {
+        console.warn("Notification stream disconnected", error);
+        scheduleReconnect();
+      }
     }
-  })();
+  };
 
-  return () => controller.abort();
+  void connect();
+
+  return () => {
+    stopped = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    controller.abort();
+  };
 }
