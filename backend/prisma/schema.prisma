@@ -291,6 +291,7 @@ model Tenant {
   notificationDevices            NotificationDevice[]
   notificationOutbox              NotificationOutbox[]
   notificationDeliveries          NotificationDelivery[]
+  notificationConditionStates     NotificationConditionState[]
 
   @@index([createdAt])
 }
@@ -1957,6 +1958,35 @@ model PlatformAdminAuditLog {
   @@index([action, createdAt])
 }
 
+
+enum NotificationConditionStatus {
+  ACTIVE
+  CLEARED
+}
+
+model NotificationConditionState {
+  id              String                      @id @default(uuid()) @db.Uuid
+  tenantId        String                      @db.Uuid
+  plantId         String?                     @db.Uuid
+  conditionType   String
+  referenceType   String
+  referenceId     String                      @db.Uuid
+  status          NotificationConditionStatus @default(CLEARED)
+  occurrence      Int                         @default(0)
+  fingerprint     String?
+  activatedAt     DateTime?
+  clearedAt       DateTime?
+  lastEvaluatedAt DateTime                    @default(now())
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @default(now()) @updatedAt
+  tenant          Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plant           Plant?                      @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, conditionType, referenceType, referenceId])
+  @@index([conditionType, status, lastEvaluatedAt])
+  @@index([tenantId, status, lastEvaluatedAt])
+  @@index([tenantId, plantId, conditionType, status])
+}
 
 enum NotificationOutboxStatus {
   PENDING
