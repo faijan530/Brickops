@@ -45,7 +45,10 @@ export function startNotificationWorkers() {
     try {
       await runNotificationWorkersOnce();
     } catch (error) {
-      logger.error({ error, module: "notification-worker" }, "notification worker cycle failed");
+      logger.error({
+        module: "notification-worker",
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      }, "notification worker cycle failed");
     } finally {
       running = false;
     }
