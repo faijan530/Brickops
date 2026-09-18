@@ -18,9 +18,22 @@ export default function NotificationSettingsPage() {
   const [rows, setRows] = useState<NotificationPreference[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      setRows(await getNotificationPreferences());
+      setError(null);
+    } catch {
+      setError("Unable to load notification preferences.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    void getNotificationPreferences().then(setRows).finally(() => setLoading(false));
+    void load();
   }, []);
 
   const save = async (category: string, patch: Partial<NotificationPreference>) => {
@@ -30,8 +43,10 @@ export default function NotificationSettingsPage() {
     try {
       const updated = await updateNotificationPreference(category, patch);
       setRows((current) => current.map((row) => row.category === category ? updated : row));
+      setError(null);
     } catch {
       setRows(previous);
+      setError("Unable to save notification preference.");
     } finally {
       setSaving(null);
     }
@@ -46,6 +61,13 @@ export default function NotificationSettingsPage() {
           <div><h2 className="text-2xl font-bold text-slate-900">Notification preferences</h2><p className="mt-1 text-sm text-slate-600">Choose which persistent notifications should interrupt your attention. Routine confirmations remain as toasts.</p></div>
         </div>
       </div>
+
+      {error ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="status">
+          <span>{error}</span>
+          <button type="button" onClick={() => void load()} className="font-semibold underline">Retry</button>
+        </div>
+      ) : null}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {loading ? <div className="space-y-3 p-4">{[0,1,2].map((key) => <div key={key} className="h-20 animate-pulse rounded-xl bg-slate-100" />)}</div> : rows.map((row) => (
