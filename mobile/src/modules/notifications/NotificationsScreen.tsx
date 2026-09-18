@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, CircleAlert } from 'lucide-react-native';
 import { PressableMotion } from '@/design-system/motion/BrickMotion';
 import { notificationsApi, type MobileNotification } from './api';
+import { isSafeMobileNotificationPath } from './push-policy';
 
 function when(value: string) {
   return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
@@ -29,7 +30,7 @@ export function NotificationsScreen() {
   const open = async (item: MobileNotification) => {
     if (!item.readAt) await notificationsApi.markRead(item.id);
     await qc.invalidateQueries({ queryKey: ['notifications'] });
-    if (item.mobilePath) router.push(item.mobilePath as never);
+    if (isSafeMobileNotificationPath(item.mobilePath)) router.push(item.mobilePath as never);
   };
 
   const rows = query.data?.rows ?? [];
