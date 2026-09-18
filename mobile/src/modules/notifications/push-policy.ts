@@ -12,6 +12,7 @@ const NOTIFICATION_STATIC_PATHS = new Set([
   '/expenses',
   '/labour',
   '/cashier',
+  '/subscription',
   '/more',
 ]);
 
