@@ -323,3 +323,9 @@ Known limitations: NONE | ...
 ```
 
 If any mandatory row is not applicable, the agent must state why with code evidence; it may not silently skip it.
+
+## 18. Current execution-mode override
+
+For this P0 program, **do not trigger CI or GitHub Actions/workflows**. Treat the tier commands above as the local-QA test plan and coverage specification, not as CI gates for ChatGPT-led execution.
+
+ChatGPT-led task completion uses manual expert source review against each matrix row: inspect implementation, existing tests, authorization, transactions, data invariants, Web/Mobile parity and failure handling; fix issues found; record manual evidence. A later local tester may execute the listed commands separately.
