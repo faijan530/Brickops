@@ -263,7 +263,7 @@ test("integration: N05 durable notification delivery retries, cancellation and c
   assert.equal(permanentResult.transient, false);
   const permanentState = await deliveryState(permanent.deliveryId);
   assert.equal(permanentState.status, "FAILED");
-  assert.equal(permanentState.attemptCount, 5);
+  assert.equal(permanentState.attemptCount, 1);
   assert.equal(permanentState.nextAttemptAt, null);
   assert.equal(permanentState.lastErrorCode, "FAKE_PERMANENT");
   fakePush.permanentFailure = false;
