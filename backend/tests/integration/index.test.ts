@@ -2,6 +2,7 @@ import "./vendor-financial.integration.test";
 import "./vendor-profile.integration.test";
 import "./customer-profile.integration.test";
 import "./customer-financial.integration.test";
+import "./customer-statement-export.integration.test";
 import "./dashboard-analytics.integration.test";
 import "./dashboard-reports.p2a01.integration.test";
 import "./platform-subscription.p2a02.integration.test";
