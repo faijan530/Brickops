@@ -53,7 +53,7 @@ export class CustomerPaymentReceiptService {
       prisma.tenant.findUnique({ where: { id: tenantId }, select: { businessName: true } })
     ]);
 
-    const remainingOutstanding = Math.max(0, Number(summary?.currentOutstanding ?? 0));
+    const currentOutstanding = Math.max(0, Number(summary?.currentOutstanding ?? 0));
     const availableAdvance = Math.max(0, Number(summary?.availableAdvance ?? 0));
 
     return {
@@ -73,7 +73,7 @@ export class CustomerPaymentReceiptService {
         cashier: payment.cashier ? { id: payment.cashier.id, name: payment.cashier.name } : null,
         allocations: payment.allocations.map((row) => ({ saleId: row.saleId, amount: row.amount.toString() }))
       },
-      currentOutstanding: remainingOutstanding.toFixed(2),
+      currentOutstanding: currentOutstanding.toFixed(2),
       availableAdvance: availableAdvance.toFixed(2)
     };
   }
