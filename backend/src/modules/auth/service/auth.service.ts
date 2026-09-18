@@ -113,6 +113,11 @@ export class AuthService {
       throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
     }
 
+    if (user.status !== "ACTIVE") {
+      securityLogger.failedLogin(payload.identifier, { reason: "USER_INACTIVE", ipAddress: payload.ipAddress });
+      throw new AppError("Invalid credentials", 401, "AUTH_INVALID");
+    }
+
     const isPasswordCorrect = await comparePassword(payload.password, user.passwordHash);
     if (!isPasswordCorrect) {
       securityLogger.failedLogin(payload.identifier, { reason: "INVALID_PASSWORD", ipAddress: payload.ipAddress });
