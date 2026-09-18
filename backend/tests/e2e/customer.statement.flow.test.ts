@@ -35,8 +35,13 @@ test("e2e: customer statement generation and pdf export flow", async () => {
   assert.equal(statement.status, 200);
   assert.ok(statement.body.data.statement);
   assert.ok(Array.isArray(statement.body.data.ledger.rows));
+  assert.equal(Number(statement.body.data.statement.openingBalance), 0);
+  assert.equal(Number(statement.body.data.statement.closingBalance), 600);
 
   const pdf = await request.get(`/api/v1/customer-statements/${customerId}/pdf`).set("Authorization", `Bearer ${token}`);
   assert.equal(pdf.status, 200);
   assert.match(pdf.headers["content-type"] as string, /application\/pdf/);
+  assert.match(pdf.headers["content-disposition"] as string, /Statement-all-time\.pdf/);
+  assert.equal(pdf.headers["cache-control"], "no-store");
+  assert.ok(Number(pdf.headers["content-length"] ?? 0) > 0);
 });
