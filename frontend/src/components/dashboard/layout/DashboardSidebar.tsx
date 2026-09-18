@@ -169,6 +169,10 @@ export function DashboardSidebar({
   logoutPending
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+  const selectablePlants = useMemo(
+    () => plants.filter((plant) => plant.status !== "INACTIVE"),
+    [plants]
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(defaultGroupState);
   const visibleGroups = useMemo(
@@ -256,13 +260,13 @@ export function DashboardSidebar({
                 {!collapsed ? <p className="truncate text-sm font-semibold">{activePlant.name}</p> : null}
               </div>
               {!collapsed ? <p className={`mt-1 truncate text-xs ${SIDEBAR_SOFT}`}>{activePlant.district} - {activePlant.state}</p> : null}
-              {!collapsed && plants.length > 1 ? (
+              {!collapsed && selectablePlants.length > 1 ? (
                 <select
                   className={`mt-2 w-full rounded-lg border ${SIDEBAR_PANEL_BORDER} bg-[#8A2A37] px-2 py-1.5 text-xs text-white`}
                   value={activePlant.id}
                   onChange={(e) => onSetActivePlant(e.target.value)}
                 >
-                  {plants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
+                  {selectablePlants.map((plant) => <option key={plant.id} value={plant.id}>{plant.name}</option>)}
                 </select>
               ) : null}
             </>
