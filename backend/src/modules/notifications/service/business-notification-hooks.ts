@@ -1,13 +1,30 @@
+import { createHash } from "node:crypto";
 import { logger } from "../../../core/logger";
-import { NotificationsService } from "./notifications.service";
+import { enqueueNotificationIntent } from "./notification-outbox-event";
+import type { PublishNotificationInput } from "./notifications.service";
 
-const service = new NotificationsService();
+function boundedIdentity(value: string, max: number) {
+  if (value.length <= max) return value;
+  return `sha256:${createHash("sha256").update(value).digest("hex")}`;
+}
 
-async function safePublish(input: Parameters<NotificationsService["publish"]>[0]) {
+async function safePublish(input: PublishNotificationInput) {
   try {
-    await service.publish(input);
+    const logicalKey = input.dedupeKey
+      ?? [input.eventType, input.referenceType, input.referenceId].filter(Boolean).join(":")
+      ?? input.eventType;
+    const aggregateIdentity = input.referenceId ?? boundedIdentity(logicalKey || input.eventType, 160);
+    const outboxDedupeKey = boundedIdentity(`NOTIFY:${logicalKey || input.eventType}`, 200);
+
+    await enqueueNotificationIntent({
+      notification: input,
+      eventCode: input.eventType,
+      aggregateType: input.referenceType ?? input.category,
+      aggregateId: aggregateIdentity,
+      dedupeKey: outboxDedupeKey
+    });
   } catch (error) {
-    logger.warn({ error, tenantId: input.tenantId, eventType: input.eventType }, "business notification publish failed");
+    logger.warn({ error, tenantId: input.tenantId, eventType: input.eventType }, "business notification outbox enqueue failed");
   }
 }
 
