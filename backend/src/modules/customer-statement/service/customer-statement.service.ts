@@ -14,12 +14,20 @@ const customerFacingNote = (value?: string | null) => {
   const cleaned = value
     ?.replace(/\[sale_idem:[^\]]+\]\s*/gi, "")
     .replace(/settlement\s+for\s+sale\s+[0-9a-f-]{36}/gi, "Payment settlement")
-    .replace(/sale\s+[0-9a-f-]{36}/gi, "sale")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/[:\-]\s*$/g, "")
     .trim();
   return cleaned || null;
 };
 
 const shortRef = (prefix: string, id: string) => `${prefix}-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+
+const chunk = <T>(values: T[], size = 500) => {
+  const result: T[][] = [];
+  for (let index = 0; index < values.length; index += size) result.push(values.slice(index, index + size));
+  return result;
+};
 
 export type CustomerStatementExportItem = {
   name: string;
@@ -217,20 +225,26 @@ export class CustomerStatementService {
           )
         );
 
-        const [sales, payments] = await Promise.all([
-          saleIds.length
-            ? tx.sale.findMany({
-                where: { tenantId: input.tenantId, id: { in: saleIds } },
+        const sales = (
+          await Promise.all(
+            chunk(saleIds).map((ids) =>
+              tx.sale.findMany({
+                where: { tenantId: input.tenantId, id: { in: ids } },
                 include: {
                   items: { include: { brickSize: { select: { name: true, sizeLabel: true } } } },
                   invoiceSnapshot: { include: { items: true } },
                   plant: { select: { id: true, name: true, address: true, state: true, district: true, mobile: true } }
                 }
               })
-            : [],
-          paymentIds.length
-            ? tx.customerPayment.findMany({
-                where: { tenantId: input.tenantId, id: { in: paymentIds } },
+            )
+          )
+        ).flat();
+
+        const payments = (
+          await Promise.all(
+            chunk(paymentIds).map((ids) =>
+              tx.customerPayment.findMany({
+                where: { tenantId: input.tenantId, id: { in: ids } },
                 select: {
                   id: true,
                   paymentMethod: true,
@@ -239,8 +253,9 @@ export class CustomerStatementService {
                   notes: true
                 }
               })
-            : []
-        ]);
+            )
+          )
+        ).flat();
 
         const saleMap = new Map(sales.map((sale) => [sale.id, sale]));
         const paymentMap = new Map(payments.map((payment) => [payment.id, payment]));
@@ -309,7 +324,15 @@ export class CustomerStatementService {
           const type = String(row.entryType);
           const reference =
             saleDto?.invoiceNumber ??
-            (payment ? shortRef("RCPT", payment.id) : type === "ADJUSTMENT" ? shortRef("ADJ", row.id) : type === "ADVANCE_APPLIED" ? shortRef("ADV", row.id) : shortRef("TXN", row.id));
+            (payment
+              ? shortRef("RCPT", payment.id)
+              : type === "OPENING_BALANCE"
+                ? shortRef("OPEN", row.id)
+                : type === "ADJUSTMENT"
+                  ? shortRef("ADJ", row.id)
+                  : type === "ADVANCE_APPLIED" || type === "ADVANCE_REVERSAL"
+                    ? shortRef("ADV", row.id)
+                    : shortRef("TXN", row.id));
           const effectiveDate =
             sale && row.entryType === "SALE"
               ? sale.salesDate
