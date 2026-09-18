@@ -56,7 +56,7 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 ### P2B-05A Auth/Tenant/Plant/Onboarding
 | ID | Task | Status |
 |---|---|---|
-| A00 | Reconcile already-implemented scope on consolidated branch | IN_PROGRESS |
+| A00 | Reconcile already-implemented scope on consolidated branch | DONE |
 | A01 | Own-session visibility + revoke/revoke-others | BLOCKED |
 | A02 | Tenant business profile + timezone/locale/settings | BLOCKED |
 | A03 | Tenant logo storage/API/UI | BLOCKED |
