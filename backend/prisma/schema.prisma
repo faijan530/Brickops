@@ -290,6 +290,7 @@ model Tenant {
   notificationPreferences        NotificationPreference[]
   notificationDevices            NotificationDevice[]
   notificationOutbox              NotificationOutbox[]
+  notificationDeliveries          NotificationDelivery[]
 
   @@index([createdAt])
 }
@@ -347,6 +348,7 @@ model User {
   notificationRecipients         NotificationRecipient[]
   notificationPreferences        NotificationPreference[]
   notificationDevices            NotificationDevice[]
+  notificationDeliveries         NotificationDelivery[]
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -1974,15 +1976,68 @@ model NotificationOutbox {
   attempts      Int                      @default(0)
   availableAt   DateTime                 @default(now())
   processedAt   DateTime?
+  lastErrorCode String?
   dedupeKey     String
   createdAt     DateTime                 @default(now())
   updatedAt     DateTime                 @default(now()) @updatedAt
   tenant        Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deliveries    NotificationDelivery[]
 
   @@unique([tenantId, dedupeKey])
   @@index([status, availableAt])
   @@index([tenantId, status, availableAt])
   @@index([tenantId, aggregateType, aggregateId])
+}
+
+enum NotificationChannel {
+  PUSH
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+model NotificationDelivery {
+  id                String                     @id @default(uuid()) @db.Uuid
+  tenantId          String                     @db.Uuid
+  outboxId          String                     @db.Uuid
+  notificationId    String?                    @db.Uuid
+  userId            String                     @db.Uuid
+  channel           NotificationChannel
+  destinationMasked String?
+  templateCode      String?
+  locale            String?
+  status            NotificationDeliveryStatus @default(PENDING)
+  provider          String
+  providerMessageId String?
+  attemptCount      Int                        @default(0)
+  nextAttemptAt     DateTime?
+  lastAttemptAt     DateTime?
+  lastErrorCode     String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  failedAt          DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @default(now()) @updatedAt
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outbox            NotificationOutbox         @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+  notification      Notification?              @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([outboxId, userId, channel])
+  @@index([status, nextAttemptAt])
+  @@index([tenantId, status, nextAttemptAt])
+  @@index([tenantId, userId, createdAt(sort: Desc)])
+  @@index([notificationId])
 }
 
 model Notification {
@@ -2007,6 +2062,7 @@ model Notification {
   plant         Plant?                  @relation(fields: [plantId], references: [id], onDelete: SetNull)
   actorUser     User?                   @relation("NotificationActorUser", fields: [actorUserId], references: [id], onDelete: SetNull)
   recipients    NotificationRecipient[]
+  notificationDeliveries NotificationDelivery[]
 
   @@unique([tenantId, dedupeKey])
   @@index([tenantId, createdAt(sort: Desc)])
