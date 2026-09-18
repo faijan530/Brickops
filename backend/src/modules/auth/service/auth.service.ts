@@ -7,6 +7,8 @@ import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/
 import { comparePassword } from "../utils/password";
 import { TenantRepository } from "../../tenant/repository/tenant.repository";
 import { applicationLogger, securityLogger } from "../../../core/logger";
+import { resolveSelectableOperationalPlant } from "../../../shared/security/plant-scope";
+import { sessionService } from "./session.service";
 
 export class AuthService {
   private readonly authRepository = new AuthRepository();
@@ -102,7 +104,9 @@ export class AuthService {
         priceVersionId: created.selectedPrice.id,
         requiresPaymentBeforeUse: created.subscription.status === "EXPIRED"
       },
-      onboarding: created.onboardingStatus
+      onboarding: created.onboardingStatus,
+      activePlantId: null,
+      plantReselectionRequired: false
     };
   }
 
@@ -127,6 +131,14 @@ export class AuthService {
     if (user.tenant.status !== "ACTIVE" || user.tenant.deletedAt) {
       securityLogger.failedLogin(payload.identifier, { reason: "TENANT_INACTIVE", ipAddress: payload.ipAddress });
       throw new AppError("Business account access is disabled. Contact support.", 403, "TENANT_ACCESS_DISABLED");
+    }
+
+    if (payload.activePlantId) {
+      await resolveSelectableOperationalPlant(
+        user.tenantId,
+        user.id,
+        payload.activePlantId
+      );
     }
 
     const refreshTokenId = randomUUID();
@@ -183,7 +195,9 @@ export class AuthService {
         mobile: user.mobile,
         role: user.role
       },
-      onboarding: user.tenant.onboardingStatus
+      onboarding: user.tenant.onboardingStatus,
+      activePlantId: session.activePlantId ?? null,
+      plantReselectionRequired: false
     };
   }
 
@@ -207,12 +221,20 @@ export class AuthService {
       throw new AppError("Invalid refresh token", 401, "AUTH_REFRESH_INVALID");
     }
 
+    const plantContext = await sessionService.reconcileActivePlant({
+      sessionId: session.id,
+      tenantId: session.tenantId,
+      userId: session.userId,
+      activePlantId: session.activePlantId,
+      plantReselectionRequired: session.plantReselectionRequired
+    });
+
     const accessToken = signAccessToken({
       sub: session.user.id,
       tenantId: session.tenantId,
       roleId: session.user.roleId,
       roleName: session.user.role.name,
-      activePlantId: session.activePlantId ?? undefined,
+      activePlantId: plantContext.activePlantId ?? undefined,
       sessionId: session.id
     });
 
@@ -222,9 +244,18 @@ export class AuthService {
       action: "REFRESH_TOKEN",
       entityType: "session",
       entityId: session.id,
-      ipAddress
+      ipAddress,
+      newValue: {
+        activePlantId: plantContext.activePlantId,
+        plantReselectionRequired: plantContext.plantReselectionRequired
+      }
     });
 
-    return { accessToken, onboarding: session.user.tenant.onboardingStatus };
+    return {
+      accessToken,
+      onboarding: session.user.tenant.onboardingStatus,
+      activePlantId: plantContext.activePlantId,
+      plantReselectionRequired: plantContext.plantReselectionRequired
+    };
   }
 }
