@@ -22,6 +22,7 @@ test('isSafeMobileNotificationPath permits only safe internal relative paths', (
   assert.equal(isSafeMobileNotificationPath('/action-centre'), true);
   assert.equal(isSafeMobileNotificationPath('/inventory'), true);
   assert.equal(isSafeMobileNotificationPath('/expenses'), true);
+  assert.equal(isSafeMobileNotificationPath('/subscription'), true);
   assert.equal(isSafeMobileNotificationPath('/dashboard/expenses'), false);
   assert.equal(isSafeMobileNotificationPath('/unknown-route'), false);
   assert.equal(isSafeMobileNotificationPath('/sales/not-a-uuid'), false);
