@@ -11,6 +11,7 @@ export type TenantLogoObject = {
 
 export interface TenantLogoStorage {
   put(input: TenantLogoObject & { tenantId: string }): Promise<void>;
+  stat(tenantId: string, storageKey: string): Promise<Omit<TenantLogoObject, "bytes"> | null>;
   get(tenantId: string, storageKey: string): Promise<TenantLogoObject | null>;
   delete(tenantId: string, storageKey: string): Promise<void>;
 }
@@ -26,6 +27,23 @@ export class DatabaseTenantLogoStorage implements TenantLogoStorage {
         sizeBytes: input.sizeBytes
       }
     });
+  }
+
+  async stat(tenantId: string, storageKey: string) {
+    const row = await prisma.tenantLogoAsset.findFirst({
+      where: { tenantId, storageKey },
+      select: {
+        storageKey: true,
+        mimeType: true,
+        sizeBytes: true
+      }
+    });
+    if (!row) return null;
+    return {
+      storageKey: row.storageKey,
+      mimeType: row.mimeType as TenantLogoMimeType,
+      sizeBytes: row.sizeBytes
+    };
   }
 
   async get(tenantId: string, storageKey: string) {
