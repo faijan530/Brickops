@@ -25,16 +25,17 @@ For every tracker task:
 
 1. Verify branch is exactly `integration/p0-production-ready`.
 2. Run `git status`; understand every existing change.
-3. Read this file, the master tracker, and only the current task's PRD/DLD section.
-4. Mark the task `IN_PROGRESS` in the tracker and commit that tiny tracker change when practical.
-5. Implement **only one task ID**.
-6. Run the task-specific focused verification.
-7. Fix only defects caused/exposed by that task that are necessary for its acceptance criteria.
-8. Review `git diff` for unrelated changes, debug code, generated junk, secrets, hardcoded data and accidental formatting churn.
-9. Commit implementation immediately.
-10. Record commit SHA, tests, migration evidence and limitations in the tracker.
-11. Mark `DONE`, `BLOCKED`, or `VERIFYING`; commit the tracker evidence.
-12. STOP. Do not automatically begin the next task.
+3. Read this file, the master tracker, the current task's PRD/DLD section, **and the exact task row in `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`**.
+4. Before coding, identify the touched backend/Web/Mobile/schema areas and the exact focused tests required by that matrix row.
+5. Mark the task `IN_PROGRESS` in the tracker and commit that tiny tracker change when practical.
+6. Implement **only one task ID**.
+7. Run every mandatory test/check from the task's testing-matrix row. If a new business rule has no focused automated test, add one before DONE.
+8. Fix only defects caused/exposed by that task that are necessary for its acceptance criteria.
+9. Review `git diff` for unrelated changes, debug code, generated junk, secrets, hardcoded data and accidental formatting churn.
+10. Commit implementation immediately.
+11. Record commit SHA, tests, migration evidence, security/concurrency evidence and limitations in the tracker.
+12. Mark `DONE`, `BLOCKED`, or `VERIFYING`; commit the tracker evidence.
+13. STOP. Do not automatically begin the next task.
 
 Never leave multiple tracker tasks uncommitted in one working tree.
 
@@ -188,3 +189,8 @@ The tracker covers all current P0 work:
 - final combined P0 certification.
 
 No agent may silently add a new ERP-scale subsystem to satisfy one tracker task.
+
+
+## 14. Mandatory testing authority
+
+The per-task matrix at `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` is part of the Definition of Done. If the task document and matrix differ, use the stricter test requirement unless the tracker records an explicit architectural correction. A code task must not be marked DONE merely because typecheck/build succeeds.
