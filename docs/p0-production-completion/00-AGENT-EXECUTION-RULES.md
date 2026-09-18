@@ -25,7 +25,7 @@ For every tracker task:
 
 1. Verify branch is exactly `integration/p0-production-ready`.
 2. Run `git status`; understand every existing change.
-3. Read this file, the master tracker, the current task's PRD/DLD section, **and the exact task row in `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`**.
+3. Follow `16-LOW-REASONING-AGENT-RUNBOOK.md`, then read this file, the master tracker, the current task's PRD/DLD section, **and the exact task row in `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`**. Consult `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` when ownership/dependency is relevant.
 4. Before coding, identify the touched backend/Web/Mobile/schema areas and the exact focused tests required by that matrix row.
 5. Mark the task `IN_PROGRESS` in the tracker and commit that tiny tracker change when practical.
 6. Implement **only one task ID**.
