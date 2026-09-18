@@ -46,6 +46,7 @@ import "./password-recovery-stale-flow.p2ae12.integration.test";
 import "./auth-sessions.p2b05a.integration.test";
 import "./tenant-profile.p2b05a.integration.test";
 import "./tenant-logo.p2b05a.integration.test";
+import "./plant-metadata-default.p2b05a.integration.test";
 
 import "./notifications.p2a05.integration.test";
 
