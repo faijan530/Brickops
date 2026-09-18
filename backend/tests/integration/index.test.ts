@@ -51,3 +51,5 @@ import "./notification-outbox.p2a05.integration.test";
 import "./notification-delivery.p2a05.integration.test";
 
 import "./notification-evaluators.p2a05.integration.test";
+
+import "./notification-e2e.p2a05.integration.test";
