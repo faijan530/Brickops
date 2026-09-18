@@ -11,6 +11,7 @@ import { notificationDeliveryRepository } from "../../src/modules/notifications/
 import type { NotificationOutboxWorkerRow } from "../../src/modules/notifications/repository/notification-outbox.repository";
 import { NotificationDeliveryWorker } from "../../src/modules/notifications/service/notification-delivery.worker";
 import { lowStockNotificationEvaluator } from "../../src/modules/notifications/service/low-stock-notification.evaluator";
+import { operationalAlertNotificationEvaluator } from "../../src/modules/notifications/service/operational-alert-notification.evaluator";
 import { notificationOutboxWorker } from "../../src/modules/notifications/service/notification-outbox.worker";
 import { subscriptionRiskNotificationEvaluator } from "../../src/modules/notifications/service/subscription-risk-notification.evaluator";
 import { enqueueSubscriptionTransitionNotification } from "../../src/modules/notifications/service/subscription-transition-notification";
@@ -578,4 +579,79 @@ test("integration: N06 subscription transition condition and outbox co-commit", 
     }),
     1
   );
+});
+
+
+test("integration: N06 resolved operational alert push is cancelled before provider send", async () => {
+  const owner = await registerTenant();
+  const notifications = new NotificationsService();
+
+  await notifications.updatePreference({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    category: "OPERATIONS",
+    pushEnabled: true,
+    minimumPriority: "HIGH"
+  });
+  await notifications.registerDevice({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    platform: "ANDROID",
+    provider: "EXPO",
+    token: `ExpoPushToken[n06-alert-${randomUUID()}]`
+  });
+
+  const alert = await prisma.alert.create({
+    data: {
+      tenantId: owner.tenantId,
+      alertType: "N06_TEST_EXCEPTION",
+      referenceType: "TEST",
+      message: "N06 operational alert stale-delivery fixture",
+      severity: "HIGH"
+    }
+  });
+
+  await operationalAlertNotificationEvaluator.runOnce(500);
+  const dedupeKey = `OPERATIONAL_ALERT:${alert.id}`;
+  const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+    where: { tenantId: owner.tenantId, dedupeKey }
+  });
+
+  const claimedOutbox = await claimOutbox(outbox.id);
+  const materialized = await notificationOutboxWorker.processRow(claimedOutbox);
+  assert.equal(materialized.completed, true);
+
+  const delivery = await prisma.notificationDelivery.findFirstOrThrow({
+    where: { outboxId: outbox.id, userId: owner.userId, channel: "PUSH" }
+  });
+
+  await prisma.alert.update({
+    where: { id: alert.id },
+    data: {
+      isResolved: true,
+      resolvedAt: new Date(),
+      resolvedBy: owner.userId
+    }
+  });
+
+  const claimed = await notificationDeliveryRepository.claimBatch(100);
+  assert.equal(claimed.some((row) => row.id === delivery.id), true);
+
+  const push = new N06FakePushProvider();
+  const registry: NotificationProviderRegistry = {
+    PUSH: push,
+    EMAIL: new DisabledNotificationProvider("EMAIL", "UNCONFIGURED_EMAIL"),
+    SMS: new DisabledNotificationProvider("SMS", "UNCONFIGURED_SMS"),
+    WHATSAPP: new DisabledNotificationProvider("WHATSAPP", "UNCONFIGURED_WHATSAPP")
+  };
+  const worker = new NotificationDeliveryWorker(registry);
+  const result = await worker.processClaimedDelivery(delivery.id);
+
+  assert.equal(result.status, "CANCELLED");
+  assert.equal(result.code, "STALE_EVENT");
+  assert.equal(push.calls, 0, "resolved operational alert must not reach the provider");
+
+  const refreshed = await prisma.notificationDelivery.findUniqueOrThrow({ where: { id: delivery.id } });
+  assert.equal(refreshed.status, "CANCELLED");
+  assert.equal(refreshed.lastErrorCode, "STALE_EVENT");
 });
