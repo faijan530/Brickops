@@ -82,7 +82,7 @@ export function NotificationsScreen() {
         </View>
       ) : null}
 
-      {query.isLoading ? <Text style={styles.empty}>Loading notifications…</Text> : rows.length === 0 ? (
+      {query.isLoading ? <Text style={styles.empty}>Loading notifications…</Text> : query.isError && !query.data ? null : rows.length === 0 ? (
         <View style={styles.emptyCard}><Bell size={32} color="#94A3B8" /><Text style={styles.emptyTitle}>{status === 'unread' ? 'No unread notifications' : 'No notifications yet'}</Text><Text style={styles.emptyText}>Routine save confirmations stay transient. Important activity appears here.</Text></View>
       ) : rows.map((item) => (
         <PressableMotion key={item.id} style={[styles.card, !item.readAt && styles.cardUnread]} onPress={() => void open(item)}>
