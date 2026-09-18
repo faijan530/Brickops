@@ -6,7 +6,9 @@
     "orientation": "portrait",
     "scheme": "brickops",
     "userInterfaceStyle": "light",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "icon": "./assets/logo/logo.png",
     "android": {
       "package": "com.jasiqlabs.brickops",
@@ -24,7 +26,12 @@
         "expo-localization",
         {
           "supportedLocales": {
-            "android": ["en-IN", "hi-IN", "hi-Latn-IN", "mr-IN"]
+            "android": [
+              "en-IN",
+              "hi-IN",
+              "hi-Latn-IN",
+              "mr-IN"
+            ]
           }
         }
       ],
@@ -39,6 +46,13 @@
         {
           "enableFTS": true,
           "useSQLCipher": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "brickops-important",
+          "color": "#07833F"
         }
       ],
       [
