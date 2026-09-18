@@ -177,6 +177,20 @@ export class NotificationDeliveryWorker {
       try {
         results.push(await this.processClaimedDelivery(row.id));
       } catch (error) {
+        try {
+          await notificationDeliveryRepository.markFailed({
+            deliveryId: row.id,
+            attemptCount: row.attemptCount,
+            errorCode: "DELIVERY_WORKER_UNEXPECTED_ERROR",
+            transient: true
+          });
+        } catch (markError) {
+          logger.error({
+            deliveryId: row.id,
+            tenantId: row.tenantId,
+            markError
+          }, "unable to persist unexpected notification delivery failure");
+        }
         logger.error({
           deliveryId: row.id,
           tenantId: row.tenantId,
