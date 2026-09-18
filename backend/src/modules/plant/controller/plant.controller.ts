@@ -34,4 +34,16 @@ export class PlantController {
 
     successResponse(res, "Plant updated", plant);
   };
+
+  setDefaultPlant = async (req: Request, res: Response): Promise<void> => {
+    const plant = await this.plantService.setDefaultPlant({
+      tenantId: req.auth!.tenantId,
+      plantId: String(req.params.id),
+      userId: req.auth!.userId,
+      roleName: req.auth!.roleName,
+      ipAddress: req.ip
+    });
+
+    successResponse(res, "Default plant updated", plant);
+  };
 }
