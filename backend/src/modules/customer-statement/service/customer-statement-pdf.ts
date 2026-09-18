@@ -54,6 +54,7 @@ const COLORS = {
 
 const cleanText = (value: string) =>
   value
+    .replace(/₹/g, "Rs ")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/[\u2013\u2014]/g, "-")
     .replace(/\s+/g, " ")
