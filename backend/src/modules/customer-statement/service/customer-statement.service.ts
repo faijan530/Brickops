@@ -29,6 +29,20 @@ const chunk = <T>(values: T[], size = 500) => {
   return result;
 };
 
+const statementLedgerSelect = {
+  id: true,
+  referenceType: true,
+  referenceId: true,
+  entryType: true,
+  debit: true,
+  credit: true,
+  balanceAfter: true,
+  notes: true,
+  createdAt: true
+} satisfies Prisma.CustomerLedgerSelect;
+
+type StatementLedgerRow = Prisma.CustomerLedgerGetPayload<{ select: typeof statementLedgerSelect }>;
+
 export type CustomerStatementExportItem = {
   name: string;
   code?: string | null;
@@ -98,6 +112,27 @@ export type CustomerStatementExport = {
 };
 
 export class CustomerStatementService {
+  private async listAllLedgerRows(tx: Prisma.TransactionClient, where: Prisma.CustomerLedgerWhereInput) {
+    const rows: StatementLedgerRow[] = [];
+    let cursorId: string | undefined;
+    const batchSize = 500;
+
+    while (true) {
+      const batch = await tx.customerLedger.findMany({
+        where,
+        select: statementLedgerSelect,
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: batchSize,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {})
+      });
+      rows.push(...batch);
+      if (batch.length < batchSize) break;
+      cursorId = batch[batch.length - 1].id;
+    }
+
+    return rows;
+  }
+
   private buildWhere(input: { tenantId: string; customerId: string; dateFrom?: Date; dateTo?: Date }): Prisma.CustomerLedgerWhereInput {
     return {
       tenantId: input.tenantId,
@@ -176,25 +211,12 @@ export class CustomerStatementService {
 
     return prisma.$transaction(
       async (tx) => {
+        const rowsPromise = this.listAllLedgerRows(tx, where);
         const [customer, tenant, summary, rows, totalsAgg, openingAgg] = await Promise.all([
           tx.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } }),
           tx.tenant.findFirst({ where: { id: input.tenantId, deletedAt: null }, select: { businessName: true, gstin: true } }),
           tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } }),
-          tx.customerLedger.findMany({
-            where,
-            select: {
-              id: true,
-              referenceType: true,
-              referenceId: true,
-              entryType: true,
-              debit: true,
-              credit: true,
-              balanceAfter: true,
-              notes: true,
-              createdAt: true
-            },
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }]
-          }),
+          rowsPromise,
           tx.customerLedger.aggregate({ where, _sum: { debit: true, credit: true } }),
           dateFrom
             ? tx.customerLedger.aggregate({
