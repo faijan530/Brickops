@@ -2,6 +2,11 @@ export function normalizeIndianMobile(mobile?: string | null) {
   return mobile && /^[6-9]\d{9}$/.test(mobile) ? `91${mobile}` : null;
 }
 
+export function safeShareFileName(value: string) {
+  const safe = value.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
+  return safe || "document.pdf";
+}
+
 export function formatShareAmount(value: number | string) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value || 0));
 }
@@ -41,7 +46,7 @@ function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = fileName.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
+  anchor.download = safeShareFileName(fileName);
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
@@ -49,7 +54,8 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 export async function sharePdfOnWeb(input: { blob: Blob; fileName: string; title: string; message: string; mobile?: string | null }) {
-  const file = new File([input.blob], input.fileName, { type: "application/pdf" });
+  const fileName = safeShareFileName(input.fileName);
+  const file = new File([input.blob], fileName, { type: "application/pdf" });
   if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
     const canShareFile = typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] });
     if (canShareFile) {
@@ -62,7 +68,7 @@ export async function sharePdfOnWeb(input: { blob: Blob; fileName: string; title
     }
   }
 
-  downloadBlob(input.blob, input.fileName);
+  downloadBlob(input.blob, fileName);
   const mobile = normalizeIndianMobile(input.mobile);
   const target = mobile ? `https://wa.me/${mobile}?text=${encodeURIComponent(input.message)}` : `https://wa.me/?text=${encodeURIComponent(input.message)}`;
   const opened = window.open(target, "_blank", "noopener,noreferrer");
