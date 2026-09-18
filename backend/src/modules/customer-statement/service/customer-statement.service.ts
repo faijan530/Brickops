@@ -210,10 +210,10 @@ export class CustomerStatementService {
         const saleIds = Array.from(
           new Set(
             rows
-              .map((row) => {
-                if (row.referenceType === "SALE" && row.referenceId && UUID_RE.test(row.referenceId)) return row.referenceId;
-                return linkedSaleIdFromNotes(row.notes);
-              })
+              .flatMap((row) => [
+                row.referenceId && UUID_RE.test(row.referenceId) ? row.referenceId : null,
+                linkedSaleIdFromNotes(row.notes)
+              ])
               .filter((value): value is string => Boolean(value))
           )
         );
@@ -270,10 +270,8 @@ export class CustomerStatementService {
         const materialMap = new Map<string, { name: string; code?: string | null; quantity: number; unit: string }>();
 
         const transactions: CustomerStatementExportTransaction[] = rows.map((row) => {
-          const saleId =
-            row.referenceType === "SALE" && row.referenceId && UUID_RE.test(row.referenceId)
-              ? row.referenceId
-              : linkedSaleIdFromNotes(row.notes);
+          const directSaleId = row.referenceId && UUID_RE.test(row.referenceId) && saleMap.has(row.referenceId) ? row.referenceId : null;
+          const saleId = directSaleId ?? linkedSaleIdFromNotes(row.notes);
           const sale = saleId ? saleMap.get(saleId) : undefined;
           const payment = row.referenceType === "PAYMENT" && row.referenceId ? paymentMap.get(row.referenceId) : undefined;
 
@@ -322,17 +320,20 @@ export class CustomerStatementService {
           }
 
           const type = String(row.entryType);
+          const relatedInvoiceNumber = sale?.invoiceSnapshot?.invoiceNumber ?? sale?.invoiceNumber ?? null;
           const reference =
             saleDto?.invoiceNumber ??
             (payment
               ? shortRef("RCPT", payment.id)
-              : type === "OPENING_BALANCE"
-                ? shortRef("OPEN", row.id)
-                : type === "ADJUSTMENT"
-                  ? shortRef("ADJ", row.id)
-                  : type === "ADVANCE_APPLIED" || type === "ADVANCE_REVERSAL"
-                    ? shortRef("ADV", row.id)
-                    : shortRef("TXN", row.id));
+              : relatedInvoiceNumber && type === "ADJUSTMENT"
+                ? relatedInvoiceNumber
+                : type === "OPENING_BALANCE"
+                  ? shortRef("OPEN", row.id)
+                  : type === "ADJUSTMENT"
+                    ? shortRef("ADJ", row.id)
+                    : type === "ADVANCE_APPLIED" || type === "ADVANCE_REVERSAL"
+                      ? shortRef("ADV", row.id)
+                      : shortRef("TXN", row.id));
           const effectiveDate =
             sale && row.entryType === "SALE"
               ? sale.salesDate
