@@ -1,4 +1,31 @@
-const esc = (text: string) => text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+const cleanText = (value: string) => String(value ?? "")
+  .replace(/[\u0000-\u001f\u007f]/g, " ")
+  .replace(/[\u2013\u2014]/g, "-")
+  .replace(/\s+/g, " ")
+  .trim();
+
+const esc = (text: string) => cleanText(text)
+  .replace(/\\/g, "\\\\")
+  .replace(/\(/g, "\\(")
+  .replace(/\)/g, "\\)");
+
+function wrapText(value: string, maxChars = 82) {
+  const text = cleanText(value);
+  if (!text) return [];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(" ")) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+      continue;
+    }
+    if (current) lines.push(current);
+    current = word.length <= maxChars ? word : word.slice(0, maxChars);
+  }
+  if (current) lines.push(current);
+  return lines;
+}
 
 export function buildCustomerPaymentReceiptPdf(input: {
   businessName: string;
@@ -8,7 +35,7 @@ export function buildCustomerPaymentReceiptPdf(input: {
   amount: string;
   paymentMethod: string;
   paymentDate: string;
-  remainingOutstanding: string;
+  currentOutstanding: string;
   availableAdvance: string;
   status: string;
   receivedBy?: string | null;
@@ -17,9 +44,11 @@ export function buildCustomerPaymentReceiptPdf(input: {
   const lines: string[] = [];
   let y = 810;
   const line = (value: string, size = 10) => {
-    if (y < 42) return;
-    lines.push(`BT /F1 ${size} Tf 36 ${y} Td (${esc(value)}) Tj ET`);
-    y -= size + 5;
+    for (const part of wrapText(value)) {
+      if (y < 42) return;
+      lines.push(`BT /F1 ${size} Tf 36 ${y} Td (${esc(part)}) Tj ET`);
+      y -= size + 5;
+    }
   };
 
   line(input.businessName, 15);
@@ -33,7 +62,7 @@ export function buildCustomerPaymentReceiptPdf(input: {
   y -= 6;
   line(input.status === "REVERSED" ? `Payment amount (reversed): ${input.amount}` : `Payment received: ${input.amount}`, 12);
   line(`Payment method: ${input.paymentMethod}`);
-  line(`Current outstanding: ${input.remainingOutstanding}`);
+  line(`Current outstanding: ${input.currentOutstanding}`);
   line(`Available advance: ${input.availableAdvance}`);
   if (input.receivedBy) line(`Received by: ${input.receivedBy}`);
   if (input.notes) line(`Notes: ${input.notes}`);
