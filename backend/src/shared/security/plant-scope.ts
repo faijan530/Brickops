@@ -32,8 +32,8 @@ export async function resolveOperationalPlantScope(tenantId: string, userId: str
     orderBy: { plantId: "asc" }
   });
 
-  if (user.role.name === "Owner" && memberships.length === 0) {
-    return { allPlants: true, plantIds: [] };
+  if (user.role.name === "Owner") {
+    return { allPlants: true, plantIds: memberships.map((row) => row.plantId) };
   }
 
   return {
