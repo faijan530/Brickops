@@ -76,9 +76,10 @@ export class SessionService {
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }, { createdAt: "desc" }]
     });
 
+    const now = Date.now();
     return rows.map((row) => ({
       id: row.id,
-      status: row.status,
+      status: row.status === "ACTIVE" && row.expiresAt.getTime() <= now ? "EXPIRED" : row.status,
       currentSession: row.id === input.currentSessionId,
       deviceSummary: deviceSummary(row.userAgent),
       activePlant: row.activePlant && !row.activePlant.deletedAt
@@ -100,64 +101,100 @@ export class SessionService {
     userId: string;
     sessionId: string;
     currentSessionId: string;
+    ipAddress?: string;
   }) {
-    const owned = await prisma.session.findFirst({
-      where: {
-        id: input.sessionId,
-        tenantId: input.tenantId,
-        userId: input.userId
-      },
-      select: { id: true, status: true }
-    });
-
-    if (!owned) {
-      throw new AppError("Session not found", 404, "AUTH_SESSION_NOT_FOUND");
-    }
-
-    if (owned.status === "ACTIVE") {
-      await prisma.session.updateMany({
+    return prisma.$transaction(async (tx) => {
+      const owned = await tx.session.findFirst({
         where: {
           id: input.sessionId,
           tenantId: input.tenantId,
-          userId: input.userId,
-          status: "ACTIVE"
+          userId: input.userId
         },
-        data: {
-          status: "REVOKED",
-          revokedAt: new Date()
-        }
+        select: { id: true, status: true }
       });
-    }
 
-    return {
-      id: input.sessionId,
-      revoked: true,
-      currentSession: input.sessionId === input.currentSessionId
-    };
+      if (!owned) {
+        throw new AppError("Session not found", 404, "AUTH_SESSION_NOT_FOUND");
+      }
+
+      let changed = false;
+      if (owned.status === "ACTIVE") {
+        const result = await tx.session.updateMany({
+          where: {
+            id: input.sessionId,
+            tenantId: input.tenantId,
+            userId: input.userId,
+            status: "ACTIVE"
+          },
+          data: {
+            status: "REVOKED",
+            revokedAt: new Date()
+          }
+        });
+        changed = result.count === 1;
+      }
+
+      if (changed) {
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            action: "AUTH_SESSION_REVOKED",
+            entityType: "session",
+            entityId: input.sessionId,
+            ipAddress: input.ipAddress
+          }
+        });
+      }
+
+      return {
+        id: input.sessionId,
+        revoked: true,
+        alreadyInactive: !changed,
+        currentSession: input.sessionId === input.currentSessionId
+      };
+    });
   }
 
   async revokeOthers(input: {
     tenantId: string;
     userId: string;
     currentSessionId: string;
+    ipAddress?: string;
   }) {
-    const result = await prisma.session.updateMany({
-      where: {
-        tenantId: input.tenantId,
-        userId: input.userId,
-        status: "ACTIVE",
-        id: { not: input.currentSessionId }
-      },
-      data: {
-        status: "REVOKED",
-        revokedAt: new Date()
-      }
-    });
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.session.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          status: "ACTIVE",
+          id: { not: input.currentSessionId }
+        },
+        data: {
+          status: "REVOKED",
+          revokedAt: new Date()
+        }
+      });
 
-    return {
-      revokedCount: result.count,
-      currentSessionId: input.currentSessionId
-    };
+      if (result.count > 0) {
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            action: "AUTH_OTHER_SESSIONS_REVOKED",
+            entityType: "user",
+            entityId: input.userId,
+            newValue: { revokedCount: result.count },
+            ipAddress: input.ipAddress
+          }
+        });
+      }
+
+      return {
+        revokedCount: result.count,
+        currentSessionId: input.currentSessionId
+      };
+    });
   }
 }
 
