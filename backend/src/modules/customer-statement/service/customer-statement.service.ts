@@ -1,52 +1,147 @@
+import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const linkedSaleIdFromNotes = (value?: string | null) => {
+  if (!value) return null;
+  const match = value.match(/sale\s+([0-9a-f-]{36})/i);
+  return match?.[1] && UUID_RE.test(match[1]) ? match[1] : null;
+};
+
+const customerFacingNote = (value?: string | null) => {
+  const cleaned = value
+    ?.replace(/\[sale_idem:[^\]]+\]\s*/gi, "")
+    .replace(/settlement\s+for\s+sale\s+[0-9a-f-]{36}/gi, "Payment settlement")
+    .replace(/sale\s+[0-9a-f-]{36}/gi, "sale")
+    .trim();
+  return cleaned || null;
+};
+
+const shortRef = (prefix: string, id: string) => `${prefix}-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+
+export type CustomerStatementExportItem = {
+  name: string;
+  code?: string | null;
+  quantity: number;
+  unit: string;
+  rate: number;
+  amount: number;
+};
+
+export type CustomerStatementExportTransaction = {
+  id: string;
+  date: string;
+  type: string;
+  reference: string;
+  debit: number;
+  credit: number;
+  balanceAfter: number;
+  note?: string | null;
+  paymentMethod?: string | null;
+  sale?: {
+    invoiceNumber: string;
+    salesStatus?: string | null;
+    subtotalAmount: number;
+    transportCharge: number;
+    gstAmount: number;
+    totalAmount: number;
+    items: CustomerStatementExportItem[];
+  } | null;
+};
+
+export type CustomerStatementExport = {
+  business: {
+    name: string;
+    gstin?: string | null;
+    address?: string | null;
+    mobile?: string | null;
+  };
+  customer: {
+    name: string;
+    mobile?: string | null;
+    gstin?: string | null;
+    address?: string | null;
+  };
+  period: {
+    dateFrom?: string | null;
+    dateTo?: string | null;
+    generatedAt: string;
+  };
+  summary: {
+    openingBalance: number;
+    totalDebit: number;
+    totalCredit: number;
+    totalBilling: number;
+    paymentsReceived: number;
+    otherDebits: number;
+    otherCredits: number;
+    closingBalance: number;
+    availableAdvance: number;
+  };
+  materialSummary: Array<{
+    name: string;
+    code?: string | null;
+    quantity: number;
+    unit: string;
+  }>;
+  transactions: CustomerStatementExportTransaction[];
+};
+
 export class CustomerStatementService {
+  private buildWhere(input: { tenantId: string; customerId: string; dateFrom?: Date; dateTo?: Date }): Prisma.CustomerLedgerWhereInput {
+    return {
+      tenantId: input.tenantId,
+      customerId: input.customerId,
+      ...(input.dateFrom || input.dateTo
+        ? {
+            createdAt: {
+              ...(input.dateFrom ? { gte: input.dateFrom } : {}),
+              ...(input.dateTo ? { lte: input.dateTo } : {})
+            }
+          }
+        : {})
+    };
+  }
+
   async getStatement(input: { tenantId: string; customerId: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
     const customer = await prisma.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } });
     if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
 
     const dateFrom = input.dateFrom ? new Date(input.dateFrom) : undefined;
     const dateTo = input.dateTo ? new Date(input.dateTo) : undefined;
-
-    const where = {
-      tenantId: input.tenantId,
-      customerId: input.customerId,
-      ...(dateFrom || dateTo
-        ? {
-            createdAt: {
-              ...(dateFrom ? { gte: dateFrom } : {}),
-              ...(dateTo ? { lte: dateTo } : {})
-            }
-          }
-        : {})
-    };
+    const where = this.buildWhere({ tenantId: input.tenantId, customerId: input.customerId, dateFrom, dateTo });
 
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 100;
+
+    const openingPromise = dateFrom
+      ? prisma.customerLedger.aggregate({
+          where: {
+            tenantId: input.tenantId,
+            customerId: input.customerId,
+            createdAt: { lt: dateFrom }
+          },
+          _sum: { debit: true, credit: true }
+        })
+      : Promise.resolve({ _sum: { debit: null, credit: null } });
 
     const [summary, rows, total, openingAgg, totalsAgg] = await Promise.all([
       prisma.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } }),
       prisma.customerLedger.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
       prisma.customerLedger.count({ where }),
-      prisma.customerLedger.aggregate({
-        where: {
-          tenantId: input.tenantId,
-          customerId: input.customerId,
-          ...(dateFrom ? { createdAt: { lt: dateFrom } } : {})
-        },
-        _sum: { debit: true, credit: true }
-      }),
+      openingPromise,
       prisma.customerLedger.aggregate({
         where,
         _sum: { debit: true, credit: true }
       })
     ]);
 
-    const openingBalance = Number(openingAgg._sum.debit ?? 0) - Number(openingAgg._sum.credit ?? 0);
+    const openingBalance = dateFrom ? Number(openingAgg._sum.debit ?? 0) - Number(openingAgg._sum.credit ?? 0) : 0;
     const periodDebit = Number(totalsAgg._sum.debit ?? 0);
     const periodCredit = Number(totalsAgg._sum.credit ?? 0);
-    const closingBalance = rows.length ? Number(rows[rows.length - 1].balanceAfter) : openingBalance;
+    const closingBalance = openingBalance + periodDebit - periodCredit;
 
     return {
       customer,
@@ -64,5 +159,215 @@ export class CustomerStatementService {
       },
       ledger: { rows, total, page, pageSize }
     };
+  }
+
+  async getStatementExport(input: { tenantId: string; customerId: string; dateFrom?: string; dateTo?: string }): Promise<CustomerStatementExport> {
+    const dateFrom = input.dateFrom ? new Date(input.dateFrom) : undefined;
+    const dateTo = input.dateTo ? new Date(input.dateTo) : undefined;
+    const where = this.buildWhere({ tenantId: input.tenantId, customerId: input.customerId, dateFrom, dateTo });
+
+    return prisma.$transaction(
+      async (tx) => {
+        const [customer, tenant, summary, rows, totalsAgg, openingAgg] = await Promise.all([
+          tx.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } }),
+          tx.tenant.findFirst({ where: { id: input.tenantId, deletedAt: null }, select: { businessName: true, gstin: true } }),
+          tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } }),
+          tx.customerLedger.findMany({
+            where,
+            select: {
+              id: true,
+              referenceType: true,
+              referenceId: true,
+              entryType: true,
+              debit: true,
+              credit: true,
+              balanceAfter: true,
+              notes: true,
+              createdAt: true
+            },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+          }),
+          tx.customerLedger.aggregate({ where, _sum: { debit: true, credit: true } }),
+          dateFrom
+            ? tx.customerLedger.aggregate({
+                where: { tenantId: input.tenantId, customerId: input.customerId, createdAt: { lt: dateFrom } },
+                _sum: { debit: true, credit: true }
+              })
+            : Promise.resolve({ _sum: { debit: null, credit: null } })
+        ]);
+
+        if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
+        if (!tenant) throw new AppError("Tenant not found", 404, "TENANT_NOT_FOUND");
+
+        const saleIds = Array.from(
+          new Set(
+            rows
+              .map((row) => {
+                if (row.referenceType === "SALE" && row.referenceId && UUID_RE.test(row.referenceId)) return row.referenceId;
+                return linkedSaleIdFromNotes(row.notes);
+              })
+              .filter((value): value is string => Boolean(value))
+          )
+        );
+        const paymentIds = Array.from(
+          new Set(
+            rows
+              .filter((row) => row.referenceType === "PAYMENT" && row.referenceId)
+              .map((row) => row.referenceId as string)
+          )
+        );
+
+        const [sales, payments] = await Promise.all([
+          saleIds.length
+            ? tx.sale.findMany({
+                where: { tenantId: input.tenantId, id: { in: saleIds } },
+                include: {
+                  items: { include: { brickSize: { select: { name: true, sizeLabel: true } } } },
+                  invoiceSnapshot: { include: { items: true } },
+                  plant: { select: { id: true, name: true, address: true, state: true, district: true, mobile: true } }
+                }
+              })
+            : [],
+          paymentIds.length
+            ? tx.customerPayment.findMany({
+                where: { tenantId: input.tenantId, id: { in: paymentIds } },
+                select: {
+                  id: true,
+                  paymentMethod: true,
+                  paymentDate: true,
+                  status: true,
+                  notes: true
+                }
+              })
+            : []
+        ]);
+
+        const saleMap = new Map(sales.map((sale) => [sale.id, sale]));
+        const paymentMap = new Map(payments.map((payment) => [payment.id, payment]));
+
+        const openingBalance = dateFrom ? Number(openingAgg._sum.debit ?? 0) - Number(openingAgg._sum.credit ?? 0) : 0;
+        const totalDebit = Number(totalsAgg._sum.debit ?? 0);
+        const totalCredit = Number(totalsAgg._sum.credit ?? 0);
+        const closingBalance = openingBalance + totalDebit - totalCredit;
+
+        let totalBilling = 0;
+        let paymentsReceived = 0;
+        const materialMap = new Map<string, { name: string; code?: string | null; quantity: number; unit: string }>();
+
+        const transactions: CustomerStatementExportTransaction[] = rows.map((row) => {
+          const saleId =
+            row.referenceType === "SALE" && row.referenceId && UUID_RE.test(row.referenceId)
+              ? row.referenceId
+              : linkedSaleIdFromNotes(row.notes);
+          const sale = saleId ? saleMap.get(saleId) : undefined;
+          const payment = row.referenceType === "PAYMENT" && row.referenceId ? paymentMap.get(row.referenceId) : undefined;
+
+          if (row.entryType === "SALE") totalBilling += Number(row.debit ?? 0);
+          if (row.entryType === "PAYMENT") paymentsReceived += Number(row.credit ?? 0);
+
+          let saleDto: CustomerStatementExportTransaction["sale"] = null;
+          if (sale && row.entryType === "SALE") {
+            const snapshot = sale.invoiceSnapshot;
+            const items: CustomerStatementExportItem[] = snapshot?.items?.length
+              ? snapshot.items.map((item) => ({
+                  name: item.itemName,
+                  code: null,
+                  quantity: Number(item.quantity),
+                  unit: "pcs",
+                  rate: Number(item.rate),
+                  amount: Number(item.amount)
+                }))
+              : sale.items.map((item) => ({
+                  name: item.brickSize?.name ?? "Brick",
+                  code: item.brickSize?.sizeLabel ?? null,
+                  quantity: Number(item.quantity),
+                  unit: "pcs",
+                  rate: Number(item.rate),
+                  amount: Number(item.amount)
+                }));
+
+            if (sale.salesStatus !== "CANCELLED") {
+              for (const item of items) {
+                const key = `${item.name}|${item.code ?? ""}|${item.unit}`;
+                const existing = materialMap.get(key);
+                if (existing) existing.quantity += item.quantity;
+                else materialMap.set(key, { name: item.name, code: item.code, quantity: item.quantity, unit: item.unit });
+              }
+            }
+
+            saleDto = {
+              invoiceNumber: snapshot?.invoiceNumber ?? sale.invoiceNumber ?? shortRef("SALE", sale.id),
+              salesStatus: sale.salesStatus,
+              subtotalAmount: Number(snapshot?.subtotalAmount ?? sale.subtotalAmount),
+              transportCharge: Number(snapshot?.transportCharge ?? sale.transportCharge ?? 0),
+              gstAmount: Number(snapshot?.gstAmount ?? sale.gstAmount ?? 0),
+              totalAmount: Number(snapshot?.totalAmount ?? sale.totalAmount),
+              items
+            };
+          }
+
+          const type = String(row.entryType);
+          const reference =
+            saleDto?.invoiceNumber ??
+            (payment ? shortRef("RCPT", payment.id) : type === "ADJUSTMENT" ? shortRef("ADJ", row.id) : type === "ADVANCE_APPLIED" ? shortRef("ADV", row.id) : shortRef("TXN", row.id));
+          const effectiveDate =
+            sale && row.entryType === "SALE"
+              ? sale.salesDate
+              : payment && row.entryType === "PAYMENT"
+                ? payment.paymentDate
+                : row.createdAt;
+
+          return {
+            id: row.id,
+            date: effectiveDate.toISOString(),
+            type,
+            reference,
+            debit: Number(row.debit),
+            credit: Number(row.credit),
+            balanceAfter: Number(row.balanceAfter),
+            note: customerFacingNote(payment?.notes ?? row.notes),
+            paymentMethod: payment?.paymentMethod ?? null,
+            sale: saleDto
+          };
+        });
+
+        const salePlantIds = Array.from(new Set(sales.map((sale) => sale.plantId)));
+        const singlePlant = salePlantIds.length === 1 ? sales.find((sale) => sale.plantId === salePlantIds[0])?.plant ?? null : null;
+
+        return {
+          business: {
+            name: tenant.businessName,
+            gstin: tenant.gstin,
+            address: singlePlant?.address ?? null,
+            mobile: singlePlant?.mobile ?? null
+          },
+          customer: {
+            name: customer.name,
+            mobile: customer.mobile,
+            gstin: customer.gstin,
+            address: customer.address
+          },
+          period: {
+            dateFrom: dateFrom?.toISOString() ?? null,
+            dateTo: dateTo?.toISOString() ?? null,
+            generatedAt: new Date().toISOString()
+          },
+          summary: {
+            openingBalance,
+            totalDebit,
+            totalCredit,
+            totalBilling,
+            paymentsReceived,
+            otherDebits: Math.max(0, totalDebit - totalBilling),
+            otherCredits: Math.max(0, totalCredit - paymentsReceived),
+            closingBalance,
+            availableAdvance: Number(summary?.availableAdvance ?? 0)
+          },
+          materialSummary: Array.from(materialMap.values()).sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name)),
+          transactions
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+    );
   }
 }
