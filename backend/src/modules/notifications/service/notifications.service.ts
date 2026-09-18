@@ -6,6 +6,33 @@ import { NotificationPriority, PRIORITY_RANK, shouldDeliverInApp, shouldDeliverP
 import { notificationStreamBroker } from "./notification-stream";
 import { buildNotificationRecipientWhere } from "./notification-targeting";
 
+export type PublishNotificationInput = {
+  tenantId: string;
+  actorUserId?: string;
+  plantId?: string;
+  eventType: string;
+  category: string;
+  title: string;
+  message: string;
+  priority: NotificationPriority;
+  roleNames: string[];
+  involvedUserIds?: string[];
+  referenceType?: string;
+  referenceId?: string;
+  webPath?: string;
+  mobilePath?: string;
+  metadata?: unknown;
+  dedupeKey?: string;
+  includeActor?: boolean;
+};
+
+export type MaterializedNotification = {
+  notificationId: string;
+  created: boolean;
+  inAppUserIds: string[];
+  pushUserIds: string[];
+};
+
 const DEFAULT_CATEGORIES = ["OPERATIONS", "INVENTORY", "SALES", "FINANCE", "PEOPLE", "SYSTEM"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -144,25 +171,7 @@ export class NotificationsService {
     return { disabled: true };
   }
 
-  async publish(input: {
-    tenantId: string;
-    actorUserId?: string;
-    plantId?: string;
-    eventType: string;
-    category: string;
-    title: string;
-    message: string;
-    priority: NotificationPriority;
-    roleNames: string[];
-    involvedUserIds?: string[];
-    referenceType?: string;
-    referenceId?: string;
-    webPath?: string;
-    mobilePath?: string;
-    metadata?: unknown;
-    dedupeKey?: string;
-    includeActor?: boolean;
-  }) {
+  async materialize(input: PublishNotificationInput): Promise<MaterializedNotification | null> {
     const recipientWhere = buildNotificationRecipientWhere(input);
     if (!recipientWhere) return null;
 
@@ -180,16 +189,25 @@ export class NotificationsService {
     const pushUserIds = candidateUserIds.filter((userId) => shouldDeliverPush(prefMap.get(userId), input.priority));
     if (!inAppUserIds.length && !pushUserIds.length) return null;
 
-    // A push-only recipient still needs a stable notification/event id in the provider
-    // payload, even when the user's in-app inbox is disabled. The repository therefore
-    // permits a Notification row with zero NotificationRecipient rows.
-    const notificationId = await this.repo.create({ ...input, recipientUserIds: inAppUserIds });
-    if (!notificationId) return null;
+    const persisted = await this.repo.create({ ...input, recipientUserIds: inAppUserIds });
 
-    if (inAppUserIds.length) {
+    // Emit realtime frames only for the first logical creation. Retried outbox
+    // processing may repair recipient rows idempotently, while normal polling/focus
+    // refresh will surface those rows without duplicate realtime noise.
+    if (persisted.created && inAppUserIds.length) {
       notificationStreamBroker.publish(inAppUserIds, {
         type: "notification.created",
-        data: { id: notificationId, eventType: input.eventType, category: input.category, title: input.title, message: input.message, priority: input.priority, webPath: input.webPath, mobilePath: input.mobilePath, createdAt: new Date().toISOString() }
+        data: {
+          id: persisted.id,
+          eventType: input.eventType,
+          category: input.category,
+          title: input.title,
+          message: input.message,
+          priority: input.priority,
+          webPath: input.webPath,
+          mobilePath: input.mobilePath,
+          createdAt: new Date().toISOString()
+        }
       });
       for (const userId of inAppUserIds) {
         const unreadCount = await this.repo.unreadCount(input.tenantId, userId);
@@ -197,10 +215,22 @@ export class NotificationsService {
       }
     }
 
-    if (pushUserIds.length) {
-      const devices = await this.repo.listEnabledDevices(input.tenantId, pushUserIds);
+    return {
+      notificationId: persisted.id,
+      created: persisted.created,
+      inAppUserIds,
+      pushUserIds
+    };
+  }
+
+  async publish(input: PublishNotificationInput) {
+    const materialized = await this.materialize(input);
+    if (!materialized || !materialized.created) return null;
+
+    if (materialized.pushUserIds.length) {
+      const devices = await this.repo.listEnabledDevices(input.tenantId, materialized.pushUserIds);
       const result = await this.push.send({
-        notificationId,
+        notificationId: materialized.notificationId,
         eventType: input.eventType,
         category: input.category,
         title: input.title,
@@ -216,6 +246,6 @@ export class NotificationsService {
       }
     }
 
-    return notificationId;
+    return materialized.notificationId;
   }
 }
