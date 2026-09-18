@@ -46,8 +46,8 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 |---|---|---|
 | N00 | Post-consolidation notification baseline audit | DONE |
 | N01 | Notification schema/API baseline hardening | DONE |
-| N02 | Web bell/center/preferences/SSE certification | IN_PROGRESS |
-| N03 | Mobile notification center/push/deep-link certification | BLOCKED |
+| N02 | Web bell/center/preferences/SSE certification | DONE |
+| N03 | Mobile notification center/push/deep-link certification | IN_PROGRESS |
 | N04 | Durable NotificationOutbox + enqueue boundary | BLOCKED |
 | N05 | NotificationDelivery + retry worker + provider boundary | BLOCKED |
 | N06 | Scheduled/actionable evaluators + stale-event suppression | BLOCKED |
