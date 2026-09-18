@@ -22,8 +22,8 @@ No old P0 feature branch remains an active development branch after consolidatio
 | INT-02 | Re-audit/freeze all historical P0 source branches | DONE | audit commit 29b5dd3f; Customer Statement CLEAN_AHEAD, Notifications/WhatsApp DIVERGED, P2C-11/12 ALREADY_CONTAINED |
 | INT-03 | Merge unified Customer Statement/PDF branch | DONE | PR #45 merged as 2991e431; source now 0 commits ahead; manual diff/source/test review PASS; no CI/workflow used |
 | INT-04 | Verify integrated Customer Statement baseline | DONE | manual audit 19-INT04; period-scoped advance defect fixed in aef187b9/e79146cf/52511c09; no CI/workflow |
-| INT-05 | Controlled merge of stale Notifications branch | IN_PROGRESS | controlled consolidation started; current Phase-2 behavior remains authoritative |
-| INT-06 | Notifications semantic integration audit | NOT_STARTED | |
+| INT-05 | Controlled merge of stale Notifications branch | DONE | controlled port complete; PR #46 closed unmerged; audit 20-INT05; forward migration 20260918160000; no CI/workflow |
+| INT-06 | Notifications semantic integration audit | IN_PROGRESS | manual security/idempotency/mobile QA hardening started |
 | INT-07 | Controlled merge of stale WhatsApp/Communication branch | NOT_STARTED | |
 | INT-08 | WhatsApp semantic integration audit | NOT_STARTED | |
 | INT-09 | Verify P2C-11 already contained; do not re-merge | NOT_STARTED | |
