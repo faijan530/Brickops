@@ -14,14 +14,14 @@ type OutboxLookup = {
 };
 
 async function findOutbox(tenantId: string, dedupeKey: string) {
-  const rows = await prisma.$queryRaw<OutboxLookup[]>\`
+  const rows = await prisma.$queryRaw<OutboxLookup[]>`
     SELECT
       "id", "tenantId", "dedupeKey",
       "status"::text AS "status", "attempts"
     FROM "NotificationOutbox"
-    WHERE "tenantId" = \${tenantId}::uuid
-      AND "dedupeKey" = \${dedupeKey}
-  \`;
+    WHERE "tenantId" = ${tenantId}::uuid
+      AND "dedupeKey" = ${dedupeKey}
+  `;
   return rows;
 }
 
@@ -29,8 +29,8 @@ test("integration: N04 outbox commits atomically, rolls back and deduplicates", 
   const owner = await registerTenant();
   const { tenantId, userId } = owner;
 
-  const rollbackDedupe = \`N04_ROLLBACK:\${randomUUID()}\`;
-  const rollbackAction = \`N04_ROLLBACK_\${randomUUID()}\`;
+  const rollbackDedupe = `N04_ROLLBACK:${randomUUID()}`;
+  const rollbackAction = `N04_ROLLBACK_${randomUUID()}`;
 
   await assert.rejects(
     prisma.$transaction(async (tx) => {
@@ -69,8 +69,8 @@ test("integration: N04 outbox commits atomically, rolls back and deduplicates", 
     "outbox row must roll back with the same transaction"
   );
 
-  const commitDedupe = \`N04_COMMIT:\${randomUUID()}\`;
-  const commitAction = \`N04_COMMIT_\${randomUUID()}\`;
+  const commitDedupe = `N04_COMMIT:${randomUUID()}`;
+  const commitAction = `N04_COMMIT_${randomUUID()}`;
   const aggregateId = randomUUID();
 
   const committed = await prisma.$transaction(async (tx) => {
@@ -103,7 +103,7 @@ test("integration: N04 outbox commits atomically, rolls back and deduplicates", 
   assert.equal(committedRows[0].status, "PENDING");
   assert.equal(committedRows[0].attempts, 0);
 
-  const concurrentDedupe = \`N04_DEDUPE:\${randomUUID()}\`;
+  const concurrentDedupe = `N04_DEDUPE:${randomUUID()}`;
   const concurrentInput = {
     tenantId,
     eventCode: "N04_DEDUPE_EVENT",
@@ -139,7 +139,7 @@ test("integration: N04 outbox commits atomically, rolls back and deduplicates", 
   await assert.rejects(
     notificationOutboxService.enqueue({
       ...concurrentInput,
-      dedupeKey: \`N04_CROSS_TENANT_PAYLOAD:\${randomUUID()}\`,
+      dedupeKey: `N04_CROSS_TENANT_PAYLOAD:${randomUUID()}`,
       payload: { nested: { tenantId: other.tenantId } }
     }),
     (error: unknown) => Boolean(
