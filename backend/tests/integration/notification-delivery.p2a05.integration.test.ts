@@ -144,15 +144,16 @@ test("integration: N05 durable notification delivery retries, cancellation and c
   const deliveryWorker = new NotificationDeliveryWorker(registry);
 
   // Existing domain hooks now enqueue first instead of invoking an external provider.
-  const hookExpenseId = randomUUID();
-  await businessNotificationHooks.expenseRecorded({
+  const hookCustomerId = randomUUID();
+  const hookPaymentId = randomUUID();
+  await businessNotificationHooks.customerPaymentRecorded({
     tenantId,
     actorUserId: userId,
-    plantId: (await prisma.plant.findFirstOrThrow({ where: { tenantId } })).id,
-    expenseId: hookExpenseId,
+    customerId: hookCustomerId,
+    paymentId: hookPaymentId,
     amount: 1234
   });
-  const hookDedupe = `NOTIFY:EXPENSE_RECORDED:${hookExpenseId}`;
+  const hookDedupe = `NOTIFY:CUSTOMER_PAYMENT_RECORDED:${hookPaymentId}`;
   const hookOutboxRows = await prisma.$queryRaw<NotificationOutboxWorkerRow[]>`
     SELECT
       "id", "tenantId", "eventCode", "aggregateType", "aggregateId",
@@ -167,7 +168,7 @@ test("integration: N05 durable notification delivery retries, cancellation and c
   assert.equal(hookOutboxRows[0].status, "PENDING");
 
   const beforeHookMaterialize = await prisma.notification.count({
-    where: { tenantId, dedupeKey: `EXPENSE_RECORDED:${hookExpenseId}` }
+    where: { tenantId, dedupeKey: `CUSTOMER_PAYMENT_RECORDED:${hookPaymentId}` }
   });
   assert.equal(beforeHookMaterialize, 0, "business hook must not directly publish before worker materialization");
 
