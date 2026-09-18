@@ -1,5 +1,6 @@
 import { StaffRepository, ListStaffFilters } from "../repository/staff.repository";
 import { hashPassword } from "../../auth/utils/password";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { Prisma, EntityStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
@@ -35,7 +36,7 @@ export class StaffService {
     const passwordHash = await hashPassword(input.password);
     const balance = new Prisma.Decimal(input.openingBalance ?? 0);
 
-    return this.repository.create(tenantId, creatorId, {
+    const user = await this.repository.create(tenantId, creatorId, {
       fullName: input.fullName,
       mobile: input.mobile,
       email: input.email,
@@ -48,6 +49,14 @@ export class StaffService {
       openingBalance: balance,
       ipAddress: input.ipAddress
     });
+    await businessNotificationHooks.staffAccessChanged({
+      tenantId,
+      actorUserId: creatorId,
+      affectedUserId: user.id,
+      eventId: `CREATE:${user.id}`,
+      message: `${user.fullName} was added to BrickOps. Review role and plant access if needed.`
+    });
+    return user;
   }
 
   async update(
@@ -91,7 +100,19 @@ export class StaffService {
       }
     }
 
-    return this.repository.update(tenantId, id, updaterId, input);
+    const user = await this.repository.update(tenantId, id, updaterId, input);
+    const accessChanged = input.roleId !== undefined || input.plantIds !== undefined || input.status !== undefined;
+    if (accessChanged) {
+      const eventKey = [id, input.roleId ?? "", ...(input.plantIds ?? []).slice().sort(), input.status ?? ""].join(":");
+      await businessNotificationHooks.staffAccessChanged({
+        tenantId,
+        actorUserId: updaterId,
+        affectedUserId: id,
+        eventId: `UPDATE:${eventKey}`,
+        message: `${user.fullName}'s role, plant access, or account status was changed.`
+      });
+    }
+    return user;
   }
 
   async getOptionsRoles(tenantId: string) {
