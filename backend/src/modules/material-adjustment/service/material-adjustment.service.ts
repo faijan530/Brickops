@@ -17,17 +17,19 @@ export class MaterialAdjustmentService {
     this.ensurePlantAccess(userPlants, input.plantId);
     try {
       const result = await this.repo.createWithStockAndLedger({ tenantId: input.tenantId, plantId: input.plantId, materialId: input.materialId, unitId: material.unitId, adjustmentType: input.adjustmentType, quantity: new Prisma.Decimal(input.quantity), reason: input.reason, notes: input.notes, idempotencyKey: input.idempotencyKey, createdBy: input.userId });
-      await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: "MATERIAL_ADJUSTMENT_CREATED", entityType: "material_adjustment", entityId: result.adjustment.id, newValue: result.adjustment, ipAddress: input.ipAddress });
-      await businessNotificationHooks.inventoryAdjustmentRecorded({
-        tenantId: input.tenantId,
-        actorUserId: input.userId,
-        plantId: input.plantId,
-        adjustmentId: result.adjustment.id,
-        materialId: input.materialId,
-        adjustmentType: input.adjustmentType,
-        quantity: input.quantity,
-        reason: input.reason
-      });
+      if (!result.reused) {
+        await this.auditRepository.createLog({ tenantId: input.tenantId, userId: input.userId, action: "MATERIAL_ADJUSTMENT_CREATED", entityType: "material_adjustment", entityId: result.adjustment.id, newValue: result.adjustment, ipAddress: input.ipAddress });
+        await businessNotificationHooks.inventoryAdjustmentRecorded({
+          tenantId: input.tenantId,
+          actorUserId: input.userId,
+          plantId: input.plantId,
+          adjustmentId: result.adjustment.id,
+          materialId: input.materialId,
+          adjustmentType: input.adjustmentType,
+          quantity: input.quantity,
+          reason: input.reason
+        });
+      }
       return result;
     } catch (error) {
       if (error instanceof Error && error.message === "NEGATIVE_STOCK") throw new AppError("Adjustment would result in negative stock", 400, "MATERIAL_STOCK_NEGATIVE");
