@@ -3,6 +3,7 @@ import {
   isSupportedTenantLocale,
   isSupportedTenantTimezone
 } from "../service/tenant-profile.policy";
+import { MAX_TENANT_LOGO_BASE64_CHARS } from "../service/tenant-logo.policy";
 
 const gstinSchema = z
   .string()
@@ -74,6 +75,15 @@ export const updateTenantProfileSchema = z.object({
   })
     .strict()
     .refine((value) => Object.keys(value).length > 0, "At least one profile field is required"),
+  params: z.object({}),
+  query: z.object({})
+});
+
+export const tenantLogoRequestSchema = z.object({
+  body: z.object({
+    mimeType: z.enum(["image/png", "image/jpeg"]),
+    dataBase64: z.string().trim().min(4).max(MAX_TENANT_LOGO_BASE64_CHARS)
+  }).strict(),
   params: z.object({}),
   query: z.object({})
 });
