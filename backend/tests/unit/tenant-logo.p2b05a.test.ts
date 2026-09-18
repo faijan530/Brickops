@@ -1,1 +1,108 @@
-import assert from "node:assert/strict";\nimport test from "node:test";\nimport { deflateSync } from "node:zlib";\nimport { randomUUID } from "node:crypto";\nimport { AppError } from "../../src/core/exceptions/app-error";\nimport { TenantLogoService } from "../../src/modules/tenant/service/tenant-logo.service";\nimport {\n  MAX_TENANT_LOGO_BYTES,\n  decodeTenantLogoBase64,\n  inspectTenantLogo\n} from "../../src/modules/tenant/service/tenant-logo.policy";\nimport type { TenantLogoStorage } from "../../src/modules/tenant/storage/tenant-logo.storage";\n\nfunction crc32(bytes: Buffer) {\n  let crc = 0xffffffff;\n  for (const byte of bytes) {\n    crc ^= byte;\n    for (let bit = 0; bit < 8; bit += 1) {\n      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));\n    }\n  }\n  return (crc ^ 0xffffffff) >>> 0;\n}\n\nfunction pngChunk(type: string, data: Buffer) {\n  const typeBytes = Buffer.from(type, "ascii");\n  const output = Buffer.alloc(12 + data.length);\n  output.writeUInt32BE(data.length, 0);\n  typeBytes.copy(output, 4);\n  data.copy(output, 8);\n  output.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])), 8 + data.length);\n  return output;\n}\n\nfunction validPng(width = 32, height = 32) {\n  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);\n  const ihdr = Buffer.alloc(13);\n  ihdr.writeUInt32BE(width, 0);\n  ihdr.writeUInt32BE(height, 4);\n  ihdr[8] = 8;\n  ihdr[9] = 6;\n  ihdr[10] = 0;\n  ihdr[11] = 0;\n  ihdr[12] = 0;\n\n  const rowLength = 1 + width * 4;\n  const pixels = Buffer.alloc(rowLength * height);\n  for (let row = 0; row < height; row += 1) {\n    pixels[row * rowLength] = 0;\n    for (let column = 0; column < width; column += 1) {\n      const offset = row * rowLength + 1 + column * 4;\n      pixels[offset] = 194;\n      pixels[offset + 1] = 65;\n      pixels[offset + 2] = 12;\n      pixels[offset + 3] = 255;\n    }\n  }\n\n  return Buffer.concat([\n    signature,\n    pngChunk("IHDR", ihdr),\n    pngChunk("IDAT", deflateSync(pixels)),\n    pngChunk("IEND", Buffer.alloc(0))\n  ]);\n}\n\ntest("tenant logo policy validates real PNG payload and rejects corruption/oversize", () => {\n  const png = validPng();\n  assert.deepEqual(inspectTenantLogo(png, "image/png"), {\n    mimeType: "image/png",\n    width: 32,\n    height: 32\n  });\n\n  const corrupt = Buffer.from(png);\n  corrupt[corrupt.length - 1] ^= 0x01;\n  assert.throws(() => inspectTenantLogo(corrupt, "image/png"), (error: unknown) => {\n    return error instanceof AppError && error.code === "TENANT_LOGO_INVALID";\n  });\n\n  const oversized = Buffer.alloc(MAX_TENANT_LOGO_BYTES + 1).toString("base64");\n  assert.throws(() => decodeTenantLogoBase64(oversized), (error: unknown) => {\n    return error instanceof AppError && error.code === "TENANT_LOGO_INVALID";\n  });\n});\n\ntest("tenant logo service fails closed when configured storage cannot write", async () => {\n  const failingStorage: TenantLogoStorage = {\n    put: async () => { throw new Error("simulated storage outage"); },\n    get: async () => null,\n    delete: async () => undefined\n  };\n  const service = new TenantLogoService(failingStorage);\n  const png = validPng();\n\n  await assert.rejects(\n    () => service.upload({\n      tenantId: randomUUID(),\n      userId: randomUUID(),\n      roleName: "Owner",\n      mimeType: "image/png",\n      dataBase64: png.toString("base64")\n    }),\n    (error: unknown) => error instanceof AppError\n      && error.statusCode === 503\n      && error.code === "TENANT_LOGO_STORAGE_UNAVAILABLE"\n  );\n});\n
+import assert from "node:assert/strict";
+import test from "node:test";
+import { deflateSync } from "node:zlib";
+import { randomUUID } from "node:crypto";
+import { AppError } from "../../src/core/exceptions/app-error";
+import { TenantLogoService } from "../../src/modules/tenant/service/tenant-logo.service";
+import {
+  MAX_TENANT_LOGO_BYTES,
+  decodeTenantLogoBase64,
+  inspectTenantLogo
+} from "../../src/modules/tenant/service/tenant-logo.policy";
+import type { TenantLogoStorage } from "../../src/modules/tenant/storage/tenant-logo.storage";
+
+function crc32(bytes: Buffer) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer) {
+  const typeBytes = Buffer.from(type, "ascii");
+  const output = Buffer.alloc(12 + data.length);
+  output.writeUInt32BE(data.length, 0);
+  typeBytes.copy(output, 4);
+  data.copy(output, 8);
+  output.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])), 8 + data.length);
+  return output;
+}
+
+function validPng(width = 32, height = 32) {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  const rowLength = 1 + width * 4;
+  const pixels = Buffer.alloc(rowLength * height);
+  for (let row = 0; row < height; row += 1) {
+    pixels[row * rowLength] = 0;
+    for (let column = 0; column < width; column += 1) {
+      const offset = row * rowLength + 1 + column * 4;
+      pixels[offset] = 194;
+      pixels[offset + 1] = 65;
+      pixels[offset + 2] = 12;
+      pixels[offset + 3] = 255;
+    }
+  }
+
+  return Buffer.concat([
+    signature,
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", deflateSync(pixels)),
+    pngChunk("IEND", Buffer.alloc(0))
+  ]);
+}
+
+test("tenant logo policy validates real PNG payload and rejects corruption/oversize", () => {
+  const png = validPng();
+  assert.deepEqual(inspectTenantLogo(png, "image/png"), {
+    mimeType: "image/png",
+    width: 32,
+    height: 32
+  });
+
+  const corrupt = Buffer.from(png);
+  corrupt[corrupt.length - 1] ^= 0x01;
+  assert.throws(() => inspectTenantLogo(corrupt, "image/png"), (error: unknown) => {
+    return error instanceof AppError && error.code === "TENANT_LOGO_INVALID";
+  });
+
+  const oversized = Buffer.alloc(MAX_TENANT_LOGO_BYTES + 1).toString("base64");
+  assert.throws(() => decodeTenantLogoBase64(oversized), (error: unknown) => {
+    return error instanceof AppError && error.code === "TENANT_LOGO_INVALID";
+  });
+});
+
+test("tenant logo service fails closed when configured storage cannot write", async () => {
+  const failingStorage: TenantLogoStorage = {
+    put: async () => { throw new Error("simulated storage outage"); },
+    get: async () => null,
+    delete: async () => undefined
+  };
+  const service = new TenantLogoService(failingStorage);
+  const png = validPng();
+
+  await assert.rejects(
+    () => service.upload({
+      tenantId: randomUUID(),
+      userId: randomUUID(),
+      roleName: "Owner",
+      mimeType: "image/png",
+      dataBase64: png.toString("base64")
+    }),
+    (error: unknown) => error instanceof AppError
+      && error.statusCode === 503
+      && error.code === "TENANT_LOGO_STORAGE_UNAVAILABLE"
+  );
+});
