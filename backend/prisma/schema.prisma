@@ -1439,6 +1439,7 @@ model Alert {
   @@index([tenantId, isResolved, createdAt])
   @@index([tenantId, plantId, isResolved])
   @@index([tenantId, alertType, createdAt])
+  @@index([isResolved, severity, createdAt])
 }
 
 model ReportExport {
