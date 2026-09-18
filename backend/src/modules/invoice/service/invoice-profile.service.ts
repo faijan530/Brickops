@@ -126,7 +126,7 @@ export class InvoiceProfileService {
       addressLine1: registration?.address ?? tenant.address ?? plant.address,
       addressLine2: null,
       city: "",
-      district: tenant.district ?? plant.district || null,
+      district: (tenant.district ?? plant.district) || null,
       state: tenant.state ?? plant.state,
       stateCode: registration?.stateCode ?? stateCodeFrom(tenant.state ?? plant.state, registration?.gstin ?? tenant.gstin),
       postalCode: tenant.pincode ?? "",
