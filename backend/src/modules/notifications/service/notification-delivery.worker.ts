@@ -68,7 +68,7 @@ export class NotificationDeliveryWorker {
           deliveryId: context.id,
           tenantId: context.tenantId,
           userId: context.userId,
-          error
+          errorName: error instanceof Error ? error.name : "UnknownError"
         }, "unable to disable invalid push destination after provider response");
       }
     }
@@ -195,7 +195,7 @@ export class NotificationDeliveryWorker {
           deliveryId: row.id,
           tenantId: row.tenantId,
           channel: row.channel,
-          error
+          errorName: error instanceof Error ? error.name : "UnknownError"
         }, "notification delivery row failed outside normal provider classification");
         results.push({
           id: row.id,
