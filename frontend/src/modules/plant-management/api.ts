@@ -7,6 +7,9 @@ export type CreatePlantPayload = {
   state: string;
   district: string;
   mobile?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  timezone?: string | null;
 };
 
 export type UpdatePlantPayload = Partial<{
@@ -16,6 +19,9 @@ export type UpdatePlantPayload = Partial<{
   district: string;
   status: "ACTIVE" | "INACTIVE";
   responsibleUserId: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  timezone: string | null;
 }>;
 
 export const createPlant = async (payload: CreatePlantPayload) => {
@@ -25,5 +31,11 @@ export const createPlant = async (payload: CreatePlantPayload) => {
 
 export const updatePlant = async (plantId: string, payload: UpdatePlantPayload) => {
   const response = await apiClient.patch<ApiResponse<PlantDto>>(`/plants/${plantId}`, payload);
+  return response.data.data;
+};
+
+
+export const setDefaultPlant = async (plantId: string) => {
+  const response = await apiClient.post<ApiResponse<PlantDto>>(`/plants/${plantId}/set-default`, {});
   return response.data.data;
 };
