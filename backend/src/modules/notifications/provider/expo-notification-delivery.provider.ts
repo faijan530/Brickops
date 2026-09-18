@@ -78,8 +78,8 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
 
       if (!response.ok) {
         throw new NotificationProviderError({
-          message: \`Expo push returned HTTP \${response.status}\`,
-          code: \`PROVIDER_HTTP_\${response.status}\`,
+          message: `Expo push returned HTTP ${response.status}`,
+          code: `PROVIDER_HTTP_${response.status}`,
           transient: response.status === 408 || response.status === 429 || response.status >= 500
         });
       }
@@ -103,7 +103,7 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
         if (ticket.status === "error") {
           throw new NotificationProviderError({
             message: ticket.message ?? "Expo rejected push message",
-            code: ticket.details?.error ? \`EXPO_\${ticket.details.error}\` : "EXPO_TICKET_ERROR",
+            code: ticket.details?.error ? `EXPO_${ticket.details.error}` : "EXPO_TICKET_ERROR",
             transient: false,
             invalidDestinations: destination ? [destination] : []
           });
