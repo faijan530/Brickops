@@ -15,6 +15,7 @@ import {
   createNotificationProviderRegistry,
   type NotificationProviderRegistry
 } from "../provider/notification-provider.factory";
+import { shouldCancelNotificationDelivery } from "./notification-stale-policy";
 
 type StaleDeliveryPolicy = (context: NotificationDeliveryContext) => Promise<boolean>;
 
@@ -29,7 +30,7 @@ export class NotificationDeliveryWorker {
 
   constructor(
     private readonly providers: NotificationProviderRegistry = createNotificationProviderRegistry(),
-    private readonly shouldCancel: StaleDeliveryPolicy = async () => false
+    private readonly shouldCancel: StaleDeliveryPolicy = shouldCancelNotificationDelivery
   ) {}
 
   private async resolveDestinations(context: NotificationDeliveryContext, provider: NotificationDeliveryProvider) {
