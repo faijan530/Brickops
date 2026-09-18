@@ -13,6 +13,7 @@ import {
   PUSH_TOKEN_REGISTERED_AT_KEY,
   isSafeMobileNotificationPath,
   isValidNotificationId,
+  shouldRequestPermission,
   shouldRegisterPushToken,
   notificationChannelForPriority,
   handleTokenDisableSafe
@@ -80,7 +81,7 @@ export async function registerExpoPushDevice() {
 
     const existing = await Notifications.getPermissionsAsync();
     let status = existing.status;
-    if (status !== 'granted') {
+    if (shouldRequestPermission(status)) {
       status = (await Notifications.requestPermissionsAsync()).status;
     }
     if (status !== 'granted') return null;
