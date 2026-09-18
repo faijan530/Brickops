@@ -29,7 +29,7 @@ test('p2c-02 mobile reversed receipt wording remains explicit', () => {
     customerName: 'Customer One',
     receiptNumber: 'PAY-20260902-ABCDEF12',
     amount: 1250,
-    remainingOutstanding: 2500,
+    currentOutstanding: 2500,
     status: 'REVERSED',
   });
   assert.match(message, /REVERSED/);
