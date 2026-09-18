@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
@@ -17,7 +18,7 @@ export type PlantUpdateInput = Partial<{
 export class PlantRepository {
   private readonly subscriptionAccess = new SubscriptionAccessService();
 
-  private async lockDefaultPlant(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], tenantId: string) {
+  private async lockDefaultPlant(tx: Prisma.TransactionClient, tenantId: string) {
     await tx.$queryRaw`SELECT 1::int AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${tenantId} || ':default-plant')::bigint)) AS lock_call`;
   }
 
