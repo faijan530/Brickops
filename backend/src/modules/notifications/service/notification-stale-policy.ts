@@ -21,7 +21,15 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
-export async function shouldCancelNotificationDelivery(context: NotificationDeliveryContext) {
+export type StaleNotificationIntent = {
+  tenantId: string;
+  eventType: string;
+  referenceType?: string | null;
+  referenceId?: string | null;
+  metadata?: unknown;
+};
+
+export async function shouldSuppressNotificationIntent(context: StaleNotificationIntent) {
   if (
     context.eventType.startsWith("OPERATIONAL_ALERT_")
     && context.referenceType === "alert"
@@ -157,4 +165,9 @@ export async function shouldCancelNotificationDelivery(context: NotificationDeli
   if (expectedSeverity && expectedSeverity !== currentSeverity) return true;
 
   return current.fingerprint !== currentSeverity;
+}
+
+
+export async function shouldCancelNotificationDelivery(context: NotificationDeliveryContext) {
+  return shouldSuppressNotificationIntent(context);
 }
