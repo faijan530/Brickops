@@ -73,3 +73,12 @@ export const emptyAuthRequestSchema = z.object({
   params: z.object({}),
   query: z.object({})
 });
+
+
+export const setActivePlantSchema = z.object({
+  body: z.object({
+    activePlantId: z.string().uuid()
+  }).strict(),
+  params: z.object({}),
+  query: z.object({})
+});
