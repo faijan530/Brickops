@@ -46,6 +46,21 @@ test("integration: A01 own-session visibility, revocation, BOLA and inactive-use
   assert.equal(crossTenantBola.status, 404);
   assert.equal(crossTenantBola.body.error.code, "AUTH_SESSION_NOT_FOUND");
 
+  // Logout must ignore a body-supplied guessed session id and revoke only the
+  // authenticated caller's current session.
+  const foreignLogoutAttempt = await otherTenant.request
+    .post("/api/v1/auth/logout")
+    .set("Authorization", `Bearer ${otherTenant.token}`)
+    .send({ sessionId: sessionC.sessionId });
+
+  assert.equal(foreignLogoutAttempt.status, 200);
+
+  const ownerStillActive = await owner.request
+    .get("/api/v1/auth/sessions")
+    .set("Authorization", `Bearer ${sessionC.accessToken}`);
+  assert.equal(ownerStillActive.status, 200);
+  assert.ok(ownerStillActive.body.data.some((row: any) => row.id === sessionC.sessionId && row.status === "ACTIVE"));
+
   const revokeB = await owner.request
     .post(`/api/v1/auth/sessions/${sessionB.sessionId}/revoke`)
     .set("Authorization", `Bearer ${sessionC.accessToken}`)
