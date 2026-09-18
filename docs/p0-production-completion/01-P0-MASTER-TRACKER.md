@@ -49,8 +49,8 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 | N02 | Web bell/center/preferences/SSE certification | DONE |
 | N03 | Mobile notification center/push/deep-link certification | DONE |
 | N04 | Durable NotificationOutbox + enqueue boundary | DONE |
-| N05 | NotificationDelivery + retry worker + provider boundary | IN_PROGRESS |
-| N06 | Scheduled/actionable evaluators + stale-event suppression | BLOCKED |
+| N05 | NotificationDelivery + retry worker + provider boundary | DONE |
+| N06 | Scheduled/actionable evaluators + stale-event suppression | IN_PROGRESS |
 | N07 | Final P2A-05 security/concurrency/E2E certification | BLOCKED |
 
 ### P2B-05A Auth/Tenant/Plant/Onboarding
