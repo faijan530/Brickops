@@ -13,7 +13,7 @@
     "prebuild": "expo prebuild --platform android",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test:core": "tsx --test tests/auth-access.test.ts tests/cashier-funding.test.ts tests/customers.test.ts tests/dashboard.test.ts tests/expenses.test.ts tests/foundation.test.ts tests/inventory.test.ts tests/labour.test.ts tests/localization.test.ts tests/management.test.ts tests/monitoring.p2c12.test.ts tests/production.test.ts tests/sales.test.ts tests/sync-engine.test.ts tests/vendors.test.ts",
+    "test:core": "tsx --test tests/auth-access.test.ts tests/cashier-funding.test.ts tests/customers.test.ts tests/dashboard.test.ts tests/expenses.test.ts tests/foundation.test.ts tests/inventory.test.ts tests/labour.test.ts tests/localization.test.ts tests/management.test.ts tests/monitoring.p2c12.test.ts tests/notifications.test.ts tests/production.test.ts tests/sales.test.ts tests/sync-engine.test.ts tests/vendors.test.ts",
     "verify": "npm run typecheck && npm run lint && npm run test:core"
   },
   "dependencies": {
@@ -22,7 +22,7 @@
     "expo": "~57.0.15",
     "expo-background-task": "57.0.12",
     "expo-build-properties": "57.0.13",
-    "expo-constants": "57.0.13",
+    "expo-constants": "57.0.17",
     "expo-crypto": "57.0.1",
     "expo-dev-client": "57.0.14",
     "expo-file-system": "57.0.5",
@@ -45,7 +45,8 @@
     "react-native-screens": "4.26.0",
     "react-native-svg": "15.15.5",
     "zod": "4.4.3",
-    "zustand": "5.0.15"
+    "zustand": "5.0.15",
+    "expo-notifications": "~57.0.15"
   },
   "devDependencies": {
     "@types/react": "19.2.4",
