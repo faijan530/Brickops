@@ -15,7 +15,7 @@ export function notificationChannelForPriority(priority: unknown): string {
 }
 
 export function shouldRequestPermission(existingStatus: string | null | undefined): boolean {
-  return existingStatus !== 'granted';
+  return existingStatus == null || existingStatus === 'undetermined';
 }
 
 export function canRegisterPushToken(status: string | null | undefined, projectId: string | null | undefined): boolean {
