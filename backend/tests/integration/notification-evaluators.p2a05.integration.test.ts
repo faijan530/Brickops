@@ -13,6 +13,7 @@ import { NotificationDeliveryWorker } from "../../src/modules/notifications/serv
 import { lowStockNotificationEvaluator } from "../../src/modules/notifications/service/low-stock-notification.evaluator";
 import { notificationOutboxWorker } from "../../src/modules/notifications/service/notification-outbox.worker";
 import { subscriptionRiskNotificationEvaluator } from "../../src/modules/notifications/service/subscription-risk-notification.evaluator";
+import { enqueueSubscriptionTransitionNotification } from "../../src/modules/notifications/service/subscription-transition-notification";
 import { NotificationsService } from "../../src/modules/notifications/service/notifications.service";
 import { registerTenant } from "../helpers/vendor-test.utils";
 
@@ -442,4 +443,139 @@ test("integration: N06 stale subscription risk push is cancelled after reactivat
   const refreshed = await prisma.notificationDelivery.findUniqueOrThrow({ where: { id: delivery.id } });
   assert.equal(refreshed.status, "CANCELLED");
   assert.equal(refreshed.lastErrorCode, "STALE_EVENT");
+});
+
+
+test("integration: N06 subscription transition condition and outbox co-commit", async () => {
+  const owner = await registerTenant();
+  const before = await prisma.tenantSubscription.findUniqueOrThrow({
+    where: { tenantId: owner.tenantId }
+  });
+  const rollbackKey = `n06-rollback-${randomUUID()}`;
+
+  await assert.rejects(
+    prisma.$transaction(async (tx) => {
+      const after = await tx.tenantSubscription.update({
+        where: { tenantId: owner.tenantId },
+        data: {
+          status: "SUSPENDED",
+          suspendedAt: new Date(),
+          suspensionReason: "forced rollback fixture"
+        }
+      });
+
+      await enqueueSubscriptionTransitionNotification({
+        before,
+        after,
+        eventType: "SUBSCRIPTION_SUSPENDED",
+        idempotencyKey: rollbackKey
+      }, tx);
+
+      throw new Error("force n06 subscription rollback");
+    }),
+    /force n06 subscription rollback/
+  );
+
+  const afterRollback = await prisma.tenantSubscription.findUniqueOrThrow({
+    where: { tenantId: owner.tenantId }
+  });
+  assert.equal(afterRollback.status, before.status);
+  assert.equal(
+    await prisma.notificationConditionState.count({
+      where: {
+        tenantId: owner.tenantId,
+        conditionType: "SUBSCRIPTION_RISK",
+        referenceType: "tenant_subscription",
+        referenceId: before.id
+      }
+    }),
+    0
+  );
+
+  const suspendKey = `n06-suspend-${randomUUID()}`;
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.tenantSubscription.findUniqueOrThrow({
+      where: { tenantId: owner.tenantId }
+    });
+    const after = await tx.tenantSubscription.update({
+      where: { tenantId: owner.tenantId },
+      data: {
+        status: "SUSPENDED",
+        suspendedAt: new Date(),
+        suspensionReason: "N06 atomic fixture"
+      }
+    });
+    await enqueueSubscriptionTransitionNotification({
+      before: current,
+      after,
+      eventType: "SUBSCRIPTION_SUSPENDED",
+      idempotencyKey: suspendKey
+    }, tx);
+  });
+
+  const activeRisk = await prisma.notificationConditionState.findUniqueOrThrow({
+    where: {
+      tenantId_conditionType_referenceType_referenceId: {
+        tenantId: owner.tenantId,
+        conditionType: "SUBSCRIPTION_RISK",
+        referenceType: "tenant_subscription",
+        referenceId: before.id
+      }
+    }
+  });
+  assert.equal(activeRisk.status, "ACTIVE");
+  assert.equal(activeRisk.fingerprint, "SUSPENDED");
+  assert.equal(activeRisk.occurrence, 1);
+  assert.equal(
+    await prisma.notificationOutbox.count({
+      where: {
+        tenantId: owner.tenantId,
+        dedupeKey: `SUBSCRIPTION_RISK:${before.id}:1`
+      }
+    }),
+    1
+  );
+
+  const reactivateKey = `n06-reactivate-${randomUUID()}`;
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.tenantSubscription.findUniqueOrThrow({
+      where: { tenantId: owner.tenantId }
+    });
+    const after = await tx.tenantSubscription.update({
+      where: { tenantId: owner.tenantId },
+      data: {
+        status: "ACTIVE",
+        suspendedAt: null,
+        suspensionReason: null,
+        graceEndsAt: null
+      }
+    });
+    await enqueueSubscriptionTransitionNotification({
+      before: current,
+      after,
+      eventType: "SUBSCRIPTION_REACTIVATED",
+      idempotencyKey: reactivateKey
+    }, tx);
+  });
+
+  const cleared = await prisma.notificationConditionState.findUniqueOrThrow({
+    where: {
+      tenantId_conditionType_referenceType_referenceId: {
+        tenantId: owner.tenantId,
+        conditionType: "SUBSCRIPTION_RISK",
+        referenceType: "tenant_subscription",
+        referenceId: before.id
+      }
+    }
+  });
+  assert.equal(cleared.status, "CLEARED");
+  assert.equal(
+    await prisma.notificationOutbox.count({
+      where: {
+        tenantId: owner.tenantId,
+        dedupeKey: `SUBSCRIPTION_EVENT:SUBSCRIPTION_REACTIVATED:${reactivateKey}`
+      }
+    }),
+    1
+  );
 });
