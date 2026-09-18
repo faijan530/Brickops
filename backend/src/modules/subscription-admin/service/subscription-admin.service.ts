@@ -4,6 +4,7 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { resolveEffectiveSubscriptionStatus, SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
 import { PlatformAdminAuditRepository } from "../../platform-admin/repository/platform-admin-audit.repository";
+import { enqueueSubscriptionTransitionNotification } from "../../notifications/service/subscription-transition-notification";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -184,6 +185,13 @@ export class SubscriptionAdminService {
       correlationId: meta.correlationId,
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent
+    }, tx);
+
+    await enqueueSubscriptionTransitionNotification({
+      before,
+      after,
+      eventType,
+      idempotencyKey: meta.idempotencyKey
     }, tx);
   }
 
