@@ -32,6 +32,7 @@ const titleMap: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Dashboard", subtitle: "Welcome to your operational workspace" },
   "/dashboard/activity": { title: "Activity Center", subtitle: "See meaningful business activity across the plants you can access." },
   "/dashboard/plants": { title: "Plant Control", subtitle: "Manage plant responsibility and monitor ownership across your operations." },
+  "/dashboard/business-profile": { title: "Business Profile", subtitle: "Manage tenant identity, contact details, locale, timezone and logo." },
   "/dashboard/action-items": { title: "Action Center", subtitle: "Review the business items that need attention." },
   "/dashboard/reports": { title: "Reports", subtitle: "Operational and financial reporting across your allowed plant scope." },
   "/dashboard/subscription": { title: "Subscription", subtitle: "Review your BrickOps plan, limits, trial and access status." },
