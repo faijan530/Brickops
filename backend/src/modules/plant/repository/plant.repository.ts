@@ -131,7 +131,12 @@ export class PlantRepository {
     });
   }
 
-  async updatePlant(tenantId: string, plantId: string, input: PlantUpdateInput) {
+  async updatePlant(
+    tenantId: string,
+    plantId: string,
+    input: PlantUpdateInput,
+    actor?: { userId: string; ipAddress?: string }
+  ) {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.plant.findFirst({
         where: { id: plantId, tenantId, deletedAt: null },
@@ -242,6 +247,26 @@ export class PlantRepository {
           defaultChanged = true;
           defaultPlantId = plantId;
         }
+      }
+
+      if (defaultChanged && actor) {
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: actor.userId,
+            plantId: defaultPlantId ?? plantId,
+            action: "PLANT_DEFAULT_CHANGED",
+            entityType: "plant",
+            entityId: defaultPlantId ?? plantId,
+            oldValue: {
+              defaultPlantId: existing.isDefault ? plantId : null
+            },
+            newValue: {
+              defaultPlantId
+            },
+            ipAddress: actor.ipAddress
+          }
+        });
       }
 
       const updatedPlant = await tx.plant.findUniqueOrThrow({
