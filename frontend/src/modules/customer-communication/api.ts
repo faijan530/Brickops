@@ -27,7 +27,7 @@ export interface PaymentReceiptDto {
     customer: { id: string; name: string; mobile?: string | null };
     receivedBy?: string | null;
   };
-  remainingOutstanding: string;
+  currentOutstanding: string;
   availableAdvance: string;
 }
 
