@@ -55,8 +55,8 @@ N00–N06 are complete and removed from active development rows.
 | ID | Remaining task | Status |
 |---|---|---|
 | A01 | Own-session visibility + revoke one/revoke others + ownership-safe logout certification | DONE |
-| A02 | Tenant business profile + timezone/locale/settings | NOT_STARTED |
-| A03 | Tenant logo storage/API/UI | BLOCKED |
+| A02 | Tenant business profile + timezone/locale/settings | DONE |
+| A03 | Tenant logo storage/API/UI | NOT_STARTED |
 | A04 | Plant metadata + default-plant semantics | BLOCKED |
 | A05 | Active-plant validation/reselection + inactivation/access-removal safety | BLOCKED |
 | A06 | Canonical onboarding progress/resume/backfill completion | BLOCKED |
@@ -70,6 +70,15 @@ A01 completion evidence:
 - inactive-user fresh-login defect fixed in `db152976`;
 - focused BOLA/idempotency/current-session/revoke-race coverage added;
 - certification: `39-A01-SESSION-CERTIFICATION.md`.
+
+A02 completion evidence:
+- additive Tenant business/contact/address/timezone/locale fields;
+- forward-only migration with legacy-safe null/default behavior;
+- authenticated `GET /api/v1/tenants/me/profile`;
+- strict Owner-only `PATCH /api/v1/tenants/me/profile`;
+- duplicate GSTIN/security/legacy/snapshot immutability coverage;
+- typed Web/Mobile API clients; UI remains A07;
+- certification: `40-A02-TENANT-PROFILE-CERTIFICATION.md`.
 
 ### P2B-05D Production Operations Completion
 
