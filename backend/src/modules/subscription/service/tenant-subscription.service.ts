@@ -44,8 +44,6 @@ export class TenantSubscriptionService {
     const pending = pendingRows[0] ?? null;
     const provider = providerRows[0] ?? null;
     const providerStatus = provider?.status?.toUpperCase() ?? null;
-    const effectiveStatus = String(subscription.effectiveStatus ?? subscription.status).toUpperCase();
-
 
     return {
       id: subscription.id,
