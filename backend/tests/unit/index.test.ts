@@ -40,5 +40,6 @@ import "./labour-calc.test";
 import "./labour-category.test";
 import "./notification-policy.test";
 import "./notification-targeting.test";
+import "./notifications.validator.test";
 
 import "./customer-communication.p2c02.test";
