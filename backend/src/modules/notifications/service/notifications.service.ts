@@ -49,8 +49,10 @@ export class NotificationsService {
 
   async list(input: { tenantId: string; userId: string; status?: string; page?: number; pageSize?: number }) {
     await this.syncOperationalAlerts(input.tenantId);
-    const page = Math.max(1, input.page ?? 1);
-    const pageSize = Math.min(50, Math.max(1, input.pageSize ?? 20));
+    const requestedPage = Number.isFinite(input.page) ? Math.trunc(input.page as number) : 1;
+    const requestedPageSize = Number.isFinite(input.pageSize) ? Math.trunc(input.pageSize as number) : 20;
+    const page = Math.max(1, requestedPage);
+    const pageSize = Math.min(50, Math.max(1, requestedPageSize));
     const rows = await this.repo.list({ tenantId: input.tenantId, userId: input.userId, unreadOnly: input.status === "unread", page, pageSize });
     const unreadCount = await this.repo.unreadCount(input.tenantId, input.userId);
     return { rows, unreadCount, page, pageSize };
