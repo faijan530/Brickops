@@ -31,7 +31,11 @@ export type NotificationDeliveryRow = {
 export type NotificationDeliveryContext = NotificationDeliveryRow & {
   title: string;
   message: string;
+  eventType: string;
   category: string;
+  referenceType: string | null;
+  referenceId: string | null;
+  metadata: unknown;
   priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
   mobilePath: string | null;
   webPath: string | null;
@@ -144,7 +148,9 @@ export class NotificationDeliveryRepository {
         d."status"::text AS "status", d."provider", d."providerMessageId",
         d."attemptCount", d."nextAttemptAt", d."lastAttemptAt", d."lastErrorCode",
         d."sentAt", d."deliveredAt", d."failedAt", d."cancelledAt", d."createdAt", d."updatedAt",
-        n."title", n."message", n."category", n."priority", n."mobilePath", n."webPath"
+        n."title", n."message", n."eventType", n."category",
+        n."referenceType", n."referenceId", n."metadata",
+        n."priority", n."mobilePath", n."webPath"
       FROM "NotificationDelivery" d
       JOIN "Notification" n
         ON n."id" = d."notificationId"
