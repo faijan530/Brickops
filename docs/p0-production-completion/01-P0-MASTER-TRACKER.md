@@ -46,7 +46,7 @@ The integration branch is the sole P0 development source of truth.
 
 | ID | Remaining task | Status |
 |---|---|---|
-| N07 | Final P2A-05 security/concurrency/E2E certification | VERIFYING |
+| N07 | Final P2A-05 security/concurrency/E2E certification | DONE |
 
 N00–N06 are complete and removed from active development rows.
 
