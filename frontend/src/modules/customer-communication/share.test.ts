@@ -3,7 +3,8 @@ import {
   buildInvoiceShareMessage,
   buildReceiptShareMessage,
   buildStatementShareMessage,
-  normalizeIndianMobile
+  normalizeIndianMobile,
+  safeShareFileName
 } from "./share";
 
 describe("P2C-02 customer communication templates", () => {
@@ -47,3 +48,10 @@ describe("P2C-02 customer communication templates", () => {
     expect(message).toContain("₹2,500.00");
   });
 });
+
+
+  it("sanitizes browser share filenames before File/download use", () => {
+    expect(safeShareFileName("../../Customer (A)/statement?.pdf")).toBe(".._.._Customer__A__statement_.pdf");
+    expect(safeShareFileName("")).toBe("document.pdf");
+    expect(safeShareFileName("a".repeat(200) + ".pdf").length).toBeLessThanOrEqual(120);
+  });
