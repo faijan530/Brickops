@@ -31,6 +31,12 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_TOKEN_RE = /^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/;
 const CHUNK_SIZE = 100;
 
+export function pushBodyForCategory(category: string, message: string) {
+  return category.toUpperCase() === "FINANCE"
+    ? "Open BrickOps to view this financial update."
+    : message;
+}
+
 export class ExpoPushService {
   async send(input: PushInput): Promise<{ invalidTokens: string[] }> {
     const devices = input.devices.filter((device) => device.provider.toUpperCase() === "EXPO" && EXPO_TOKEN_RE.test(device.token));
@@ -42,7 +48,7 @@ export class ExpoPushService {
       const messages = chunk.map((device) => ({
         to: device.token,
         title: input.title,
-        body: input.message,
+        body: pushBodyForCategory(input.category, input.message),
         sound: input.priority === "URGENT" ? "default" : undefined,
         priority: input.priority === "URGENT" ? "high" : "default",
         channelId: input.priority === "URGENT" ? "brickops-urgent" : "brickops-important",
