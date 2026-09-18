@@ -19,7 +19,7 @@ export function InvoiceShareButton(props: { saleId: string; invoiceNumber?: stri
         customerCommunicationApi.saleStatus(props.saleId)
       ]);
       const baseMessage = buildInvoiceShareMessage({ businessName: tenant.businessName, invoiceNumber: props.invoiceNumber, customerName: props.customerName, totalAmount: props.totalAmount });
-      setMessage(sale.salesStatus === "CANCELLED" ? `CANCELLED / HISTORICAL DOCUMENT\n${baseMessage}\nThis sale has been cancelled in BrickOps.` : baseMessage);
+      setMessage(sale.salesStatus === "CANCELLED" ? `CANCELLED / HISTORICAL DOCUMENT\n${baseMessage}\nThis sale has been cancelled.` : baseMessage);
       setOpen(true);
     } catch (error: any) { setStatus(error?.userMessage ?? error?.response?.data?.message ?? error?.message ?? "Unable to prepare invoice sharing."); }
     finally { setBusy(false); }
