@@ -21,6 +21,8 @@ export type AuthSessionResult = {
   sessionId: string;
   user: UserSummary;
   onboarding: OnboardingStatus;
+  activePlantId?: string | null;
+  plantReselectionRequired?: boolean;
   tenant?: { id: string; name: string };
   subscription?: {
     status: string;
