@@ -2,6 +2,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { getLowStockSeverity } from "../../low-stock/service/low-stock.utils";
 import type { NotificationDeliveryContext } from "../repository/notification-delivery.repository";
+import {
+  loadSubscriptionRiskSource,
+  resolveSubscriptionRiskStatus
+} from "./subscription-risk.policy";
 
 type LowStockState = {
   occurrence: number;
@@ -18,6 +22,54 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 export async function shouldCancelNotificationDelivery(context: NotificationDeliveryContext) {
+  if (
+    context.eventType === "SUBSCRIPTION_RISK"
+    && context.referenceType === "tenant_subscription"
+    && context.referenceId
+  ) {
+    const source = await loadSubscriptionRiskSource(context.tenantId, context.referenceId);
+    if (!source) return true;
+
+    const currentRisk = resolveSubscriptionRiskStatus(source);
+    if (!currentRisk) return true;
+
+    const conditionRows = await prisma.$queryRaw<Array<{
+      occurrence: number;
+      fingerprint: string | null;
+      status: string;
+    }>>(Prisma.sql`
+      SELECT
+        "occurrence",
+        "fingerprint",
+        "status"::text AS "status"
+      FROM "NotificationConditionState"
+      WHERE "tenantId" = ${context.tenantId}::uuid
+        AND "conditionType" = 'SUBSCRIPTION_RISK'
+        AND "referenceType" = 'tenant_subscription'
+        AND "referenceId" = ${context.referenceId}::uuid
+        AND "status" = 'ACTIVE'::"NotificationConditionStatus"
+      LIMIT 1
+    `);
+
+    const condition = conditionRows[0];
+    if (!condition) return true;
+
+    const metadata = record(context.metadata);
+    const expectedOccurrence = Number(metadata.occurrence);
+    if (
+      Number.isFinite(expectedOccurrence)
+      && expectedOccurrence > 0
+      && expectedOccurrence !== condition.occurrence
+    ) {
+      return true;
+    }
+
+    const expectedStatus = typeof metadata.status === "string" ? metadata.status : null;
+    if (expectedStatus && expectedStatus !== currentRisk) return true;
+
+    return condition.fingerprint !== currentRisk;
+  }
+
   if (
     context.eventType !== "LOW_STOCK"
     || context.referenceType !== "material_stock"
