@@ -13,7 +13,7 @@
     "prebuild": "expo prebuild --platform android",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test:core": "tsx --test tests/auth-access.test.ts tests/cashier-funding.test.ts tests/customers.test.ts tests/dashboard.test.ts tests/expenses.test.ts tests/foundation.test.ts tests/inventory.test.ts tests/labour.test.ts tests/localization.test.ts tests/management.test.ts tests/monitoring.p2c12.test.ts tests/notifications.test.ts tests/production.test.ts tests/sales.test.ts tests/sync-engine.test.ts tests/vendors.test.ts",
+    "test:core": "tsx --test tests/auth-access.test.ts tests/cashier-funding.test.ts tests/customer-communication.test.ts tests/customers.test.ts tests/dashboard.test.ts tests/expenses.test.ts tests/foundation.test.ts tests/inventory.test.ts tests/labour.test.ts tests/localization.test.ts tests/management.test.ts tests/monitoring.p2c12.test.ts tests/notifications.test.ts tests/production.test.ts tests/sales.test.ts tests/sync-engine.test.ts tests/vendors.test.ts",
     "verify": "npm run typecheck && npm run lint && npm run test:core"
   },
   "dependencies": {
