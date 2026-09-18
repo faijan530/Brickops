@@ -43,3 +43,5 @@ import "./multi-plant-creation.p2c12.integration.test";
 import "./dashboard-profitability.p2c12.integration.test";
 import "./password-recovery.p2ae12.integration.test";
 import "./password-recovery-stale-flow.p2ae12.integration.test";
+
+import "./notifications.p2a05.integration.test";
