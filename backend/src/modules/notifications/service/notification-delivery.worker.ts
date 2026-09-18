@@ -21,7 +21,7 @@ type StaleDeliveryPolicy = (context: NotificationDeliveryContext) => Promise<boo
 function summarizeDestinations(channel: NotificationDeliveryChannel, destinations: string[]) {
   const first = destinations[0] ? maskNotificationDestination(channel, destinations[0]) : null;
   if (!first) return null;
-  return destinations.length > 1 ? \`\${first} (+\${destinations.length - 1})\` : first;
+  return destinations.length > 1 ? `${first} (+${destinations.length - 1})` : first;
 }
 
 export class NotificationDeliveryWorker {
