@@ -15,8 +15,14 @@ import { useAppStore } from '@/core/state/app-store';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { managementApi, type MasterRow } from '@/modules/management/api';
 import { formatCurrencyINR, formatDate, formatNumber } from '@/core/i18n';
+import { customerCommunicationApi } from '@/modules/customer-communication/api';
+import { MobileShareComposer } from '@/modules/customer-communication/MobileShareComposer';
+import {
+  buildInvoiceShareMessage,
+  openWhatsAppMessage,
+  shareAuthenticatedPdf,
+} from '@/modules/customer-communication/share';
 import { salesApi, type Sale } from './api';
-import { downloadAndShareInvoice } from './invoice-file';
 
 type SnapshotLine = {
   itemName?: string;
@@ -52,6 +58,10 @@ export function SaleDetailScreen() {
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
   const [msg, setMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
 
@@ -87,14 +97,72 @@ export function SaleDetailScreen() {
     [sale?.items],
   );
 
-  const share = async () => {
+  const prepareShare = async () => {
     if (!sale) return;
     setSharing(true);
+    setShareError(null);
+    setShareStatus(null);
     try {
-      await downloadAndShareInvoice(sale.id, sale.invoiceNumber);
-      setMsg(t('sales.shared', { defaultValue: 'Invoice ready to share.' }));
-    } catch {
-      setMsg(t('sales.shareFailed', { defaultValue: 'Invoice PDF could not be downloaded/shared.' }));
+      const tenant = await customerCommunicationApi.tenant();
+      const baseMessage = buildInvoiceShareMessage({
+        businessName: tenant.businessName,
+        invoiceNumber: sale.invoiceNumber,
+        customerName: sale.customer?.name || sale.customerName,
+        totalAmount: sale.totalAmount,
+      });
+      setShareMessage(
+        sale.salesStatus === 'CANCELLED'
+          ? `CANCELLED / HISTORICAL DOCUMENT\n${baseMessage}\nThis sale has been cancelled in BrickOps.`
+          : baseMessage,
+      );
+      setShareOpen(true);
+    } catch (error: any) {
+      setMsg(error?.userMessage ?? error?.message ?? 'Unable to prepare invoice sharing.');
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const recordInvoiceShare = async () => {
+    if (!sale) return;
+    await customerCommunicationApi.recordShareStarted('INVOICE', sale.id).catch(() => undefined);
+  };
+
+  const sharePdf = async (_editedMessage: string) => {
+    if (!sale) return;
+    setSharing(true);
+    setShareError(null);
+    setShareStatus(null);
+    try {
+      const status = await shareAuthenticatedPdf({
+        path: `/invoices/${sale.id}/pdf`,
+        fileName: `${sale.invoiceNumber || `invoice-${sale.id}`}.pdf`,
+        title: sale.invoiceNumber ? `Invoice ${sale.invoiceNumber}` : 'BrickOps Invoice',
+      });
+      setShareStatus(status);
+      await recordInvoiceShare();
+    } catch (error: any) {
+      setShareError(error?.userMessage ?? error?.message ?? 'Invoice PDF could not be downloaded/shared.');
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const shareWhatsApp = async (editedMessage: string) => {
+    if (!sale) return;
+    setSharing(true);
+    setShareError(null);
+    setShareStatus(null);
+    try {
+      const status = await openWhatsAppMessage({
+        message: editedMessage,
+        mobile: sale.customer?.mobile || sale.customerMobile,
+        title: sale.invoiceNumber ? `Invoice ${sale.invoiceNumber}` : 'BrickOps Invoice',
+      });
+      setShareStatus(status);
+      await recordInvoiceShare();
+    } catch (error: any) {
+      setShareError(error?.userMessage ?? error?.message ?? 'Unable to open WhatsApp sharing.');
     } finally {
       setSharing(false);
     }
@@ -143,6 +211,7 @@ export function SaleDetailScreen() {
   const gstDocumentLabel = documentLabel(tax?.documentType);
 
   return (
+    <>
     <Screen scroll={false} style={styles.safe} contentStyle={styles.content}>
       <BrickScreenHeader
         title={sale?.invoiceNumber ? `Invoice #${sale.invoiceNumber}` : 'Sale details'}
@@ -260,9 +329,9 @@ export function SaleDetailScreen() {
           {msg ? <View style={styles.message}><Text style={styles.messageText}>{msg}</Text></View> : null}
           <MotionView delay={60} duration={280} translateY={10}>
             <View style={styles.actions}>
-              <PressableMotion scaleOnPress={0.98} style={styles.share} onPress={() => void share()} disabled={sharing}>
+              <PressableMotion scaleOnPress={0.98} style={styles.share} onPress={() => void prepareShare()} disabled={sharing}>
                 <IconReceipt size={20} color="#FFFFFF" />
-                <Text style={styles.shareText}>{sharing ? 'Generating PDF...' : 'Share invoice PDF'}</Text>
+                <Text style={styles.shareText}>{sharing ? 'Preparing...' : 'Share Invoice'}</Text>
               </PressableMotion>
               {sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}
             </View>
@@ -297,7 +366,23 @@ export function SaleDetailScreen() {
         </> : null}
       </ScrollView>
     </Screen>
-  );
+
+    <MobileShareComposer
+      visible={shareOpen}
+      title="Share invoice"
+      initialMessage={shareMessage}
+      busy={sharing}
+      statusMessage={shareStatus}
+      errorMessage={shareError}
+      onClose={() => {
+        setShareOpen(false);
+        setShareStatus(null);
+        setShareError(null);
+      }}
+      onSharePdf={sharePdf}
+      onWhatsApp={shareWhatsApp}
+    />
+  </>;
 }
 
 function Metric({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
