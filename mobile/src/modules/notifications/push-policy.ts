@@ -4,8 +4,22 @@ export const PUSH_TOKEN_STORAGE_KEY = 'brickops.notifications.expoPushToken';
 export const PUSH_TOKEN_REGISTERED_AT_KEY = 'brickops.notifications.expoPushTokenRegisteredAt';
 export const PUSH_TOKEN_REREGISTER_MS = 24 * 60 * 60 * 1000;
 
+const NOTIFICATION_STATIC_PATHS = new Set([
+  '/notifications',
+  '/action-centre',
+  '/inventory',
+  '/production',
+  '/expenses',
+  '/labour',
+  '/cashier',
+  '/more',
+]);
+
+const ENTITY_NOTIFICATION_PATH = /^\/(sales|customers|vendors)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export function isSafeMobileNotificationPath(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('://');
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('://')) return false;
+  return NOTIFICATION_STATIC_PATHS.has(value) || ENTITY_NOTIFICATION_PATH.test(value);
 }
 
 export function notificationChannelForPriority(priority: unknown): string {
