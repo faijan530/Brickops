@@ -5,6 +5,7 @@ import {
   CashierFundingSourceType
 } from "../repository/cashier.repository";
 import { AuditRepository } from "../../audit/repository/audit.repository";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 
 export class CashierService {
   private readonly repo = new CashierRepository();
@@ -342,6 +343,15 @@ export class CashierService {
         referenceType: "CASH_HANDOVER",
         referenceId: result.handover.id
       }
+    });
+
+    await businessNotificationHooks.cashHandoverRecorded({
+      tenantId,
+      actorUserId: userId,
+      plantId: cashier.plantId,
+      handoverId: result.handover.id,
+      receivedByUserId: input.receivedByUserId,
+      amount: input.amount
     });
 
     return result.handover;
