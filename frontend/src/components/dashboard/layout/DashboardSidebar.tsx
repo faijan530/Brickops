@@ -125,6 +125,7 @@ const groups: NavGroup[] = [
     label: "Settings",
     icon: Settings,
     items: [
+      { id: "business-profile", label: "Business Profile", href: "/dashboard/business-profile", roles: ["Owner"], icon: Building2 },
       { id: "system-settings", label: "System Settings", disabled: true, icon: Settings },
       { id: "logout", label: "Logout", icon: LogOut }
     ]
