@@ -23,6 +23,28 @@ function record(value: unknown): Record<string, unknown> {
 
 export async function shouldCancelNotificationDelivery(context: NotificationDeliveryContext) {
   if (
+    context.eventType.startsWith("OPERATIONAL_ALERT_")
+    && context.referenceType === "alert"
+    && context.referenceId
+  ) {
+    const alert = await prisma.alert.findFirst({
+      where: {
+        id: context.referenceId,
+        tenantId: context.tenantId,
+        isResolved: false,
+        severity: { in: ["HIGH", "CRITICAL"] },
+        tenant: { status: "ACTIVE", deletedAt: null },
+        OR: [
+          { plantId: null },
+          { plant: { status: "ACTIVE", deletedAt: null } }
+        ]
+      },
+      select: { id: true }
+    });
+    return !alert;
+  }
+
+  if (
     context.eventType === "SUBSCRIPTION_RISK"
     && context.referenceType === "tenant_subscription"
     && context.referenceId
