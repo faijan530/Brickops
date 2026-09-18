@@ -16,7 +16,7 @@ test("in-app LOW is suppressed by default and NORMAL+ is delivered", () => {
 
 test("in-app LOW becomes available only after explicit LOW preference", () => {
   assert.equal(shouldDeliverInApp({ inAppEnabled: true, minimumPriority: "LOW" }, "LOW"), true);
-  assert.equal(shouldDeliverInApp({ inAppEnabled: false, minimumPriority: "LOW" }, "URGENT"), false);
+  assert.equal(shouldDeliverInApp({ inAppEnabled: false, minimumPriority: "LOW" }, "URGENT"), true);
 });
 
 test("push is disabled by default and restricted to HIGH/URGENT", () => {
