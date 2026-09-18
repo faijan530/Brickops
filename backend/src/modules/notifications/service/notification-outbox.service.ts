@@ -37,7 +37,7 @@ function requireBounded(value: string, field: string, max: number) {
   const normalized = value.trim();
   if (!normalized || normalized.length > max) {
     throw new AppError(
-      \`Invalid notification outbox \${field}\`,
+      `Invalid notification outbox ${field}`,
       400,
       "NOTIFICATION_OUTBOX_INPUT_INVALID"
     );
@@ -66,7 +66,7 @@ function assertSafePayloadValue(value: unknown, path: string, seen: Set<object>)
     if (value.length > 100) {
       throw new AppError("Notification outbox payload array is too large", 400, "NOTIFICATION_OUTBOX_PAYLOAD_INVALID");
     }
-    value.forEach((item, index) => assertSafePayloadValue(item, \`\${path}[\${index}]\`, seen));
+    value.forEach((item, index) => assertSafePayloadValue(item, `${path}[${index}]`, seen));
   } else {
     const entries = Object.entries(value as Record<string, unknown>);
     if (entries.length > 100) {
@@ -75,12 +75,12 @@ function assertSafePayloadValue(value: unknown, path: string, seen: Set<object>)
     for (const [key, child] of entries) {
       if (FORBIDDEN_PAYLOAD_KEY.test(key)) {
         throw new AppError(
-          \`Notification outbox payload contains forbidden field at \${path}.\${key}\`,
+          `Notification outbox payload contains forbidden field at ${path}.${key}`,
           400,
           "NOTIFICATION_OUTBOX_PAYLOAD_FORBIDDEN"
         );
       }
-      assertSafePayloadValue(child, \`\${path}.\${key}\`, seen);
+      assertSafePayloadValue(child, `${path}.${key}`, seen);
     }
   }
 
@@ -124,23 +124,23 @@ export class NotificationOutboxService {
     const normalized = normalizeNotificationOutboxInput(input);
     const id = randomUUID();
 
-    const rows = await db.$queryRaw<OutboxRow[]>\`
+    const rows = await db.$queryRaw<OutboxRow[]>`
       INSERT INTO "NotificationOutbox" (
         "id", "tenantId", "eventCode", "aggregateType", "aggregateId",
         "payload", "status", "attempts", "availableAt", "dedupeKey",
         "createdAt", "updatedAt"
       )
       VALUES (
-        \${id}::uuid,
-        \${normalized.tenantId}::uuid,
-        \${normalized.eventCode},
-        \${normalized.aggregateType},
-        \${normalized.aggregateId},
-        \${normalized.payloadJson}::jsonb,
+        ${id}::uuid,
+        ${normalized.tenantId}::uuid,
+        ${normalized.eventCode},
+        ${normalized.aggregateType},
+        ${normalized.aggregateId},
+        ${normalized.payloadJson}::jsonb,
         'PENDING'::"NotificationOutboxStatus",
         0,
-        \${normalized.availableAt},
-        \${normalized.dedupeKey},
+        ${normalized.availableAt},
+        ${normalized.dedupeKey},
         CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
       )
@@ -150,7 +150,7 @@ export class NotificationOutboxService {
         "id", "tenantId", "eventCode", "aggregateType", "aggregateId",
         "status"::text AS "status", "attempts", "availableAt", "processedAt",
         "dedupeKey", "createdAt"
-    \`;
+    `;
 
     const row = rows[0];
     if (!row) {
