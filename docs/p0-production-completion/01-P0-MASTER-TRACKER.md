@@ -35,6 +35,7 @@ No old P0 feature branch remains an active development branch after consolidatio
 No new implementation task below should begin before INT-13 unless the user explicitly changes sequencing.
 
 Detailed instructions: `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
+Mandatory testing for every task: `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`.
 
 ## 3. Stage B — P0 prerequisite/completion modules
 
@@ -160,3 +161,8 @@ P0 is complete only when:
 
 Then and only then:
 `integration/p0-production-ready → PR → release/phase-2`.
+
+
+## 9. Mandatory evidence for every DONE task
+
+Use the evidence format from `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`. Every DONE code task must record implementation commit(s), migration (if any), focused tests, regression tests, static/build checks, security/isolation checks, concurrency/idempotency checks where required, manual verification where required, PASS/FAIL, and known limitations. Missing mandatory evidence means the task remains VERIFYING, not DONE.
