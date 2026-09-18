@@ -46,3 +46,17 @@ test('p2c-02 mobile invoice message uses the values supplied by authoritative sa
   assert.match(message, /INV-101/);
   assert.match(message, /₹2,500\.00/);
 });
+
+
+test('p2c-02 mobile active receipt uses current-balance wording', () => {
+  const message = buildReceiptShareMessage({
+    businessName: 'Plant Business',
+    customerName: 'Customer One',
+    receiptNumber: 'PAY-1',
+    amount: 1000,
+    currentOutstanding: 1750,
+    status: 'ACTIVE',
+  });
+  assert.match(message, /Current outstanding:/);
+  assert.doesNotMatch(message, /Remaining outstanding:/);
+});
