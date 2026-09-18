@@ -1,5 +1,6 @@
 import { logger } from "../../../core/logger";
 import { lowStockNotificationEvaluator } from "./low-stock-notification.evaluator";
+import { operationalAlertNotificationEvaluator } from "./operational-alert-notification.evaluator";
 import { subscriptionRiskNotificationEvaluator } from "./subscription-risk-notification.evaluator";
 
 function positiveInt(value: string | undefined, fallback: number, max: number) {
@@ -10,6 +11,7 @@ function positiveInt(value: string | undefined, fallback: number, max: number) {
 export async function runNotificationEvaluatorsOnce() {
   const batchSize = positiveInt(process.env.NOTIFICATION_EVALUATOR_BATCH_SIZE, 100, 500);
   const lowStock = await lowStockNotificationEvaluator.runOnce(batchSize);
+  const operationalAlert = await operationalAlertNotificationEvaluator.runOnce(batchSize);
   const subscriptionRisk = await subscriptionRiskNotificationEvaluator.runOnce(batchSize);
 
   if (lowStock.activated > 0 || lowStock.cleared > 0) {
@@ -20,6 +22,14 @@ export async function runNotificationEvaluatorsOnce() {
     }, "notification evaluator cycle changed condition state");
   }
 
+  if (operationalAlert.enqueued > 0) {
+    logger.info({
+      module: "notification-evaluator",
+      evaluator: "operational-alert",
+      operationalAlert
+    }, "notification evaluator cycle enqueued operational alerts");
+  }
+
   if (subscriptionRisk.activated > 0 || subscriptionRisk.cleared > 0) {
     logger.info({
       module: "notification-evaluator",
@@ -28,7 +38,7 @@ export async function runNotificationEvaluatorsOnce() {
     }, "notification evaluator cycle changed condition state");
   }
 
-  return { lowStock, subscriptionRisk };
+  return { lowStock, operationalAlert, subscriptionRisk };
 }
 
 export function startNotificationEvaluators() {
