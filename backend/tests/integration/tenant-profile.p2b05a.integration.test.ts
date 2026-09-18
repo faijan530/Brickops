@@ -28,6 +28,29 @@ test("integration: A02 tenant profile is owner-controlled, validated and snapsho
   assert.equal(initial.body.data.pincode, null);
   assert.equal(initial.body.data.mobile, owner.mobile);
 
+  // Existing tenants upgraded from Phase 2 may have all newly-added optional
+  // profile fields unset. Reading that legacy shape must remain valid.
+  await prisma.tenant.update({
+    where: { id: otherTenant.tenantId },
+    data: {
+      legalName: null,
+      address: null,
+      state: null,
+      district: null,
+      pincode: null,
+      mobile: null,
+      email: null
+    }
+  });
+  const legacyProfile = await otherTenant.request
+    .get("/api/v1/tenants/me/profile")
+    .set("Authorization", `Bearer ${otherTenant.token}`);
+  assert.equal(legacyProfile.status, 200);
+  assert.equal(legacyProfile.body.data.mobile, null);
+  assert.equal(legacyProfile.body.data.email, null);
+  assert.equal(legacyProfile.body.data.defaultTimezone, "Asia/Kolkata");
+  assert.equal(legacyProfile.body.data.defaultLocale, "en-IN");
+
   const originalBusinessName = initial.body.data.businessName as string;
   const partial = await owner.request
     .patch("/api/v1/tenants/me/profile")
