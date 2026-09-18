@@ -267,6 +267,7 @@ export class CustomerStatementService {
 
         let totalBilling = 0;
         let paymentsReceived = 0;
+        let runningBalance = openingBalance;
         const materialMap = new Map<string, { name: string; code?: string | null; quantity: number; unit: string }>();
 
         const transactions: CustomerStatementExportTransaction[] = rows.map((row) => {
@@ -347,14 +348,18 @@ export class CustomerStatementService {
                 ? payment.paymentDate
                 : row.createdAt;
 
+          const debit = Number(row.debit);
+          const credit = Number(row.credit);
+          runningBalance += debit - credit;
+
           return {
             id: row.id,
             date: effectiveDate.toISOString(),
             type,
             reference,
-            debit: Number(row.debit),
-            credit: Number(row.credit),
-            balanceAfter: Number(row.balanceAfter),
+            debit,
+            credit,
+            balanceAfter: runningBalance,
             note: customerFacingNote(payment?.notes ?? row.notes),
             paymentMethod: payment?.paymentMethod ?? null,
             sale: saleDto
