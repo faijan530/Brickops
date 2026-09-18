@@ -156,11 +156,16 @@ export class NotificationsRepository {
     if (!userIds.length) return [];
     const ids = Prisma.join(userIds.map((id) => Prisma.sql`${id}::uuid`));
     return prisma.$queryRaw<Array<{ userId: string; token: string; platform: string; provider: string }>>(Prisma.sql`
-      SELECT "userId", "token", "platform", "provider"
-      FROM "NotificationDevice"
-      WHERE "tenantId" = ${tenantId}::uuid
-        AND "enabled" = true
-        AND "userId" IN (${ids})
+      SELECT nd."userId", nd."token", nd."platform", nd."provider"
+      FROM "NotificationDevice" nd
+      JOIN "User" u
+        ON u."id" = nd."userId"
+       AND u."tenantId" = nd."tenantId"
+      WHERE nd."tenantId" = ${tenantId}::uuid
+        AND nd."enabled" = true
+        AND u."status" = 'ACTIVE'
+        AND u."deletedAt" IS NULL
+        AND nd."userId" IN (${ids})
     `);
   }
 
