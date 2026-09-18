@@ -17,6 +17,10 @@ export type TenantProfile = {
   status: 'ACTIVE' | 'INACTIVE';
   createdAt: string;
   updatedAt: string;
+  logo: {
+    available: boolean;
+    url: string | null;
+  };
 };
 
 export type TenantProfileUpdate = Partial<Pick<
@@ -40,4 +44,13 @@ export const tenantProfileApi = {
     method: 'PATCH',
     body: JSON.stringify(patch),
   }),
+  uploadLogo: (input: { mimeType: 'image/png' | 'image/jpeg'; dataBase64: string }) =>
+    apiRequest<{ available: true; url: string; mimeType: string; width: number; height: number; sizeBytes: number }>(
+      '/tenants/me/logo',
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+  removeLogo: () => apiRequest<{ removed: boolean; available: false; url: null }>(
+    '/tenants/me/logo',
+    { method: 'DELETE' },
+  ),
 };
