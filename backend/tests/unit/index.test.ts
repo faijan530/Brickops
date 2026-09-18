@@ -40,6 +40,7 @@ import "./labour-calc.test";
 import "./labour-category.test";
 import "./notification-policy.test";
 import "./notification-outbox.test";
+import "./notification-delivery.test";
 import "./notification-push-content.test";
 import "./notification-targeting.test";
 import "./notifications.validator.test";
