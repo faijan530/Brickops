@@ -474,6 +474,7 @@ model Session {
   ipAddress      String?
   userAgent      String?
   activePlantId  String?       @db.Uuid
+  plantReselectionRequired Boolean @default(false)
   expiresAt      DateTime
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
