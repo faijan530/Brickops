@@ -63,6 +63,56 @@ export async function requirePlantReselectionForSessions(
 }
 
 export class SessionService {
+  async getActivePlantContext(input: {
+    tenantId: string;
+    userId: string;
+    currentSessionId: string;
+  }) {
+    const session = await prisma.session.findFirst({
+      where: {
+        id: input.currentSessionId,
+        tenantId: input.tenantId,
+        userId: input.userId,
+        status: "ACTIVE",
+        expiresAt: { gt: new Date() }
+      },
+      select: {
+        activePlantId: true,
+        plantReselectionRequired: true,
+        activePlant: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            deletedAt: true,
+            isDefault: true,
+            timezone: true
+          }
+        }
+      }
+    });
+    if (!session) {
+      throw new AppError("Session not found", 401, "AUTH_UNAUTHORIZED");
+    }
+
+    const plant = session.activePlant
+      && session.activePlant.status === "ACTIVE"
+      && !session.activePlant.deletedAt
+      ? {
+          id: session.activePlant.id,
+          name: session.activePlant.name,
+          isDefault: session.activePlant.isDefault,
+          timezone: session.activePlant.timezone
+        }
+      : null;
+
+    return {
+      activePlantId: session.activePlantId,
+      plant,
+      plantReselectionRequired: session.plantReselectionRequired
+    };
+  }
+
   async reconcileActivePlant(input: {
     sessionId: string;
     tenantId: string;
