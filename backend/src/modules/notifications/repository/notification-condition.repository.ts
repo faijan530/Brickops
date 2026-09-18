@@ -34,6 +34,7 @@ export class NotificationConditionRepository {
     referenceType: string;
     referenceId: string;
     fingerprint: string;
+    onActivated?: (state: NotificationConditionStateRow, tx: Prisma.TransactionClient) => Promise<void>;
   }) {
     return prisma.$transaction(async (tx) => {
       const lockKey = conditionLockKey(input);
@@ -82,7 +83,9 @@ export class NotificationConditionRepository {
             "status"::text AS "status", "occurrence", "fingerprint",
             "activatedAt", "clearedAt", "lastEvaluatedAt"
         `);
-        return { state: rows[0]!, activated: true };
+        const state = rows[0]!;
+        if (input.onActivated) await input.onActivated(state, tx);
+        return { state, activated: true };
       }
 
       const activated = current.status !== "ACTIVE" || current.fingerprint !== input.fingerprint;
@@ -106,7 +109,9 @@ export class NotificationConditionRepository {
           "activatedAt", "clearedAt", "lastEvaluatedAt"
       `);
 
-      return { state: rows[0]!, activated };
+      const state = rows[0]!;
+      if (activated && input.onActivated) await input.onActivated(state, tx);
+      return { state, activated };
     });
   }
 
