@@ -30,7 +30,7 @@ No old P0 feature branch remains an active development branch after consolidatio
 | INT-10 | Verify P2C-12 already contained; do not re-merge | DONE | feature head fully contained (+287/-0); responsibility assignee defect fixed c7e35a96 + test 43fd163d + Web b080262f; audit 25-INT10; no CI/workflow |
 | INT-11 | Search for any other unique already-developed P0 work | DONE | audit 26-INT11; no additional safe P0 branch merge required; Sales Edit excluded by immutable-sale authority; stale profile branches are reference only; no CI/workflow |
 | INT-12 | Combined consolidated baseline verification | DONE | manual/static audit 27-INT12; branch +198/-0 vs release; branding + Owner-scope consolidation defects fixed; executable suites not run here; no CI/workflow |
-| INT-13 | Declare P0_CONSOLIDATED_BASELINE_READY | IN_PROGRESS | INT-00…12 evidence review started |
+| INT-13 | Declare P0_CONSOLIDATED_BASELINE_READY | DONE | declaration 28-INT13; Stage-A evidence complete at manual/static level; historical branches frozen; final executable release gate remains REL01/REL02 |
 
 No new implementation task below should begin before INT-13 unless the user explicitly changes sequencing.
 
@@ -44,7 +44,7 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 ### P2A-05 Notifications
 | ID | Task | Status |
 |---|---|---|
-| N00 | Post-consolidation notification baseline audit | BLOCKED |
+| N00 | Post-consolidation notification baseline audit | IN_PROGRESS |
 | N01 | Notification schema/API baseline hardening | BLOCKED |
 | N02 | Web bell/center/preferences/SSE certification | BLOCKED |
 | N03 | Mobile notification center/push/deep-link certification | BLOCKED |
@@ -56,7 +56,7 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 ### P2B-05A Auth/Tenant/Plant/Onboarding
 | ID | Task | Status |
 |---|---|---|
-| A00 | Reconcile already-implemented scope on consolidated branch | BLOCKED |
+| A00 | Reconcile already-implemented scope on consolidated branch | NOT_STARTED |
 | A01 | Own-session visibility + revoke/revoke-others | BLOCKED |
 | A02 | Tenant business profile + timezone/locale/settings | BLOCKED |
 | A03 | Tenant logo storage/API/UI | BLOCKED |
@@ -68,7 +68,7 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 ### P2B-05D Production Completion
 | ID | Task | Status |
 |---|---|---|
-| D00 | Machine/Shift master prerequisite slice if still absent | BLOCKED |
+| D00 | Machine/Shift master prerequisite slice if still absent | NOT_STARTED |
 | D01 | Machine/shift/supervisor/planned-qty production references | BLOCKED |
 | D02 | Material variance + process wastage analytics | BLOCKED |
 | D03 | Historical direct production cost snapshot extension | BLOCKED |
@@ -82,7 +82,7 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 
 | ID | Task | Status |
 |---|---|---|
-| CS00 | Post-consolidation statement baseline audit | BLOCKED |
+| CS00 | Post-consolidation statement baseline audit | NOT_STARTED |
 | CS01 | Authoritative export dataset | BLOCKED |
 | CS02 | Production PDF layout/content/identity | BLOCKED |
 | CS03 | Security/large-statement/HTTP hardening | BLOCKED |
