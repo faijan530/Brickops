@@ -51,4 +51,27 @@ test("unit: p2c-02 reversed payment receipt never presents reversed money as new
   assert.match(pdf, /Payment amount .*reversed.*: 1250\.00/);
   assert.doesNotMatch(pdf, /Payment received: 1250\.00/);
   assert.match(pdf, /current authoritative payment status/);
+  assert.match(pdf, /Current outstanding: 2500\.00/);
+  assert.doesNotMatch(pdf, /Remaining outstanding:/);
+});
+
+test("unit: p2c-02 active receipt labels account balance as current, not historical post-payment balance", () => {
+  const pdf = buildCustomerPaymentReceiptPdf({
+    businessName: "Plant Business",
+    receiptNumber: "PAY-20260918-12345678",
+    customerName: "Customer One",
+    customerMobile: "9876543210",
+    amount: "1000.00",
+    paymentMethod: "CASH",
+    paymentDate: "2026-09-18T08:00:00.000Z",
+    currentOutstanding: "1750.00",
+    availableAdvance: "0.00",
+    status: "ACTIVE",
+    receivedBy: "Owner",
+    notes: null
+  }).toString("utf8");
+
+  assert.match(pdf, /Payment received: 1000\.00/);
+  assert.match(pdf, /Current outstanding: 1750\.00/);
+  assert.doesNotMatch(pdf, /Remaining outstanding:/);
 });
