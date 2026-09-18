@@ -8,6 +8,7 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 import { DashboardShell } from "@/components/dashboard/layout";
 import { DashboardSkeleton } from "@/components/ui/loading";
 import { useLogout, useOnboardingStatus, usePlants } from "@/modules/auth/hooks";
+import { setSessionActivePlant } from "@/modules/auth/api";
 import { useInventoryOfflineSync } from "@/modules/inventory/hooks";
 import { getMySubscription } from "@/modules/subscription/api";
 import { useAuthStore } from "@/store/auth.store";
@@ -32,6 +33,7 @@ const titleMap: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Dashboard", subtitle: "Welcome to your operational workspace" },
   "/dashboard/activity": { title: "Activity Center", subtitle: "See meaningful business activity across the plants you can access." },
   "/dashboard/plants": { title: "Plant Control", subtitle: "Manage plant responsibility and monitor ownership across your operations." },
+  "/dashboard/select-plant": { title: "Select Plant", subtitle: "Choose the active plant to continue working safely." },
   "/dashboard/business-profile": { title: "Business Profile", subtitle: "Manage tenant identity, contact details, locale, timezone and logo." },
   "/dashboard/action-items": { title: "Action Center", subtitle: "Review the business items that need attention." },
   "/dashboard/reports": { title: "Reports", subtitle: "Operational and financial reporting across your allowed plant scope." },
@@ -59,7 +61,8 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
   const authOnboarding = useAuthStore((state) => state.onboarding);
   const setOnboarding = useAuthStore((state) => state.setOnboarding);
   const activePlantId = useAuthStore((state) => state.activePlantId);
-  const setActivePlantId = useAuthStore((state) => state.setActivePlantId);
+  const plantReselectionRequired = useAuthStore((state) => state.plantReselectionRequired);
+  const setSessionPlantContext = useAuthStore((state) => state.setSessionPlantContext);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -85,8 +88,10 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
   // known to be operational. This prevents expired trials from briefly firing
   // plant/onboarding/offline-sync traffic before the billing wall is rendered.
   const { data: plants, isLoading: plantsLoading } = usePlants(operationalAccess);
-  const { data: onboardingStatus, isLoading: onboardingLoading } = useOnboardingStatus(operationalAccess);
-  useInventoryOfflineSync(operationalAccess);
+  const { data: onboardingStatus, isLoading: onboardingLoading } = useOnboardingStatus(
+    operationalAccess && !plantReselectionRequired
+  );
+  useInventoryOfflineSync(operationalAccess && !plantReselectionRequired);
 
   useEffect(() => {
     if (onboardingStatus) setOnboarding(onboardingStatus);
@@ -100,22 +105,41 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
   }, [hydrated, user, subscriptionQuery.isLoading, subscriptionQuery.data, operationalAccess, pathname, recoveryPath, router]);
 
   useEffect(() => {
-    if (!hydrated || !operationalAccess || onboardingLoading || !onboarding) return;
+    if (!hydrated || !operationalAccess || plantReselectionRequired || onboardingLoading || !onboarding) return;
     if (!onboarding.plantSetupCompleted) {
       router.replace("/onboarding/plant");
       return;
     }
     if (!onboarding.masterSetupCompleted) router.replace("/onboarding/setup");
-  }, [hydrated, operationalAccess, onboardingLoading, onboarding, router]);
+  }, [hydrated, operationalAccess, plantReselectionRequired, onboardingLoading, onboarding, router]);
 
   const activePlant = useMemo(() => {
-    if (!plants?.length) return null;
-    return plants.find((plant) => plant.id === activePlantId) ?? plants.find((plant) => plant.isDefault) ?? plants[0];
-  }, [plants, activePlantId]);
+    if (plantReselectionRequired || !plants?.length) return null;
+    const activePlants = plants.filter((plant) => plant.status !== "INACTIVE");
+    if (!activePlants.length) return null;
+    return activePlants.find((plant) => plant.id === activePlantId)
+      ?? activePlants.find((plant) => plant.isDefault)
+      ?? activePlants[0];
+  }, [plants, activePlantId, plantReselectionRequired]);
+
+  const selectActivePlant = async (plantId: string) => {
+    const selected = await setSessionActivePlant(plantId);
+    setSessionPlantContext(selected.activePlantId, false);
+  };
 
   useEffect(() => {
-    if (activePlant && activePlantId !== activePlant.id) setActivePlantId(activePlant.id);
-  }, [activePlant, activePlantId, setActivePlantId]);
+    if (plantReselectionRequired || !activePlant || activePlantId === activePlant.id) return;
+    void selectActivePlant(activePlant.id).catch(() => undefined);
+    // Fresh/no-context sessions may initialize deterministically to their
+    // accessible default/first active plant. Forced reselection never enters
+    // this branch and always requires an explicit user choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePlant?.id, activePlantId, plantReselectionRequired]);
+
+  useEffect(() => {
+    if (!hydrated || !operationalAccess || !plantReselectionRequired) return;
+    if (pathname !== "/dashboard/select-plant") router.replace("/dashboard/select-plant");
+  }, [hydrated, operationalAccess, plantReselectionRequired, pathname, router]);
 
   useEffect(() => {
     if (hydrated && !user) router.replace("/login");
@@ -167,7 +191,7 @@ export function DashboardAppLayout({ children }: { children: ReactNode }) {
           subtitle={header.subtitle}
           plants={plants ?? []}
           activePlant={activePlant}
-          onSetActivePlant={setActivePlantId}
+          onSetActivePlant={(plantId) => { void selectActivePlant(plantId); }}
           userName={user.fullName}
           roleName={user.role?.name ?? "Owner"}
           onLogout={() => logout.mutate()}
