@@ -13,6 +13,7 @@ import {
   type NotificationDeliveryRow
 } from "../../src/modules/notifications/repository/notification-delivery.repository";
 import type { NotificationOutboxWorkerRow } from "../../src/modules/notifications/repository/notification-outbox.repository";
+import { businessNotificationHooks } from "../../src/modules/notifications/service/business-notification-hooks";
 import { NotificationDeliveryWorker } from "../../src/modules/notifications/service/notification-delivery.worker";
 import { enqueueNotificationIntent } from "../../src/modules/notifications/service/notification-outbox-event";
 import { notificationOutboxWorker } from "../../src/modules/notifications/service/notification-outbox.worker";
@@ -141,6 +142,41 @@ test("integration: N05 durable notification delivery retries, cancellation and c
     WHATSAPP: new DisabledNotificationProvider("WHATSAPP", "UNCONFIGURED_WHATSAPP")
   };
   const deliveryWorker = new NotificationDeliveryWorker(registry);
+
+  // Existing domain hooks now enqueue first instead of invoking an external provider.
+  const hookExpenseId = randomUUID();
+  await businessNotificationHooks.expenseRecorded({
+    tenantId,
+    actorUserId: userId,
+    plantId: (await prisma.plant.findFirstOrThrow({ where: { tenantId } })).id,
+    expenseId: hookExpenseId,
+    amount: 1234
+  });
+  const hookDedupe = `NOTIFY:EXPENSE_RECORDED:${hookExpenseId}`;
+  const hookOutboxRows = await prisma.$queryRaw<NotificationOutboxWorkerRow[]>`
+    SELECT
+      "id", "tenantId", "eventCode", "aggregateType", "aggregateId",
+      "payload", "status"::text AS "status", "attempts", "availableAt",
+      "processedAt", "lastErrorCode", "dedupeKey", "createdAt", "updatedAt"
+    FROM "NotificationOutbox"
+    WHERE "tenantId" = ${tenantId}::uuid
+      AND "dedupeKey" = ${hookDedupe}
+    LIMIT 1
+  `;
+  assert.equal(hookOutboxRows.length, 1, "business hook should persist outbox event");
+  assert.equal(hookOutboxRows[0].status, "PENDING");
+
+  const beforeHookMaterialize = await prisma.notification.count({
+    where: { tenantId, dedupeKey: `EXPENSE_RECORDED:${hookExpenseId}` }
+  });
+  assert.equal(beforeHookMaterialize, 0, "business hook must not directly publish before worker materialization");
+
+  const hookClaim = await claimOutboxById(hookOutboxRows[0].id);
+  await notificationOutboxWorker.processRow(hookClaim);
+  assert.equal(
+    await prisma.notification.count({ where: { tenantId, dedupeKey: `EXPENSE_RECORDED:${hookExpenseId}` } }),
+    1
+  );
 
   async function createPushDelivery(label: string) {
     const aggregateId = randomUUID();
