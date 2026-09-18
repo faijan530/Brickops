@@ -217,6 +217,25 @@ test("integration: A03 tenant logo upload/replacement/delete is isolated and saf
   assert.equal(replacementDownload.status, 200);
   assert.ok(replacementDownload.body.equals(secondLogo));
 
+  // Missing storage object must degrade to a clean no-logo profile state
+  // instead of breaking tenant/profile reads.
+  await prisma.tenantLogoAsset.deleteMany({
+    where: { tenantId: owner.tenantId, storageKey: secondKey }
+  });
+  const profileWithMissingObject = await owner.request
+    .get("/api/v1/tenants/me/profile")
+    .set("Authorization", `Bearer ${owner.token}`);
+  assert.equal(profileWithMissingObject.status, 200);
+  assert.deepEqual(profileWithMissingObject.body.data.logo, {
+    available: false,
+    url: null
+  });
+
+  const missingObjectGet = await owner.request
+    .get("/api/v1/tenants/me/logo")
+    .set("Authorization", `Bearer ${owner.token}`);
+  assert.equal(missingObjectGet.status, 404);
+
   const remove = await owner.request
     .delete("/api/v1/tenants/me/logo")
     .set("Authorization", `Bearer ${owner.token}`);
