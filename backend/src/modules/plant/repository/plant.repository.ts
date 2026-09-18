@@ -9,10 +9,17 @@ export type PlantUpdateInput = Partial<{
   district: string;
   status: "ACTIVE" | "INACTIVE";
   responsibleUserId: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  timezone: string | null;
 }>;
 
 export class PlantRepository {
   private readonly subscriptionAccess = new SubscriptionAccessService();
+
+  private async lockDefaultPlant(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], tenantId: string) {
+    await tx.$queryRaw`SELECT 1::int AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${tenantId} || ':default-plant')::bigint)) AS lock_call`;
+  }
 
   async createPlant(input: {
     tenantId: string;
@@ -22,11 +29,25 @@ export class PlantRepository {
     district: string;
     createdByUserId: string;
     mobile?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    timezone?: string | null;
     ipAddress?: string;
   }) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1::int AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${input.tenantId} || ':plant-plan-limit')::bigint)) AS lock_call`;
       await this.subscriptionAccess.assertPlantLimit(input.tenantId, tx);
+      await this.lockDefaultPlant(tx, input.tenantId);
+
+      const currentDefault = await tx.plant.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          isDefault: true,
+          status: "ACTIVE",
+          deletedAt: null
+        },
+        select: { id: true }
+      });
 
       const plant = await tx.plant.create({
         data: {
@@ -35,7 +56,11 @@ export class PlantRepository {
           address: input.address,
           state: input.state,
           district: input.district,
-          mobile: input.mobile
+          mobile: input.mobile,
+          latitude: input.latitude ?? null,
+          longitude: input.longitude ?? null,
+          timezone: input.timezone ?? null,
+          isDefault: !currentDefault
         }
       });
 
@@ -48,9 +73,6 @@ export class PlantRepository {
         }
       });
 
-      // Keep the creation record and its audit event in one transaction. A failed
-      // audit write must not leave a successfully-created plant behind while the
-      // API reports failure to the caller.
       await tx.auditLog.create({
         data: {
           tenantId: input.tenantId,
@@ -91,7 +113,7 @@ export class PlantRepository {
           }
         }
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }]
     });
   }
 
@@ -102,7 +124,7 @@ export class PlantRepository {
         plantId,
         userId,
         isActive: true,
-        plant: { tenantId, deletedAt: null }
+        plant: { tenantId, status: "ACTIVE", deletedAt: null }
       },
       select: { id: true }
     });
@@ -112,7 +134,12 @@ export class PlantRepository {
     return prisma.$transaction(async (tx) => {
       const existing = await tx.plant.findFirst({
         where: { id: plantId, tenantId, deletedAt: null },
-        select: { id: true, status: true, responsibleUserId: true }
+        select: {
+          id: true,
+          status: true,
+          isDefault: true,
+          responsibleUserId: true
+        }
       });
       if (!existing) return { count: 0 as const };
 
@@ -122,6 +149,8 @@ export class PlantRepository {
       } else {
         await this.subscriptionAccess.assertTenantOperationalAccess(tenantId, tx);
       }
+
+      await this.lockDefaultPlant(tx, tenantId);
 
       if (input.responsibleUserId !== undefined && input.responsibleUserId !== null) {
         const responsibleUser = await tx.user.findFirst({
@@ -142,8 +171,6 @@ export class PlantRepository {
           );
         }
 
-        // UserPlant remains the plant-access authority. Upsert also safely reactivates
-        // a legacy/inactive membership instead of creating a duplicate compound key.
         await tx.userPlant.upsert({
           where: {
             userId_plantId: {
@@ -164,9 +191,60 @@ export class PlantRepository {
         });
       }
 
-      const updatedPlant = await tx.plant.update({
+      const data = {
+        ...input,
+        ...(input.status === "INACTIVE" ? { isDefault: false } : {})
+      };
+
+      await tx.plant.update({
         where: { id: plantId },
-        data: input,
+        data
+      });
+
+      let defaultChanged = false;
+      let defaultPlantId: string | null = null;
+
+      if (existing.isDefault && input.status === "INACTIVE") {
+        const fallback = await tx.plant.findFirst({
+          where: {
+            tenantId,
+            id: { not: plantId },
+            status: "ACTIVE",
+            deletedAt: null
+          },
+          select: { id: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+        });
+        if (fallback) {
+          await tx.plant.update({
+            where: { id: fallback.id },
+            data: { isDefault: true }
+          });
+          defaultChanged = true;
+          defaultPlantId = fallback.id;
+        }
+      } else if (input.status === "ACTIVE" && existing.status !== "ACTIVE") {
+        const currentDefault = await tx.plant.findFirst({
+          where: {
+            tenantId,
+            isDefault: true,
+            status: "ACTIVE",
+            deletedAt: null
+          },
+          select: { id: true }
+        });
+        if (!currentDefault) {
+          await tx.plant.update({
+            where: { id: plantId },
+            data: { isDefault: true }
+          });
+          defaultChanged = true;
+          defaultPlantId = plantId;
+        }
+      }
+
+      const updatedPlant = await tx.plant.findUniqueOrThrow({
+        where: { id: plantId },
         include: {
           responsibleUser: {
             select: {
@@ -182,8 +260,91 @@ export class PlantRepository {
       return {
         count: 1 as const,
         plant: updatedPlant,
-        previousResponsibleUserId: existing.responsibleUserId
+        previousResponsibleUserId: existing.responsibleUserId,
+        defaultChanged,
+        defaultPlantId
       };
+    });
+  }
+
+  async setDefaultPlant(input: {
+    tenantId: string;
+    plantId: string;
+    userId: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      await this.subscriptionAccess.assertTenantOperationalAccess(input.tenantId, tx);
+      await this.lockDefaultPlant(tx, input.tenantId);
+
+      const plant = await tx.plant.findFirst({
+        where: {
+          id: input.plantId,
+          tenantId: input.tenantId,
+          status: "ACTIVE",
+          deletedAt: null
+        },
+        select: { id: true, isDefault: true }
+      });
+      if (!plant) {
+        throw new AppError(
+          "Only an active plant from this business can be set as default",
+          400,
+          "PLANT_DEFAULT_INVALID"
+        );
+      }
+
+      if (!plant.isDefault) {
+        const previous = await tx.plant.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            isDefault: true,
+            deletedAt: null
+          },
+          select: { id: true }
+        });
+
+        await tx.plant.updateMany({
+          where: {
+            tenantId: input.tenantId,
+            isDefault: true,
+            deletedAt: null
+          },
+          data: { isDefault: false }
+        });
+        await tx.plant.update({
+          where: { id: input.plantId },
+          data: { isDefault: true }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            plantId: input.plantId,
+            action: "PLANT_DEFAULT_CHANGED",
+            entityType: "plant",
+            entityId: input.plantId,
+            oldValue: { defaultPlantId: previous?.id ?? null },
+            newValue: { defaultPlantId: input.plantId },
+            ipAddress: input.ipAddress
+          }
+        });
+      }
+
+      return tx.plant.findUniqueOrThrow({
+        where: { id: input.plantId },
+        include: {
+          responsibleUser: {
+            select: {
+              id: true,
+              fullName: true,
+              status: true,
+              role: { select: { id: true, name: true } }
+            }
+          }
+        }
+      });
     });
   }
 }
