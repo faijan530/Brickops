@@ -295,7 +295,7 @@ A task cannot be DONE with “build passes” only when it changes business beha
 | Task | Required tier(s) | Required focused verification |
 |---|---|---|
 | P2C-11 | T5,T7 | Plan authority = usage display = platform admin = current enforcement policy; retry/concurrency quota regression; no duplicate implementation. |
-| P2C-12 | T5,T7 | Responsibility scope, owner all-plant monitoring, plant isolation, financial completeness/profitability regression; no duplicate implementation. |
+| P2C-12 | T2,T3,T4,T5,T6,T7 | Responsibility scope + P2C-12.2 multi-plant creation: five-plant backend scenario, atomic plan-limit rejection/no partial data, creator UserPlant, PLANT_CREATED audit, Owner Web Add Plant/validation, Mobile Owner Control Add Plant/offline blocking, active-plant selection, responsibility assignment, all-plant monitoring, plant isolation, financial completeness/profitability; no duplicate implementation. |
 
 ## 16. Final certification
 
