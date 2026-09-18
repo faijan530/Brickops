@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
+import { requirePlantReselectionForSessions } from "../../auth/service/session.service";
 
 export type PlantUpdateInput = Partial<{
   name: string;
@@ -206,6 +207,27 @@ export class PlantRepository {
         where: { id: plantId },
         data
       });
+
+      if (input.status === "INACTIVE" && existing.status !== "INACTIVE") {
+        const affectedSessions = await requirePlantReselectionForSessions(
+          { tenantId, plantId },
+          tx
+        );
+        if (affectedSessions.count > 0 && actor) {
+          await tx.auditLog.create({
+            data: {
+              tenantId,
+              userId: actor.userId,
+              plantId,
+              action: "PLANT_SESSIONS_RESELECTION_REQUIRED",
+              entityType: "plant",
+              entityId: plantId,
+              newValue: { affectedSessionCount: affectedSessions.count },
+              ipAddress: actor.ipAddress
+            }
+          });
+        }
+      }
 
       let defaultChanged = false;
       let defaultPlantId: string | null = null;
