@@ -3,6 +3,7 @@ import { StatusCodes } from "http-status-codes";
 import { successResponse } from "../../../shared/utils/api-response";
 import { AuthService } from "../service/auth.service";
 import { PasswordRecoveryService } from "../service/password-recovery.service";
+import { sessionService } from "../service/session.service";
 
 export class AuthController {
   private readonly authService = new AuthService();
@@ -52,5 +53,33 @@ export class AuthController {
   refresh = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.refresh(req.body.refreshToken, req.ip);
     successResponse(res, "Token refreshed", result);
+  };
+
+  listSessions = async (req: Request, res: Response): Promise<void> => {
+    const result = await sessionService.listOwn({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      currentSessionId: req.auth!.sessionId
+    });
+    successResponse(res, "Sessions fetched", result);
+  };
+
+  revokeSession = async (req: Request, res: Response): Promise<void> => {
+    const result = await sessionService.revokeOwn({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      sessionId: String(req.params.id),
+      currentSessionId: req.auth!.sessionId
+    });
+    successResponse(res, "Session revoked", result);
+  };
+
+  revokeOtherSessions = async (req: Request, res: Response): Promise<void> => {
+    const result = await sessionService.revokeOthers({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      currentSessionId: req.auth!.sessionId
+    });
+    successResponse(res, "Other sessions revoked", result);
   };
 }
