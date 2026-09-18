@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildCustomerPaymentReceiptPdf } from "../../src/modules/customer-payment/service/customer-payment-receipt-pdf";
+import { reminderPreviewSchema, shareStartedSchema } from "../../src/modules/customer-communication/validator/customer-communication.validator";
+import { getCustomerPaymentReceiptSchema } from "../../src/modules/customer-payment/validator/customer-payment-receipt.validator";
+
+const uuid = "11111111-1111-4111-8111-111111111111";
+
+test("unit: p2c-02 communication validators accept supported native share actions", () => {
+  const reminder = reminderPreviewSchema.safeParse({ body: { customerId: uuid }, params: {}, query: {} });
+  assert.equal(reminder.success, true);
+
+  for (const type of ["INVOICE", "STATEMENT", "PAYMENT_RECEIPT", "OUTSTANDING_REMINDER", "ORDER", "CHALLAN"] as const) {
+    const result = shareStartedSchema.safeParse({ body: { type, entityId: uuid }, params: {}, query: {} });
+    assert.equal(result.success, true, `${type} should be accepted`);
+  }
+});
+
+test("unit: p2c-02 communication validators reject arbitrary share types and invalid ids", () => {
+  assert.equal(
+    shareStartedSchema.safeParse({ body: { type: "ARBITRARY_WHATSAPP_TEXT", entityId: uuid }, params: {}, query: {} }).success,
+    false
+  );
+  assert.equal(
+    reminderPreviewSchema.safeParse({ body: { customerId: "not-an-id" }, params: {}, query: {} }).success,
+    false
+  );
+  assert.equal(
+    getCustomerPaymentReceiptSchema.safeParse({ body: {}, params: { paymentId: "not-an-id" }, query: {} }).success,
+    false
+  );
+});
+
+test("unit: p2c-02 reversed payment receipt never presents reversed money as newly received", () => {
+  const pdf = buildCustomerPaymentReceiptPdf({
+    businessName: "BrickOps Demo",
+    receiptNumber: "PAY-20260902-ABCDEF12",
+    customerName: "Customer One",
+    customerMobile: "9876543210",
+    amount: "1250.00",
+    paymentMethod: "UPI",
+    paymentDate: "2026-09-02T08:00:00.000Z",
+    remainingOutstanding: "2500.00",
+    availableAdvance: "0.00",
+    status: "REVERSED",
+    receivedBy: "Owner",
+    notes: null
+  }).toString("utf8");
+
+  assert.match(pdf, /Status: REVERSED/);
+  assert.match(pdf, /Payment amount .*reversed.*: 1250\.00/);
+  assert.doesNotMatch(pdf, /Payment received: 1250\.00/);
+  assert.match(pdf, /current authoritative payment status/);
+});
