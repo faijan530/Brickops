@@ -41,6 +41,7 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
     const invalidDestinations = new Set(invalid);
     const ticketIds: string[] = [];
     let accepted = 0;
+    let lastTicketError: { code: string; message: string; transient: boolean } | null = null;
 
     for (let index = 0; index < valid.length; index += CHUNK_SIZE) {
       const chunk = valid.slice(index, index + CHUNK_SIZE);
@@ -69,6 +70,7 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
           })))
         });
       } catch {
+        if (accepted > 0) break;
         throw new NotificationProviderError({
           message: "Expo push transport failed",
           code: "PROVIDER_NETWORK_ERROR",
@@ -77,6 +79,7 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
       }
 
       if (!response.ok) {
+        if (accepted > 0) break;
         throw new NotificationProviderError({
           message: `Expo push returned HTTP ${response.status}`,
           code: `PROVIDER_HTTP_${response.status}`,
@@ -95,23 +98,32 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
           return;
         }
 
-        if (ticket.details?.error === "DeviceNotRegistered" && destination) {
+        const providerError = ticket.details?.error ?? null;
+        if (providerError === "DeviceNotRegistered" && destination) {
           invalidDestinations.add(destination);
           return;
         }
 
         if (ticket.status === "error") {
-          throw new NotificationProviderError({
+          const transient = providerError === "MessageRateExceeded";
+          lastTicketError = {
+            code: providerError ? `EXPO_${providerError}` : "EXPO_TICKET_ERROR",
             message: ticket.message ?? "Expo rejected push message",
-            code: ticket.details?.error ? `EXPO_${ticket.details.error}` : "EXPO_TICKET_ERROR",
-            transient: false,
-            invalidDestinations: destination ? [destination] : []
-          });
+            transient
+          };
         }
       });
     }
 
     if (accepted === 0) {
+      if (lastTicketError) {
+        throw new NotificationProviderError({
+          message: lastTicketError.message,
+          code: lastTicketError.code,
+          transient: lastTicketError.transient,
+          invalidDestinations: [...invalidDestinations]
+        });
+      }
       throw new NotificationProviderError({
         message: "Expo has no active destination for this delivery",
         code: "PUSH_DESTINATION_INVALID",
