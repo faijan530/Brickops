@@ -281,15 +281,21 @@ export class CustomerStatementService {
           let saleDto: CustomerStatementExportTransaction["sale"] = null;
           if (sale && row.entryType === "SALE") {
             const snapshot = sale.invoiceSnapshot;
+            const liveItemByBrickSizeId = new Map(
+              sale.items.map((item) => [item.brickSizeId, item])
+            );
             const items: CustomerStatementExportItem[] = snapshot?.items?.length
-              ? snapshot.items.map((item) => ({
-                  name: item.itemName,
-                  code: null,
-                  quantity: Number(item.quantity),
-                  unit: "pcs",
-                  rate: Number(item.rate),
-                  amount: Number(item.amount)
-                }))
+              ? snapshot.items.map((item) => {
+                  const liveItem = item.brickSizeId ? liveItemByBrickSizeId.get(item.brickSizeId) : undefined;
+                  return {
+                    name: item.itemName,
+                    code: liveItem?.brickSize?.sizeLabel ?? null,
+                    quantity: Number(item.quantity),
+                    unit: "pcs",
+                    rate: Number(item.rate),
+                    amount: Number(item.amount)
+                  };
+                })
               : sale.items.map((item) => ({
                   name: item.brickSize?.name ?? "Brick",
                   code: item.brickSize?.sizeLabel ?? null,
