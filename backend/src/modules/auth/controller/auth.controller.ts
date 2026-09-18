@@ -59,8 +59,7 @@ export class AuthController {
     const result = await sessionService.listOwn({
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
-      currentSessionId: req.auth!.sessionId,
-      ipAddress: req.ip
+      currentSessionId: req.auth!.sessionId
     });
     successResponse(res, "Sessions fetched", result);
   };
@@ -80,7 +79,8 @@ export class AuthController {
     const result = await sessionService.revokeOthers({
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
-      currentSessionId: req.auth!.sessionId
+      currentSessionId: req.auth!.sessionId,
+      ipAddress: req.ip
     });
     successResponse(res, "Other sessions revoked", result);
   };
