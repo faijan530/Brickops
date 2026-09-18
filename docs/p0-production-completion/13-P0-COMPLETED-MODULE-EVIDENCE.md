@@ -15,12 +15,23 @@ Action: do not rebuild. Final P0 certification must regression-test current beha
 
 ## P2C-12 — Multi-Plant Responsibility & Owner Monitoring
 
-Status: DONE on current `release/phase-2`.
+Status: DONE on current `release/phase-2`, subject to INT-10/final regression evidence.
+
 Evidence:
 - PR #41: Feature/p2c 12 multi plant responsibility monitoring.
 - Feature branch `feature/p2c-12-multi-plant-responsibility-monitoring` has zero commits ahead of current release; its work is already contained in release.
+- Parent authority: Confluence page 376078338.
+- P0 child P2C-12.2 authority: Confluence page 376340481. Its page label still says `Implementation in progress`, but current release code contains the implementation:
+  - backend transactional `POST /plants` using authenticated tenant;
+  - advisory-locked plan limit enforcement;
+  - atomic Plant + creator UserPlant + PLANT_CREATED audit;
+  - Web Owner-only Add Plant UI/API/validation;
+  - Mobile Owner Control Add Plant entry point + AddPlantScreen + online-only creation;
+  - backend `multi-plant-creation.p2c12.integration.test.ts` including five-plant and plan-limit scenarios;
+  - Web plant-creation validation tests;
+  - Mobile management/monitoring tests.
 
-Action: do not rebuild. Final P0 certification must include multi-plant responsibility/owner monitoring regressions, especially plant scope, owner all-plant behavior, financial completeness/profitability and current dashboard integrations.
+Action: do not rebuild P2C-12/P2C-12.2 solely from stale document status. INT-10 and final P0 certification must verify multi-plant creation, responsibility, owner all-plant monitoring, activity, plant scope, plan-limit enforcement, financial completeness/profitability and Web/Mobile behavior. Reopen only a concrete failing requirement.
 
 ## Evidence Maintenance Rule
 
