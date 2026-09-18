@@ -285,6 +285,10 @@ model Tenant {
   subscriptionPayments           SubscriptionPayment[]
   subscriptionEvents             SubscriptionEvent[]
   platformAdminAuditLogs         PlatformAdminAuditLog[]
+  notifications                  Notification[]
+  notificationRecipients         NotificationRecipient[]
+  notificationPreferences        NotificationPreference[]
+  notificationDevices            NotificationDevice[]
 
   @@index([createdAt])
 }
@@ -338,6 +342,10 @@ model User {
   labourPaymentsCreated          LabourPayment[]            @relation("LabourPaymentCreatedByUser")
   labourLedgersCreated           LabourLedger[]             @relation("LabourLedgerCreatedByUser")
   createdLabourCategories        LabourCategory[]           @relation("LabourCategoryCreatedByUser")
+  notificationsActed             Notification[]              @relation("NotificationActorUser")
+  notificationRecipients         NotificationRecipient[]
+  notificationPreferences        NotificationPreference[]
+  notificationDevices            NotificationDevice[]
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -400,6 +408,7 @@ model Plant {
   labourPayments                 LabourPayment[]
   labourLedgers                  LabourLedger[]
   labourAccountSummaries         LabourAccountSummary[]
+  notifications                  Notification[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -1943,4 +1952,89 @@ model PlatformAdminAuditLog {
   @@index([platformAdminId, createdAt])
   @@index([tenantId, createdAt])
   @@index([action, createdAt])
+}
+
+
+model Notification {
+  id            String                  @id @default(uuid()) @db.Uuid
+  tenantId      String                  @db.Uuid
+  plantId       String?                 @db.Uuid
+  eventType     String
+  category      String
+  title         String
+  message       String
+  priority      String                  @default("NORMAL")
+  referenceType String?
+  referenceId   String?                 @db.Uuid
+  webPath       String?
+  mobilePath    String?
+  actorUserId   String?                 @db.Uuid
+  metadata      Json?
+  dedupeKey     String?
+  expiresAt     DateTime?
+  createdAt     DateTime                @default(now())
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plant         Plant?                  @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  actorUser     User?                   @relation("NotificationActorUser", fields: [actorUserId], references: [id], onDelete: SetNull)
+  recipients    NotificationRecipient[]
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, plantId, createdAt(sort: Desc)])
+  @@index([eventType, createdAt(sort: Desc)])
+}
+
+model NotificationRecipient {
+  id             String       @id @default(uuid()) @db.Uuid
+  tenantId       String       @db.Uuid
+  notificationId String       @db.Uuid
+  userId         String       @db.Uuid
+  seenAt         DateTime?
+  readAt         DateTime?
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([tenantId, userId, readAt])
+  @@index([tenantId, userId, seenAt])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model NotificationPreference {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @db.Uuid
+  userId          String   @db.Uuid
+  category        String
+  inAppEnabled    Boolean  @default(true)
+  pushEnabled     Boolean  @default(false)
+  emailEnabled    Boolean  @default(false)
+  smsEnabled      Boolean  @default(false)
+  minimumPriority String   @default("NORMAL")
+  updatedAt       DateTime @default(now()) @updatedAt
+  createdAt       DateTime @default(now())
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@index([tenantId, userId])
+}
+
+model NotificationDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  userId     String   @db.Uuid
+  platform   String
+  provider   String
+  token      String   @unique
+  enabled    Boolean  @default(true)
+  lastSeenAt DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+  createdAt  DateTime @default(now())
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, enabled])
 }
