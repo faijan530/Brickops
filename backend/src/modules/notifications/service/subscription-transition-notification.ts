@@ -17,7 +17,11 @@ type SubscriptionTransition = {
   cancelAtPeriodEnd: boolean;
 };
 
-function transitionCopy(eventType: string) {
+function transitionCopy(
+  eventType: string,
+  before: SubscriptionTransition,
+  after: SubscriptionTransition
+) {
   switch (eventType) {
     case "SUBSCRIPTION_ACTIVATED":
       return { title: "Subscription activated", message: "Your subscription is active.", priority: "NORMAL" as const };
@@ -26,12 +30,28 @@ function transitionCopy(eventType: string) {
     case "SUBSCRIPTION_REACTIVATED":
       return { title: "Subscription reactivated", message: "Subscription access has been restored.", priority: "HIGH" as const };
     case "SUBSCRIPTION_CANCEL_SCHEDULED":
+    case "CANCELLATION_SCHEDULED":
       return { title: "Subscription cancellation scheduled", message: "Your subscription is scheduled to end at the current period boundary.", priority: "HIGH" as const };
     case "SUBSCRIPTION_CANCELLED":
       return { title: "Subscription cancelled", message: "Your subscription has been cancelled.", priority: "HIGH" as const };
-    default:
-      return null;
   }
+
+  if (after.status === "CANCELLED" && before.status !== "CANCELLED") {
+    return { title: "Subscription cancelled", message: "Your subscription has been cancelled.", priority: "HIGH" as const };
+  }
+
+  if (
+    after.status === "ACTIVE"
+    && ["PAST_DUE", "GRACE", "SUSPENDED"].includes(String(before.status))
+  ) {
+    return {
+      title: "Subscription access restored",
+      message: "Subscription payment recovery is complete and access has been restored.",
+      priority: "HIGH" as const
+    };
+  }
+
+  return null;
 }
 
 export async function enqueueSubscriptionTransitionNotification(input: {
@@ -91,7 +111,7 @@ export async function enqueueSubscriptionTransitionNotification(input: {
     referenceId: input.after.id
   }, tx);
 
-  const copy = transitionCopy(input.eventType);
+  const copy = transitionCopy(input.eventType, input.before, input.after);
   if (!copy) return;
 
   const dedupeKey = ["SUBSCRIPTION_EVENT", input.eventType, input.idempotencyKey].join(":");
