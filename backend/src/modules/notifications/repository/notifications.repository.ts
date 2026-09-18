@@ -182,6 +182,8 @@ export class NotificationsRepository {
       ON CONFLICT ("token") DO UPDATE SET
         "tenantId" = EXCLUDED."tenantId", "userId" = EXCLUDED."userId", "platform" = EXCLUDED."platform",
         "provider" = EXCLUDED."provider", "enabled" = true, "lastSeenAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
+      WHERE ("NotificationDevice"."tenantId" = EXCLUDED."tenantId" AND "NotificationDevice"."userId" = EXCLUDED."userId")
+         OR "NotificationDevice"."enabled" = false
     `;
   }
 
