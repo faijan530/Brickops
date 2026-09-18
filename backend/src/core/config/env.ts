@@ -60,6 +60,10 @@ const envSchema = z.object({
   PLATFORM_ADMIN_REQUIRE_MFA: booleanFromEnv("false"),
   TENANT_DELETION_RECOVERY_DAYS: z.coerce.number().int().min(0).max(90).default(7),
 
+  // Tenant logo storage is provider-backed so persistence can move away from the
+  // database later without changing the tenant/logo service contract.
+  TENANT_LOGO_STORAGE_PROVIDER: z.enum(["database"]).default("database"),
+
   SUBSCRIPTION_ENFORCEMENT_ENABLED: booleanFromEnv("true"),
   SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).max(90).default(7),
   SUBSCRIPTION_TRIAL_MAX_EXTENSION_DAYS: z.coerce.number().int().min(0).max(365).default(30),
