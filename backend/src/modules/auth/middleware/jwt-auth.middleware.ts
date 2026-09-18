@@ -9,7 +9,9 @@ const subscriptionAccess = new SubscriptionAccessService();
 
 function mayBypassSubscriptionGuard(req: Request) {
   if (req.method === "OPTIONS") return true;
-  return req.originalUrl.startsWith("/api/v1/auth/logout") || req.originalUrl.startsWith("/api/v1/subscription");
+  return req.originalUrl.startsWith("/api/v1/auth/logout")
+    || req.originalUrl.startsWith("/api/v1/auth/sessions")
+    || req.originalUrl.startsWith("/api/v1/subscription");
 }
 
 export const jwtAuthMiddleware = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
