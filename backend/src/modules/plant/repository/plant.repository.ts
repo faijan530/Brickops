@@ -125,7 +125,7 @@ export class PlantRepository {
         plantId,
         userId,
         isActive: true,
-        plant: { tenantId, status: "ACTIVE", deletedAt: null }
+        plant: { tenantId, deletedAt: null }
       },
       select: { id: true }
     });
