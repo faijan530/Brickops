@@ -25,8 +25,8 @@ No old P0 feature branch remains an active development branch after consolidatio
 | INT-05 | Controlled merge of stale Notifications branch | DONE | controlled port complete; PR #46 closed unmerged; audit 20-INT05; forward migration 20260918160000; no CI/workflow |
 | INT-06 | Notifications semantic integration audit | DONE | audit 21-INT06; targeting/token/pagination/deep-link/urgent-policy fixes committed; no CI/workflow |
 | INT-07 | Controlled merge of stale WhatsApp/Communication branch | DONE | controlled port complete; all 28 PR #47 files accounted for; PR closed unmerged; audit 22-INT07; no CI/workflow |
-| INT-08 | WhatsApp semantic integration audit | IN_PROGRESS | manual financial-truth/privacy/Web-Mobile UX hardening started |
-| INT-09 | Verify P2C-11 already contained; do not re-merge | NOT_STARTED | |
+| INT-08 | WhatsApp semantic integration audit | DONE | audit 23-INT08; current-balance/filename/PDF-text/branding/zero-due fixes committed; shared source auth+Unicode gaps carried forward; no CI/workflow |
+| INT-09 | Verify P2C-11 already contained; do not re-merge | IN_PROGRESS | manual contained-baseline/source-authority verification started |
 | INT-10 | Verify P2C-12 already contained; do not re-merge | NOT_STARTED | |
 | INT-11 | Search for any other unique already-developed P0 work | NOT_STARTED | |
 | INT-12 | Combined consolidated baseline verification | NOT_STARTED | |
