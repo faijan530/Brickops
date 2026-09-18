@@ -4,6 +4,7 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 
 const MAX_PAYLOAD_BYTES = 16 * 1024;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FORBIDDEN_PAYLOAD_KEY = /(password|passcode|otp|token|secret|authorization|cookie|api[_-]?key|tenant[_-]?id)/i;
 
 type OutboxDb = Pick<Prisma.TransactionClient, "$queryRaw">;
@@ -88,6 +89,9 @@ function assertSafePayloadValue(value: unknown, path: string, seen: Set<object>)
 
 export function normalizeNotificationOutboxInput(input: NotificationOutboxInput) {
   const tenantId = requireBounded(input.tenantId, "tenantId", 64);
+  if (!UUID_RE.test(tenantId)) {
+    throw new AppError("Invalid notification outbox tenantId", 400, "NOTIFICATION_OUTBOX_INPUT_INVALID");
+  }
   const eventCode = requireBounded(input.eventCode, "eventCode", 120);
   const aggregateType = requireBounded(input.aggregateType, "aggregateType", 80);
   const aggregateId = requireBounded(input.aggregateId, "aggregateId", 160);
