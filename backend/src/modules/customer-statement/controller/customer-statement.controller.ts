@@ -4,6 +4,11 @@ import { CustomerStatementService } from "../service/customer-statement.service"
 import { prisma } from "../../../core/prisma/client";
 import { buildCustomerStatementPdf } from "../service/customer-statement-pdf";
 
+const safeFilePart = (value: string) => {
+  const normalized = value.normalize("NFKD").replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/\s+/g, "-");
+  return normalized.slice(0, 60) || "customer";
+};
+
 export class CustomerStatementController {
   private readonly service = new CustomerStatementService();
 
@@ -35,13 +40,15 @@ export class CustomerStatementController {
   };
 
   getPdfStatement = async (req: Request, res: Response): Promise<void> => {
-    const data = await this.service.getStatement({
+    const dateFrom = typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined;
+    const dateTo = typeof req.query.dateTo === "string" ? req.query.dateTo : undefined;
+    const data = await this.service.getStatementExport({
       tenantId: req.auth!.tenantId,
       customerId: String(req.params.customerId),
-      dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined,
-      dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : undefined
+      dateFrom,
+      dateTo
     });
-    const tenant = await prisma.tenant.findUnique({ where: { id: req.auth!.tenantId }, select: { businessName: true } });
+
     await prisma.auditLog.create({
       data: {
         tenantId: req.auth!.tenantId,
@@ -51,35 +58,25 @@ export class CustomerStatementController {
         entityId: String(req.params.customerId),
         newValue: {
           customerId: String(req.params.customerId),
-          dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : null,
-          dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : null
+          dateFrom: dateFrom ?? null,
+          dateTo: dateTo ?? null,
+          transactionCount: data.transactions.length
         } as never,
         ipAddress: req.ip
       }
     });
-    const pdf = buildCustomerStatementPdf({
-      companyName: tenant?.businessName ?? "BrickOps",
-      customerName: data.customer.name,
-      customerMobile: data.customer.mobile,
-      customerGstin: data.customer.gstin,
-      customerAddress: data.customer.address,
-      statementPeriod: `${data.statement.dateFrom ?? "Beginning"} to ${data.statement.dateTo ?? "Now"}`,
-      openingBalance: data.statement.openingBalance,
-      closingBalance: data.statement.closingBalance,
-      totalDebit: data.statement.totals.debit,
-      totalCredit: data.statement.totals.credit,
-      rows: data.ledger.rows.map((row) => ({
-        date: row.createdAt.toISOString().slice(0, 10),
-        entryType: row.entryType,
-        debit: String(row.debit),
-        credit: String(row.credit),
-        balanceAfter: String(row.balanceAfter),
-        notes: row.notes
-      }))
-    });
+
+    const pdf = buildCustomerStatementPdf(data);
+    const period = data.period.dateFrom || data.period.dateTo
+      ? `${data.period.dateFrom?.slice(0, 10) ?? "beginning"}-to-${data.period.dateTo?.slice(0, 10) ?? "now"}`
+      : "all-time";
+    const fileName = `${safeFilePart(data.customer.name)}-Statement-${period}.pdf`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename=customer-statement-${data.customer.id}.pdf`);
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Length", String(pdf.length));
     res.send(pdf);
   };
 }
