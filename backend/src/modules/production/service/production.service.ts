@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { ProductionRepository } from "../repository/production.repository";
 import { prisma } from "../../../core/prisma/client";
@@ -121,8 +122,14 @@ export class ProductionService {
       if (material.unitId !== row.unitId) throw new AppError("Invalid unit for selected material", 400, "PRODUCTION_UNIT_MISMATCH");
     }
 
+    const hasOverride = input.materialConsumptions.some((row) =>
+      typeof row.calculatedQuantity === "number"
+        ? row.calculatedQuantity !== row.quantityConsumed
+        : Boolean(row.isOverridden)
+    );
+
     try {
-      return await this.repo.createWithTransaction({
+      const result = await this.repo.createWithTransaction({
         tenantId: input.tenantId,
         plantId: input.plantId,
         brickSizeId: input.brickSizeId,
@@ -152,6 +159,25 @@ export class ProductionService {
           overrideReason: mc.overrideReason?.trim() || undefined
         }))
       });
+
+      if (!result.reused) {
+        await businessNotificationHooks.productionRecorded({
+          tenantId: input.tenantId,
+          actorUserId: input.userId,
+          plantId: input.plantId,
+          productionId: result.production.id,
+          quantity: result.production.quantityProduced
+        });
+        if (hasOverride) {
+          await businessNotificationHooks.productionOverrideRecorded({
+            tenantId: input.tenantId,
+            actorUserId: input.userId,
+            plantId: input.plantId,
+            productionId: result.production.id
+          });
+        }
+      }
+      return result;
     } catch (error: any) {
       if (error instanceof AppError) throw error;
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
