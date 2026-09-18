@@ -87,6 +87,7 @@ test("tenant logo policy validates real PNG payload and rejects corruption/overs
 test("tenant logo service fails closed when configured storage cannot write", async () => {
   const failingStorage: TenantLogoStorage = {
     put: async () => { throw new Error("simulated storage outage"); },
+    stat: async () => null,
     get: async () => null,
     delete: async () => undefined
   };
