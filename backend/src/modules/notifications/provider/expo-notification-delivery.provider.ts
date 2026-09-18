@@ -1,0 +1,131 @@
+import {
+  NotificationDeliveryProvider,
+  NotificationProviderError,
+  type NotificationProviderSendInput,
+  type NotificationProviderSendResult
+} from "./notification-delivery.provider";
+
+const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_TOKEN_RE = /^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/;
+const CHUNK_SIZE = 100;
+
+type ExpoTicket = {
+  status?: string;
+  id?: string;
+  message?: string;
+  details?: { error?: string };
+};
+
+function visiblePushBody(categoryAwareMessage: string) {
+  return categoryAwareMessage;
+}
+
+export class ExpoNotificationDeliveryProvider implements NotificationDeliveryProvider {
+  readonly channel = "PUSH" as const;
+  readonly name = "EXPO";
+
+  isConfigured() {
+    return true;
+  }
+
+  async send(input: NotificationProviderSendInput): Promise<NotificationProviderSendResult> {
+    const valid = [...new Set(input.destinations.map((value) => value.trim()).filter((value) => EXPO_TOKEN_RE.test(value)))];
+    const invalid = input.destinations.filter((value) => !EXPO_TOKEN_RE.test(value.trim()));
+
+    if (!valid.length) {
+      throw new NotificationProviderError({
+        message: "No valid Expo destination is available",
+        code: "PUSH_DESTINATION_INVALID",
+        transient: false,
+        invalidDestinations: invalid
+      });
+    }
+
+    const invalidDestinations = new Set(invalid);
+    const ticketIds: string[] = [];
+    let accepted = 0;
+
+    for (let index = 0; index < valid.length; index += CHUNK_SIZE) {
+      const chunk = valid.slice(index, index + CHUNK_SIZE);
+      let response: Response;
+      try {
+        response = await fetch(EXPO_PUSH_URL, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Accept-Encoding": "gzip, deflate",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(chunk.map((token) => ({
+            to: token,
+            title: input.title,
+            body: visiblePushBody(input.message),
+            sound: input.priority === "URGENT" ? "default" : undefined,
+            priority: input.priority === "URGENT" ? "high" : "default",
+            channelId: input.priority === "URGENT" ? "brickops-urgent" : "brickops-important",
+            data: {
+              notificationId: input.notificationId ?? null,
+              priority: input.priority,
+              mobilePath: input.mobilePath ?? null,
+              webPath: input.webPath ?? null
+            }
+          })))
+        });
+      } catch {
+        throw new NotificationProviderError({
+          message: "Expo push transport failed",
+          code: "PROVIDER_NETWORK_ERROR",
+          transient: true
+        });
+      }
+
+      if (!response.ok) {
+        throw new NotificationProviderError({
+          message: \`Expo push returned HTTP \${response.status}\`,
+          code: \`PROVIDER_HTTP_\${response.status}\`,
+          transient: response.status === 408 || response.status === 429 || response.status >= 500
+        });
+      }
+
+      const payload = await response.json() as { data?: ExpoTicket[] | ExpoTicket };
+      const tickets = Array.isArray(payload.data) ? payload.data : payload.data ? [payload.data] : [];
+
+      tickets.forEach((ticket, ticketIndex) => {
+        const destination = chunk[ticketIndex];
+        if (ticket.status === "ok") {
+          accepted += 1;
+          if (ticket.id) ticketIds.push(ticket.id);
+          return;
+        }
+
+        if (ticket.details?.error === "DeviceNotRegistered" && destination) {
+          invalidDestinations.add(destination);
+          return;
+        }
+
+        if (ticket.status === "error") {
+          throw new NotificationProviderError({
+            message: ticket.message ?? "Expo rejected push message",
+            code: ticket.details?.error ? \`EXPO_\${ticket.details.error}\` : "EXPO_TICKET_ERROR",
+            transient: false,
+            invalidDestinations: destination ? [destination] : []
+          });
+        }
+      });
+    }
+
+    if (accepted === 0) {
+      throw new NotificationProviderError({
+        message: "Expo has no active destination for this delivery",
+        code: "PUSH_DESTINATION_INVALID",
+        transient: false,
+        invalidDestinations: [...invalidDestinations]
+      });
+    }
+
+    return {
+      providerMessageId: ticketIds[0] ?? null,
+      invalidDestinations: [...invalidDestinations]
+    };
+  }
+}
