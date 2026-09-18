@@ -74,6 +74,7 @@ test("integration: unified customer statement export is itemized, read-only, com
       amount: 3000,
       paymentMethod: "UPI",
       paymentDate: new Date().toISOString(),
+      notes: `Settlement for sale ${sale.body.data.id}`,
       idempotencyKey: `statement-export-pay-${Date.now()}`
     });
   assert.equal(payment.status, 201, JSON.stringify(payment.body));
@@ -113,6 +114,8 @@ test("integration: unified customer statement export is itemized, read-only, com
   assert.match(paymentTx.reference, /^RCPT-/);
   assert.equal(paymentTx.paymentMethod, "UPI");
   assert.equal(paymentTx.credit, 3000);
+  assert.equal(paymentTx.note, "Payment settlement");
+  assert.ok(!String(paymentTx.note).includes(sale.body.data.id));
 
   assert.deepEqual(exported.materialSummary, [
     { name: "8 Inch Brick", code: null, quantity: 1000, unit: "pcs" }
