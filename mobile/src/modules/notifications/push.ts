@@ -120,7 +120,10 @@ export async function registerExpoPushDevice() {
 
 export async function unregisterExpoPushDevice() {
   const token = await SecureStore.getItemAsync(PUSH_TOKEN_STORAGE_KEY);
-  if (!token) return;
+  if (!token) {
+    await SecureStore.deleteItemAsync(PUSH_TOKEN_REGISTERED_AT_KEY);
+    return;
+  }
 
   try {
     await handleTokenDisableSafe(
