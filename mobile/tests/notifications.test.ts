@@ -16,10 +16,15 @@ import {
 test('isSafeMobileNotificationPath permits only safe internal relative paths', () => {
   // Safe relative internal paths
   assert.equal(isSafeMobileNotificationPath('/notifications'), true);
-  assert.equal(isSafeMobileNotificationPath('/sales/sale-123'), true);
+  assert.equal(isSafeMobileNotificationPath('/sales/11111111-1111-4111-8111-111111111111'), true);
+  assert.equal(isSafeMobileNotificationPath('/customers/22222222-2222-4222-8222-222222222222'), true);
+  assert.equal(isSafeMobileNotificationPath('/vendors/33333333-3333-4333-8333-333333333333'), true);
   assert.equal(isSafeMobileNotificationPath('/action-centre'), true);
   assert.equal(isSafeMobileNotificationPath('/inventory'), true);
-  assert.equal(isSafeMobileNotificationPath('/dashboard/expenses'), true);
+  assert.equal(isSafeMobileNotificationPath('/expenses'), true);
+  assert.equal(isSafeMobileNotificationPath('/dashboard/expenses'), false);
+  assert.equal(isSafeMobileNotificationPath('/unknown-route'), false);
+  assert.equal(isSafeMobileNotificationPath('/sales/not-a-uuid'), false);
 
   // Unsafe / external URLs
   assert.equal(isSafeMobileNotificationPath('https://malicious.com'), false);
