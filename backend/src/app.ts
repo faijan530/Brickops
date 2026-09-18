@@ -68,6 +68,7 @@ import { salesLedgerRoutes } from "./modules/sales-ledger/routes/sales-ledger.ro
 import { dashboardRoutes } from "./modules/dashboard/routes/dashboard.routes";
 import { reportsRoutes } from "./modules/reports/routes/reports.routes";
 import { alertsRoutes } from "./modules/alerts/routes/alerts.routes";
+import { notificationsRoutes } from "./modules/notifications/routes/notifications.routes";
 import { activityRoutes } from "./modules/activity/routes/activity.routes";
 import { exportsRoutes } from "./modules/exports/routes/exports.routes";
 import { dashboardSyncRoutes } from "./modules/dashboard-sync/routes/dashboard-sync.routes";
@@ -172,6 +173,7 @@ app.use("/api/v1/activity", activityRoutes);
 app.use("/api/v1/reports", reportsRoutes);
 app.use("/api/v1/reports/export", exportsRoutes);
 app.use("/api/v1/alerts", alertsRoutes);
+app.use("/api/v1/notifications", notificationsRoutes);
 app.use("/api/v1/dashboard-sync", dashboardSyncRoutes);
 app.use("/api/v1/advance-settlements", advanceSettlementRoutes);
 
