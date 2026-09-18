@@ -61,3 +61,15 @@ export const logoutSchema = z.object({
   params: z.object({}),
   query: z.object({})
 });
+
+export const sessionIdParamSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({ id: z.string().uuid() }),
+  query: z.object({})
+});
+
+export const emptyAuthRequestSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({}),
+  query: z.object({})
+});
