@@ -1,5 +1,6 @@
 import { Prisma, LabourWorkType, LabourEntryMode, ExpensePaymentMethod } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { LabourRepository } from "../repository/labour.repository";
 
 export class LabourService {
@@ -266,7 +267,7 @@ export class LabourService {
   }) {
     await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
 
-    return this.repo.createPayment({
+    const result = await this.repo.createPayment({
       tenantId: input.tenantId,
       plantId: input.plantId,
       labourId: input.labourId,
@@ -279,6 +280,17 @@ export class LabourService {
       userId: input.userId,
       ipAddress: input.ipAddress
     });
+    if (!result.reused) {
+      await businessNotificationHooks.labourPaymentRecorded({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: input.plantId,
+        labourId: input.labourId,
+        paymentId: result.payment.id,
+        amount: Number(result.payment.amount)
+      });
+    }
+    return result;
   }
 
   async reversePayment(input: {
@@ -291,7 +303,15 @@ export class LabourService {
     const payment = await this.repo.findPaymentById(input.tenantId, input.paymentId);
     if (!payment) throw new AppError("Labour payment not found", 404, "PAYMENT_NOT_FOUND");
     await this.checkPlantAccess(input.tenantId, input.userId, payment.plantId);
-    return this.repo.reversePayment(input);
+    const result = await this.repo.reversePayment(input);
+    await businessNotificationHooks.labourPaymentReversed({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      plantId: payment.plantId,
+      labourId: payment.labourId,
+      paymentId: payment.id
+    });
+    return result;
   }
 
   async listPayments(input: {
