@@ -655,3 +655,51 @@ test("integration: N06 resolved operational alert push is cancelled before provi
   assert.equal(refreshed.status, "CANCELLED");
   assert.equal(refreshed.lastErrorCode, "STALE_EVENT");
 });
+
+
+test("integration: N06 resolved operational alert is suppressed before inbox materialization", async () => {
+  const owner = await registerTenant();
+  const alert = await prisma.alert.create({
+    data: {
+      tenantId: owner.tenantId,
+      alertType: "N06_PRE_MATERIALIZE_STALE",
+      referenceType: "TEST",
+      message: "N06 pre-materialization stale fixture",
+      severity: "CRITICAL"
+    }
+  });
+
+  await operationalAlertNotificationEvaluator.runOnce(500);
+  const dedupeKey = `OPERATIONAL_ALERT:${alert.id}`;
+  const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+    where: { tenantId: owner.tenantId, dedupeKey }
+  });
+
+  await prisma.alert.update({
+    where: { id: alert.id },
+    data: {
+      isResolved: true,
+      resolvedAt: new Date(),
+      resolvedBy: owner.userId
+    }
+  });
+
+  const claimed = await claimOutbox(outbox.id);
+  const result = await notificationOutboxWorker.processRow(claimed);
+  assert.equal(result.completed, true);
+  assert.equal("suppressed" in result && result.suppressed, true);
+
+  assert.equal(
+    await prisma.notification.count({ where: { tenantId: owner.tenantId, dedupeKey } }),
+    0,
+    "resolved alert must not create a stale inbox notification"
+  );
+  assert.equal(
+    await prisma.notificationDelivery.count({ where: { outboxId: outbox.id } }),
+    0,
+    "resolved alert must not create delivery rows"
+  );
+
+  const refreshed = await prisma.notificationOutbox.findUniqueOrThrow({ where: { id: outbox.id } });
+  assert.equal(refreshed.status, "COMPLETED");
+});
