@@ -20,8 +20,19 @@ function wrapText(value: string, maxChars = 82) {
       current = candidate;
       continue;
     }
-    if (current) lines.push(current);
-    current = word.length <= maxChars ? word : word.slice(0, maxChars);
+    if (current) {
+      lines.push(current);
+      current = "";
+    }
+    if (word.length <= maxChars) {
+      current = word;
+      continue;
+    }
+    for (let index = 0; index < word.length; index += maxChars) {
+      const chunk = word.slice(index, index + maxChars);
+      if (chunk.length === maxChars) lines.push(chunk);
+      else current = chunk;
+    }
   }
   if (current) lines.push(current);
   return lines;
