@@ -1,5 +1,6 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { GstMaterialSaleRepository } from "../repository/gst-material-sale.repository";
 import { GstSalesRepository } from "../repository/gst-sales.repository";
 import { GstItemType, GstTaxability, PricingTaxMode } from "./gst-tax.service";
@@ -18,6 +19,27 @@ export class GstSalesService {
 
   private isMaterialItem(item: SaleCreateItem): item is MaterialSaleItem {
     return item.itemType === "MATERIAL" || "materialId" in item;
+  }
+
+  private async notifyCreated(input: { tenantId: string; userId: string; plantId: string }, result: unknown) {
+    const envelope = result as {
+      sale?: { id?: string; invoiceNumber?: string | null; totalAmount?: unknown };
+      id?: string;
+      invoiceNumber?: string | null;
+      totalAmount?: unknown;
+      reused?: boolean;
+    };
+    if (envelope.reused) return;
+    const sale = envelope.sale ?? envelope;
+    if (!sale.id) return;
+    await businessNotificationHooks.saleCreated({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      plantId: input.plantId,
+      saleId: sale.id,
+      invoiceNumber: sale.invoiceNumber,
+      totalAmount: sale.totalAmount
+    });
   }
 
   private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
@@ -129,7 +151,7 @@ export class GstSalesService {
     }
 
     if (materialItems.length > 0) {
-      return this.gstMaterialRepo.create({
+      const result = await this.gstMaterialRepo.create({
         tenantId: input.tenantId,
         userId: input.userId,
         plantId: input.plantId,
@@ -148,9 +170,11 @@ export class GstSalesService {
         cashierId: input.cashierId,
         useAdvance: input.useAdvance
       });
+      await this.notifyCreated(input, result);
+      return result;
     }
 
-    return this.gstRepo.create({
+    const result = await this.gstRepo.create({
       tenantId: input.tenantId,
       userId: input.userId,
       plantId: input.plantId,
@@ -169,6 +193,8 @@ export class GstSalesService {
       cashierId: input.cashierId,
       useAdvance: input.useAdvance
     });
+    await this.notifyCreated(input, result);
+    return result;
   }
 
   async taxPreview(input: {
