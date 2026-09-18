@@ -25,12 +25,16 @@ export function buildNotificationRecipientWhere(input: NotificationTargetingInpu
     AND: [
       { OR: audienceFilters },
       ...(input.plantId ? [{ OR: [
-        { memberships: { some: { plantId: input.plantId, isActive: true } } },
+        { role: { name: "Owner" } },
         {
-          AND: [
-            { role: { name: "Owner" } },
-            { memberships: { none: { isActive: true } } }
-          ]
+          memberships: {
+            some: {
+              tenantId: input.tenantId,
+              plantId: input.plantId,
+              isActive: true,
+              plant: { tenantId: input.tenantId, status: "ACTIVE", deletedAt: null }
+            }
+          }
         }
       ] }] : [])
     ]
