@@ -1,0 +1,36 @@
+# BrickOps P0 Production-Ready Program
+
+**Authoritative working branch:** `integration/p0-production-ready`  
+**Base/integration target:** `release/phase-2`  
+**Master:** intentionally out of scope for this program until Phase-2/P0 is certified.
+
+## Purpose
+
+This directory is the single execution authority for consolidating all already-developed P0 work, completing every remaining P0 requirement, and certifying one production-ready branch before merging back to `release/phase-2`.
+
+## Required execution order
+
+1. Read `00-AGENT-EXECUTION-RULES.md`.
+2. Read `01-P0-MASTER-TRACKER.md`.
+3. If consolidation is not complete, execute the first non-DONE `INT-xx` task from `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
+4. After `INT-13 P0_CONSOLIDATED_BASELINE_READY`, execute only dependency-unblocked P0 tasks.
+5. Finish with `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
+6. Only after final certification open the PR from `integration/p0-production-ready` to `release/phase-2`.
+
+## Core rule
+
+All implementation continues on **this one branch**. Existing feature branches are historical implementation sources used only during the initial consolidation stage. After their useful work is consolidated, do not continue development on them.
+
+Every small task follows:
+
+```text
+mark IN_PROGRESS
+→ implement only that task
+→ focused verification
+→ commit immediately
+→ update tracker/evidence
+→ commit tracker
+→ STOP
+```
+
+This is intentionally optimized for low-reasoning agents and interrupted execution windows.
