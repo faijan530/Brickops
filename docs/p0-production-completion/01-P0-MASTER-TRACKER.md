@@ -50,8 +50,8 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 | N03 | Mobile notification center/push/deep-link certification | DONE |
 | N04 | Durable NotificationOutbox + enqueue boundary | DONE |
 | N05 | NotificationDelivery + retry worker + provider boundary | DONE |
-| N06 | Scheduled/actionable evaluators + stale-event suppression | IN_PROGRESS |
-| N07 | Final P2A-05 security/concurrency/E2E certification | BLOCKED |
+| N06 | Scheduled/actionable evaluators + stale-event suppression | DONE |
+| N07 | Final P2A-05 security/concurrency/E2E certification | IN_PROGRESS |
 
 ### P2B-05A Auth/Tenant/Plant/Onboarding
 | ID | Task | Status |
