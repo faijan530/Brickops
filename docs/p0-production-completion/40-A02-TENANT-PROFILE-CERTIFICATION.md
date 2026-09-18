@@ -116,6 +116,25 @@ Commits:
 - `2a7da89b` — `feat(tenant): expose profile controller actions`
 - `7c12f2b` — `feat(tenant): add authenticated profile routes`
 
+## Invoice/GST authority reconciliation
+
+BrickOps already has a plant-specific `BusinessInvoiceProfile` and GST registration authority.
+
+A02 does not replace either one.
+
+Effective invoice identity order remains:
+1. GST registration / issued tax snapshot where applicable;
+2. saved plant-specific `BusinessInvoiceProfile`;
+3. tenant-wide A02 profile as fallback;
+4. plant operational fields as the final legacy fallback.
+
+This prevents two competing business-identity sources while allowing the new tenant profile to improve invoices that do not yet have a plant-specific invoice profile.
+
+Commits:
+- `ff8f7d71` — `fix(invoice): use tenant profile as identity fallback`
+- `30c23b3e` — `fix(invoice): parenthesize tenant district fallback`
+- `42741b35` — `test(tenant): verify invoice profile fallback authority`
+
 ## Historical invoice integrity
 
 Profile update code touches only `Tenant` plus `AuditLog`.
