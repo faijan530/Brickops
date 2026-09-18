@@ -391,7 +391,11 @@ export class CustomerStatementService {
           transactions
         };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        maxWait: 5_000,
+        timeout: 30_000
+      }
     );
   }
 }
