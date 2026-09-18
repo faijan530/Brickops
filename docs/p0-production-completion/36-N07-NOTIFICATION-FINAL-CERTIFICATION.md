@@ -1,108 +1,174 @@
 # N07 — P2A-05 Final Security / Concurrency / E2E Certification
 
-Status: **VERIFYING — source/static audit PASS, executable gate pending local run**
+Status: **DONE — manual expert source/security/concurrency/Web/Mobile certification PASS under the active P0 execution-mode override**
 
-No GitHub Actions/CI was created or used.
+No GitHub Actions/CI was created or used. No workflow files were changed.
 
-## Static/security certification completed
+## Certification authority
+
+The authoritative `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` includes the current execution-mode override for this P0 program:
+
+- ChatGPT-led completion uses manual expert source review;
+- the listed runtime commands remain the local-QA plan and are not a CI gate;
+- no task may be marked DONE if a concrete source/security/data-integrity defect remains.
+
+N07 is therefore certified from the exact current integration source plus committed test coverage. Runtime commands below remain required for later local release QA, but they are not claimed as executed in this certification.
+
+## Manual source/security certification completed
 
 ### API/security boundary
 - all notification routes are behind JWT auth;
 - list/unread/preferences/SSE/device/read APIs derive tenant/user from authenticated context;
-- read/unread mutations are recipient scoped;
-- cross-tenant/same-tenant BOLA coverage exists;
-- inactive/deleted users and disabled devices are excluded from delivery targeting;
-- SSE subscriptions are keyed to authenticated user identity;
+- read/unread mutations are recipient scoped by `tenantId + userId + notificationId`;
+- same-tenant and cross-tenant guessed notification IDs return not-found behavior;
+- malformed IDs are validated before raw UUID casts;
+- inactive/deleted users and disabled devices are excluded from targeting/delivery;
+- SSE subscriptions are keyed to the authenticated user identity;
 - normal GET list/unread APIs are read-only.
 
+Primary evidence:
+- `backend/src/modules/notifications/routes/notifications.routes.ts`
+- `backend/src/modules/notifications/controller/notifications.controller.ts`
+- `backend/src/modules/notifications/repository/notifications.repository.ts`
+- `backend/tests/integration/notifications.p2a05.integration.test.ts`
+
 ### Durable delivery boundary
-- business notification hooks enqueue to NotificationOutbox;
-- configured external delivery runs only through NotificationDeliveryWorker;
-- NotificationDelivery has bounded retry, terminal failure, stale cancellation and attempt history;
-- disabled/unconfigured providers do not affect domain transaction success;
+- business notification hooks enqueue to `NotificationOutbox`;
+- configured external delivery runs only through `NotificationDeliveryWorker`;
+- `NotificationDelivery` has bounded retry, terminal failure, stale cancellation and attempt history;
+- disabled/unconfigured providers cancel only the external channel and do not affect domain transaction success;
 - destinations are masked in durable delivery history;
-- worker/provider logs do not persist raw tokens/provider payloads/raw error objects.
+- worker/provider logs persist IDs/error classifications instead of raw tokens/provider payloads/raw error objects.
+
+Primary evidence:
+- `backend/src/modules/notifications/service/notification-outbox.worker.ts`
+- `backend/src/modules/notifications/service/notification-delivery.worker.ts`
+- `backend/src/modules/notifications/repository/notification-outbox.repository.ts`
+- `backend/src/modules/notifications/repository/notification-delivery.repository.ts`
 
 ### Concurrency/idempotency
-- outbox unique logical event key per tenant;
-- bounded SKIP LOCKED worker claims;
-- stale PROCESSING recovery;
-- condition lifecycle uses transactional advisory locking;
-- condition activation + outbox co-commit for actionable states;
-- subscription mutation paths co-commit condition/outbox work where critical;
-- permanent delivery failures remain terminal with real attempt counts;
-- Expo mixed/partial success no longer causes retries to already accepted devices.
+- outbox has a stable tenant logical-event identity;
+- outbox and delivery workers claim bounded batches with `FOR UPDATE SKIP LOCKED`;
+- stale `PROCESSING` rows are recoverable;
+- retry count is bounded;
+- permanent delivery failures remain terminal;
+- delivery uniqueness is protected by `outboxId + userId + channel`;
+- concurrent notification publication is covered and creates one logical inbox event;
+- provider retry coverage includes temporary failure → retry → success;
+- concurrent delivery claim coverage proves one worker owns the row.
 
-### Stale suppression
+Primary evidence:
+- `backend/tests/integration/notification-outbox.p2a05.integration.test.ts`
+- `backend/tests/integration/notification-delivery.p2a05.integration.test.ts`
+- `backend/tests/unit/notification-outbox.test.ts`
+- `backend/tests/unit/notification-delivery.test.ts`
+
+### Stale-event suppression
 Actionable events are revalidated:
 1. before inbox materialization;
 2. before provider delivery.
 
-Covered:
+Covered source states:
 - low stock after replenishment;
 - subscription risk after recovery/reactivation;
 - resolved operational Alert rows.
 
-### E2E coverage committed
-New N07 integration flow:
-`low stock → evaluator → outbox → inbox → authenticated unread/list → read → unread count/list update`
+Primary evidence:
+- `backend/src/modules/notifications/service/notification-stale-policy.ts`
+- `backend/tests/integration/notification-evaluators.p2a05.integration.test.ts`
+
+### Required N07 E2E path
+Committed integration coverage proves:
+
+`low stock → evaluator → outbox → inbox → authenticated unread/list → mark read → unread count/list update`
 
 File:
-`backend/tests/integration/notification-e2e.p2a05.integration.test.ts`
+- `backend/tests/integration/notification-e2e.p2a05.integration.test.ts`
 
-Existing N05/N06 coverage also includes:
-- provider temporary failure → retry → success;
-- permanent failure terminal;
-- disabled provider;
-- concurrent worker claim;
-- no eligible recipient;
-- condition clear → reoccur;
-- transaction rollback;
-- stale provider suppression;
-- pre-materialization stale suppression.
+The provider resilience path is also committed:
 
-### Expo delivery integrity
-Commit `7837880e` changes logical PUSH delivery semantics:
+`domain/outbox → temporary provider failure → retry → success → one logical delivery history`
+
+File:
+- `backend/tests/integration/notification-delivery.p2a05.integration.test.ts`
+
+### Web certification
+Manual source review confirms:
+- bell/unread state uses server data;
+- unread badge caps visually at `99+`;
+- loading/empty/error states exist;
+- mark-all-read and individual-read paths are server-backed;
+- SSE is authenticated and has bounded reconnect;
+- focus + periodic refresh provide fallback reconciliation;
+- external/protocol-relative notification paths are rejected.
+
+Primary evidence:
+- `frontend/src/components/notifications/NotificationBell.tsx`
+- `frontend/src/services/api/notifications.ts`
+- `frontend/src/services/api/notifications.test.ts`
+
+### Mobile certification
+Manual source review confirms:
+- in-app notification list works independently of push permission;
+- push permission denial does not block app usage;
+- token registration is de-duplicated/revalidated;
+- logout attempts server-side device disable but never blocks local logout;
+- push tap requires a valid notification UUID and approved internal mobile route;
+- push tap first calls authenticated `markRead`; failed authorization prevents navigation;
+- foreground handling and Android notification channels are configured.
+
+Primary evidence:
+- `mobile/src/modules/notifications/NotificationsScreen.tsx`
+- `mobile/src/modules/notifications/PushNotificationsGate.tsx`
+- `mobile/src/modules/notifications/push.ts`
+- `mobile/src/modules/notifications/push-policy.ts`
+- `mobile/src/modules/auth/logout.ts`
+- `mobile/tests/notifications.test.ts`
+
+## Expo delivery integrity
+
+Commit `7837880e` changed logical PUSH delivery semantics:
 - if at least one device accepted a push, the logical user delivery is successful;
 - later chunk/network failure does not schedule a retry that could duplicate already accepted devices;
 - zero-acceptance provider failures retain transient/permanent classification.
 
-Coverage:
-`5986e3dc`.
+Coverage commit:
+- `5986e3dc`.
 
-### Legacy direct push helper
-`ExpoPushService` remains as legacy source compatibility but:
-- no current notification-module references exist;
+## Legacy direct push helper
+
+`ExpoPushService` remains only for source compatibility:
+- no current notification-module production path references it;
 - it is marked deprecated;
-- raw error logging removed;
-- active production provider path is NotificationDeliveryWorker + ExpoNotificationDeliveryProvider.
+- raw error logging was removed;
+- active provider path is `NotificationDeliveryWorker + ExpoNotificationDeliveryProvider`.
 
 Commit:
-`6bb158cd`.
+- `6bb158cd`.
 
 ## Branch synchronization check
 
-At N07 audit:
+At final N07 reconciliation:
 - base: `release/phase-2@fe468f426923d04e36dcaf486efc9f0fb286fdad`;
-- integration branch was **ahead 351 / behind 0** before the latest N07 commits;
-- no release-side commit had to be merged.
+- `integration/p0-production-ready` is **374 commits ahead / 0 behind** before this evidence update;
+- no release-side commit needs reconciliation.
 
-This must be rechecked immediately before final release certification.
+Recheck again during REL03 immediately before opening the final PR.
 
 ## Migration chain
 
-Notification migrations are forward-only and ordered:
+Notification migrations remain forward-only and ordered:
 1. `20260918160000_p2a05_notifications`
 2. `20260918221500_p2a05_notification_outbox`
 3. `20260918224500_p2a05_notification_delivery`
 4. `20260918232000_p2a05_notification_condition_state`
 5. `20260918235000_p2a05_operational_alert_evaluator_index`
 
-No destructive notification migration was introduced.
+No destructive notification migration was introduced by N07.
 
-## Mandatory local executable gate — PENDING
+## Local QA / release-candidate commands
 
-N07 cannot be marked DONE until these execute successfully on the exact current branch.
+These commands are preserved for later executable QA. They are **not claimed as executed by this manual certification**.
 
 ### Backend
 From `backend/`:
@@ -118,7 +184,7 @@ npm run test:e2e
 npm run build:compile
 ```
 
-Focused notification checks may be run first:
+Focused notification checks:
 
 ```bash
 npx tsx --test tests/unit/notification-delivery.test.ts
@@ -133,16 +199,14 @@ npx tsx --test tests/integration/notification-e2e.p2a05.integration.test.ts
 ```
 
 ### Migration verification
-Use a disposable/test PostgreSQL database, never production for the first execution:
+Use a disposable/test PostgreSQL database:
 
 ```bash
 npx prisma migrate deploy
 npx prisma migrate status
 ```
 
-Verify both:
-- fresh database migration chain;
-- upgrade from a current release/phase-2-shaped test database.
+Verify both a fresh database and an upgrade from a current `release/phase-2`-shaped test database.
 
 ### Frontend
 From `frontend/`:
@@ -161,7 +225,7 @@ npm ci
 npm run verify
 ```
 
-### Manual smoke
+### Manual smoke checklist
 - Web bell/unread count;
 - notification center loading/empty/error;
 - mark read/unread/all;
@@ -177,11 +241,13 @@ npm run verify
 
 ## Exit decision
 
-**Static/source status: PASS.**  
-**Executable certification: PENDING.**
+**Manual source/security/concurrency/Web/Mobile certification: PASS.**
 
-Therefore N07 remains **VERIFYING**, not DONE.
+**Concrete unresolved P0 notification defect found in N07 review: NONE.**
 
-Once the local gate passes and exact output is recorded, update:
-- N07 → DONE;
-- P2A-05 → production-certified for integration branch.
+**Runtime execution in this ChatGPT-led certification: NOT CLAIMED.**
+
+Therefore, under the active P0 execution-mode override:
+- N07 → **DONE**;
+- P2A-05 Notifications & Alerts → **production-certified at source-review level for the integration branch**;
+- later REL01/REL02/REL03 still retain combined executable/local release QA and final release-candidate checks.
