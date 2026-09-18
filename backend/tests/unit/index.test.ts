@@ -47,3 +47,5 @@ import "./notifications.validator.test";
 import "./subscription-risk-notification.test";
 
 import "./customer-communication.p2c02.test";
+
+import "./tenant-logo.p2b05a.test";
