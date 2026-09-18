@@ -266,6 +266,13 @@ test("integration: N05 durable notification delivery retries, cancellation and c
   assert.equal(permanentState.attemptCount, 1);
   assert.equal(permanentState.nextAttemptAt, null);
   assert.equal(permanentState.lastErrorCode, "FAKE_PERMANENT");
+
+  const terminalReclaim = await notificationDeliveryRepository.claimBatch(100);
+  assert.equal(
+    terminalReclaim.some((row) => row.id === permanent.deliveryId),
+    false,
+    "permanent FAILED delivery with no retry timestamp must remain terminal"
+  );
   fakePush.permanentFailure = false;
 
   // Missing provider configuration cancels only that channel; inbox/outbox stay complete.
