@@ -364,3 +364,82 @@ test("integration: N06 stale low-stock push is cancelled after replenishment", a
   assert.equal(refreshed.status, "CANCELLED");
   assert.equal(refreshed.lastErrorCode, "STALE_EVENT");
 });
+
+
+test("integration: N06 stale subscription risk push is cancelled after reactivation", async () => {
+  const owner = await registerTenant();
+  const notifications = new NotificationsService();
+  const subscription = await prisma.tenantSubscription.findUniqueOrThrow({
+    where: { tenantId: owner.tenantId }
+  });
+
+  await notifications.updatePreference({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    category: "SYSTEM",
+    pushEnabled: true,
+    minimumPriority: "HIGH"
+  });
+  await notifications.registerDevice({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    platform: "ANDROID",
+    provider: "EXPO",
+    token: `ExpoPushToken[n06-subscription-${randomUUID()}]`
+  });
+
+  await prisma.tenantSubscription.update({
+    where: { tenantId: owner.tenantId },
+    data: {
+      status: "SUSPENDED",
+      suspendedAt: new Date(),
+      suspensionReason: "N06 stale-delivery fixture"
+    }
+  });
+
+  await subscriptionRiskNotificationEvaluator.runOnce(500);
+  const dedupeKey = `SUBSCRIPTION_RISK:${subscription.id}:1`;
+  const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+    where: { tenantId: owner.tenantId, dedupeKey }
+  });
+
+  const claimedOutbox = await claimOutbox(outbox.id);
+  const materialized = await notificationOutboxWorker.processRow(claimedOutbox);
+  assert.equal(materialized.completed, true);
+
+  const delivery = await prisma.notificationDelivery.findFirstOrThrow({
+    where: { outboxId: outbox.id, userId: owner.userId, channel: "PUSH" }
+  });
+
+  await prisma.tenantSubscription.update({
+    where: { tenantId: owner.tenantId },
+    data: {
+      status: "ACTIVE",
+      suspendedAt: null,
+      suspensionReason: null,
+      graceEndsAt: null
+    }
+  });
+  await subscriptionRiskNotificationEvaluator.runOnce(500);
+
+  const claimed = await notificationDeliveryRepository.claimBatch(100);
+  assert.equal(claimed.some((row) => row.id === delivery.id), true);
+
+  const push = new N06FakePushProvider();
+  const registry: NotificationProviderRegistry = {
+    PUSH: push,
+    EMAIL: new DisabledNotificationProvider("EMAIL", "UNCONFIGURED_EMAIL"),
+    SMS: new DisabledNotificationProvider("SMS", "UNCONFIGURED_SMS"),
+    WHATSAPP: new DisabledNotificationProvider("WHATSAPP", "UNCONFIGURED_WHATSAPP")
+  };
+  const worker = new NotificationDeliveryWorker(registry);
+  const result = await worker.processClaimedDelivery(delivery.id);
+
+  assert.equal(result.status, "CANCELLED");
+  assert.equal(result.code, "STALE_EVENT");
+  assert.equal(push.calls, 0, "reactivated subscription must suppress stale queued risk push");
+
+  const refreshed = await prisma.notificationDelivery.findUniqueOrThrow({ where: { id: delivery.id } });
+  assert.equal(refreshed.status, "CANCELLED");
+  assert.equal(refreshed.lastErrorCode, "STALE_EVENT");
+});
