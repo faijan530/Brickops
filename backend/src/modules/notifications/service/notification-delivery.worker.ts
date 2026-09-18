@@ -61,7 +61,16 @@ export class NotificationDeliveryWorker {
   private async disableInvalidPushDestinations(context: NotificationDeliveryContext, destinations: string[]) {
     if (context.channel !== "PUSH" || !context.userId) return;
     for (const destination of destinations) {
-      await this.notificationsRepo.disableDevice(context.tenantId, context.userId, destination);
+      try {
+        await this.notificationsRepo.disableDevice(context.tenantId, context.userId, destination);
+      } catch (error) {
+        logger.warn({
+          deliveryId: context.id,
+          tenantId: context.tenantId,
+          userId: context.userId,
+          error
+        }, "unable to disable invalid push destination after provider response");
+      }
     }
   }
 
@@ -114,11 +123,12 @@ export class NotificationDeliveryWorker {
         destinations
       });
 
+      await notificationDeliveryRepository.markSent(context.id, result.providerMessageId);
+
       if (result.invalidDestinations?.length) {
         await this.disableInvalidPushDestinations(context, result.invalidDestinations);
       }
 
-      await notificationDeliveryRepository.markSent(context.id, result.providerMessageId);
       return { id: context.id, status: "SENT" as const };
     } catch (error) {
       if (error instanceof NotificationProviderError) {
@@ -164,7 +174,22 @@ export class NotificationDeliveryWorker {
     const claimed = await notificationDeliveryRepository.claimBatch(limit);
     const results = [];
     for (const row of claimed) {
-      results.push(await this.processClaimedDelivery(row.id));
+      try {
+        results.push(await this.processClaimedDelivery(row.id));
+      } catch (error) {
+        logger.error({
+          deliveryId: row.id,
+          tenantId: row.tenantId,
+          channel: row.channel,
+          error
+        }, "notification delivery row failed outside normal provider classification");
+        results.push({
+          id: row.id,
+          status: "FAILED" as const,
+          code: "DELIVERY_WORKER_UNEXPECTED_ERROR",
+          transient: true
+        });
+      }
     }
 
     return {
