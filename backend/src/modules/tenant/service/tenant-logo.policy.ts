@@ -14,6 +14,17 @@ type ImageInfo = {
   height: number;
 };
 
+function crc32(bytes: Buffer) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 function logoValidationError(message: string) {
   return new AppError(message, 422, "TENANT_LOGO_INVALID");
 }
@@ -75,6 +86,12 @@ function inspectPng(bytes: Buffer): ImageInfo {
     const next = dataEnd + 4;
     if (length > MAX_TENANT_LOGO_BYTES || next > bytes.length) {
       throw logoValidationError("PNG logo structure is invalid.");
+    }
+
+    const storedCrc = bytes.readUInt32BE(dataEnd);
+    const calculatedCrc = crc32(bytes.subarray(typeStart, dataEnd));
+    if (storedCrc !== calculatedCrc) {
+      throw logoValidationError("PNG logo chunk integrity check failed.");
     }
 
     const type = bytes.toString("ascii", typeStart, typeStart + 4);
