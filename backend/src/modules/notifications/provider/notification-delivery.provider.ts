@@ -53,15 +53,15 @@ export function maskNotificationDestination(channel: NotificationDeliveryChannel
     if (at <= 0) return "***";
     const local = value.slice(0, at);
     const domain = value.slice(at + 1);
-    return \`\${local.slice(0, 1)}***@\${domain}\`;
+    return `${local.slice(0, 1)}***@${domain}`;
   }
 
   if (channel === "SMS" || channel === "WHATSAPP") {
     const digits = value.replace(/\D/g, "");
-    return digits.length >= 4 ? \`***\${digits.slice(-4)}\` : "***";
+    return digits.length >= 4 ? `***${digits.slice(-4)}` : "***";
   }
 
-  return value.length > 8 ? \`***\${value.slice(-8)}\` : "***";
+  return value.length > 8 ? `***${value.slice(-8)}` : "***";
 }
 
 export class DisabledNotificationProvider implements NotificationDeliveryProvider {
@@ -76,7 +76,7 @@ export class DisabledNotificationProvider implements NotificationDeliveryProvide
 
   async send(_input: NotificationProviderSendInput): Promise<NotificationProviderSendResult> {
     throw new NotificationProviderError({
-      message: \`\${this.channel} notification provider is not configured\`,
+      message: `${this.channel} notification provider is not configured`,
       code: "PROVIDER_NOT_CONFIGURED",
       transient: false
     });
