@@ -56,7 +56,7 @@ N00–N06 are complete and removed from active development rows.
 |---|---|---|
 | A01 | Own-session visibility + revoke one/revoke others + ownership-safe logout certification | DONE |
 | A02 | Tenant business profile + timezone/locale/settings | DONE |
-| A03 | Tenant logo storage/API/UI | NOT_STARTED |
+| A03 | Tenant logo storage/API/UI | DONE |
 | A04 | Plant metadata + default-plant semantics | BLOCKED |
 | A05 | Active-plant validation/reselection + inactivation/access-removal safety | BLOCKED |
 | A06 | Canonical onboarding progress/resume/backfill completion | BLOCKED |
@@ -79,6 +79,15 @@ A02 completion evidence:
 - duplicate GSTIN/security/legacy/snapshot immutability coverage;
 - typed Web/Mobile API clients; UI remains A07;
 - certification: `40-A02-TENANT-PROFILE-CERTIFICATION.md`.
+
+A03 completion evidence:
+- safe PNG/JPEG bounded validation;
+- randomized tenant-scoped persistent logo storage;
+- authenticated read + Owner-only upload/delete;
+- replacement/delete cleanup and missing-object degradation;
+- Web Business Profile upload/replace/remove/status UI;
+- Mobile real API parity retained for A07 UI completion;
+- certification: `41-A03-TENANT-LOGO-CERTIFICATION.md`.
 
 ### P2B-05D Production Operations Completion
 
