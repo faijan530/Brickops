@@ -53,7 +53,12 @@ test("notification outbox payload rejects oversized and non-finite content", () 
   );
 });
 
-test("notification outbox input rejects empty or overlong identity fields", () => {
+test("notification outbox input rejects empty, malformed or overlong identity fields", () => {
+  assert.throws(
+    () => normalizeNotificationOutboxInput({ ...base, tenantId: "not-a-uuid" }),
+    (error: unknown) => error instanceof AppError && error.code === "NOTIFICATION_OUTBOX_INPUT_INVALID"
+  );
+
   assert.throws(
     () => normalizeNotificationOutboxInput({ ...base, eventCode: "   " }),
     (error: unknown) => error instanceof AppError && error.code === "NOTIFICATION_OUTBOX_INPUT_INVALID"
