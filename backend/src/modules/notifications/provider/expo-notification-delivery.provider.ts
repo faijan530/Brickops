@@ -1,3 +1,4 @@
+import { pushBodyForCategory } from "../service/expo-push.service";
 import {
   NotificationDeliveryProvider,
   NotificationProviderError,
@@ -15,10 +16,6 @@ type ExpoTicket = {
   message?: string;
   details?: { error?: string };
 };
-
-function visiblePushBody(categoryAwareMessage: string) {
-  return categoryAwareMessage;
-}
 
 export class ExpoNotificationDeliveryProvider implements NotificationDeliveryProvider {
   readonly channel = "PUSH" as const;
@@ -59,7 +56,7 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
           body: JSON.stringify(chunk.map((token) => ({
             to: token,
             title: input.title,
-            body: visiblePushBody(input.message),
+            body: pushBodyForCategory(input.category, input.message),
             sound: input.priority === "URGENT" ? "default" : undefined,
             priority: input.priority === "URGENT" ? "high" : "default",
             channelId: input.priority === "URGENT" ? "brickops-urgent" : "brickops-important",
