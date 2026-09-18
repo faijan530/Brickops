@@ -57,7 +57,7 @@ export const refreshSchema = z.object({
 });
 
 export const logoutSchema = z.object({
-  body: z.object({ sessionId: z.string().uuid() }),
+  body: z.object({ sessionId: z.string().uuid().optional() }).default({}),
   params: z.object({}),
   query: z.object({})
 });
