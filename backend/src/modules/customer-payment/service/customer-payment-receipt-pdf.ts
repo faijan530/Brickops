@@ -33,7 +33,7 @@ export function buildCustomerPaymentReceiptPdf(input: {
   y -= 6;
   line(input.status === "REVERSED" ? `Payment amount (reversed): ${input.amount}` : `Payment received: ${input.amount}`, 12);
   line(`Payment method: ${input.paymentMethod}`);
-  line(`Remaining outstanding: ${input.remainingOutstanding}`);
+  line(`Current outstanding: ${input.remainingOutstanding}`);
   line(`Available advance: ${input.availableAdvance}`);
   if (input.receivedBy) line(`Received by: ${input.receivedBy}`);
   if (input.notes) line(`Notes: ${input.notes}`);
