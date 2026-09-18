@@ -23,6 +23,10 @@ export function meetsMinimumPriority(priority: NotificationPriority, minimumPrio
 }
 
 export function shouldDeliverInApp(preference: NotificationPreferencePolicy, priority: NotificationPriority) {
+  // URGENT operational/system notifications are mandatory in-app per P2A-05 policy.
+  // Optional user preferences may reduce lower-priority noise, but cannot suppress
+  // a critical BrickOps condition that requires attention.
+  if (priority === "URGENT") return true;
   return (preference?.inAppEnabled ?? true) && meetsMinimumPriority(priority, preference?.minimumPriority);
 }
 
