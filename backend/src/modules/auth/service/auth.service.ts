@@ -183,7 +183,7 @@ export class AuthService {
   }
 
   async logout(input: { sessionId: string; tenantId: string; userId: string; ipAddress?: string }) {
-    await this.authRepository.revokeSessionById(input.sessionId);
+    await this.authRepository.revokeSessionById(input.sessionId, input.tenantId, input.userId);
     await this.auditRepository.createLog({
       tenantId: input.tenantId,
       userId: input.userId,
