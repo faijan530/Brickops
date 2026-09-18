@@ -40,7 +40,7 @@ test("unit: p2c-02 reversed payment receipt never presents reversed money as new
     amount: "1250.00",
     paymentMethod: "UPI",
     paymentDate: "2026-09-02T08:00:00.000Z",
-    remainingOutstanding: "2500.00",
+    currentOutstanding: "2500.00",
     availableAdvance: "0.00",
     status: "REVERSED",
     receivedBy: "Owner",
