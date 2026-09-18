@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { DamageEntryRepository } from "../repository/damage-entry.repository";
 import { prisma } from "../../../core/prisma/client";
 
