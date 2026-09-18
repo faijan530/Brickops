@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, CreditCard, Gauge, Zap } from "lucide-react";
+import { CreditCard, Gauge, Zap } from "lucide-react";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 type DashboardTopbarProps = {
   title: string;
@@ -36,9 +37,7 @@ export function DashboardTopbar({ title, subtitle, userInitial, onMenuToggle }: 
             <span>Search...</span>
             <span className="rounded border border-slate-300 px-1.5 py-0.5 text-xs">Ctrl K</span>
           </div>
-          <Link href="/dashboard/action-items" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#C2410C]" aria-label="Action Center" title="Action Center">
-            <Bell className="h-4 w-4" />
-          </Link>
+          <NotificationBell />
           <Link href="/dashboard/plan-usage" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#C2410C]" aria-label="My Plan & Usage" title="My Plan & Usage">
             <Gauge className="h-4 w-4" />
           </Link>
