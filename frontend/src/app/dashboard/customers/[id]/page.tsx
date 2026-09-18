@@ -138,7 +138,7 @@ export default function CustomerDetailPage() {
           <div className="flex flex-wrap gap-2">
             <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm" type="button" onClick={() => router.push(`/dashboard/customers/${id}/statement`)}>View Statement</button>
             <button className="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-medium text-emerald-800" type="button" disabled={preparing} onClick={() => void prepareStatement()}>Share Statement</button>
-            <button className="onboard-btn-primary px-4 py-2" type="button" disabled={preparing} onClick={() => void prepareReminder()}>Send Reminder</button>
+            <button className="onboard-btn-primary px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={preparing || Number(summary.data?.currentOutstanding ?? 0) <= 0} title={Number(summary.data?.currentOutstanding ?? 0) <= 0 ? "No outstanding amount to remind" : "Prepare outstanding reminder"} onClick={() => void prepareReminder()}>Send Reminder</button>
           </div>
         </div>
       </section>
