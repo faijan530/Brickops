@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { logger } from "../../../core/logger";
 import { enqueueNotificationIntent } from "./notification-outbox-event";
+import { requestNotificationWorkerRun } from "./notification-workers";
 import type { PublishNotificationInput } from "./notifications.service";
 
 function boundedIdentity(value: string, max: number) {
@@ -23,6 +24,7 @@ async function safePublish(input: PublishNotificationInput) {
       aggregateId: aggregateIdentity,
       dedupeKey: outboxDedupeKey
     });
+    requestNotificationWorkerRun();
   } catch (error) {
     logger.warn({ error, tenantId: input.tenantId, eventType: input.eventType }, "business notification outbox enqueue failed");
   }
