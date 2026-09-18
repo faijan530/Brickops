@@ -162,6 +162,9 @@ export class LowStockNotificationEvaluator {
       LEFT JOIN "MaterialType" m
         ON m."id" = ms."materialId"
        AND m."tenantId" = ms."tenantId"
+      LEFT JOIN "Unit" u
+        ON u."id" = ms."unitId"
+       AND u."tenantId" = ms."tenantId"
       WHERE cs."conditionType" = 'LOW_STOCK'
         AND cs."referenceType" = 'material_stock'
         AND cs."status" = 'ACTIVE'::"NotificationConditionStatus"
@@ -175,6 +178,9 @@ export class LowStockNotificationEvaluator {
           OR m."id" IS NULL
           OR m."status" <> 'ACTIVE'
           OR m."deletedAt" IS NOT NULL
+          OR u."id" IS NULL
+          OR u."status" <> 'ACTIVE'
+          OR u."deletedAt" IS NOT NULL
           OR NOT (ms."currentQuantity" < ms."lowStockThreshold" OR ms."currentQuantity" <= 0)
         )
       ORDER BY cs."lastEvaluatedAt" ASC, cs."id" ASC
