@@ -29,6 +29,9 @@ const chunk = <T>(values: T[], size = 500) => {
   return result;
 };
 
+export const deriveStatementAvailableAdvance = (closingBalance: number) =>
+  closingBalance < 0 ? Math.abs(closingBalance) : 0;
+
 const statementLedgerSelect = {
   id: true,
   referenceType: true,
@@ -212,10 +215,9 @@ export class CustomerStatementService {
     return prisma.$transaction(
       async (tx) => {
         const rowsPromise = this.listAllLedgerRows(tx, where);
-        const [customer, tenant, summary, rows, totalsAgg, openingAgg] = await Promise.all([
+        const [customer, tenant, rows, totalsAgg, openingAgg] = await Promise.all([
           tx.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } }),
           tx.tenant.findFirst({ where: { id: input.tenantId, deletedAt: null }, select: { businessName: true, gstin: true } }),
-          tx.customerAccountSummary.findFirst({ where: { tenantId: input.tenantId, customerId: input.customerId } }),
           rowsPromise,
           tx.customerLedger.aggregate({ where, _sum: { debit: true, credit: true } }),
           dateFrom
@@ -418,7 +420,7 @@ export class CustomerStatementService {
             otherDebits: Math.max(0, totalDebit - totalBilling),
             otherCredits: Math.max(0, totalCredit - paymentsReceived),
             closingBalance,
-            availableAdvance: Number(summary?.availableAdvance ?? 0)
+            availableAdvance: deriveStatementAvailableAdvance(closingBalance)
           },
           materialSummary: Array.from(materialMap.values()).sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name)),
           transactions
