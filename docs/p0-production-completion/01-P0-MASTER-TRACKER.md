@@ -51,12 +51,12 @@ Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 | N04 | Durable NotificationOutbox + enqueue boundary | DONE |
 | N05 | NotificationDelivery + retry worker + provider boundary | DONE |
 | N06 | Scheduled/actionable evaluators + stale-event suppression | DONE |
-| N07 | Final P2A-05 security/concurrency/E2E certification | IN_PROGRESS |
+| N07 | Final P2A-05 security/concurrency/E2E certification | VERIFYING |
 
 ### P2B-05A Auth/Tenant/Plant/Onboarding
 | ID | Task | Status |
 |---|---|---|
-| A00 | Reconcile already-implemented scope on consolidated branch | NOT_STARTED |
+| A00 | Reconcile already-implemented scope on consolidated branch | IN_PROGRESS |
 | A01 | Own-session visibility + revoke/revoke-others | BLOCKED |
 | A02 | Tenant business profile + timezone/locale/settings | BLOCKED |
 | A03 | Tenant logo storage/API/UI | BLOCKED |
