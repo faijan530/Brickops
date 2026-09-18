@@ -33,3 +33,9 @@ test("push respects an explicit higher minimum priority", () => {
   assert.equal(shouldDeliverPush(urgentOnly, "HIGH"), false);
   assert.equal(shouldDeliverPush(urgentOnly, "URGENT"), true);
 });
+
+
+test("urgent in-app notifications remain mandatory even when optional preferences are disabled", () => {
+  assert.equal(shouldDeliverInApp({ inAppEnabled: false, minimumPriority: "URGENT" }, "URGENT"), true);
+  assert.equal(shouldDeliverInApp({ inAppEnabled: false, minimumPriority: "LOW" }, "HIGH"), false);
+});
