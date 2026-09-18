@@ -403,6 +403,9 @@ model Plant {
   state               String
   district            String
   mobile              String?
+  latitude            Float?
+  longitude           Float?
+  timezone            String?
   isDefault           Boolean               @default(false)
   status              EntityStatus          @default(ACTIVE)
   responsibleUserId   String?               @db.Uuid
