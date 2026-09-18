@@ -25,7 +25,9 @@ export const useRegisterBusiness = () => {
         refreshToken: payload.refreshToken,
         sessionId: payload.sessionId,
         user: payload.user,
-        onboarding: payload.onboarding
+        onboarding: payload.onboarding,
+        activePlantId: payload.activePlantId ?? null,
+        plantReselectionRequired: payload.plantReselectionRequired ?? false
       });
     }
   });
