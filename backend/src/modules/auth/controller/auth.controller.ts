@@ -55,6 +55,17 @@ export class AuthController {
     successResponse(res, "Token refreshed", result);
   };
 
+  setActivePlant = async (req: Request, res: Response): Promise<void> => {
+    const result = await sessionService.setActivePlant({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      currentSessionId: req.auth!.sessionId,
+      activePlantId: req.body.activePlantId,
+      ipAddress: req.ip
+    });
+    successResponse(res, "Active plant updated", result);
+  };
+
   listSessions = async (req: Request, res: Response): Promise<void> => {
     const result = await sessionService.listOwn({
       tenantId: req.auth!.tenantId,
