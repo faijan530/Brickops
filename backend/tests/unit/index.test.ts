@@ -39,6 +39,7 @@ import "./invoice-pdf.p2a-e13.test";
 import "./labour-calc.test";
 import "./labour-category.test";
 import "./notification-policy.test";
+import "./notification-outbox.test";
 import "./notification-push-content.test";
 import "./notification-targeting.test";
 import "./notifications.validator.test";
