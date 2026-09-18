@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { PublicPlanService } from "./public-plan.service";
 
 type PendingChangeRow = { id: string; changeType: string; status: string; effectiveAt: Date | null; requestedEffectiveAt: Date | null; toPriceVersionId: string | null; toPlanId: string; toPlanCode: string; toPlanName: string };
@@ -17,6 +18,24 @@ type ProviderSummaryRow = {
   amount: Prisma.Decimal;
   currency: string;
 };
+
+function subscriptionRiskMessage(status: string) {
+  switch (status) {
+    case "PAST_DUE":
+    case "PAYMENT_PENDING":
+      return "Subscription payment needs attention. Review billing to avoid service interruption.";
+    case "GRACE":
+      return "The subscription is in its grace period. Review billing before access is restricted.";
+    case "SUSPENDED":
+      return "The BrickOps subscription is suspended. Review billing or contact support.";
+    case "EXPIRED":
+      return "The BrickOps subscription has expired. Renew to restore full access.";
+    case "PAYMENT_HALTED":
+      return "The payment provider has halted subscription collection. Review billing immediately.";
+    default:
+      return "The BrickOps subscription needs attention. Review billing status.";
+  }
+}
 
 export class TenantSubscriptionService {
   private readonly access = new SubscriptionAccessService();
@@ -44,6 +63,24 @@ export class TenantSubscriptionService {
     const pending = pendingRows[0] ?? null;
     const provider = providerRows[0] ?? null;
     const providerStatus = provider?.status?.toUpperCase() ?? null;
+    const effectiveStatus = String(subscription.effectiveStatus ?? subscription.status).toUpperCase();
+    const riskStatus = ["PAST_DUE", "GRACE", "SUSPENDED", "EXPIRED"].includes(effectiveStatus)
+      ? effectiveStatus
+      : providerStatus === "HALTED"
+        ? "PAYMENT_HALTED"
+        : providerStatus === "PENDING"
+          ? "PAYMENT_PENDING"
+          : null;
+
+    if (riskStatus) {
+      await businessNotificationHooks.subscriptionRisk({
+        tenantId,
+        eventId: `${subscription.id}:${riskStatus}`,
+        status: riskStatus,
+        message: subscriptionRiskMessage(riskStatus)
+      });
+    }
+
 
     return {
       id: subscription.id,
