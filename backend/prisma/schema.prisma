@@ -2010,7 +2010,7 @@ model NotificationDelivery {
   tenantId          String                     @db.Uuid
   outboxId          String                     @db.Uuid
   notificationId    String?                    @db.Uuid
-  userId            String                     @db.Uuid
+  userId            String?                    @db.Uuid
   channel           NotificationChannel
   destinationMasked String?
   templateCode      String?
@@ -2031,7 +2031,7 @@ model NotificationDelivery {
   tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outbox            NotificationOutbox         @relation(fields: [outboxId], references: [id], onDelete: Cascade)
   notification      Notification?              @relation(fields: [notificationId], references: [id], onDelete: SetNull)
-  user              User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User?                      @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@unique([outboxId, userId, channel])
   @@index([status, nextAttemptAt])
