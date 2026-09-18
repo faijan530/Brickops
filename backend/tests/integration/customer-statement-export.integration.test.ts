@@ -118,7 +118,7 @@ test("integration: unified customer statement export is itemized, read-only, com
   assert.ok(!String(paymentTx.note).includes(sale.body.data.id));
 
   assert.deepEqual(exported.materialSummary, [
-    { name: "8 Inch Brick", code: null, quantity: 1000, unit: "pcs" }
+    { name: "8 Inch Brick", code: "8 Inch", quantity: 1000, unit: "pcs" }
   ]);
 
   const pdf = buildCustomerStatementPdf(exported);
