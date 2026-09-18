@@ -2,11 +2,34 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../../src/core/prisma/client";
+import {
+  DisabledNotificationProvider,
+  type NotificationDeliveryProvider
+} from "../../src/modules/notifications/provider/notification-delivery.provider";
+import type { NotificationProviderRegistry } from "../../src/modules/notifications/provider/notification-provider.factory";
+import { notificationDeliveryRepository } from "../../src/modules/notifications/repository/notification-delivery.repository";
 import type { NotificationOutboxWorkerRow } from "../../src/modules/notifications/repository/notification-outbox.repository";
+import { NotificationDeliveryWorker } from "../../src/modules/notifications/service/notification-delivery.worker";
 import { lowStockNotificationEvaluator } from "../../src/modules/notifications/service/low-stock-notification.evaluator";
 import { notificationOutboxWorker } from "../../src/modules/notifications/service/notification-outbox.worker";
 import { subscriptionRiskNotificationEvaluator } from "../../src/modules/notifications/service/subscription-risk-notification.evaluator";
+import { NotificationsService } from "../../src/modules/notifications/service/notifications.service";
 import { registerTenant } from "../helpers/vendor-test.utils";
+
+class N06FakePushProvider implements NotificationDeliveryProvider {
+  readonly channel = "PUSH" as const;
+  readonly name = "EXPO";
+  calls = 0;
+
+  isConfigured() {
+    return true;
+  }
+
+  async send() {
+    this.calls += 1;
+    return { providerMessageId: `n06-fake-${this.calls}` };
+  }
+}
 
 async function claimOutbox(outboxId: string) {
   const rows = await prisma.$queryRaw<NotificationOutboxWorkerRow[]>`
@@ -276,4 +299,68 @@ test("integration: N06 outbox with no eligible active recipient completes withou
 
   const refreshed = await prisma.notificationOutbox.findUniqueOrThrow({ where: { id: outbox.id } });
   assert.equal(refreshed.status, "COMPLETED");
+});
+
+
+test("integration: N06 stale low-stock push is cancelled after replenishment", async () => {
+  const owner = await registerTenant();
+  const suffix = randomUUID().slice(0, 8);
+  const { stock } = await createLowStockFixture(owner.tenantId, suffix);
+  const notifications = new NotificationsService();
+
+  await notifications.updatePreference({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    category: "INVENTORY",
+    pushEnabled: true,
+    minimumPriority: "LOW"
+  });
+  await notifications.registerDevice({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    platform: "ANDROID",
+    provider: "EXPO",
+    token: `ExpoPushToken[n06-${randomUUID()}]`
+  });
+
+  await lowStockNotificationEvaluator.runOnce(500);
+  const dedupeKey = `LOW_STOCK:${stock.id}:1`;
+  const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+    where: { tenantId: owner.tenantId, dedupeKey }
+  });
+
+  const claimedOutbox = await claimOutbox(outbox.id);
+  const materialized = await notificationOutboxWorker.processRow(claimedOutbox);
+  assert.equal(materialized.completed, true);
+
+  const delivery = await prisma.notificationDelivery.findFirstOrThrow({
+    where: { outboxId: outbox.id, userId: owner.userId, channel: "PUSH" }
+  });
+
+  await prisma.materialStock.update({
+    where: { id: stock.id },
+    data: { currentQuantity: 25 }
+  });
+  await lowStockNotificationEvaluator.runOnce(500);
+
+  const claimed = await notificationDeliveryRepository.claimBatch(100);
+  assert.equal(claimed.some((row) => row.id === delivery.id), true);
+
+  const push = new N06FakePushProvider();
+  const registry: NotificationProviderRegistry = {
+    PUSH: push,
+    EMAIL: new DisabledNotificationProvider("EMAIL", "UNCONFIGURED_EMAIL"),
+    SMS: new DisabledNotificationProvider("SMS", "UNCONFIGURED_SMS"),
+    WHATSAPP: new DisabledNotificationProvider("WHATSAPP", "UNCONFIGURED_WHATSAPP")
+  };
+  const worker = new NotificationDeliveryWorker(registry);
+  const result = await worker.processClaimedDelivery(delivery.id);
+
+  assert.equal(result.status, "CANCELLED");
+  assert.equal(result.code, "STALE_EVENT");
+  assert.equal(push.calls, 0, "replenished stock must suppress queued push before provider invocation");
+
+  const refreshed = await prisma.notificationDelivery.findUniqueOrThrow({ where: { id: delivery.id } });
+  assert.equal(refreshed.status, "CANCELLED");
+  assert.equal(refreshed.lastErrorCode, "STALE_EVENT");
 });
