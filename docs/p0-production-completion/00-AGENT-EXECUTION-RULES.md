@@ -194,3 +194,16 @@ No agent may silently add a new ERP-scale subsystem to satisfy one tracker task.
 ## 14. Mandatory testing authority
 
 The per-task matrix at `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` is part of the Definition of Done. If the task document and matrix differ, use the stricter test requirement unless the tracker records an explicit architectural correction. A code task must not be marked DONE merely because typecheck/build succeeds.
+
+## 15. Verification mode for this P0 program
+
+**Do not run GitHub Actions, CI pipelines, or workflow dispatches.** The user has explicitly selected manual expert review for this P0 program.
+
+During ChatGPT-led execution, verification means:
+- inspect the actual merged/current source code;
+- inspect existing automated tests for intended coverage, but do not trigger CI/GitHub workflows;
+- manually trace positive, negative, tenant/plant security, idempotency, concurrency and data-integrity behavior in code;
+- fix concrete defects found by review;
+- record the exact files/flows reviewed in tracker evidence.
+
+The testing matrix remains the **coverage checklist** for what must be reviewed and what local QA should eventually validate, but CI/GitHub-workflow execution is not a completion requirement for this program unless the user explicitly changes this instruction.
