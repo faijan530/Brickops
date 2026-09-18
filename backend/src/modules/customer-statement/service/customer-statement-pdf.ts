@@ -163,7 +163,10 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
     cmd(`${stroke} RG 0.6 w ${x} ${y} ${width} ${height} re S`);
   };
 
-  const periodLabel = `${input.period.dateFrom ? formatDate(input.period.dateFrom) : "Beginning"} - ${input.period.dateTo ? formatDate(input.period.dateTo) : "Now"}`;
+  const periodLabel =
+    !input.period.dateFrom && !input.period.dateTo
+      ? "All transactions"
+      : `${input.period.dateFrom ? formatDate(input.period.dateFrom) : "Beginning"} - ${input.period.dateTo ? formatDate(input.period.dateTo) : "Now"}`;
 
   const renderContinuationHeader = () => {
     textAt(input.business.name, MARGIN_X, 806, 11, "F2");
@@ -220,7 +223,7 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
 
     rect(rightX, boxTop - boxHeight, rightWidth, boxHeight, COLORS.softGreen);
     textAt("Material Supplied (This Period)", rightX + 12, boxTop - 19, 9, "F2", COLORS.green);
-    const visibleMaterials = input.materialSummary.slice(0, 4);
+    const visibleMaterials = input.materialSummary.slice(0, 3);
     let materialY = boxTop - 40;
     for (const item of visibleMaterials) {
       const label = item.code ? `${item.name} (${item.code})` : item.name;
@@ -228,9 +231,20 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
       textRight(`${formatNumber(item.quantity)} ${item.unit}`, rightX + rightWidth - 12, materialY, 7.8, "F2");
       materialY -= 14;
     }
-    if (!visibleMaterials.length) textAt("No itemized material in this period", rightX + 12, materialY, 7.8, "F1", COLORS.muted);
-    if (input.materialSummary.length > visibleMaterials.length) {
-      textAt(`+${input.materialSummary.length - visibleMaterials.length} more material type(s)`, rightX + 12, materialY, 7.2, "F1", COLORS.muted);
+    if (!visibleMaterials.length) {
+      textAt("No itemized material in this period", rightX + 12, materialY, 7.8, "F1", COLORS.muted);
+    } else {
+      const units = Array.from(new Set(input.materialSummary.map((item) => item.unit)));
+      if (units.length === 1) {
+        const totalQuantity = input.materialSummary.reduce((sum, item) => sum + item.quantity, 0);
+        line(materialY + 5, rightX + 12, rightX + rightWidth - 12, COLORS.border, 0.45);
+        textAt("Total Quantity", rightX + 12, materialY - 7, 7.5, "F2", COLORS.green);
+        textRight(`${formatNumber(totalQuantity)} ${units[0]}`, rightX + rightWidth - 12, materialY - 7, 7.5, "F2", COLORS.green);
+        materialY -= 19;
+      }
+      if (input.materialSummary.length > visibleMaterials.length) {
+        textAt(`+${input.materialSummary.length - visibleMaterials.length} more material type(s)`, rightX + 12, materialY, 7, "F1", COLORS.muted);
+      }
     }
 
     const cardsTop = 606;
@@ -361,11 +375,29 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
       }];
     }
     const debit = tx.debit > 0;
+    const typeLabel =
+      tx.type === "OPENING_BALANCE"
+        ? "OPENING"
+        : tx.type === "ADVANCE_APPLIED"
+          ? "ADVANCE"
+          : tx.type === "ADVANCE_REVERSAL"
+            ? "ADV REV"
+            : "ADJUST";
+    const defaultDetail =
+      tx.type === "OPENING_BALANCE"
+        ? "Opening balance"
+        : tx.type === "ADVANCE_APPLIED"
+          ? "Customer advance applied"
+          : tx.type === "ADVANCE_REVERSAL"
+            ? "Customer advance reversal"
+            : debit
+              ? "Debit adjustment"
+              : "Credit adjustment";
     return [{
       date: formatDate(tx.date),
-      type: tx.type === "ADVANCE_APPLIED" ? "ADVANCE" : "ADJUST",
+      type: typeLabel,
       reference: tx.reference,
-      details: tx.note || (debit ? "Debit adjustment" : "Credit adjustment"),
+      details: tx.note || defaultDetail,
       amount: `${formatMoney(debit ? tx.debit : tx.credit)} ${debit ? "Dr" : "Cr"}`,
       balance: formatBalance(tx.balanceAfter),
       fill: COLORS.softGray
