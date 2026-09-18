@@ -1,1 +1,182 @@
-import { randomUUID } from "node:crypto";\nimport { AppError } from "../../../core/exceptions/app-error";\nimport { logger } from "../../../core/logger";\nimport { tenantLogoRepository } from "../repository/tenant-logo.repository";\nimport {\n  createTenantLogoStorage,\n  type TenantLogoStorage\n} from "../storage/tenant-logo.storage";\nimport {\n  decodeTenantLogoBase64,\n  inspectTenantLogo,\n  type TenantLogoMimeType\n} from "./tenant-logo.policy";\n\nconst LOGO_URL = "/api/v1/tenants/me/logo";\n\nexport class TenantLogoService {\n  constructor(private readonly storage: TenantLogoStorage = createTenantLogoStorage()) {}\n\n  private assertOwner(roleName?: string) {\n    if (roleName !== "Owner") {\n      throw new AppError(\n        "Only the account Owner can manage the business logo",\n        403,\n        "TENANT_LOGO_FORBIDDEN"\n      );\n    }\n  }\n\n  private storageUnavailable(operation: string) {\n    return new AppError(\n      "Logo storage is temporarily unavailable. Please try again.",\n      503,\n      "TENANT_LOGO_STORAGE_UNAVAILABLE",\n      { operation }\n    );\n  }\n\n  private async cleanupBestEffort(tenantId: string, storageKey: string, reason: string) {\n    try {\n      await this.storage.delete(tenantId, storageKey);\n    } catch (error) {\n      logger.warn({\n        module: "tenant-logo",\n        action: "LOGO_CLEANUP_FAILED",\n        tenantId,\n        storageKey,\n        reason,\n        errorName: error instanceof Error ? error.name : "UnknownError"\n      }, "Tenant logo cleanup failed");\n    }\n  }\n\n  async status(tenantId: string) {\n    const storageKey = await tenantLogoRepository.getStorageKey(tenantId);\n    return {\n      available: Boolean(storageKey),\n      url: storageKey ? LOGO_URL : null\n    };\n  }\n\n  async upload(input: {\n    tenantId: string;\n    userId: string;\n    roleName?: string;\n    mimeType: TenantLogoMimeType;\n    dataBase64: string;\n    ipAddress?: string;\n  }) {\n    this.assertOwner(input.roleName);\n    const bytes = decodeTenantLogoBase64(input.dataBase64);\n    const image = inspectTenantLogo(bytes, input.mimeType);\n    const storageKey = `tenant-logo/${randomUUID()}`;\n\n    try {\n      await this.storage.put({\n        tenantId: input.tenantId,\n        storageKey,\n        mimeType: input.mimeType,\n        bytes,\n        sizeBytes: bytes.length\n      });\n    } catch (error) {\n      logger.error({\n        module: "tenant-logo",\n        action: "LOGO_STORE_FAILED",\n        tenantId: input.tenantId,\n        errorName: error instanceof Error ? error.name : "UnknownError"\n      }, "Tenant logo storage failed");\n      throw this.storageUnavailable("put");\n    }\n\n    let previousStorageKey: string | null;\n    try {\n      previousStorageKey = await tenantLogoRepository.swapStorageKey({\n        tenantId: input.tenantId,\n        userId: input.userId,\n        storageKey,\n        ipAddress: input.ipAddress\n      });\n    } catch (error) {\n      await this.cleanupBestEffort(input.tenantId, storageKey, "tenant-key-swap-failed");\n      throw error;\n    }\n\n    if (previousStorageKey && previousStorageKey !== storageKey) {\n      await this.cleanupBestEffort(input.tenantId, previousStorageKey, "replaced");\n    }\n\n    return {\n      available: true,\n      url: LOGO_URL,\n      mimeType: image.mimeType,\n      width: image.width,\n      height: image.height,\n      sizeBytes: bytes.length\n    };\n  }\n\n  async get(tenantId: string) {\n    const storageKey = await tenantLogoRepository.getStorageKey(tenantId);\n    if (!storageKey) throw new AppError("Business logo not found", 404, "TENANT_LOGO_NOT_FOUND");\n\n    try {\n      const object = await this.storage.get(tenantId, storageKey);\n      if (!object) {\n        logger.warn({\n          module: "tenant-logo",\n          action: "LOGO_OBJECT_MISSING",\n          tenantId,\n          storageKey\n        }, "Tenant logo key has no stored object");\n        throw new AppError("Business logo not found", 404, "TENANT_LOGO_NOT_FOUND");\n      }\n      return object;\n    } catch (error) {\n      if (error instanceof AppError) throw error;\n      logger.error({\n        module: "tenant-logo",\n        action: "LOGO_READ_FAILED",\n        tenantId,\n        storageKey,\n        errorName: error instanceof Error ? error.name : "UnknownError"\n      }, "Tenant logo read failed");\n      throw this.storageUnavailable("get");\n    }\n  }\n\n  async remove(input: {\n    tenantId: string;\n    userId: string;\n    roleName?: string;\n    ipAddress?: string;\n  }) {\n    this.assertOwner(input.roleName);\n    const currentStorageKey = await tenantLogoRepository.getStorageKey(input.tenantId);\n    if (!currentStorageKey) return { removed: false, available: false, url: null };\n\n    const previousStorageKey = await tenantLogoRepository.swapStorageKey({\n      tenantId: input.tenantId,\n      userId: input.userId,\n      storageKey: null,\n      ipAddress: input.ipAddress\n    });\n\n    if (previousStorageKey) {\n      await this.cleanupBestEffort(input.tenantId, previousStorageKey, "removed");\n    }\n\n    return { removed: true, available: false, url: null };\n  }\n}\n
+import { randomUUID } from "node:crypto";
+import { AppError } from "../../../core/exceptions/app-error";
+import { logger } from "../../../core/logger";
+import { tenantLogoRepository } from "../repository/tenant-logo.repository";
+import {
+  createTenantLogoStorage,
+  type TenantLogoStorage
+} from "../storage/tenant-logo.storage";
+import {
+  decodeTenantLogoBase64,
+  inspectTenantLogo,
+  type TenantLogoMimeType
+} from "./tenant-logo.policy";
+
+const LOGO_URL = "/api/v1/tenants/me/logo";
+
+export class TenantLogoService {
+  constructor(private readonly storage: TenantLogoStorage = createTenantLogoStorage()) {}
+
+  private assertOwner(roleName?: string) {
+    if (roleName !== "Owner") {
+      throw new AppError(
+        "Only the account Owner can manage the business logo",
+        403,
+        "TENANT_LOGO_FORBIDDEN"
+      );
+    }
+  }
+
+  private storageUnavailable(operation: string) {
+    return new AppError(
+      "Logo storage is temporarily unavailable. Please try again.",
+      503,
+      "TENANT_LOGO_STORAGE_UNAVAILABLE",
+      { operation }
+    );
+  }
+
+  private async cleanupBestEffort(tenantId: string, storageKey: string, reason: string) {
+    try {
+      await this.storage.delete(tenantId, storageKey);
+    } catch (error) {
+      logger.warn({
+        module: "tenant-logo",
+        action: "LOGO_CLEANUP_FAILED",
+        tenantId,
+        reason,
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      }, "Tenant logo cleanup failed");
+    }
+  }
+
+  async status(tenantId: string) {
+    const storageKey = await tenantLogoRepository.getStorageKey(tenantId);
+    if (!storageKey) return { available: false, url: null };
+
+    try {
+      const object = await this.storage.get(tenantId, storageKey);
+      return {
+        available: Boolean(object),
+        url: object ? LOGO_URL : null
+      };
+    } catch (error) {
+      logger.warn({
+        module: "tenant-logo",
+        action: "LOGO_STATUS_READ_FAILED",
+        tenantId,
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      }, "Tenant logo status lookup failed");
+      return { available: false, url: null };
+    }
+  }
+
+  async upload(input: {
+    tenantId: string;
+    userId: string;
+    roleName?: string;
+    mimeType: TenantLogoMimeType;
+    dataBase64: string;
+    ipAddress?: string;
+  }) {
+    this.assertOwner(input.roleName);
+    const bytes = decodeTenantLogoBase64(input.dataBase64);
+    const image = inspectTenantLogo(bytes, input.mimeType);
+    const storageKey = `tenant-logo/${randomUUID()}`;
+
+    try {
+      await this.storage.put({
+        tenantId: input.tenantId,
+        storageKey,
+        mimeType: image.mimeType,
+        bytes,
+        sizeBytes: bytes.length
+      });
+    } catch (error) {
+      logger.error({
+        module: "tenant-logo",
+        action: "LOGO_STORE_FAILED",
+        tenantId: input.tenantId,
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      }, "Tenant logo storage failed");
+      throw this.storageUnavailable("put");
+    }
+
+    let previousStorageKey: string | null;
+    try {
+      previousStorageKey = await tenantLogoRepository.swapStorageKey({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        storageKey,
+        ipAddress: input.ipAddress
+      });
+    } catch (error) {
+      await this.cleanupBestEffort(input.tenantId, storageKey, "tenant-key-swap-failed");
+      throw error;
+    }
+
+    if (previousStorageKey && previousStorageKey !== storageKey) {
+      await this.cleanupBestEffort(input.tenantId, previousStorageKey, "replaced");
+    }
+
+    return {
+      available: true,
+      url: LOGO_URL,
+      mimeType: image.mimeType,
+      width: image.width,
+      height: image.height,
+      sizeBytes: bytes.length
+    };
+  }
+
+  async get(tenantId: string) {
+    const storageKey = await tenantLogoRepository.getStorageKey(tenantId);
+    if (!storageKey) throw new AppError("Business logo not found", 404, "TENANT_LOGO_NOT_FOUND");
+
+    try {
+      const object = await this.storage.get(tenantId, storageKey);
+      if (!object) {
+        logger.warn({
+          module: "tenant-logo",
+          action: "LOGO_OBJECT_MISSING",
+          tenantId
+        }, "Tenant logo key has no stored object");
+        throw new AppError("Business logo not found", 404, "TENANT_LOGO_NOT_FOUND");
+      }
+      return object;
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error({
+        module: "tenant-logo",
+        action: "LOGO_READ_FAILED",
+        tenantId,
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      }, "Tenant logo read failed");
+      throw this.storageUnavailable("get");
+    }
+  }
+
+  async remove(input: {
+    tenantId: string;
+    userId: string;
+    roleName?: string;
+    ipAddress?: string;
+  }) {
+    this.assertOwner(input.roleName);
+    const currentStorageKey = await tenantLogoRepository.getStorageKey(input.tenantId);
+    if (!currentStorageKey) return { removed: false, available: false, url: null };
+
+    const previousStorageKey = await tenantLogoRepository.swapStorageKey({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      storageKey: null,
+      ipAddress: input.ipAddress
+    });
+
+    if (previousStorageKey) {
+      await this.cleanupBestEffort(input.tenantId, previousStorageKey, "removed");
+    }
+
+    return { removed: true, available: false, url: null };
+  }
+}
