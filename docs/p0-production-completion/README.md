@@ -42,3 +42,15 @@ This is intentionally optimized for low-reasoning agents and interrupted executi
 ## Testing authority
 
 `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` is mandatory. A code task cannot be marked DONE with only a successful build; its task-specific positive, negative, security, regression and concurrency/idempotency checks must be satisfied where listed.
+
+
+## Active development tracker policy
+
+`01-P0-MASTER-TRACKER.md` is the **remaining-development-only** tracker.
+
+Already delivered/completed work is intentionally removed from its active task tables and retained in evidence/audit documents.
+
+Release/Phase-2 reconciliation authority:
+- `38-RELEASE-PHASE2-TRACKER-RECONCILIATION.md`
+
+Do not re-add P2C-11, P2C-12/P2C-12.2, Stage-A consolidation, N00–N06, or A00 as development work unless a concrete regression reopens the smallest affected task.
