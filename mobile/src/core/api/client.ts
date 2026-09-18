@@ -4,6 +4,8 @@ import {
   updateAccessToken
 } from '@/core/auth/secure-session';
 import { getAppConfig } from '@/core/config';
+import { clearActivePlantPreference, writeActivePlantPreference } from '@/core/plant/plant-preference';
+import { useAppStore } from '@/core/state/app-store';
 import { extractApiError, unwrapApiPayload } from './envelope';
 import { type AppApiError, classifyHttpStatus, friendlyApiMessage, isRetryableMethod } from './errors';
 
@@ -20,6 +22,8 @@ type FetchResult = {
 
 type RefreshEnvelope = {
   accessToken: string;
+  activePlantId?: string | null;
+  plantReselectionRequired?: boolean;
 };
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -120,6 +124,15 @@ export async function refreshAccessToken(): Promise<string | null> {
 
     const persisted = await updateAccessToken(refreshed.accessToken);
     if (!persisted) return null;
+
+    if (refreshed.activePlantId) {
+      await writeActivePlantPreference(refreshed.activePlantId);
+      useAppStore.getState().setActivePlantId(refreshed.activePlantId);
+    } else {
+      await clearActivePlantPreference();
+      useAppStore.getState().setActivePlantId(null);
+    }
+
     return refreshed.accessToken;
   })().finally(() => {
     refreshPromise = null;
