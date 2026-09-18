@@ -18,7 +18,7 @@ No old P0 feature branch remains an active development branch after consolidatio
 | ID | Task | Status | Evidence |
 |---|---|---|---|
 | INT-00 | Create integration/p0-production-ready from current release/phase-2 | DONE | base fe468f426923d04e36dcaf486efc9f0fb286fdad |
-| INT-01 | Install authoritative tracker + full PRD/DLD pack | DONE | 17/17 required docs present; single-branch consistency audit PASS |
+| INT-01 | Install authoritative tracker + full PRD/DLD pack | DONE | 20/20 required docs present; all 114 executable task IDs mapped to testing rows; single-branch consistency audit PASS |
 | INT-02 | Re-audit/freeze all historical P0 source branches | NOT_STARTED | |
 | INT-03 | Merge unified Customer Statement/PDF branch | NOT_STARTED | |
 | INT-04 | Verify integrated Customer Statement baseline | NOT_STARTED | |
@@ -36,6 +36,8 @@ No new implementation task below should begin before INT-13 unless the user expl
 
 Detailed instructions: `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
 Mandatory testing for every task: `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md`.
+Mandatory low-reasoning workflow: `16-LOW-REASONING-AGENT-RUNBOOK.md`.
+Source/dependency authority: `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md`.
 
 ## 3. Stage B — P0 prerequisite/completion modules
 
