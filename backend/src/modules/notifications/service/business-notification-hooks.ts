@@ -26,7 +26,11 @@ async function safePublish(input: PublishNotificationInput) {
     });
     requestNotificationWorkerRun();
   } catch (error) {
-    logger.warn({ error, tenantId: input.tenantId, eventType: input.eventType }, "business notification outbox enqueue failed");
+    logger.warn({
+      tenantId: input.tenantId,
+      eventType: input.eventType,
+      errorName: error instanceof Error ? error.name : "UnknownError"
+    }, "business notification outbox enqueue failed");
   }
 }
 
