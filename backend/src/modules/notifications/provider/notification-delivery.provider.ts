@@ -7,6 +7,7 @@ export type NotificationProviderSendInput = {
   notificationId?: string | null;
   title: string;
   message: string;
+  category: string;
   priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
   mobilePath?: string | null;
   webPath?: string | null;
