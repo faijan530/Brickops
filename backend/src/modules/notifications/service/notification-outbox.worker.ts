@@ -8,6 +8,7 @@ import {
 } from "../repository/notification-outbox.repository";
 import { createNotificationProviderRegistry } from "../provider/notification-provider.factory";
 import { parseNotificationOutboxEnvelope } from "./notification-outbox-event";
+import { shouldSuppressNotificationIntent } from "./notification-stale-policy";
 import { NotificationsService } from "./notifications.service";
 
 function classifyOutboxError(error: unknown) {
@@ -30,6 +31,18 @@ export class NotificationOutboxWorker {
   async processRow(row: NotificationOutboxWorkerRow) {
     try {
       const envelope = parseNotificationOutboxEnvelope(row.payload);
+      const suppress = await shouldSuppressNotificationIntent({
+        tenantId: row.tenantId,
+        eventType: envelope.notification.eventType,
+        referenceType: envelope.notification.referenceType,
+        referenceId: envelope.notification.referenceId,
+        metadata: envelope.notification.metadata
+      });
+      if (suppress) {
+        await notificationOutboxRepository.markCompleted(row.id);
+        return { id: row.id, completed: true as const, suppressed: true as const };
+      }
+
       const materialized = await this.notifications.materialize({
         tenantId: row.tenantId,
         ...envelope.notification,
