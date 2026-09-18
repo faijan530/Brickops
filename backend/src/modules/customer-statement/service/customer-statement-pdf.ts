@@ -438,8 +438,13 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
     ["Total Billing (Sales)", formatMoney(input.summary.totalBilling)],
     ["Payments Received", formatMoney(input.summary.paymentsReceived)]
   ];
-  if (input.summary.otherDebits > 0) closingLines.push(["Other Debits", formatMoney(input.summary.otherDebits)]);
-  if (input.summary.otherCredits > 0) closingLines.push(["Other Credits", formatMoney(input.summary.otherCredits)]);
+  const ledgerAdjustment = input.summary.otherDebits - input.summary.otherCredits;
+  if (Math.abs(ledgerAdjustment) > 0.004) {
+    closingLines.push([
+      "Opening / Adjustments",
+      `${formatMoney(ledgerAdjustment)} ${ledgerAdjustment > 0 ? "Dr" : "Cr"}`
+    ]);
+  }
   let closingY = closingTop - 42;
   for (const [label, value] of closingLines.slice(0, 5)) {
     textAt(label, MARGIN_X + 12, closingY, 7.7, "F1", COLORS.slate);
