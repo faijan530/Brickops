@@ -22,7 +22,7 @@ export default function PlantControlPage() {
   const [createdPlantName, setCreatedPlantName] = useState<string | null>(null);
 
   const staff = useMemo(() => staffQuery.data?.rows ?? [], [staffQuery.data?.rows]);
-  const eligibleStaff = useMemo(() => staff.filter((person) => person.role.name === "Owner"), [staff]);
+  const eligibleStaff = staff;
 
   const openAssignment = (plant: PlantDto) => {
     setSelectedPlant(plant);
