@@ -30,6 +30,8 @@ export interface AuthPayload {
   sessionId: string;
   user: LoginUserDto;
   onboarding: OnboardingStatus;
+  activePlantId?: string | null;
+  plantReselectionRequired?: boolean;
 }
 
 export const registerBusiness = async (payload: RegisterPayload) => {
@@ -89,5 +91,15 @@ export const completeDefaults = async (payload: {
 
 export const getOnboardingStatus = async () => {
   const { data } = await apiClient.get<ApiResponse<OnboardingStatus>>("/onboarding/status");
+  return data.data;
+};
+
+
+export const setSessionActivePlant = async (activePlantId: string) => {
+  const { data } = await apiClient.put<ApiResponse<{
+    activePlantId: string;
+    plant: { id: string; name: string; isDefault: boolean; timezone?: string | null };
+    plantReselectionRequired: false;
+  }>>("/auth/session/active-plant", { activePlantId });
   return data.data;
 };
