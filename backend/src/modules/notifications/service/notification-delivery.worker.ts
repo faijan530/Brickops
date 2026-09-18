@@ -189,7 +189,7 @@ export class NotificationDeliveryWorker {
           logger.error({
             deliveryId: row.id,
             tenantId: row.tenantId,
-            markError
+            errorName: markError instanceof Error ? markError.name : "UnknownError"
           }, "unable to persist unexpected notification delivery failure");
         }
         logger.error({
