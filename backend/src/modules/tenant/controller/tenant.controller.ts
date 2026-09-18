@@ -9,4 +9,20 @@ export class TenantController {
     const tenant = await this.tenantService.getMyTenant(req.auth!.tenantId);
     successResponse(res, "Tenant fetched", tenant);
   };
+
+  getMyProfile = async (req: Request, res: Response): Promise<void> => {
+    const profile = await this.tenantService.getMyProfile(req.auth!.tenantId);
+    successResponse(res, "Tenant profile fetched", profile);
+  };
+
+  updateMyProfile = async (req: Request, res: Response): Promise<void> => {
+    const profile = await this.tenantService.updateMyProfile({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      roleName: req.auth!.roleName,
+      updates: req.body,
+      ipAddress: req.ip
+    });
+    successResponse(res, "Tenant profile updated", profile);
+  };
 }
