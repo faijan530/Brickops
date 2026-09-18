@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   BarChart3,
+  Bell,
   Building2,
   ChevronRight,
   Globe,
@@ -65,6 +66,24 @@ export default function MoreScreen() {
         <MotionView delay={30} duration={240} translateY={6}>
           <Text style={styles.sectionHeaderTitle}>PREFERENCES & SYSTEM</Text>
           <View style={styles.navCard}>
+            <PressableMotion
+              scaleOnPress={0.98}
+              style={styles.navRow}
+              onPress={() => router.push('/notifications')}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+            >
+              <View style={[styles.iconTile, styles.blueTile]}>
+                <Bell size={20} color="#1473E6" />
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>Notifications</Text>
+                <Text style={styles.rowSub}>Unread updates, alerts & important activity</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
+            </PressableMotion>
+
+            <View style={styles.divider} />
             {/* Language Selection Row */}
             <PressableMotion
               scaleOnPress={0.98}
