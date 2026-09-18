@@ -69,6 +69,27 @@ test("integration: A02 tenant profile is owner-controlled, validated and snapsho
   assert.equal(partial.body.data.legalName, "A02 Bricks Private Limited");
   assert.equal(partial.body.data.pincode, "411001");
 
+  const profilePlant = await prisma.plant.create({
+    data: {
+      tenantId: owner.tenantId,
+      name: `A02 Profile Plant ${randomUUID().slice(0, 8)}`,
+      address: "Plant Fallback Address",
+      state: "Maharashtra",
+      district: "Pune",
+      status: "ACTIVE"
+    }
+  });
+  const invoiceProfileFallback = await owner.request
+    .get(`/api/v1/invoices/profile?plantId=${profilePlant.id}`)
+    .set("Authorization", `Bearer ${owner.token}`);
+  assert.equal(invoiceProfileFallback.status, 200, JSON.stringify(invoiceProfileFallback.body));
+  assert.equal(invoiceProfileFallback.body.data.businessName, originalBusinessName);
+  assert.equal(invoiceProfileFallback.body.data.legalName, "A02 Bricks Private Limited");
+  assert.equal(invoiceProfileFallback.body.data.addressLine1, "Industrial Area, Pune");
+  assert.equal(invoiceProfileFallback.body.data.state, "Maharashtra");
+  assert.equal(invoiceProfileFallback.body.data.district, "Pune");
+  assert.equal(invoiceProfileFallback.body.data.postalCode, "411001");
+
   for (const body of [
     { defaultTimezone: "Not/A-Timezone" },
     { defaultLocale: "hi-IN" },
@@ -156,16 +177,7 @@ test("integration: A02 tenant profile is owner-controlled, validated and snapsho
   assert.equal(duplicateGstin.body.error.code, "TENANT_DUPLICATE_GSTIN");
 
   // Historical invoice snapshots are immutable with respect to profile edits.
-  const plant = await prisma.plant.create({
-    data: {
-      tenantId: owner.tenantId,
-      name: `A02 Snapshot Plant ${randomUUID().slice(0, 8)}`,
-      address: "Snapshot Plant",
-      state: "Maharashtra",
-      district: "Pune",
-      status: "ACTIVE"
-    }
-  });
+  const plant = profilePlant;
   const customer = await prisma.customer.create({
     data: {
       tenantId: owner.tenantId,
