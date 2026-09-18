@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck, CircleAlert, X } from "lucide-react";
 import {
@@ -8,6 +9,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   markNotificationsSeen,
+  safeNotificationWebPath,
   subscribeToNotifications,
   type NotificationItem
 } from "@/services/api/notifications";
@@ -30,16 +32,21 @@ function priorityClass(priority: NotificationItem["priority"]) {
 }
 
 export function NotificationBell() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = async () => {
     try {
       const data = await getNotifications("all", 1, 8);
       setItems(data.rows);
       setUnreadCount(data.unreadCount);
+      setError(null);
+    } catch {
+      setError("Unable to refresh notifications.");
     } finally {
       setLoading(false);
     }
@@ -70,22 +77,35 @@ export function NotificationBell() {
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    if (next) void markNotificationsSeen();
+    if (next) void markNotificationsSeen().catch(() => setError("Unable to update notification state."));
   };
 
   const markAll = async () => {
-    await markAllNotificationsRead();
-    setItems((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })));
-    setUnreadCount(0);
+    try {
+      await markAllNotificationsRead();
+      setItems((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })));
+      setUnreadCount(0);
+      setError(null);
+    } catch {
+      setError("Unable to mark notifications as read.");
+    }
   };
 
-  const markRead = async (item: NotificationItem) => {
-    if (!item.readAt) {
-      const result = await markNotificationRead(item.id, true);
-      setItems((current) => current.map((row) => row.id === item.id ? { ...row, readAt: new Date().toISOString() } : row));
-      setUnreadCount(result.unreadCount);
+  const openItem = async (item: NotificationItem) => {
+    const destination = safeNotificationWebPath(item.webPath);
+    try {
+      if (!item.readAt) {
+        const result = await markNotificationRead(item.id, true);
+        setItems((current) => current.map((row) => row.id === item.id ? { ...row, readAt: new Date().toISOString() } : row));
+        setUnreadCount(result.unreadCount);
+      }
+      setError(null);
+    } catch {
+      setError("Unable to update this notification.");
+    } finally {
+      setOpen(false);
+      router.push(destination);
     }
-    setOpen(false);
   };
 
   return (
@@ -125,6 +145,12 @@ export function NotificationBell() {
             </div>
           </div>
 
+          {error ? (
+            <div className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs text-rose-700" role="status">
+              {error} <button type="button" onClick={() => void refresh()} className="font-semibold underline">Retry</button>
+            </div>
+          ) : null}
+
           <div className="max-h-[420px] overflow-y-auto">
             {loading ? (
               <div className="space-y-3 p-4" aria-label="Loading notifications">
@@ -137,11 +163,11 @@ export function NotificationBell() {
                 <p className="mt-1 text-sm text-slate-500">Important activity that needs your attention will appear here.</p>
               </div>
             ) : items.map((item) => (
-              <Link
+              <button
                 key={item.id}
-                href={item.webPath || "/dashboard/notifications"}
-                onClick={() => void markRead(item)}
-                className={`block border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 ${item.readAt ? "bg-white" : "bg-orange-50/40"}`}
+                type="button"
+                onClick={() => void openItem(item)}
+                className={`block w-full border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C2410C] ${item.readAt ? "bg-white" : "bg-orange-50/40"}`}
               >
                 <div className="flex gap-3">
                   <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${priorityClass(item.priority)}`}>
@@ -156,7 +182,7 @@ export function NotificationBell() {
                     <p className="mt-1 text-[11px] text-slate-400">{relativeTime(item.createdAt)}</p>
                   </div>
                 </div>
-              </Link>
+              </button>
             ))}
           </div>
 
