@@ -175,7 +175,7 @@ test("integration: N05 durable notification delivery retries, cancellation and c
   const hookClaim = await claimOutboxById(hookOutboxRows[0].id);
   await notificationOutboxWorker.processRow(hookClaim);
   assert.equal(
-    await prisma.notification.count({ where: { tenantId, dedupeKey: `EXPENSE_RECORDED:${hookExpenseId}` } }),
+    await prisma.notification.count({ where: { tenantId, dedupeKey: `CUSTOMER_PAYMENT_RECORDED:${hookPaymentId}` } }),
     1
   );
 
