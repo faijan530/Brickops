@@ -1,5 +1,6 @@
 import { Prisma, VendorPaymentMethod, PaymentPurpose } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { VendorPaymentRepository } from "../repository/vendor-payment.repository";
 
 export class VendorPaymentService {
@@ -82,7 +83,15 @@ export class VendorPaymentService {
       throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
     }
 
-    return this.repo.reverseWithFinancials(input);
+    const result = await this.repo.reverseWithFinancials(input);
+    await businessNotificationHooks.vendorPaymentReversed({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      vendorId: payment.vendorId,
+      paymentId: input.paymentId,
+      plantId: payment.plantId ?? undefined
+    });
+    return result;
   }
 }
 
