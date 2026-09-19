@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Loader2, Save, Plus, Trash2 } from "lucide-react";
@@ -11,6 +12,7 @@ import { useBricks, useMaterials, useUnits } from "@/modules/master-data/hooks";
 import { productionApi } from "@/modules/production/api";
 import { useProductionRecipes } from "@/modules/production/hooks";
 import { useProductionStore } from "@/modules/production/store";
+import { useStaffList } from "@/modules/staff/hooks";
 import { productionSchema, type ProductionFormValues } from "@/modules/production/validation";
 import { calculateFromRecipe } from "@/modules/production/calculation";
 import { getErrorMessage } from "@/utils/error";
@@ -59,16 +61,44 @@ export default function ProductionEntryPage() {
   });
 
   const selectedPlantId = watch("plantId");
+  const selectedMachineId = watch("machineId");
+  const selectedStructuredShiftId = watch("shiftId");
+  const selectedSupervisorUserId = watch("supervisorUserId");
   const selectedBrickSizeId = watch("brickSizeId");
   const quantityProduced = watch("quantityProduced");
   const selectedFormRecipeId = watch("recipeId");
   const selectedFormRecipeVersion = watch("recipeVersion");
   const recipeQuery = useProductionRecipes({ brickSizeId: selectedBrickSizeId || undefined });
+  const machinesQuery = useQuery({
+    queryKey: ["production", "machines", selectedPlantId],
+    queryFn: () => productionApi.listMachines(selectedPlantId),
+    enabled: Boolean(selectedPlantId),
+    staleTime: 30_000
+  });
+  const shiftsQuery = useQuery({
+    queryKey: ["production", "shifts", selectedPlantId],
+    queryFn: () => productionApi.listShifts(selectedPlantId),
+    enabled: Boolean(selectedPlantId),
+    staleTime: 30_000
+  });
+  const supervisorsQuery = useStaffList(
+    { page: 1, pageSize: 100, plantId: selectedPlantId || undefined, status: "ACTIVE" },
+    Boolean(selectedPlantId)
+  );
   const activePlants = plantsQuery.data ?? [];
   const activeBrickSizes = (brickSizesQuery.data ?? []).filter((b: any) => b.status === "ACTIVE");
   const activeMaterials = (materialsQuery.data ?? []).filter((m: any) => m.status === "ACTIVE");
   const activeUnits = (unitsQuery.data ?? []).filter((u: any) => u.status === "ACTIVE");
   const activeRecipes = useMemo(() => (recipeQuery.data ?? []).filter((r) => r.isActive), [recipeQuery.data]);
+  const activeMachines = machinesQuery.data ?? [];
+  const activeShifts = shiftsQuery.data ?? [];
+  const eligibleSupervisors = useMemo(
+    () => (supervisorsQuery.data?.rows ?? []).filter((row) =>
+      row.status === "ACTIVE" &&
+      row.memberships.some((membership) => membership.plant.id === selectedPlantId)
+    ),
+    [supervisorsQuery.data?.rows, selectedPlantId]
+  );
   const currentConsumptions = watch("materialConsumptions");
   const hasOverrides = useMemo(
     () =>
@@ -84,6 +114,26 @@ export default function ProductionEntryPage() {
       setValue("plantId", activePlants[0].id, { shouldDirty: false });
     }
   }, [activePlants, selectedPlantId, setValue]);
+
+  useEffect(() => {
+    if (selectedMachineId && !activeMachines.some((row) => row.id === selectedMachineId)) {
+      setValue("machineId", "", { shouldDirty: true });
+    }
+    if (selectedStructuredShiftId && !activeShifts.some((row) => row.id === selectedStructuredShiftId)) {
+      setValue("shiftId", "", { shouldDirty: true });
+    }
+    if (selectedSupervisorUserId && !eligibleSupervisors.some((row) => row.id === selectedSupervisorUserId)) {
+      setValue("supervisorUserId", "", { shouldDirty: true });
+    }
+  }, [
+    activeMachines,
+    activeShifts,
+    eligibleSupervisors,
+    selectedMachineId,
+    selectedStructuredShiftId,
+    selectedSupervisorUserId,
+    setValue
+  ]);
 
   useEffect(() => {
     if (!selectedBrickSizeId) {
@@ -358,16 +408,76 @@ export default function ProductionEntryPage() {
           </label>
 
           <label className="block">
+            <span className="text-sm font-medium text-slate-700">Machine</span>
+            <select
+              {...register("machineId")}
+              disabled={!selectedPlantId || machinesQuery.isLoading}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm disabled:bg-slate-50"
+            >
+              <option value="">No machine selected</option>
+              {activeMachines.map((machine) => (
+                <option key={machine.id} value={machine.id}>
+                  {machine.name}{machine.code ? ` · ${machine.code}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
             <span className="text-sm font-medium text-slate-700">Shift</span>
+            <select
+              {...register("shiftId")}
+              disabled={!selectedPlantId || shiftsQuery.isLoading}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm disabled:bg-slate-50"
+            >
+              <option value="">No structured shift selected</option>
+              {activeShifts.map((shift) => (
+                <option key={shift.id} value={shift.id}>
+                  {shift.name}{shift.startTime && shift.endTime ? ` · ${shift.startTime}–${shift.endTime}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Supervisor</span>
+            <select
+              {...register("supervisorUserId")}
+              disabled={!selectedPlantId || supervisorsQuery.isLoading}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm disabled:bg-slate-50"
+            >
+              <option value="">No supervisor selected</option>
+              {eligibleSupervisors.map((person) => (
+                <option key={person.id} value={person.id}>{person.fullName} · {person.role.name}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Planned Quantity</span>
+            <input
+              type="number"
+              step="1"
+              min="1"
+              {...register("plannedQuantity")}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+              placeholder="Optional target, e.g. 5500"
+            />
+            {errors.plannedQuantity && <p className="mt-1 text-xs text-red-500">{errors.plannedQuantity.message}</p>}
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Legacy Shift / Note</span>
             <select
               {...register("shift")}
               className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
             >
-              <option value="">Select Shift</option>
+              <option value="">Not required</option>
               <option value="MORNING">Morning</option>
               <option value="AFTERNOON">Afternoon</option>
               <option value="NIGHT">Night</option>
             </select>
+            <span className="mt-1 block text-xs text-slate-500">Kept for compatibility with older production records. Prefer the structured Shift above.</span>
           </label>
 
           <label className="block">
