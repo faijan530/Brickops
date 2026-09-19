@@ -50,7 +50,7 @@ import { readLatestDraft, saveDraft, deleteDraft } from '@/core/storage/drafts';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatDate, formatNumber } from '@/core/i18n';
-import { managementApi, type MasterRow, type PlantOption, type Staff } from '@/modules/management/api';
+import { managementApi, type MasterRow, type PlantOption } from '@/modules/management/api';
 import { authApi } from '@/modules/auth/api';
 import {
   productionApi,
@@ -191,21 +191,15 @@ export function ProductionEntryScreen() {
     enabled: Boolean(effectivePlantId),
   });
 
-  const staffOptions = useDurableOptions<{ rows: Staff[]; total: number; page: number; pageSize: number }>({
+  const supervisorOptions = useDurableOptions({
     namespace: `production:supervisors:${effectivePlantId || 'none'}`,
     queryKey: ['production', 'supervisors', effectivePlantId],
-    queryFn: () => managementApi.staff({ page: 1, pageSize: 100, plantId: effectivePlantId, status: 'ACTIVE' }),
-    empty: { rows: [], total: 0, page: 1, pageSize: 100 },
+    queryFn: () => productionApi.supervisors(effectivePlantId),
+    empty: [],
     enabled: Boolean(effectivePlantId),
   });
 
-  const eligibleSupervisors = useMemo(
-    () => staffOptions.data.rows.filter((person) =>
-      person.status === 'ACTIVE' &&
-      person.memberships.some((membership) => membership.plant.id === effectivePlantId)
-    ),
-    [staffOptions.data.rows, effectivePlantId]
-  );
+  const eligibleSupervisors = supervisorOptions.data;
 
   // Auto-select initial plant if none set
   useEffect(() => {
@@ -1257,7 +1251,7 @@ export function ProductionEntryScreen() {
                 </View>
               </View>
 
-              {machineOptions.isCached || structuredShiftOptions.isCached || staffOptions.isCached ? (
+              {machineOptions.isCached || structuredShiftOptions.isCached || supervisorOptions.isCached ? (
                 <Text style={s.contextCacheNote}>
                   Showing last verified production options while offline. Server access is rechecked during sync.
                 </Text>
