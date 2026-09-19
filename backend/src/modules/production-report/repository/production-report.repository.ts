@@ -36,7 +36,7 @@ export class ProductionReportRepository {
       production: relationWhere(input)
     };
 
-    const [allActual, comparable, productionCount] = await Promise.all([
+    const [allActual, comparable, overridden, productionCount] = await Promise.all([
       prisma.productionMaterialConsumption.groupBy({
         by: ["materialId", "unitId"],
         where: baseWhere,
@@ -52,6 +52,14 @@ export class ProductionReportRepository {
         _sum: {
           quantityConsumed: true,
           calculatedQuantity: true
+        },
+        _count: { _all: true }
+      }),
+      prisma.productionMaterialConsumption.groupBy({
+        by: ["materialId", "unitId"],
+        where: {
+          ...baseWhere,
+          isOverridden: true
         },
         _count: { _all: true }
       }),
@@ -78,6 +86,6 @@ export class ProductionReportRepository {
         : Promise.resolve([])
     ]);
 
-    return { allActual, comparable, productionCount, materials, units };
+    return { allActual, comparable, overridden, productionCount, materials, units };
   }
 }
