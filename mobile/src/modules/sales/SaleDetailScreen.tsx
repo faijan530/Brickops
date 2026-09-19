@@ -11,6 +11,7 @@ import { IconReceipt } from '@/design-system/components/BrickIcons';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { SkeletonBox } from '@/design-system/components/BrickSkeleton';
 import { BrickConfirmModal } from '@/design-system/components/BrickConfirmModal';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { managementApi, type MasterRow } from '@/modules/management/api';
@@ -56,6 +57,8 @@ export function SaleDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
+  const user = useAuthAccessStore((s) => s.user);
+  const canManageSales = user?.role.name === 'Owner' || user?.role.name === 'Manager';
   const [msg, setMsg] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -333,10 +336,10 @@ export function SaleDetailScreen() {
                 <IconReceipt size={20} color="#FFFFFF" />
                 <Text style={styles.shareText}>{sharing ? 'Preparing...' : 'Share Invoice'}</Text>
               </PressableMotion>
-              {sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}
+              {canManageSales && sale.salesStatus !== 'CANCELLED' ? <PressableMotion scaleOnPress={0.98} style={styles.cancel} onPress={confirmCancel}><Text style={styles.cancelText}>Cancel / reverse sale</Text></PressableMotion> : null}
             </View>
           </MotionView>
-          {sale ? (
+          {sale && canManageSales ? (
             <BrickConfirmModal
               visible={showCancelModal}
               onClose={() => setShowCancelModal(false)}
