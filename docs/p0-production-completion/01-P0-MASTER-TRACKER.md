@@ -29,14 +29,16 @@ Everything else is outside this program.
 | Production Operations | **DONE — D00-D08 certified** |
 | Customer Statement / PDF | **DONE — CS-R01-CS-R02 certified** |
 | WhatsApp / Customer Communication | **DONE — W-R01-W-R02 certified** |
-| Final release certification | **REL00-REL03 PENDING** |
+| Final release certification | **REL00 DONE; REL01 VERIFYING; REL02 DONE; REL03 BLOCKED by REL01** |
 
 ### Remaining mandatory count
 
-- **3 active tasks**
+- **2 remaining release tasks**
 - **1 verifying task:** REL01 — static PASS; populated DB rehearsal OPEN
-- **1 current task:** REL02
-- **1 blocked final task:** REL03
+- **1 blocked final task:** REL03 — unlocks immediately after REL01 closes
+
+REL02 is DONE and certified in:
+`62-REL02-COMBINED-BACKEND-WEB-MOBILE-REGRESSION-CERTIFICATION.md`
 
 Do not use the old 92-task or 67-task counts.
 
@@ -297,24 +299,24 @@ Remaining before REL01 can close:
 The connected Neon workspace available in this session does not expose the BrickOps project, so this execution is not falsely claimed as complete.
 
 ## REL02 — Combined Backend / Web / Mobile Regression
-**Status: ACTIVE**
+**Status: DONE**
 
-Run/perform the agreed final verification for:
-- Notifications;
-- Auth/Tenant/Plant/Onboarding;
-- Production;
-- Customer Statement/PDF;
-- WhatsApp/Customer Communication;
-- existing P2C-11/P2C-12 behavior affected by shared code;
-- Web;
-- Mobile;
-- offline flows;
-- negative/security cases.
+Certified in:
+`62-REL02-COMBINED-BACKEND-WEB-MOBILE-REGRESSION-CERTIFICATION.md`
 
-No CI or GitHub workflow changes.
+Result:
+- combined Backend/Web/Mobile manual/static regression PASS;
+- final Plant reselection/offline recovery defects fixed;
+- customer financial Plant-scope exposure fixed;
+- Web/Mobile customer/sales mutation UI aligned to backend RBAC;
+- fake Mobile GST fallback data removed;
+- focused Backend/Mobile/Web regression evidence committed/registered;
+- no unresolved P0 code defect found in the final REL02 review.
+
+No CI or GitHub workflow changes were used.
 
 ## REL03 — Release Candidate Review
-**Status: BLOCKED**
+**Status: BLOCKED by REL01 populated-database migration rehearsal**
 
 Final production-readiness review:
 - all P0 evidence complete;
