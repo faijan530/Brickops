@@ -25,7 +25,7 @@ Everything else is outside this program.
 | Workstream | Status |
 |---|---|
 | Notifications | **DONE** |
-| Auth / Tenant / Plant / Onboarding | **A01-A04 DONE; A05 VERIFYING; A07 PENDING** |
+| Auth / Tenant / Plant / Onboarding | **A01-A05 DONE; A07 VERIFYING** |
 | Production Operations | **D00-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
@@ -33,9 +33,9 @@ Everything else is outside this program.
 
 ### Remaining mandatory count
 
-- **19 active tasks**
-- **1 currently VERIFYING:** A05
-- **18 pending/blocked after A05**
+- **18 active tasks**
+- **1 currently VERIFYING:** A07
+- **17 pending/blocked after A07**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -78,6 +78,7 @@ Notifications remain part of final REL02 regression only.
 | A02 | Tenant business profile + timezone + locale | DONE |
 | A03 | Safe tenant logo upload/remove/storage + Web profile UI | DONE |
 | A04 | Plant metadata + deterministic default-plant semantics | DONE |
+| A05 | Active-plant invalidation/reselection/access-removal safety | DONE |
 
 ### Existing onboarding core — already present
 
@@ -128,25 +129,19 @@ Only W-R01 and W-R02 remain.
 # 4. ACTIVE TASKS — THESE ARE THE ONLY TASKS TO EXECUTE
 
 ## A05 — Active Plant Safety
-**Status: VERIFYING**
+**Status: DONE**
 
-Goal: no stale session or client state may continue operating on a plant after plant access is removed or the plant is inactive.
+Certified in:
+`45-A05-ACTIVE-PLANT-SAFETY-CERTIFICATION.md`
 
-Remaining verification/fixes:
-- membership removed while session is active;
-- plant inactivated while session is active;
-- stale `activePlantId` rejected server-side;
-- non-Owner with zero memberships gets no global access;
-- Owner retains explicit all-plant authority;
-- Web forces explicit valid plant reselection;
-- Mobile refresh/session sync removes invalid plant context;
-- stale/offline Mobile state cannot write to inaccessible plant;
-- focused security/concurrency/regression evidence.
-
-Do not rebuild the active-plant implementation already present.
+Key result:
+- stale/inactive plant context fails closed;
+- explicit reselection is required after invalidation;
+- Mobile uses canonical server session plant state;
+- offline queued writes to revoked plants are blocked before dispatch.
 
 ## A07 — Final Auth / Tenant / Plant / Existing-Onboarding Certification
-**Status: PENDING — after A05**
+**Status: VERIFYING**
 
 Certify end-to-end:
 - registration/login;
@@ -422,7 +417,7 @@ Then open:
 ## Completed approved work
 
 - Notifications N00-N07: **8 DONE**
-- Auth A00-A04: **5 DONE**
+- Auth A00-A05: **6 DONE**
 - A06: **NOT_REQUIRED / covered by existing release onboarding**
 - Statement main integration: **DONE**
 - WhatsApp main integration: **DONE**
@@ -432,12 +427,12 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Auth/Plant finalization | A05, A07 | 2 |
+| Auth/Plant finalization | A07 | 1 |
 | Production | D00-D08 | 9 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **19** |
+| **TOTAL REMAINING** |  | **18** |
 
 ---
 
@@ -445,7 +440,7 @@ Then open:
 
 ```text
 CURRENT
-A05 → A07
+A07
 
 PRODUCTION
 D00 → D01 → D02/D03 → D04 → D05 → D06/D07 → D08
