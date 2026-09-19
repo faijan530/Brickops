@@ -1,5 +1,10 @@
 # Release/Phase-2 → Active P0 Tracker Reconciliation
 
+> **SUPERSEDED SCOPE NOTICE — 2026-09-19**  
+> This document is historical reconciliation evidence only. Its statements that Curing, Referral/Promotion, Adoption, Acquisition, Contextual Help and Customer Support are active P0 tracks are no longer authoritative.  
+> Current scope authority: `01-P0-MASTER-TRACKER.md`, `43-RELEASE-PHASE2-P0-TRACKER-REAUDIT.md`, and `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
+
+
 Status: **AUTHORITATIVE TRACKER CLEANUP EVIDENCE**  
 Branch: `integration/p0-production-ready`  
 Release baseline checked: `release/phase-2@fe468f426923d04e36dcaf486efc9f0fb286fdad`
