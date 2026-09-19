@@ -1,27 +1,44 @@
 # BrickOps — P0 Production Readiness Master Tracker
 
-Status: **ACTIVE — CLEANED**  
+Status: **ACTIVE — APPROVED SCOPE ONLY**  
 Authoritative working branch: `integration/p0-production-ready`  
 Release baseline/current main integration branch: `release/phase-2@fe468f426923d04e36dcaf486efc9f0fb286fdad`  
-Final target: PR to `release/phase-2` only after mandatory P0 certification.
+Final target: PR to `release/phase-2` only after approved P0 certification.
 
 Authoritative detailed remaining scope:
 `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`
 
-Latest release re-audit evidence:
+Scope correction evidence:
 `43-RELEASE-PHASE2-P0-TRACKER-REAUDIT.md`
 
-## 1. Tracker rule
+## 1. Approved scope
 
-This tracker contains only:
+This integration effort contains only:
 
-- what is already DONE;
-- what was already delivered and must **not** be rebuilt;
-- what is genuinely still required for P0.
+1. P2A-05 Notifications & Alerts;
+2. P2B-05A Auth / Tenant / Plant / Onboarding;
+3. P2B-05D Production Operations;
+4. Unified Customer Statement / PDF;
+5. P2C-02 WhatsApp / Customer Communication;
+6. final combined release certification.
 
-Old task catalogues are historical/reference material. An old task ID is not executable unless it is listed as active here or in doc 44.
+Nothing else is a mandatory task for this branch.
 
-## 2. DONE on the integration branch
+## 2. Explicitly OUT OF SCOPE
+
+Do not plan, implement or block release on:
+
+- P2C-01 Curing / Ready-to-Sell Stock;
+- P2C-03 Referral Rewards;
+- Promotions / Subscription Credits;
+- P2C-04 Acquisition Attribution / Campaign / Partner;
+- P2C-05 Trial Activation / Adoption;
+- P2C-07 Contextual Help;
+- P2C-10 Customer Support / Assisted Service.
+
+Older documents for these modules are historical only.
+
+## 3. DONE
 
 | ID | Completed result | Status |
 |---|---|---|
@@ -31,209 +48,132 @@ Old task catalogues are historical/reference material. An old task ID is not exe
 | A03 | Tenant logo storage/API/Web profile UI | DONE |
 | A04 | Plant metadata + deterministic default-plant semantics | DONE |
 
-Evidence:
-- N07: `36-N07-NOTIFICATION-FINAL-CERTIFICATION.md`
-- A01: `39-A01-SESSION-CERTIFICATION.md`
-- A02: `40-A02-TENANT-PROFILE-CERTIFICATION.md`
-- A03: `41-A03-TENANT-LOGO-CERTIFICATION.md`
-- A04: `42-A04-PLANT-METADATA-DEFAULT-CERTIFICATION.md`
-
-Also completed and historical, not active tasks:
+Historical/completed and not active:
 - INT-00…INT-13 consolidation;
-- N00…N06 implementation;
+- N00…N06 Notifications implementation;
 - A00 baseline reconciliation.
 
-## 3. Already delivered / present — DO NOT REIMPLEMENT
+## 4. Already delivered — DO NOT REIMPLEMENT
 
-### From release/phase-2
+### release/phase-2
 
-The following are removed from development tracking:
+- P2C-11 plan entitlements / usage metering / tenant analytics;
+- P2C-12 / P2C-12.2 multi-plant responsibility / owner monitoring / multi-plant creation;
+- canonical persisted onboarding core + Web/Mobile resume;
+- Customer Statement baseline service/PDF/Web/Mobile endpoint consumption;
+- invoice PDF + Web/Mobile PDF download/share;
+- existing production create/recipe/material consumption/cost/stock-ledger behavior.
 
-- **A06 reimplementation** — existing persisted onboarding status + backend status API + Web/Mobile resume/routing already provide the canonical onboarding core. A07 only needs regression certification.
-- **P2C-11** — plan entitlements, usage metering, tenant analytics.
-- **P2C-12 / P2C-12.2** — multi-plant responsibility, owner monitoring, multi-plant creation/management.
-- **Customer Statement baseline** — statement service, PDF endpoint, Web statement and Mobile server-PDF download/share already exist.
-- **Invoice/native share baseline** — invoice PDF, Web download and Mobile authenticated PDF share already exist.
-- Existing production create/recipe/material-consumption/cost/stock-ledger functionality is authoritative and must not be rebuilt by D00-D08.
+### integration branch
 
-### Already consolidated on the integration branch
+- full Notifications implementation/certification;
+- A01-A04;
+- substantial A05 implementation;
+- unified statement export/itemization/multi-page PDF/Web-Mobile parity;
+- main backend/Web/Mobile WhatsApp/native customer communication implementation.
 
-Do not rebuild:
+## 5. ACTIVE mandatory work
 
-- unified statement export/itemization/multi-page PDF/Web-Mobile parity implementation;
-- P2C-02 invoice/statement/reminder/payment-receipt share implementation across backend/Web/Mobile.
-
-Only the residual hardening/certification tasks listed below remain.
-
-## 4. Mandatory active work
-
-### Auth / Tenant / Plant
+### Auth / Tenant / Plant / Onboarding
 
 | ID | Task | Status |
 |---|---|---|
-| A05 | Active-plant invalidation/reselection/access-removal safety certification + concrete gap fixes only | VERIFYING |
+| A05 | Active-plant invalidation/reselection/access-removal safety certification + concrete fixes only | VERIFYING |
 | A07 | Final Auth/Tenant/Plant/existing-Onboarding Web/Mobile/security regression | PENDING |
+
+A06 reimplementation is NOT_REQUIRED because release already has canonical onboarding status/resume.
 
 ### Production Operations
 
-| IDs | Scope | Status |
+| ID | Task | Status |
 |---|---|---|
-| D00–D08 | Machine/Shift → structured references → variance/cost → reversal/correction → reports → final certification | PENDING |
+| D00 | Machine/Shift masters | PENDING |
+| D01 | Structured production machine/shift/supervisor/planned-qty references | BLOCKED by D00 |
+| D02 | Material variance/process wastage analytics | BLOCKED |
+| D03 | Historical direct production cost extension | BLOCKED |
+| D04 | Production reversal engine | BLOCKED |
+| D05 | Reversal conflict/concurrency/exactly-once hardening | BLOCKED |
+| D06 | Correct Entry flow | BLOCKED |
+| D07 | Production history/report/alert integration | BLOCKED |
+| D08 | Production final certification | BLOCKED |
 
-### Customer Statement residual
+### Unified Customer Statement / PDF
 
 | ID | Task | Status |
 |---|---|---|
-| CS-R01 | Plant/RBAC + date/large-document + Unicode/document hardening | PENDING |
-| CS-R02 | Final financial/Web/Mobile parity and regression certification | PENDING |
+| CS-R01 | Statement plant/RBAC/date/large-document/Unicode hardening | PENDING |
+| CS-R02 | Final financial + Web/Mobile exact-server-PDF certification | BLOCKED by CS-R01 |
 
-### Curing & Ready Stock
-
-| IDs | Scope | Status |
-|---|---|---|
-| C01-01…C01-08 | Curing config/lot/posting/readiness/loss/reversal-sales safety/Web-Mobile/certification | BLOCKED by D08 |
-
-### Customer Communication residual
+### WhatsApp / Customer Communication
 
 | ID | Task | Status |
 |---|---|---|
-| W-R01 | Inherit central statement/invoice authorization + document hardening | BLOCKED by CS-R01 |
-| W-R02 | Final Web/Mobile communication certification | BLOCKED by W-R01/CS-R02 |
-
-### Referral / Promotions / Subscription Credits
-
-| IDs | Scope | Status |
-|---|---|---|
-| R03-01…R03-09 | Referral rules/binding/qualification/credit ledger/billing/promos/UX/admin/certification | PENDING |
-
-### Adoption
-
-| IDs | Scope | Status |
-|---|---|---|
-| AD05-01…AD05-08 | Adoption projection/milestones/activity/activation/reconciliation/UX/admin/certification | BLOCKED by A07 |
-
-### Acquisition Attribution
-
-| IDs | Scope | Status |
-|---|---|---|
-| AC04-01…AC04-05, AC04-07…AC04-08 | Attribution/capture/campaign/partner/activation/admin reporting/certification | BLOCKED by R03-09 + AD05-08 |
-
-### Minimum Contextual Help
-
-| IDs | Scope | Status |
-|---|---|---|
-| H07-00…H07-04 | Help registry/topics/Web-Mobile reader/safe lookup/certification | PENDING |
-
-### Customer Support
-
-| IDs | Scope | Status |
-|---|---|---|
-| SUP10-01…SUP10-08, SUP10-10…SUP10-12 | Tickets/messages/attachments/diagnostics/AI/human/realtime/callback/UX/console/certification | BLOCKED by H07-04; N07 already DONE |
+| W-R01 | Central source-security/document alignment | BLOCKED by CS-R01 |
+| W-R02 | Final Web/Mobile WhatsApp/native share certification | BLOCKED by W-R01 + CS-R02 |
 
 ### Final release certification
 
 | ID | Task | Status |
 |---|---|---|
-| REL00 | Mandatory scope/evidence closure | BLOCKED |
+| REL00 | Approved scope/evidence closure | BLOCKED |
 | REL01 | DB migration + tenant/plant/security/integrity certification | BLOCKED |
-| REL02 | Combined backend/Web/Mobile regression including existing P2C-11/P2C-12 | BLOCKED |
+| REL02 | Combined backend/Web/Mobile regression, including Notifications and touched P2C-11/P2C-12 behavior | BLOCKED |
 | REL03 | Production release-candidate review for PR to release/phase-2 | BLOCKED |
 
-## 5. Mandatory active task count after cleanup
+## 6. Current count
 
-| Track | Count |
+| Category | Count |
 |---|---:|
-| Auth/Tenant/Plant | 2 |
-| Production Operations | 9 |
-| Customer Statement residual | 2 |
-| Curing/Ready Stock | 8 |
-| Customer Communication residual | 2 |
-| Referral/Credits/Promotions | 9 |
-| Adoption | 8 |
-| Acquisition | 7 |
-| Contextual Help | 5 |
-| Customer Support | 11 |
-| Final Release Certification | 4 |
-| **Total mandatory active** | **67** |
+| Explicit DONE tasks | 5 |
+| Mandatory active tasks | 19 |
+| Currently VERIFYING | 1 |
+| Pending/blocked after current task | 18 |
 
-Current state:
+Do not use the old 92-task or 67-task counts.
 
-- **1 VERIFYING:** A05
-- **66 remaining mandatory tasks:** pending/blocked by dependencies
-- **5 explicit completed certification/development tasks:** N07 + A01-A04
-- historical consolidation and Phase-2-delivered capabilities are intentionally excluded from both the active and pending counts.
+Excluded P2C modules do not count as pending work.
 
-Do not use the old “92 tasks / 87 pending” number anymore.
-
-## 6. Removed non-development / optional tasks
-
-These must not inflate mandatory P0 tracking:
-
-### Pure gate/baseline tasks removed
-
-- C01-00
-- R03-00
-- AD05-00
-- AC04-00
-- SUP10-00
-- old CS00 baseline audit
-- old W00 baseline audit
-
-Their checks are embedded in the real active tasks.
-
-### Not required / conditional
-
-- old W05 Order/Challan sharing — NOT_REQUIRED while source domains are absent;
-- AC04-06 Partner Reward Status — optional commercial slice, not mandatory P0 unless explicitly approved;
-- SUP10-09 screen-sharing/provider assisted-access — optional, not mandatory P0 unless explicitly approved.
-
-## 7. Dependency graph
+## 7. Dependency order
 
 ```text
-A05 → A07 → AD05-01…08 ───────────┐
-                                   ├→ AC04-01…05,07…08
-R03-01…09 ────────────────────────┘
+A05 → A07
 
 D00 → D01 → D02/D03 → D04 → D05 → D06/D07 → D08
-D08 → C01-01…08
 
 CS-R01 → CS-R02
 CS-R01 → W-R01
 CS-R02 + W-R01 → W-R02
 
-H07-00…04 → SUP10-01…08,10…12
-N07 DONE ───→ SUP10 notification integration
-
-all mandatory tracks → REL00 → REL01/REL02 → REL03
+A07 + D08 + CS-R02 + W-R02 + Notifications DONE
+        → REL00 → REL01/REL02 → REL03
 ```
 
-Independent tasks may proceed only when their prerequisites are satisfied. Work one bounded task at a time and commit immediately.
+## 8. Next work
 
-## 8. Recommended next execution order
+Current task: **A05 verification**.
 
-1. Finish **A05 verification** and record certification.
-2. Complete **A07**.
-3. Start **D00** and continue Production through D08.
-4. In independent bounded slices, progress:
-   - CS-R01 → CS-R02;
-   - R03-01;
-   - H07-00.
-5. After D08: C01.
-6. After A07: AD05.
-7. After R03 + AD05: AC04.
-8. After H07: SUP10.
-9. After statement security: W-R01 → W-R02.
-10. REL00 → REL03.
-11. Only then open PR `integration/p0-production-ready → release/phase-2`.
+After A05:
+1. A07;
+2. D00-D08;
+3. CS-R01 → CS-R02;
+4. W-R01 → W-R02;
+5. REL00 → REL03.
 
-## 9. Definition of Done
+Independent work may proceed only when explicitly selected and dependency-safe.
 
-P0 is release-ready only when:
+## 9. Execution rules
 
-- every one of the 67 mandatory active tasks is DONE or explicitly removed with new evidence;
-- no unresolved P0 stock, ledger, billing, financial, security, privacy, document, notification, offline or cross-platform defect remains;
-- P2C-11/P2C-12 existing release behavior passes final regression;
-- populated-DB migrations are safe;
-- final release certification REL00-REL03 is complete.
+1. Read this tracker.
+2. Read doc 44.
+3. Verify current implementation before editing.
+4. Do not rebuild PRESENT/Phase-2 functionality.
+5. Do not execute excluded P2C modules.
+6. One bounded active task at a time.
+7. Manual/static architect + QA + Web/Mobile review as applicable.
+8. No CI and no GitHub workflow changes.
+9. Commit immediately after each safe change.
+10. Record evidence before marking DONE.
 
-No CI setup. No GitHub workflow changes.
+Then and only then:
+
+`integration/p0-production-ready → PR → release/phase-2`
