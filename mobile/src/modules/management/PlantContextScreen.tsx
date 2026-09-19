@@ -33,6 +33,8 @@ export function PlantContextScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const user = useAuthAccessStore((s) => s.user);
+  const plantReselectionRequired = useAuthAccessStore((s) => s.plantReselectionRequired);
+  const setPlantReselectionRequired = useAuthAccessStore((s) => s.setPlantReselectionRequired);
   const isOwner = user?.role.name === 'Owner';
   const active = useAppStore((s) => s.activePlantId);
   const setActive = useAppStore((s) => s.setActivePlantId);
@@ -67,8 +69,9 @@ export function PlantContextScreen() {
       const selected = await authApi.setActivePlant(id);
       await writeActivePlantPreference(selected.activePlantId);
       setActive(selected.activePlantId);
+      setPlantReselectionRequired(false);
       await qc.invalidateQueries();
-      if (reselectionWasRequired) router.replace('/(tabs)');
+      if (reselectionWasRequired || plantReselectionRequired) router.replace('/(tabs)');
     } catch {
       setError(t('management.savePlantFailed', { defaultValue: 'Could not save plant choice.' }));
     } finally {
