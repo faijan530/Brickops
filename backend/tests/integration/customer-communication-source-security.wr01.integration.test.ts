@@ -116,6 +116,21 @@ test("integration: W-R01 invoice and receipt share authorization inherits canoni
   assert.equal(payment.status, 201, JSON.stringify(payment.body));
   const paymentId = payment.body.data.id as string;
 
+  // A non-Owner with zero active Plant memberships must never regain legacy
+  // tenant-wide invoice visibility.
+  const zeroPlantManager = await createManager(owner, []);
+  const zeroPlantList = await owner.request
+    .get("/api/v1/invoices")
+    .set("Authorization", `Bearer ${zeroPlantManager.token}`);
+  assert.equal(zeroPlantList.status, 200, JSON.stringify(zeroPlantList.body));
+  assert.equal(zeroPlantList.body.data.total, 0);
+
+  const zeroPlantInvoice = await owner.request
+    .get(`/api/v1/invoices/${saleId}`)
+    .set("Authorization", `Bearer ${zeroPlantManager.token}`);
+  assert.equal(zeroPlantInvoice.status, 403, JSON.stringify(zeroPlantInvoice.body));
+  assert.equal(zeroPlantInvoice.body.error.code, "PLANT_ACCESS_FORBIDDEN");
+
   const manager = await createManager(owner, [plantB.id]);
 
   const deniedAuditBefore = await prisma.auditLog.count({
