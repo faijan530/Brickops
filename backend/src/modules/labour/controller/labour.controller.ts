@@ -117,6 +117,7 @@ export class LabourController {
     const pageSize = parseInt(req.query.pageSize as string) || 50;
     const plantId = typeof req.query.plantId === "string" ? req.query.plantId : undefined;
     const labourId = typeof req.query.labourId === "string" ? req.query.labourId : undefined;
+    const productionId = typeof req.query.productionId === "string" ? req.query.productionId : undefined;
     const categoryId = typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
     const entryMode = typeof req.query.entryMode === "string" ? (req.query.entryMode as never) : undefined;
     const fromDate = typeof req.query.fromDate === "string" ? req.query.fromDate : undefined;
@@ -129,6 +130,7 @@ export class LabourController {
       pageSize,
       plantId,
       labourId,
+      productionId,
       categoryId,
       entryMode,
       fromDate,
