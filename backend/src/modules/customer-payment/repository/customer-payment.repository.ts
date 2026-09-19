@@ -11,6 +11,10 @@ import {
 } from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { assertOutstandingConsistent } from "../../customer-summary/service/reconciliation";
 
 type PaymentWithLedgerType = {
@@ -330,6 +334,12 @@ export class CustomerPaymentRepository {
       throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
     }
 
+    const plantScope = await resolveOperationalPlantScope(
+      input.tenantId,
+      input.receivedByUserId,
+      tx
+    );
+
     let cashier: any = null;
     if (input.cashierId) {
       cashier = await tx.cashier.findFirst({
@@ -338,12 +348,17 @@ export class CustomerPaymentRepository {
       if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
       if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
 
-      const userPlants = await tx.userPlant.findMany({
-        where: { tenantId: input.tenantId, userId: input.receivedByUserId, isActive: true }
-      });
-      if (userPlants.length > 0 && !userPlants.some((up) => up.plantId === cashier.plantId)) {
-        throw new AppError("You do not have access to this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-      }
+      assertOperationalPlantAccess(
+        plantScope,
+        cashier.plantId,
+        "You do not have access to this plant"
+      );
+    } else if (!plantScope.allPlants && plantScope.plantIds.length === 0) {
+      throw new AppError(
+        "You do not have an active Plant responsibility for this payment",
+        403,
+        "PLANT_ACCESS_FORBIDDEN"
+      );
     }
 
     const outstandingSalesRaw = await tx.sale.findMany({
@@ -596,6 +611,7 @@ export class CustomerPaymentRepository {
         where: { id: input.paymentId, tenantId: input.tenantId },
         include: {
           customer: true,
+          cashier: { select: { plantId: true } },
           allocations: { select: { saleId: true, amount: true } }
         }
       });
@@ -622,23 +638,43 @@ export class CustomerPaymentRepository {
       const targetReplay = replay.paymentRows.find((row) => row.id === payment.id);
       const targetAllocations = replay.paymentAllocations.get(payment.id) ?? payment.allocations;
 
+      const plantScope = await resolveOperationalPlantScope(
+        input.tenantId,
+        input.userId,
+        tx
+      );
       const saleIds = new Set(targetAllocations.map((row) => row.saleId));
+      let hasPlantProvenance = Boolean(payment.cashier?.plantId);
+
+      if (payment.cashier?.plantId) {
+        assertOperationalPlantAccess(
+          plantScope,
+          payment.cashier.plantId,
+          "You are not authorized to reverse payments for this plant"
+        );
+      }
+
       if (saleIds.size > 0) {
         const plants = await tx.sale.findMany({
           where: { tenantId: input.tenantId, id: { in: [...saleIds] } },
           select: { plantId: true }
         });
-        const userPlants = await tx.userPlant.findMany({
-          where: { tenantId: input.tenantId, userId: input.userId },
-          select: { plantId: true }
-        });
-        if (userPlants.length > 0) {
-          const allowedPlantIds = new Set(userPlants.map((row) => row.plantId));
-          const forbidden = plants.some((row) => !allowedPlantIds.has(row.plantId));
-          if (forbidden) {
-            throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-          }
+        hasPlantProvenance = plants.length > 0;
+        for (const plant of plants) {
+          assertOperationalPlantAccess(
+            plantScope,
+            plant.plantId,
+            "You are not authorized to reverse payments for this plant"
+          );
         }
+      }
+
+      if (!hasPlantProvenance && !plantScope.allPlants && plantScope.plantIds.length === 0) {
+        throw new AppError(
+          "You do not have an active Plant responsibility for this payment reversal",
+          403,
+          "PLANT_ACCESS_FORBIDDEN"
+        );
       }
 
       if (payment.cashierId) {
