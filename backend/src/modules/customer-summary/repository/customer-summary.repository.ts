@@ -13,6 +13,7 @@ type ReceivableFilters = {
   salesDateFrom?: Date;
   salesDateTo?: Date;
   paymentStatus?: "DUE" | "PAID";
+  customerIds?: string[];
 };
 
 type CustomerReceivableRow = {
@@ -66,6 +67,7 @@ export class CustomerSummaryRepository {
           tenantId,
           deletedAt: null,
           status: "ACTIVE",
+          ...(filters?.customerIds ? { id: { in: filters.customerIds } } : {}),
           ...(search
             ? {
                 OR: [
@@ -88,7 +90,10 @@ export class CustomerSummaryRepository {
         orderBy: { createdAt: "desc" }
       }),
       prisma.customerAccountSummary.findMany({
-        where: { tenantId },
+        where: {
+          tenantId,
+          ...(filters?.customerIds ? { customerId: { in: filters.customerIds } } : {})
+        },
         select: {
           customerId: true,
           totalSales: true,
@@ -110,6 +115,7 @@ export class CustomerSummaryRepository {
         where: {
           tenantId,
           salesStatus: SalesStatus.COMPLETED,
+          ...(filters?.customerIds ? { customerId: { in: filters.customerIds } } : {}),
           ...(filters?.salesDateFrom || filters?.salesDateTo
             ? {
                 salesDate: {
@@ -232,31 +238,32 @@ export class CustomerSummaryRepository {
     };
   }
 
-  async getDashboard(tenantId: string) {
+  async getDashboard(tenantId: string, customerIds?: string[]) {
+    const customerScope = customerIds ? { customerId: { in: customerIds } } : {};
     const overdue30DaysCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const overdue60DaysCutoff = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
     const overdue90DaysCutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
 
     const [totals, outstandingRows, latestPayments, topOutstandingCustomers, overdueCustomers, agingRows] = await Promise.all([
-      prisma.customerAccountSummary.aggregate({ where: { tenantId }, _sum: { totalSales: true, totalReceived: true, currentOutstanding: true, availableAdvance: true } }),
-      prisma.customerAccountSummary.count({ where: { tenantId, currentOutstanding: { gt: 0 } } }),
+      prisma.customerAccountSummary.aggregate({ where: { tenantId, ...customerScope }, _sum: { totalSales: true, totalReceived: true, currentOutstanding: true, availableAdvance: true } }),
+      prisma.customerAccountSummary.count({ where: { tenantId, ...customerScope, currentOutstanding: { gt: 0 } } }),
       prisma.customerPayment.findMany({
-        where: { tenantId, status: "ACTIVE" },
+        where: { tenantId, status: "ACTIVE", ...customerScope },
         orderBy: { paymentDate: "desc" },
         take: 5,
         include: { customer: true }
       }),
       prisma.customerAccountSummary.findMany({
-        where: { tenantId, currentOutstanding: { gt: 0 } },
+        where: { tenantId, ...customerScope, currentOutstanding: { gt: 0 } },
         include: { customer: true },
         orderBy: [{ currentOutstanding: "desc" }, { updatedAt: "desc" }],
         take: 5
       }),
       prisma.customerAccountSummary.count({
-        where: { tenantId, currentOutstanding: { gt: 0 }, lastSaleDate: { lt: overdue30DaysCutoff } }
+        where: { tenantId, ...customerScope, currentOutstanding: { gt: 0 }, lastSaleDate: { lt: overdue30DaysCutoff } }
       }),
       prisma.customerAccountSummary.findMany({
-        where: { tenantId, currentOutstanding: { gt: 0 } },
+        where: { tenantId, ...customerScope, currentOutstanding: { gt: 0 } },
         select: { currentOutstanding: true, lastSaleDate: true }
       })
     ]);
