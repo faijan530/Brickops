@@ -1,5 +1,9 @@
 # P2C-10 Customer Support & Assisted Service — Small-Task PRD + DLD
 
+> **OUT OF CURRENT P0 SCOPE — 2026-09-19**  
+> Historical planning reference only. Do not execute or count these tasks for `integration/p0-production-ready`. Current authority is `01-P0-MASTER-TRACKER.md` + `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
+
+
 Execution branch: `integration/p0-production-ready`
 Hard gates for full module: P2A-05 notification delivery/realtime available; minimum P2C-07 help registry/knowledge lookup available.
 Boundary: support/help/diagnostics; no silent impersonation or unrestricted tenant database access.
