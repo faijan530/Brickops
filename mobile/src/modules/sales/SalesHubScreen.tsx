@@ -41,6 +41,7 @@ export function SalesHubScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const user = useAuthAccessStore((s) => s.user);
+  const canManageSales = user?.role.name === 'Owner' || user?.role.name === 'Manager';
   const plantId = useAppStore((s) => s.activePlantId);
   const locale: SupportedLocale = useAppStore((s) => s.locale) ?? 'en-IN';
 
@@ -174,22 +175,24 @@ export function SalesHubScreen() {
       {/* 2. Main Content Body */}
       <View style={styles.bodyContainer}>
         {/* Primary Action Button: + New Sale */}
-        <MotionView delay={20} duration={240} translateY={6}>
-          <PressableMotion
-            scaleOnPress={0.98}
-            style={styles.primaryActionButton}
-            onPress={() => router.push('/sales/new')}
-            accessibilityRole="button"
-            accessibilityLabel={t('sales.newSale', { defaultValue: 'New sale' })}
-          >
-            <View style={styles.plusCircle}>
-              <Plus size={16} color="#0D8A58" strokeWidth={3} />
-            </View>
-            <Text style={styles.primaryActionText}>
-              {t('sales.newSale', { defaultValue: 'New sale' })}
-            </Text>
-          </PressableMotion>
-        </MotionView>
+        {canManageSales ? (
+          <MotionView delay={20} duration={240} translateY={6}>
+            <PressableMotion
+              scaleOnPress={0.98}
+              style={styles.primaryActionButton}
+              onPress={() => router.push('/sales/new')}
+              accessibilityRole="button"
+              accessibilityLabel={t('sales.newSale', { defaultValue: 'New sale' })}
+            >
+              <View style={styles.plusCircle}>
+                <Plus size={16} color="#0D8A58" strokeWidth={3} />
+              </View>
+              <Text style={styles.primaryActionText}>
+                {t('sales.newSale', { defaultValue: 'New sale' })}
+              </Text>
+            </PressableMotion>
+          </MotionView>
+        ) : null}
 
         {/* 3. Financial Performance Summary (2 Metric Cards) */}
         <MotionView delay={40} duration={260} translateY={8}>
@@ -380,7 +383,7 @@ export function SalesHubScreen() {
                   ? 'Try choosing a different filter tab.'
                   : 'Create your first customer sale and invoice now.'}
               </Text>
-              {activeTab === 'ALL' ? (
+              {activeTab === 'ALL' && canManageSales ? (
                 <PressableMotion
                   scaleOnPress={0.96}
                   style={styles.emptyActionBtn}
