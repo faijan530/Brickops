@@ -122,6 +122,44 @@ export default function ProductionDashboardPage() {
             <KpiCard label="Damaged Stock" value={Number(data.damagedStockSummary.totalDamaged).toLocaleString()} tone="rose" />
           </section>
 
+          {data.operationsSummary ? (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="mb-3">
+                <h2 className="text-base font-semibold text-slate-900">Production intelligence</h2>
+                <p className="mt-1 text-xs text-slate-500">Posted-output operational signals for the selected period.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <KpiCard
+                  label="Reversed Entries"
+                  value={Number(data.operationsSummary.reversedProductionCount).toLocaleString()}
+                  tone="rose"
+                />
+                <KpiCard
+                  label="Entries With Overrides"
+                  value={Number(data.operationsSummary.productionWithOverridesCount).toLocaleString()}
+                  tone="amber"
+                />
+                <KpiCard
+                  label="Costed Production"
+                  value={Number(data.operationsSummary.costedProductionCount).toLocaleString()}
+                  tone="indigo"
+                />
+                <KpiCard
+                  label="Known Direct Cost"
+                  value={new Intl.NumberFormat("en-IN", {
+                    style: "currency",
+                    currency: "INR",
+                    maximumFractionDigits: 0
+                  }).format(Number(data.operationsSummary.knownDirectCost || 0))}
+                  tone="emerald"
+                />
+              </div>
+              <p className="mt-3 text-xs text-slate-500">
+                Known direct cost includes immutable material cost plus explicitly linked labour. Unlinked expenses are not inferred.
+              </p>
+            </section>
+          ) : null}
+
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {links.map((item) => (
               <Link key={item.href} href={item.href} className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-[#C2410C]">
