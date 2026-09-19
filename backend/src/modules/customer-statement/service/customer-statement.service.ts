@@ -66,6 +66,7 @@ export type CustomerStatementExportTransaction = {
   balanceAfter: number;
   note?: string | null;
   paymentMethod?: string | null;
+  paymentStatus?: string | null;
   sale?: {
     invoiceNumber: string;
     salesStatus?: string | null;
@@ -482,6 +483,7 @@ export class CustomerStatementService {
             balanceAfter: runningBalance,
             note: customerFacingNote(payment?.notes ?? row.notes),
             paymentMethod: payment?.paymentMethod ?? null,
+            paymentStatus: payment?.status ?? null,
             sale: saleDto
           };
         });
