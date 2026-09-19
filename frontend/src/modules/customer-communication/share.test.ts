@@ -109,6 +109,10 @@ describe("P2C-02 web share runtime fallback", () => {
 
     expect(result).toEqual({ started: true, message: "Share opened." });
     expect(share).toHaveBeenCalledTimes(1);
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Invoice",
+      text: "Customer message"
+    }));
     expect(open).not.toHaveBeenCalled();
   });
 
