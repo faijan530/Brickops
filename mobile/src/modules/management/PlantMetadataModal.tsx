@@ -62,7 +62,7 @@ export function PlantMetadataModal({
     try {
       await managementApi.setDefaultPlant(plant.id);
       await onSaved();
-      setFeedback('Default plant updated.');
+      onClose();
     } catch {
       setFeedback('Could not set this plant as default.');
     } finally {
