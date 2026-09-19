@@ -12,13 +12,12 @@ This directory is the single execution authority for consolidating all already-d
 
 1. Read `16-LOW-REASONING-AGENT-RUNBOOK.md`.
 2. Read `00-AGENT-EXECUTION-RULES.md`.
-3. Read `01-P0-MASTER-TRACKER.md`.
-4. Read `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
-5. Use `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` only as a verification reference for the active ID.
-6. Consult `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` when a task touches a product/business boundary.
-7. Execute only a dependency-unblocked mandatory ID listed in docs 01/44.
-8. Finish with REL00-REL03 / `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
-9. Only after final certification open the PR from `integration/p0-production-ready` to `release/phase-2`.
+3. Read `01-P0-MASTER-TRACKER.md` — this is the single scope/task authority.
+4. Use `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` only as a verification reference for the current active ID.
+5. Consult `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` when a task touches a product/business boundary.
+6. Execute only a dependency-unblocked mandatory ID listed in `01-P0-MASTER-TRACKER.md`.
+7. Finish with REL00-REL03 / `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
+8. Only after final certification open the PR from `integration/p0-production-ready` to `release/phase-2`.
 
 Historical INT/task catalogues are not an execution queue anymore.
 
@@ -48,13 +47,11 @@ This is intentionally optimized for low-reasoning agents and interrupted executi
 
 ## Active development tracker policy
 
-`01-P0-MASTER-TRACKER.md` is the **remaining-development-only** tracker.
+`01-P0-MASTER-TRACKER.md` is the **single authoritative scope and task tracker**. It contains completed scope, already-integrated scope, every remaining task, task details, dependency order and counts.
 
-Already delivered/completed work is intentionally removed from its active task tables and retained in evidence/audit documents.
+Supporting evidence:
+- `38-RELEASE-PHASE2-TRACKER-RECONCILIATION.md` — historical reconciliation.
+- `43-RELEASE-PHASE2-P0-TRACKER-REAUDIT.md` — scope correction evidence.
+- `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` — superseded pointer only.
 
-Release/Phase-2 reconciliation/cleanup authority:
-- `38-RELEASE-PHASE2-TRACKER-RECONCILIATION.md` — earlier reconciliation history.
-- `43-RELEASE-PHASE2-P0-TRACKER-REAUDIT.md` — latest cleanup evidence.
-- `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` — current detailed active scope.
-
-Do not re-add Phase-2-delivered, historical, gate-only or optional tasks as mandatory development work unless a concrete regression/new product decision explicitly reopens the smallest affected scope.
+Do not re-add Phase-2-delivered, historical or excluded product modules unless the product owner explicitly changes scope.
