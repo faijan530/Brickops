@@ -57,3 +57,12 @@ export const updateShiftSchema = z.object({
   params: idParams,
   query: z.object({})
 });
+
+
+export const listProductionSupervisorsSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({}),
+  query: z.object({
+    plantId: z.string().uuid()
+  }).strict()
+});
