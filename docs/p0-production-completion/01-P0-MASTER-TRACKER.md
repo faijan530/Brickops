@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00-D01 DONE; D02 ACTIVE; D03-D08 PENDING** |
+| Production Operations | **D00-D02 DONE; D03 ACTIVE; D04-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **15 active tasks**
-- **1 current task:** D02
-- **14 pending/blocked after D02**
+- **14 active tasks**
+- **1 current task:** D03
+- **13 pending/blocked after D03**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -169,18 +169,15 @@ Certified in:
 Result: additive Machine/Shift/Supervisor/Planned Quantity references are server-authoritative, snapshotted, Web/Mobile supported, offline-safe and legacy-shift compatible.
 
 ## D02 — Material Variance / Process Wastage Analytics
-**Status: ACTIVE**
+**Status: DONE**
 
-Expose:
-- standard material quantity;
-- actual material quantity;
-- variance quantity/percentage;
-- optional process-wastage analytics.
+Certified in:
+`49-D02-MATERIAL-VARIANCE-CERTIFICATION.md`
 
-No duplicate stock movement. Existing consumed quantity remains stock truth.
+Result: bounded DB-aggregated, unit-aware standard-vs-actual variance analytics are available with zero additional stock movement.
 
 ## D03 — Historical Direct Production Cost
-**Status: PENDING**
+**Status: ACTIVE**
 
 Extend current production cost snapshots safely:
 - material cost;
@@ -412,11 +409,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D02-D08 | 7 |
+| Production | D03-D08 | 6 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **15** |
+| **TOTAL REMAINING** |  | **14** |
 
 ---
 
@@ -424,10 +421,10 @@ Then open:
 
 ```text
 CURRENT
-D02
+D03
 
 PRODUCTION
-D02/D03 → D04 → D05 → D06/D07 → D08
+D03 → D04 → D05 → D06/D07 → D08
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
