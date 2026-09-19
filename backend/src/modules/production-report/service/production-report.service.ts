@@ -64,6 +64,31 @@ export class ProductionReportService {
     return { range, scope };
   }
 
+  async historyFilterOptions(input: {
+    tenantId: string;
+    userId: string;
+    plantId?: string;
+  }) {
+    const scope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (input.plantId) {
+      const plant = await prisma.plant.findFirst({
+        where: { tenantId: input.tenantId, id: input.plantId, deletedAt: null },
+        select: { id: true }
+      });
+      if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
+      assertOperationalPlantAccess(
+        scope,
+        input.plantId,
+        "You are not authorized to view production history filters for this plant"
+      );
+    }
+    return this.repo.historyFilterOptions({
+      tenantId: input.tenantId,
+      plantId: input.plantId,
+      plantIds: scope.allPlants ? undefined : scope.plantIds
+    });
+  }
+
   async directCost(input: VarianceInput) {
     const { range, scope } = await this.resolveScopeAndRange(
       input,
