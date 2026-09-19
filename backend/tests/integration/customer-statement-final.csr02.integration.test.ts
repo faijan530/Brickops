@@ -164,8 +164,20 @@ test("integration: CS-R02 financial lifecycle stays itemized, auditable, period-
     customerId
   });
 
+  assert.equal(full.summary.closingBalance, 30);
   assert.equal(full.summary.currentOutstanding, 60);
   assert.equal(full.summary.availableAdvance, 30);
+
+  const screen = await service.getStatement({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    customerId,
+    page: 1,
+    pageSize: 100
+  });
+  assert.equal(screen.statement.closingBalance, 30);
+  assert.equal(Number(screen.summary?.currentOutstanding ?? 0), 60);
+  assert.equal(Number(screen.summary?.availableAdvance ?? 0), 30);
 
   const firstSaleTx = full.transactions.find(
     (row) => row.type === "SALE" && row.sale?.invoiceNumber === sale1.body.data.invoiceNumber
