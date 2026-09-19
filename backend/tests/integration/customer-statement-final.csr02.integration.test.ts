@@ -330,3 +330,123 @@ test("integration: CS-R02 financial lifecycle stays itemized, auditable, period-
   assert.equal(String(afterRead.summary.totalReceived), String(beforeRead.summary.totalReceived));
   assert.equal(String(afterRead.stock.availableQuantity), String(beforeRead.stock.availableQuantity));
 });
+
+
+test("integration: CS-R02 GST statement uses immutable invoice snapshot amounts", async () => {
+  const owner = await registerTenant();
+  const validSellerGstin = "27ABCDE1234F1Z0";
+
+  const plant = await prisma.plant.create({
+    data: {
+      tenantId: owner.tenantId,
+      name: `CS-R02 GST Plant ${Date.now()}`,
+      address: "Pune, Maharashtra",
+      state: "Maharashtra",
+      district: "Pune",
+      status: "ACTIVE"
+    }
+  });
+  await prisma.userPlant.create({
+    data: {
+      tenantId: owner.tenantId,
+      userId: owner.userId,
+      plantId: plant.id,
+      isActive: true
+    }
+  });
+  const brick = await prisma.brickSize.create({
+    data: {
+      tenantId: owner.tenantId,
+      name: `CS-R02 GST Brick ${Date.now()}`,
+      sizeLabel: "4x8",
+      status: "ACTIVE"
+    }
+  });
+  const customer = await prisma.customer.create({
+    data: {
+      tenantId: owner.tenantId,
+      name: `CS-R02 GST Buyer ${Date.now()}`,
+      state: "Maharashtra",
+      address: "Pune, Maharashtra",
+      status: "ACTIVE"
+    }
+  });
+  await prisma.finishedGoodsStock.create({
+    data: {
+      tenantId: owner.tenantId,
+      plantId: plant.id,
+      brickSizeId: brick.id,
+      availableQuantity: 100
+    }
+  });
+
+  const registration = await owner.request
+    .put("/api/v1/sales/gst/registration")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      plantId: plant.id,
+      gstRegistered: true,
+      gstin: validSellerGstin,
+      legalName: "CS-R02 GST Industries",
+      address: "Pune, Maharashtra",
+      stateCode: "27"
+    });
+  assert.equal(registration.status, 200, JSON.stringify(registration.body));
+
+  const profile = await owner.request
+    .put("/api/v1/sales/gst/item-profile")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      itemType: "FINISHED_GOOD",
+      brickSizeId: brick.id,
+      hsnCode: "6815",
+      taxability: "TAXABLE",
+      gstRate: 18,
+      sourceNote: "CS-R02 statement GST fixture"
+    });
+  assert.equal(profile.status, 200, JSON.stringify(profile.body));
+
+  const sale = await owner.request
+    .post("/api/v1/sales")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      plantId: plant.id,
+      customerId: customer.id,
+      salesDate: new Date().toISOString(),
+      idempotencyKey: `cs-r02-gst-sale-${Date.now()}`,
+      invoiceType: "GST",
+      pricingTaxMode: "EXCLUSIVE_OF_TAX",
+      transportCharge: 100,
+      items: [{
+        itemType: "FINISHED_GOOD",
+        brickSizeId: brick.id,
+        quantity: 10,
+        rate: 100
+      }]
+    });
+  assert.equal(sale.status, 201, JSON.stringify(sale.body));
+
+  const statement = await new CustomerStatementService().getStatementExport({
+    tenantId: owner.tenantId,
+    userId: owner.userId,
+    customerId: customer.id
+  });
+
+  const saleTx = statement.transactions.find(
+    (row) => row.type === "SALE" && row.sale?.invoiceNumber === sale.body.data.invoiceNumber
+  );
+  assert.ok(saleTx?.sale);
+  assert.equal(saleTx.sale.items.length, 1);
+  assert.equal(saleTx.sale.items[0].quantity, 10);
+  assert.equal(saleTx.sale.items[0].rate, 100);
+  assert.equal(saleTx.sale.items[0].amount, 1000);
+  assert.equal(saleTx.sale.transportCharge, 100);
+  assert.equal(saleTx.sale.gstAmount, 198);
+  assert.equal(saleTx.sale.totalAmount, 1298);
+
+  const pdfText = buildCustomerStatementPdf(statement).toString("latin1");
+  assert.match(pdfText, /GST/);
+  assert.match(pdfText, /Transportation/);
+  assert.match(pdfText, /Invoice Total/);
+  assert.match(pdfText, /4x8/);
+});
