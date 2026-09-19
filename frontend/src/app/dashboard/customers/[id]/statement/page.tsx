@@ -86,6 +86,7 @@ export default function CustomerStatementPage() {
   const purchaseTotal = Number(statement.data?.summary?.totalSales ?? 0);
   const paymentTotal = Number(statement.data?.summary?.totalReceived ?? 0);
   const outstanding = Number(statement.data?.summary?.currentOutstanding ?? 0);
+  const hasPeriodFilter = Boolean(dateFrom || dateTo);
   const adjustments = outstanding - (purchaseTotal - paymentTotal);
 
   const refreshAll = async () => {
@@ -284,11 +285,18 @@ export default function CustomerStatementPage() {
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="Total Sales" value={formatCurrency(purchaseTotal)} />
-        <Metric label="Total Received" value={formatCurrency(paymentTotal)} />
-        <Metric label="Outstanding Receivable" value={formatCurrency(outstanding)} tone={outstanding > 0 ? "danger" : "default"} />
-        <Metric label="Available Customer Advance" value={formatCurrency(Number(statement.data?.summary?.availableAdvance ?? 0))} tone="success" />
+      <section className="space-y-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Metric label={hasPeriodFilter ? "All-time Sales" : "Total Sales"} value={formatCurrency(purchaseTotal)} />
+          <Metric label={hasPeriodFilter ? "All-time Received" : "Total Received"} value={formatCurrency(paymentTotal)} />
+          <Metric label="Current Outstanding" value={formatCurrency(outstanding)} tone={outstanding > 0 ? "danger" : "default"} />
+          <Metric label="Current Customer Advance" value={formatCurrency(Number(statement.data?.summary?.availableAdvance ?? 0))} tone="success" />
+        </div>
+        {hasPeriodFilter ? (
+          <p className="text-xs text-slate-500">
+            Date filters apply to the ledger, opening/closing balance and exported PDF. The account cards above remain current/all-time values.
+          </p>
+        ) : null}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
