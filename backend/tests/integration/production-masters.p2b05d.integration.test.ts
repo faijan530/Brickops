@@ -47,6 +47,14 @@ test("integration: D00 production machine and shift masters are plant-scoped and
     .set("Authorization", `Bearer ${owner.token}`)
     .send({ plantId: plantB.id, name: "Hydraulic Press 1", code: "HP-01" });
   assert.equal(machineB.status, 201, JSON.stringify(machineB.body));
+  const machineBId = machineB.body.data.id as string;
+
+  const foreignMachine = await otherTenant.request
+    .post("/api/v1/production-masters/machines")
+    .set("Authorization", `Bearer ${otherTenant.token}`)
+    .send({ plantId: foreignPlant.id, name: "Foreign Machine", code: "FOREIGN-01" });
+  assert.equal(foreignMachine.status, 201, JSON.stringify(foreignMachine.body));
+  const foreignMachineId = foreignMachine.body.data.id as string;
 
   const duplicateCode = await owner.request
     .post("/api/v1/production-masters/machines")
@@ -148,6 +156,20 @@ test("integration: D00 production machine and shift masters are plant-scoped and
     .set("Authorization", `Bearer ${managerToken}`)
     .send({ plantId: plantB.id, name: "Forbidden Machine" });
   assert.equal(managerPlantBCreate.status, 403, JSON.stringify(managerPlantBCreate.body));
+
+  const managerPlantBUpdate = await owner.request
+    .patch(`/api/v1/production-masters/machines/${machineBId}`)
+    .set("Authorization", `Bearer ${managerToken}`)
+    .send({ name: "Forbidden Rename" });
+  assert.equal(managerPlantBUpdate.status, 403, JSON.stringify(managerPlantBUpdate.body));
+  assert.equal(managerPlantBUpdate.body.error.code, "PLANT_ACCESS_FORBIDDEN");
+
+  const crossTenantMachineUpdate = await owner.request
+    .patch(`/api/v1/production-masters/machines/${foreignMachineId}`)
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({ name: "Cross Tenant Rename" });
+  assert.equal(crossTenantMachineUpdate.status, 404, JSON.stringify(crossTenantMachineUpdate.body));
+  assert.equal(crossTenantMachineUpdate.body.error.code, "PRODUCTION_MACHINE_NOT_FOUND");
 
   const managerPlantACreate = await owner.request
     .post("/api/v1/production-masters/machines")
