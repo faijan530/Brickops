@@ -349,6 +349,7 @@ model User {
   materialStockLedgerEntries MaterialStockLedger[] @relation("MaterialStockLedgerCreatedByUser")
   materialAdjustments        MaterialAdjustment[]  @relation("MaterialAdjustmentCreatedByUser")
   productionsCreated         Production[]          @relation("ProductionCreatedByUser")
+  supervisedProductions      Production[]          @relation("ProductionSupervisorUser")
   overriddenConsumptions    ProductionMaterialConsumption[] @relation("ProductionConsumptionOverrideActor")
   productionLedgersCreated   ProductionLedger[]    @relation("ProductionLedgerCreatedByUser")
   labourEntriesCreated       LabourEntry[]         @relation("LabourEntryCreatedByUser")
@@ -464,8 +465,9 @@ model ProductionMachine {
   updatedAt DateTime     @updatedAt
   deletedAt DateTime?
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  plant  Plant  @relation(fields: [plantId], references: [id])
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  plant       Plant        @relation(fields: [plantId], references: [id])
+  productions Production[]
 
   @@unique([tenantId, plantId, name])
   @@unique([tenantId, plantId, code])
@@ -484,8 +486,9 @@ model ProductionShift {
   updatedAt DateTime     @updatedAt
   deletedAt DateTime?
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  plant  Plant  @relation(fields: [plantId], references: [id])
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  plant       Plant        @relation(fields: [plantId], references: [id])
+  productions Production[]
 
   @@unique([tenantId, plantId, name])
   @@index([tenantId, plantId, status])
@@ -1099,6 +1102,13 @@ model Production {
   brickSizeId      String   @db.Uuid
   productionDate   DateTime
   shift            String?
+  machineId        String?  @db.Uuid
+  machineName      String?
+  shiftId          String?  @db.Uuid
+  shiftName        String?
+  supervisorUserId String?  @db.Uuid
+  supervisorName   String?
+  plannedQuantity  Decimal? @db.Decimal(14, 0)
   quantityProduced Decimal  @db.Decimal(14, 0)
   notes            String?
   idempotencyKey   String?
@@ -1113,6 +1123,9 @@ model Production {
   plant                Plant                           @relation(fields: [plantId], references: [id])
   brickSize            BrickSize                       @relation(fields: [brickSizeId], references: [id])
   createdByUser        User                            @relation("ProductionCreatedByUser", fields: [createdBy], references: [id])
+  machine              ProductionMachine?              @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  structuredShift      ProductionShift?                @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  supervisor           User?                           @relation("ProductionSupervisorUser", fields: [supervisorUserId], references: [id], onDelete: SetNull)
   materialConsumptions ProductionMaterialConsumption[]
   labourEntries        LabourEntry[]
   recipe              ProductionRecipe?              @relation(fields: [recipeId], references: [id], onDelete: SetNull)
@@ -1120,6 +1133,9 @@ model Production {
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, productionDate])
+  @@index([tenantId, machineId])
+  @@index([tenantId, shiftId])
+  @@index([tenantId, supervisorUserId])
 }
 
 model ProductionMaterialConsumption {
