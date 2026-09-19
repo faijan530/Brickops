@@ -161,6 +161,24 @@ export default function MoreScreen() {
                 <PressableMotion
                   scaleOnPress={0.98}
                   style={styles.navRow}
+                  onPress={() => router.push('/business-profile')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Business profile"
+                >
+                  <View style={[styles.iconTile, styles.orangeTile]}>
+                    <Building2 size={20} color="#F97316" />
+                  </View>
+                  <View style={styles.rowContent}>
+                    <Text style={styles.rowTitle}>Business profile</Text>
+                    <Text style={styles.rowSub}>Identity, contact, GST & timezone</Text>
+                  </View>
+                  <ChevronRight size={18} color="#94A3B8" />
+                </PressableMotion>
+                <View style={styles.divider} />
+
+                <PressableMotion
+                  scaleOnPress={0.98}
+                  style={styles.navRow}
                   onPress={() => router.push('/control')}
                   accessibilityRole="button"
                   accessibilityLabel="Owner Control"
