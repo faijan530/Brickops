@@ -3,6 +3,118 @@ import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 
 export class LabourRepository {
+  private async applyProductionLabourCost(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      plantId: string;
+      productionId: string;
+      workEntryId: string;
+      labourId: string;
+      labourName: string;
+      workDate: Date;
+      amount: Prisma.Decimal;
+      reverse?: boolean;
+      reason?: string;
+    }
+  ) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`production-cost:${input.tenantId}:${input.productionId}`}, 0))`;
+
+    const production = await tx.production.findFirst({
+      where: {
+        tenantId: input.tenantId,
+        id: input.productionId,
+        plantId: input.plantId
+      },
+      select: {
+        id: true,
+        quantityProduced: true,
+        costSnapshot: true
+      }
+    });
+    if (!production) {
+      throw new AppError(
+        "Linked production was not found in the selected plant",
+        400,
+        "LABOUR_PRODUCTION_INVALID"
+      );
+    }
+    if (!production.costSnapshot) {
+      throw new AppError(
+        "Production cost snapshot is unavailable for this production",
+        409,
+        "PRODUCTION_COST_SNAPSHOT_UNAVAILABLE"
+      );
+    }
+
+    const snapshot = production.costSnapshot;
+    const currentLabourCost = snapshot.labourCost ?? new Prisma.Decimal(0);
+    const nextLabourCost = input.reverse
+      ? currentLabourCost.sub(input.amount)
+      : currentLabourCost.add(input.amount);
+
+    if (nextLabourCost.lt(0)) {
+      throw new AppError(
+        "Production labour cost cannot become negative",
+        409,
+        "PRODUCTION_LABOUR_COST_CONFLICT"
+      );
+    }
+
+    const directExpenseCost = snapshot.directExpenseCost ?? new Prisma.Decimal(0);
+    const totalDirectCost = snapshot.totalMaterialCost.add(nextLabourCost).add(directExpenseCost);
+    const directCostPerBrick = production.quantityProduced.gt(0)
+      ? totalDirectCost.div(production.quantityProduced).toDecimalPlaces(4)
+      : new Prisma.Decimal(0);
+
+    const existingBreakdown = Array.isArray(snapshot.labourBreakdown)
+      ? snapshot.labourBreakdown.map((row) =>
+          row && typeof row === "object" && !Array.isArray(row)
+            ? { ...(row as Record<string, unknown>) }
+            : { value: row }
+        )
+      : [];
+
+    let labourBreakdown: Array<Record<string, unknown>>;
+    if (input.reverse) {
+      labourBreakdown = existingBreakdown.map((row) =>
+        row.workEntryId === input.workEntryId
+          ? {
+              ...row,
+              status: "REVERSED",
+              reversedAt: new Date().toISOString(),
+              reversalReason: input.reason ?? null
+            }
+          : row
+      );
+    } else {
+      labourBreakdown = [
+        ...existingBreakdown,
+        {
+          workEntryId: input.workEntryId,
+          labourId: input.labourId,
+          labourName: input.labourName,
+          workDate: input.workDate.toISOString(),
+          amount: input.amount.toDecimalPlaces(2).toString(),
+          status: "ACTIVE",
+          linkedAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    await tx.productionCostSnapshot.update({
+      where: { productionId: input.productionId },
+      data: {
+        labourCost: nextLabourCost.toDecimalPlaces(2),
+        totalDirectCost: totalDirectCost.toDecimalPlaces(2),
+        directCostPerBrick,
+        labourBreakdown: labourBreakdown as never,
+        calculationVersion: 2,
+        costCoverage: "MATERIAL_PLUS_LINKED_LABOUR"
+      }
+    });
+  }
+
   findLabourById(tenantId: string, id: string) {
     return prisma.labour.findFirst({
       where: { tenantId, id, deletedAt: null },
@@ -248,6 +360,7 @@ export class LabourRepository {
     tenantId: string;
     plantId: string;
     labourId: string;
+    productionId?: string;
     workDate: Date;
     categoryId: string;
     entryMode?: LabourEntryMode;
@@ -286,6 +399,7 @@ export class LabourRepository {
           tenantId: input.tenantId,
           plantId: input.plantId,
           labourId: input.labourId,
+          productionId: input.productionId ?? null,
           workDate: input.workDate,
           labourCategoryId: category.id,
           categoryId: null,
@@ -319,6 +433,19 @@ export class LabourRepository {
           lastWorkDate: input.workDate
         }
       });
+
+      if (input.productionId) {
+        await this.applyProductionLabourCost(tx, {
+          tenantId: input.tenantId,
+          plantId: input.plantId,
+          productionId: input.productionId,
+          workEntryId: entry.id,
+          labourId: labour.id,
+          labourName: labour.name,
+          workDate: input.workDate,
+          amount: input.finalAmount
+        });
+      }
 
       const ledgerRemarks = input.remarks || (mode === LabourEntryMode.CUSTOM_WORK ? `${category.name} - Custom Work` : `${category.name} - ${input.workType}`);
 
@@ -513,6 +640,26 @@ export class LabourRepository {
         data: { status: "REVERSED" }
       });
 
+      if (entry.productionId) {
+        const labour = await tx.labour.findUnique({
+          where: { id: entry.labourId },
+          select: { id: true, name: true }
+        });
+        if (!labour) throw new AppError("Labourer not found", 404, "LABOUR_NOT_FOUND");
+        await this.applyProductionLabourCost(tx, {
+          tenantId: input.tenantId,
+          plantId: entry.plantId,
+          productionId: entry.productionId,
+          workEntryId: entry.id,
+          labourId: entry.labourId,
+          labourName: labour.name,
+          workDate: entry.workDate,
+          amount: entry.finalAmount,
+          reverse: true,
+          reason: input.reason
+        });
+      }
+
       const ledger = await tx.labourLedger.create({
         data: {
           tenantId: input.tenantId,
@@ -554,6 +701,7 @@ export class LabourRepository {
     pageSize: number;
     plantId?: string;
     labourId?: string;
+    productionId?: string;
     categoryId?: string;
     entryMode?: LabourEntryMode;
     fromDate?: string;
@@ -564,6 +712,7 @@ export class LabourRepository {
       tenantId: input.tenantId,
       ...(input.plantId ? { plantId: input.plantId } : input.allowedPlantIds ? { plantId: { in: input.allowedPlantIds } } : {}),
       ...(input.labourId ? { labourId: input.labourId } : {}),
+      ...(input.productionId ? { productionId: input.productionId } : {}),
       ...(input.categoryId ? { OR: [{ labourCategoryId: input.categoryId }, { categoryId: input.categoryId }] } : {}),
       ...(input.entryMode ? { entryMode: input.entryMode } : {}),
       ...(input.fromDate || input.toDate
@@ -581,6 +730,7 @@ export class LabourRepository {
         where,
         include: {
           labour: { select: { id: true, name: true, mobile: true } },
+          production: { select: { id: true, productionDate: true, quantityProduced: true } },
           plant: { select: { id: true, name: true } },
           category: { select: { id: true, name: true } },
           labourCategory: { select: { id: true, name: true } },
