@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useAppStore } from '@/core/state/app-store';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 import {
   readActivePlantPreference,
   writeActivePlantPreference,
@@ -26,14 +27,18 @@ import { Screen } from '@/design-system/components/Screen';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import { authApi } from '@/modules/auth/api';
 import { managementApi, type PlantOption } from './api';
+import { PlantMetadataModal } from './PlantMetadataModal';
 
 export function PlantContextScreen() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const user = useAuthAccessStore((s) => s.user);
+  const isOwner = user?.role.name === 'Owner';
   const active = useAppStore((s) => s.activePlantId);
   const setActive = useAppStore((s) => s.setActivePlantId);
   const [error, setError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [metadataPlant, setMetadataPlant] = useState<PlantOption | null>(null);
 
   const q = useQuery({
     queryKey: ['management', 'plants'],
@@ -187,6 +192,7 @@ export function PlantContextScreen() {
                     isSelected={isSelected}
                     isSaving={isSaving}
                     onPress={() => void choose(plant.id)}
+                    onManage={isOwner ? () => setMetadataPlant(plant) : undefined}
                     delay={idx * 40}
                   />
                 );
@@ -208,6 +214,15 @@ export function PlantContextScreen() {
           </View>
         </MotionView>
       </View>
+
+      <PlantMetadataModal
+        plant={metadataPlant}
+        onClose={() => setMetadataPlant(null)}
+        onSaved={async () => {
+          await q.refetch();
+          await qc.invalidateQueries({ queryKey: ['management'] });
+        }}
+      />
     </Screen>
   );
 }
@@ -220,12 +235,14 @@ function PlantCard({
   isSelected,
   isSaving,
   onPress,
+  onManage,
   delay = 0,
 }: {
   plant: PlantOption;
   isSelected: boolean;
   isSaving: boolean;
   onPress: () => void;
+  onManage?: () => void;
   delay?: number;
 }) {
   const { t } = useTranslation();
@@ -293,6 +310,19 @@ function PlantCard({
           )}
         </View>
       </PressableMotion>
+      {onManage ? (
+        <PressableMotion
+          onPress={onManage}
+          scaleOnPress={0.98}
+          style={styles.manageDetailsButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Manage ${plant.name} details`}
+        >
+          <Text style={styles.manageDetailsText}>
+            {plant.isDefault ? 'Default plant · Manage details' : 'Manage plant details'}
+          </Text>
+        </PressableMotion>
+      ) : null}
     </MotionView>
   );
 }
@@ -549,6 +579,22 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
+  },
+
+  manageDetailsButton: {
+    minHeight: 38,
+    marginTop: 7,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+    backgroundColor: '#F0FDF4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manageDetailsText: {
+    color: '#047857',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
 
   // Skeleton
