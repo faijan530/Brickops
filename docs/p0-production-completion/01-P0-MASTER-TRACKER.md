@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00-D05 DONE; D06 ACTIVE; D07-D08 PENDING** |
+| Production Operations | **D00-D06 DONE; D07 ACTIVE; D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **11 active tasks**
-- **1 current task:** D06
-- **10 pending/blocked after D06**
+- **10 active tasks**
+- **1 current task:** D07
+- **9 pending/blocked after D07**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -201,7 +201,7 @@ Certified in:
 Result: downstream consumption fails with explicit stock conflict; reversal/retry and sale-vs-reversal races are lock-safe and exactly-once.
 
 ## D06 — Correct Entry Flow
-**Status: ACTIVE**
+**Status: DONE**
 
 Correction means:
 1. reverse incorrect production;
@@ -395,11 +395,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D06-D08 | 3 |
+| Production | D07-D08 | 2 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **11** |
+| **TOTAL REMAINING** |  | **10** |
 
 ---
 
@@ -407,10 +407,10 @@ Then open:
 
 ```text
 CURRENT
-D06
+D07
 
 PRODUCTION
-D06/D07 → D08
+D07 → D08
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
