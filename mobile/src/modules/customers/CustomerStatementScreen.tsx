@@ -231,6 +231,13 @@ export function CustomerStatementScreen() {
                 </View>
               </MotionView>
 
+              <MotionView delay={45} duration={220} translateY={3}>
+                <View style={s.periodNote}>
+                  <Text style={s.periodNoteTitle}>Statement period</Text>
+                  <Text style={s.periodNoteValue}>All time</Text>
+                </View>
+              </MotionView>
+
               {/* 3. Export PDF Action Button */}
               <MotionView delay={50} duration={240} translateY={4}>
                 <PressableMotion
@@ -473,6 +480,28 @@ const s = StyleSheet.create({
     height: 32,
     backgroundColor: '#E2E8F0',
     marginHorizontal: 12,
+  },
+
+  periodNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  periodNoteTitle: {
+    color: '#64748B',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  periodNoteValue: {
+    color: '#0F172A',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
 
   /* Export Button */
