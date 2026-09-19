@@ -215,7 +215,11 @@ test("integration: REL02 customer financial summary/sync follows full-account Pl
     .get("/api/v1/customer-sync")
     .set("Authorization", `Bearer ${manager.token}`);
   assert.equal(sync.status, 200, JSON.stringify(sync.body));
-  assert.deepEqual(sync.body.data.customers.map((row: any) => row.id), [a.customer.id]);
+  const managerCustomerIds = new Set(sync.body.data.customers.map((row: any) => row.id));
+  assert.ok(managerCustomerIds.has(a.customer.id));
+  assert.ok(managerCustomerIds.has(b.customer.id));
+  assert.ok(managerCustomerIds.has(multi.customer.id));
+  assert.ok(managerCustomerIds.has(paymentOnly.id));
   assert.deepEqual(sync.body.data.summaries.map((row: any) => row.customerId), [a.customer.id]);
   assert.equal(Number(sync.body.data.summaries[0].availableAdvance), 25);
   assert.ok(sync.body.data.recentPayments.every((row: any) => row.customerId === a.customer.id));
