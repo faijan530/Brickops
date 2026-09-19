@@ -1,5 +1,3 @@
-import { AppError } from "../../../core/exceptions/app-error";
-import { CustomerRepository } from "../../customer/repository/customer.repository";
 import { CustomerSummaryRepository } from "../repository/customer-summary.repository";
 import { buildSalesReportDateRangeLabel, formatSalesReportDate, formatSalesReportDateTime } from "../../sales/service/sales-report-format";
 import { buildCustomerOutstandingReportPdf } from "./customer-outstanding-report-pdf";
@@ -7,7 +5,6 @@ import { CustomerStatementService } from "../../customer-statement/service/custo
 
 export class CustomerSummaryService {
   private readonly repo = new CustomerSummaryRepository();
-  private readonly customerRepo = new CustomerRepository();
   private readonly statementService = new CustomerStatementService();
 
   async getByCustomer(tenantId: string, userId: string, customerId: string) {
