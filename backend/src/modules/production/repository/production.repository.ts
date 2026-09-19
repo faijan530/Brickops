@@ -104,6 +104,7 @@ export class ProductionRepository {
     supervisorUserId?: string;
     supervisorName?: string;
     plannedQuantity?: Prisma.Decimal;
+    correctionOfProductionId?: string;
     quantityProduced: Prisma.Decimal;
     notes?: string;
     recipeId?: string;
