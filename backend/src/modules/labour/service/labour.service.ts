@@ -1,6 +1,10 @@
 import { Prisma, LabourWorkType, LabourEntryMode, ExpensePaymentMethod } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { LabourRepository } from "../repository/labour.repository";
 
 export class LabourService {
@@ -11,15 +15,11 @@ export class LabourService {
   }
 
   private async checkPlantAccess(tenantId: string, userId: string, targetPlantId?: string): Promise<string[] | undefined> {
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    if (userPlants.length === 0) return undefined; // Admin/Owner with global access
-    const allowedPlantIds = userPlants.map((p) => p.plantId);
-
-    if (targetPlantId && !allowedPlantIds.includes(targetPlantId)) {
-      throw new AppError("You are not authorized for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+    const scope = await resolveOperationalPlantScope(tenantId, userId);
+    if (targetPlantId) {
+      assertOperationalPlantAccess(scope, targetPlantId, "You are not authorized for this plant");
     }
-
-    return allowedPlantIds;
+    return scope.allPlants ? undefined : scope.plantIds;
   }
 
   async listLabours(input: {
