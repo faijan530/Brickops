@@ -19,6 +19,7 @@ export const createProductionSchema = z.object({
     shiftId: z.string().uuid().optional(),
     supervisorUserId: z.string().uuid().optional(),
     plannedQuantity: z.coerce.number().int().positive().optional(),
+    correctionOfProductionId: z.string().uuid().optional(),
     quantityProduced: z.coerce.number().positive(),
     recipeId: z.string().uuid().optional(),
     recipeName: z.string().optional(),
