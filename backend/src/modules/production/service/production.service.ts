@@ -99,6 +99,7 @@ export class ProductionService {
     shiftId?: string;
     supervisorUserId?: string;
     plannedQuantity?: number;
+    correctionOfProductionId?: string;
     quantityProduced: number;
     notes?: string;
     recipeId?: string;
@@ -229,6 +230,42 @@ export class ProductionService {
       }
     }
 
+    if (input.correctionOfProductionId) {
+      const source = await prisma.production.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          id: input.correctionOfProductionId,
+          plantId: input.plantId
+        },
+        select: {
+          id: true,
+          status: true,
+          correction: { select: { id: true } }
+        }
+      });
+      if (!source) {
+        throw new AppError(
+          "Original production for correction was not found in the selected plant",
+          404,
+          "PRODUCTION_CORRECTION_SOURCE_NOT_FOUND"
+        );
+      }
+      if (source.status !== "REVERSED") {
+        throw new AppError(
+          "Production must be reversed before creating a corrected entry",
+          409,
+          "PRODUCTION_CORRECTION_SOURCE_NOT_REVERSED"
+        );
+      }
+      if (source.correction) {
+        throw new AppError(
+          "A corrected production already exists for this original entry",
+          409,
+          "PRODUCTION_CORRECTION_ALREADY_EXISTS"
+        );
+      }
+    }
+
     if (input.recipeId) {
       const recipe = await prisma.productionRecipe.findFirst({
         where: { tenantId: input.tenantId, id: input.recipeId, brickSizeId: input.brickSizeId, isActive: true, deletedAt: null },
@@ -284,6 +321,7 @@ export class ProductionService {
         plannedQuantity: typeof input.plannedQuantity === "number"
           ? new Prisma.Decimal(input.plannedQuantity)
           : undefined,
+        correctionOfProductionId: input.correctionOfProductionId,
         quantityProduced: new Prisma.Decimal(input.quantityProduced),
         notes: input.notes,
         recipeId: input.recipeId,
