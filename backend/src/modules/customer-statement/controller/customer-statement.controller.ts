@@ -9,6 +9,19 @@ const safeFilePart = (value: string) => {
   return normalized.slice(0, 60) || "customer";
 };
 
+const unicodeFilePart = (value: string) =>
+  value
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[\\/:"<>|?*]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60) || "customer";
+
+const encodeRfc5987 = (value: string) =>
+  encodeURIComponent(value).replace(/['()*]/g, (char) =>
+    `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+
 export class CustomerStatementController {
   private readonly service = new CustomerStatementService();
 
@@ -51,6 +64,8 @@ export class CustomerStatementController {
       dateTo
     });
 
+    const pdf = buildCustomerStatementPdf(data);
+
     await prisma.auditLog.create({
       data: {
         tenantId: req.auth!.tenantId,
@@ -62,20 +77,23 @@ export class CustomerStatementController {
           customerId: String(req.params.customerId),
           dateFrom: dateFrom ?? null,
           dateTo: dateTo ?? null,
-          transactionCount: data.transactions.length
+          transactionCount: data.transactions.length,
+          byteLength: pdf.length
         } as never,
         ipAddress: req.ip
       }
     });
-
-    const pdf = buildCustomerStatementPdf(data);
     const period = data.period.dateFrom || data.period.dateTo
       ? `${data.period.dateFrom?.slice(0, 10) ?? "beginning"}-to-${data.period.dateTo?.slice(0, 10) ?? "now"}`
       : "all-time";
     const fileName = `${safeFilePart(data.customer.name)}-Statement-${period}.pdf`;
+    const unicodeFileName = `${unicodeFilePart(data.customer.name)}-Statement-${period}.pdf`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${fileName}"; filename*=UTF-8''${encodeRfc5987(unicodeFileName)}`
+    );
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Length", String(pdf.length));
