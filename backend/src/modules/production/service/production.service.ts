@@ -368,7 +368,19 @@ export class ProductionService {
     } catch (error: any) {
       if (error instanceof AppError) throw error;
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new AppError("Duplicate material rows are not allowed", 400, "PRODUCTION_DUPLICATE_MATERIAL");
+        const target = Array.isArray(error.meta?.target)
+          ? (error.meta?.target as string[])
+          : typeof error.meta?.target === "string"
+            ? [error.meta.target]
+            : [];
+        if (target.includes("correctionOfProductionId")) {
+          throw new AppError(
+            "A corrected production already exists for this original entry",
+            409,
+            "PRODUCTION_CORRECTION_ALREADY_EXISTS"
+          );
+        }
+        throw new AppError("Duplicate production data violates a unique constraint", 409, "PRODUCTION_DUPLICATE");
       }
       if (error.message.includes("Insufficient stock")) {
         throw new AppError(error.message, 400, "INSUFFICIENT_STOCK");
