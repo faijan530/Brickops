@@ -61,7 +61,7 @@ export function PlantDetailsDialog({
     setFeedback(null);
     try {
       await setDefaultPlant.mutateAsync(plant.id);
-      setFeedback("Default plant updated.");
+      onClose();
     } catch (error) {
       setFeedback(getErrorMessage(error, "Unable to set this plant as default."));
     }
