@@ -33,9 +33,10 @@ Everything else is outside this program.
 
 ### Remaining mandatory count
 
-- **4 active tasks**
-- **1 current task:** REL00
-- **3 pending/blocked after REL00**
+- **3 active tasks**
+- **1 current task:** REL01
+- **1 independently ready task:** REL02
+- **1 blocked final task:** REL03
 
 Do not use the old 92-task or 67-task counts.
 
@@ -276,14 +277,14 @@ Order/Challan remain intentionally unavailable while their source domains are ou
 # 8. FINAL RELEASE CERTIFICATION
 
 ## REL00 — Scope & Evidence Closure
-**Status: BLOCKED**
+**Status: DONE**
 
 Confirm every approved task is DONE/NOT_REQUIRED with committed evidence.
 
 No excluded module may be reintroduced as a release blocker.
 
 ## REL01 — Database / Security / Integrity Certification
-**Status: BLOCKED**
+**Status: ACTIVE**
 
 Verify:
 - forward migrations on populated DB;
@@ -298,7 +299,7 @@ Verify:
 - billing/subscription regression where touched.
 
 ## REL02 — Combined Backend / Web / Mobile Regression
-**Status: BLOCKED**
+**Status: READY after REL00**
 
 Run/perform the agreed final verification for:
 - Notifications;
@@ -346,8 +347,8 @@ Then open:
 | Area | IDs | Count |
 |---|---|---:|
 
-| Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **4** |
+| Final release | REL01-REL03 | 3 |
+| **TOTAL REMAINING** |  | **3** |
 
 ---
 
@@ -355,10 +356,10 @@ Then open:
 
 ```text
 CURRENT
-REL00
+REL01
 
 FINAL RELEASE
-REL00 → REL01 + REL02 → REL03
+REL01 + REL02 → REL03
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
