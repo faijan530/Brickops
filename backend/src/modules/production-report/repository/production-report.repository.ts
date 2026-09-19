@@ -17,6 +17,7 @@ function relationWhere(input: ProductionVarianceFilters): Prisma.ProductionWhere
   return {
     tenantId: input.tenantId,
     productionDate: { gte: input.from, lt: input.toExclusive },
+    status: "POSTED",
     ...(input.plantId
       ? { plantId: input.plantId }
       : input.plantIds
@@ -30,6 +31,83 @@ function relationWhere(input: ProductionVarianceFilters): Prisma.ProductionWhere
 }
 
 export class ProductionReportRepository {
+  async directCostAggregates(input: ProductionVarianceFilters) {
+    const productionFilter = relationWhere(input);
+    const [v2Cost, legacyCost, v2Output] = await Promise.all([
+      prisma.productionCostSnapshot.aggregate({
+        where: {
+          tenantId: input.tenantId,
+          calculationVersion: { gte: 2 },
+          production: productionFilter
+        },
+        _sum: {
+          totalMaterialCost: true,
+          labourCost: true,
+          directExpenseCost: true,
+          totalDirectCost: true
+        },
+        _count: { _all: true }
+      }),
+      prisma.productionCostSnapshot.aggregate({
+        where: {
+          tenantId: input.tenantId,
+          OR: [{ calculationVersion: null }, { calculationVersion: { lt: 2 } }],
+          production: productionFilter
+        },
+        _sum: { totalMaterialCost: true },
+        _count: { _all: true }
+      }),
+      prisma.production.aggregate({
+        where: {
+          ...productionFilter,
+          costSnapshot: { calculationVersion: { gte: 2 } }
+        },
+        _sum: { quantityProduced: true }
+      })
+    ]);
+    return { v2Cost, legacyCost, v2Output };
+  }
+
+  async productivityAggregates(input: ProductionVarianceFilters) {
+    const where = relationWhere(input);
+    const rows = await prisma.production.groupBy({
+      by: ["machineId", "shiftId", "supervisorUserId"],
+      where,
+      _sum: {
+        quantityProduced: true,
+        plannedQuantity: true
+      },
+      _count: { _all: true }
+    });
+
+    const machineIds = rows.flatMap((row) => row.machineId ? [row.machineId] : []);
+    const shiftIds = rows.flatMap((row) => row.shiftId ? [row.shiftId] : []);
+    const supervisorIds = rows.flatMap((row) => row.supervisorUserId ? [row.supervisorUserId] : []);
+
+    const [machines, shifts, supervisors] = await Promise.all([
+      machineIds.length
+        ? prisma.productionMachine.findMany({
+            where: { tenantId: input.tenantId, id: { in: machineIds } },
+            select: { id: true, name: true, status: true }
+          })
+        : Promise.resolve([]),
+      shiftIds.length
+        ? prisma.productionShift.findMany({
+            where: { tenantId: input.tenantId, id: { in: shiftIds } },
+            select: { id: true, name: true, status: true }
+          })
+        : Promise.resolve([]),
+      supervisorIds.length
+        ? prisma.user.findMany({
+            where: { tenantId: input.tenantId, id: { in: supervisorIds } },
+            select: { id: true, fullName: true, status: true }
+          })
+        : Promise.resolve([])
+    ]);
+
+    return { rows, machines, shifts, supervisors };
+  }
+
   async varianceAggregates(input: ProductionVarianceFilters) {
     const baseWhere: Prisma.ProductionMaterialConsumptionWhereInput = {
       tenantId: input.tenantId,
