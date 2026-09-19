@@ -19,6 +19,15 @@ export class ProductionController {
     successResponse(res, "Production fetched", row);
   };
 
+  getCost = async (req: Request, res: Response) => {
+    const result = await this.service.getCost(
+      req.auth!.tenantId,
+      req.auth!.userId,
+      req.params.id as string
+    );
+    successResponse(res, "Production direct cost fetched", result);
+  };
+
   create = async (req: Request, res: Response) => {
     const result = await this.service.create({
       tenantId: req.auth!.tenantId,
