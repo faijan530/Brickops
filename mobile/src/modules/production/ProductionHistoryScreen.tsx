@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { AlertTriangle, RotateCcw, Wrench } from 'lucide-react-native';
+import { AlertTriangle, RotateCcw, SlidersHorizontal, Wrench, X } from 'lucide-react-native';
 import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { ProductionHeaderIllustration } from '@/design-system/components/BrickIcons';
@@ -30,10 +30,41 @@ export function ProductionHistoryScreen() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [brickSizeId, setBrickSizeId] = useState('');
+  const [recipeId, setRecipeId] = useState('');
+  const [machineId, setMachineId] = useState('');
+  const [shiftId, setShiftId] = useState('');
+  const [legacyShift, setLegacyShift] = useState('');
+  const [supervisorUserId, setSupervisorUserId] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'' | 'POSTED' | 'REVERSED'>('');
+  const [overrideFilter, setOverrideFilter] = useState<'' | 'YES' | 'NO'>('');
+
+  const optionsQuery = useQuery({
+    queryKey: ['production', 'history-filter-options', plantId],
+    queryFn: () => productionApi.historyFilterOptions(plantId ?? undefined),
+  });
+
+  const historyFilters = {
+    plantId: plantId ?? undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
+    brickSizeId: brickSizeId || undefined,
+    recipeId: recipeId || undefined,
+    machineId: machineId || undefined,
+    shiftId: shiftId || undefined,
+    legacyShift: legacyShift || undefined,
+    supervisorUserId: supervisorUserId || undefined,
+    status: statusFilter || undefined,
+    hasMaterialOverride:
+      overrideFilter === 'YES' ? true : overrideFilter === 'NO' ? false : undefined,
+  };
 
   const query = useQuery({
-    queryKey: ['production', 'history', plantId],
-    queryFn: () => productionApi.list(plantId ?? undefined),
+    queryKey: ['production', 'history', historyFilters],
+    queryFn: () => productionApi.list(historyFilters),
   });
 
   const rows = useMemo(
@@ -44,6 +75,32 @@ export function ProductionHistoryScreen() {
   );
 
   const canReverse = user?.role.name === 'Owner' || user?.role.name === 'Manager';
+  const options = optionsQuery.data;
+  const activeFilterCount = [
+    dateFrom,
+    dateTo,
+    brickSizeId,
+    recipeId,
+    machineId,
+    shiftId,
+    legacyShift,
+    supervisorUserId,
+    statusFilter,
+    overrideFilter,
+  ].filter(Boolean).length;
+
+  const resetFilters = () => {
+    setDateFrom('');
+    setDateTo('');
+    setBrickSizeId('');
+    setRecipeId('');
+    setMachineId('');
+    setShiftId('');
+    setLegacyShift('');
+    setSupervisorUserId('');
+    setStatusFilter('');
+    setOverrideFilter('');
+  };
 
   const submitReverse = async () => {
     if (!reverseTarget || busy) return;
@@ -91,6 +148,24 @@ export function ProductionHistoryScreen() {
       />
 
       <ScrollView contentContainerStyle={s.body}>
+        <View style={s.filterBar}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.filterTitle}>History filters</Text>
+            <Text style={s.filterSub}>
+              {activeFilterCount ? `${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}` : 'Showing all accessible history'}
+            </Text>
+          </View>
+          {activeFilterCount ? (
+            <Pressable style={s.clearFilters} onPress={resetFilters}>
+              <Text style={s.clearFiltersText}>Reset</Text>
+            </Pressable>
+          ) : null}
+          <Pressable style={s.filterButton} onPress={() => setFiltersOpen(true)}>
+            <SlidersHorizontal size={16} color="#FFFFFF" />
+            <Text style={s.filterButtonText}>Filter</Text>
+          </Pressable>
+        </View>
+
         {feedback ? (
           <View style={s.feedback}>
             <AlertTriangle size={16} color="#B45309" />
@@ -201,6 +276,156 @@ export function ProductionHistoryScreen() {
       <Modal
         transparent
         animationType="slide"
+        visible={filtersOpen}
+        onRequestClose={() => setFiltersOpen(false)}
+      >
+        <View style={s.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setFiltersOpen(false)} />
+          <View style={s.filterSheet}>
+            <View style={s.filterSheetHeader}>
+              <View>
+                <Text style={s.modalTitle}>Filter production history</Text>
+                <Text style={s.modalText}>Filters apply on the server before results are returned.</Text>
+              </View>
+              <Pressable onPress={() => setFiltersOpen(false)} style={s.closeButton}>
+                <X size={19} color="#475569" />
+              </Pressable>
+            </View>
+
+            <ScrollView contentContainerStyle={s.filterSheetBody}>
+              <Text style={s.filterLabel}>Date range (YYYY-MM-DD)</Text>
+              <View style={s.dateRow}>
+                <TextInput
+                  value={dateFrom}
+                  onChangeText={setDateFrom}
+                  placeholder="From"
+                  placeholderTextColor="#94A3B8"
+                  autoCapitalize="none"
+                  style={[s.filterInput, { flex: 1 }]}
+                />
+                <TextInput
+                  value={dateTo}
+                  onChangeText={setDateTo}
+                  placeholder="To"
+                  placeholderTextColor="#94A3B8"
+                  autoCapitalize="none"
+                  style={[s.filterInput, { flex: 1 }]}
+                />
+              </View>
+
+              <FilterGroup
+                title="Status"
+                value={statusFilter}
+                onChange={(value) => setStatusFilter(value as '' | 'POSTED' | 'REVERSED')}
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'POSTED', label: 'Posted' },
+                  { value: 'REVERSED', label: 'Reversed' },
+                ]}
+              />
+
+              <FilterGroup
+                title="Material override"
+                value={overrideFilter}
+                onChange={(value) => setOverrideFilter(value as '' | 'YES' | 'NO')}
+                options={[
+                  { value: '', label: 'All' },
+                  { value: 'YES', label: 'With override' },
+                  { value: 'NO', label: 'No override' },
+                ]}
+              />
+
+              <FilterGroup
+                title="Brick / Product"
+                value={brickSizeId}
+                onChange={setBrickSizeId}
+                options={[
+                  { value: '', label: 'All' },
+                  ...(options?.bricks ?? []).map((row) => ({
+                    value: row.id,
+                    label: `${row.name}${row.status === 'INACTIVE' ? ' · inactive' : ''}`,
+                  })),
+                ]}
+              />
+
+              <FilterGroup
+                title="Recipe"
+                value={recipeId}
+                onChange={setRecipeId}
+                options={[
+                  { value: '', label: 'All' },
+                  ...(options?.recipes ?? []).map((row) => ({
+                    value: row.id,
+                    label: `${row.name}${!row.isActive ? ' · inactive' : ''}`,
+                  })),
+                ]}
+              />
+
+              <FilterGroup
+                title="Machine"
+                value={machineId}
+                onChange={setMachineId}
+                options={[
+                  { value: '', label: 'All' },
+                  ...(options?.machines ?? []).map((row) => ({
+                    value: row.id,
+                    label: `${row.name}${row.status === 'INACTIVE' ? ' · inactive' : ''}`,
+                  })),
+                ]}
+              />
+
+              <FilterGroup
+                title="Structured shift"
+                value={shiftId}
+                onChange={setShiftId}
+                options={[
+                  { value: '', label: 'All' },
+                  ...(options?.shifts ?? []).map((row) => ({
+                    value: row.id,
+                    label: `${row.name}${row.status === 'INACTIVE' ? ' · inactive' : ''}`,
+                  })),
+                ]}
+              />
+
+              <FilterGroup
+                title="Legacy shift"
+                value={legacyShift}
+                onChange={setLegacyShift}
+                options={[
+                  { value: '', label: 'All' },
+                  ...(options?.legacyShifts ?? []).map((value) => ({ value, label: value })),
+                ]}
+              />
+
+              <FilterGroup
+                title="Supervisor"
+                value={supervisorUserId}
+                onChange={setSupervisorUserId}
+                options={[
+                  { value: '', label: 'All' },
+                  ...(options?.supervisors ?? []).map((row) => ({
+                    value: row.id,
+                    label: `${row.fullName}${row.status === 'INACTIVE' ? ' · inactive' : ''}`,
+                  })),
+                ]}
+              />
+            </ScrollView>
+
+            <View style={s.filterFooter}>
+              <Pressable style={s.cancel} onPress={resetFilters}>
+                <Text style={s.cancelText}>Reset</Text>
+              </Pressable>
+              <Pressable style={s.applyFilterButton} onPress={() => setFiltersOpen(false)}>
+                <Text style={s.confirmText}>Apply filters</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        animationType="slide"
         visible={Boolean(reverseTarget)}
         onRequestClose={() => !busy && setReverseTarget(null)}
       >
@@ -235,10 +460,54 @@ export function ProductionHistoryScreen() {
   );
 }
 
+function FilterGroup({
+  title,
+  value,
+  onChange,
+  options,
+}: {
+  title: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+}) {
+  return (
+    <View style={{ gap: 7 }}>
+      <Text style={s.filterLabel}>{title}</Text>
+      <View style={s.filterChoices}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={`${title}-${option.value || 'all'}`}
+              onPress={() => onChange(option.value)}
+              style={[s.filterChoice, selected && s.filterChoiceSelected]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[s.filterChoiceText, selected && s.filterChoiceTextSelected]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F8FAFC' },
   content: { flex: 1 },
   body: { padding: 16, paddingBottom: 40, gap: 12 },
+  filterBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 16, padding: 12 },
+  filterTitle: { color: '#0F172A', fontSize: 13, fontWeight: '800' },
+  filterSub: { color: '#64748B', fontSize: 10.5, marginTop: 2 },
+  filterButton: { minHeight: 38, borderRadius: 11, paddingHorizontal: 12, backgroundColor: '#0F766E', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  filterButtonText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  clearFilters: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 8 },
+  clearFiltersText: { color: '#BE123C', fontSize: 11, fontWeight: '700' },
   center: { padding: 28, alignItems: 'center', gap: 8 },
   card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 18, padding: 15, gap: 12 },
   rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
@@ -266,6 +535,20 @@ const s = StyleSheet.create({
   feedbackText: { flex: 1, color: '#92400E', fontSize: 12, lineHeight: 18 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'flex-end' },
   modalCard: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28 },
+  filterSheet: { maxHeight: '88%', backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  filterSheetHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: 18, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  closeButton: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+  filterSheetBody: { padding: 18, gap: 18 },
+  filterLabel: { color: '#334155', fontSize: 12, fontWeight: '800' },
+  dateRow: { flexDirection: 'row', gap: 9 },
+  filterInput: { minHeight: 44, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 11, paddingHorizontal: 11, color: '#0F172A', fontSize: 12 },
+  filterChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  filterChoice: { maxWidth: '100%', minHeight: 34, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF', paddingHorizontal: 11 },
+  filterChoiceSelected: { borderColor: '#0F766E', backgroundColor: '#CCFBF1' },
+  filterChoiceText: { color: '#475569', fontSize: 10.5, fontWeight: '600' },
+  filterChoiceTextSelected: { color: '#115E59', fontWeight: '800' },
+  filterFooter: { flexDirection: 'row', gap: 10, padding: 18, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
+  applyFilterButton: { flex: 1, minHeight: 46, borderRadius: 12, backgroundColor: '#0F766E', alignItems: 'center', justifyContent: 'center' },
   modalTitle: { color: '#0F172A', fontSize: 18, fontWeight: '800' },
   modalText: { color: '#64748B', fontSize: 13, lineHeight: 20, marginTop: 8 },
   reasonInput: { minHeight: 92, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, marginTop: 16, padding: 12, color: '#0F172A', textAlignVertical: 'top' },
