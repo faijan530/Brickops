@@ -18,7 +18,6 @@ import {
 import { useAppStore } from '@/core/state/app-store';
 import {
   readActivePlantPreference,
-  resolveActivePlantId,
   writeActivePlantPreference,
 } from '@/core/plant/plant-preference';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
@@ -44,16 +43,19 @@ export function PlantContextScreen() {
   useEffect(() => {
     if (!q.data) return;
     void readActivePlantPreference().then((saved) => {
-      const next = resolveActivePlantId(
-        saved,
-        q.data!.map((p) => p.id),
-        active
-      );
-      if (next && next !== active) setActive(next);
+      const allowedPlantIds = q.data!.map((p) => p.id);
+      const next =
+        active && allowedPlantIds.includes(active)
+          ? active
+          : saved && allowedPlantIds.includes(saved)
+            ? saved
+            : null;
+      if (next !== active) setActive(next);
     });
   }, [q.data, active, setActive]);
 
   const choose = async (id: string) => {
+    const reselectionWasRequired = !active;
     setError(null);
     setSavingId(id);
     try {
@@ -61,6 +63,7 @@ export function PlantContextScreen() {
       await writeActivePlantPreference(selected.activePlantId);
       setActive(selected.activePlantId);
       await qc.invalidateQueries();
+      if (reselectionWasRequired) router.replace('/(tabs)');
     } catch {
       setError(t('management.savePlantFailed', { defaultValue: 'Could not save plant choice.' }));
     } finally {
