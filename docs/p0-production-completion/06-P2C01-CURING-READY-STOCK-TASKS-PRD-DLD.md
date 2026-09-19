@@ -1,5 +1,9 @@
 # P2C-01 Curing & Ready-to-Sell Stock — Small-Task PRD + DLD
 
+> **OUT OF CURRENT P0 SCOPE — 2026-09-19**  
+> Historical planning reference only. Do not execute or count these tasks for `integration/p0-production-ready`. Current authority is `01-P0-MASTER-TRACKER.md` + `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
+
+
 Execution branch: `integration/p0-production-ready`
 Hard gate: P2B-05D must be merged. P2B-01 transport integration is additive/optional for core if transport is not yet available.
 
