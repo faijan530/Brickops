@@ -51,6 +51,7 @@ import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatDate, formatNumber } from '@/core/i18n';
 import { managementApi, type MasterRow, type PlantOption, type Staff } from '@/modules/management/api';
+import { authApi } from '@/modules/auth/api';
 import {
   productionApi,
   normalizeRecipes,
@@ -270,6 +271,28 @@ export function ProductionEntryScreen() {
   }, [brickOptions.data, recipeOptions.data, brickSizeId]);
 
   // When brickSizeId changes, auto-select its default recipe
+  const handleSelectProductionPlant = async (plantId: string) => {
+    try {
+      if (access === 'OPERATIONAL') {
+        const selected = await authApi.setActivePlant(plantId);
+        setSelectedPlantId(selected.activePlantId);
+        setGlobalPlantId(selected.activePlantId);
+      } else {
+        setSelectedPlantId(plantId);
+        setGlobalPlantId(plantId);
+      }
+      setMachineId('');
+      setStructuredShiftId('');
+      setSupervisorUserId('');
+      setShowPlantSwitcher(false);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Could not switch the active plant. Refresh access and try again.',
+      });
+    }
+  };
+
   const handleSelectBrick = (bId: string) => {
     setBrickSizeId(bId);
     const defaultRec =
@@ -935,11 +958,7 @@ export function ProductionEntryScreen() {
                         s.plantOptionRow,
                         isSelected && s.plantOptionRowSelected,
                       ]}
-                      onPress={() => {
-                        setSelectedPlantId(p.id);
-                        setGlobalPlantId(p.id);
-                        setShowPlantSwitcher(false);
-                      }}
+                      onPress={() => void handleSelectProductionPlant(p.id)}
                     >
                       <Factory size={16} color={isSelected ? '#078A45' : '#64748B'} />
                       <Text
