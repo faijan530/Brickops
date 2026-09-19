@@ -25,6 +25,7 @@ import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader'
 import { PlantHeaderIllustration } from '@/design-system/components/BrickIcons';
 import { Screen } from '@/design-system/components/Screen';
 import { MotionView, PressableMotion } from '@/design-system/motion';
+import { authApi } from '@/modules/auth/api';
 import { managementApi, type PlantOption } from './api';
 
 export function PlantContextScreen() {
@@ -53,12 +54,12 @@ export function PlantContextScreen() {
   }, [q.data, active, setActive]);
 
   const choose = async (id: string) => {
-    if (id === active && !error) return;
     setError(null);
     setSavingId(id);
     try {
-      await writeActivePlantPreference(id);
-      setActive(id);
+      const selected = await authApi.setActivePlant(id);
+      await writeActivePlantPreference(selected.activePlantId);
+      setActive(selected.activePlantId);
       await qc.invalidateQueries();
     } catch {
       setError(t('management.savePlantFailed', { defaultValue: 'Could not save plant choice.' }));
