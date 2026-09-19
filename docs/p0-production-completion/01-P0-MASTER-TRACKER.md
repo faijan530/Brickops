@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00-D08 PENDING** |
+| Production Operations | **D00 DONE; D01 ACTIVE; D02-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **17 active tasks**
-- **1 current task:** D00
-- **16 pending/blocked after D00**
+- **16 active tasks**
+- **1 current task:** D01
+- **15 pending/blocked after D01**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -153,17 +153,15 @@ Result: Auth/Tenant/Plant/existing-Onboarding implementation workstream is close
 # 5. PRODUCTION OPERATIONS — D00-D08
 
 ## D00 — Machine & Shift Masters
-**Status: PENDING**
+**Status: DONE**
 
-Add the smallest production-safe plant-scoped Machine and structured Shift masters:
-- list/create/update/inactivate;
-- tenant/plant isolation;
-- history-safe inactive references;
-- duplicate validation;
-- safe additive migration.
+Certified in:
+`47-D00-PRODUCTION-MACHINE-SHIFT-MASTERS-CERTIFICATION.md`
+
+Result: additive plant-scoped Machine/Shift masters are available with secure list/create/update/inactivate APIs and no hard-delete path.
 
 ## D01 — Structured Production References
-**Status: BLOCKED by D00**
+**Status: ACTIVE**
 
 Add optional:
 - `machineId`;
@@ -417,11 +415,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D00-D08 | 9 |
+| Production | D01-D08 | 8 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **17** |
+| **TOTAL REMAINING** |  | **16** |
 
 ---
 
@@ -429,10 +427,10 @@ Then open:
 
 ```text
 CURRENT
-D00
+D01
 
 PRODUCTION
-D00 → D01 → D02/D03 → D04 → D05 → D06/D07 → D08
+D01 → D02/D03 → D04 → D05 → D06/D07 → D08
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
