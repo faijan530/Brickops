@@ -6,6 +6,15 @@ import { ProductionMasterService } from "../service/production-master.service";
 export class ProductionMasterController {
   private readonly service = new ProductionMasterService();
 
+  listSupervisors = async (req: Request, res: Response): Promise<void> => {
+    const rows = await this.service.listSupervisorOptions({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      plantId: String(req.query.plantId)
+    });
+    successResponse(res, "Production supervisors fetched", rows);
+  };
+
   listMachines = async (req: Request, res: Response): Promise<void> => {
     const rows = await this.service.listMachines({
       tenantId: req.auth!.tenantId,
