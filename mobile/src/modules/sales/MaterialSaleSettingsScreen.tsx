@@ -42,6 +42,8 @@ export function MaterialSaleSettingsScreen() {
   const plantId = useAppStore((s) => s.activePlantId);
   const locale = useAppStore((s) => s.locale) ?? 'en-IN';
   const access = useAuthAccessStore((s) => s.mode);
+  const user = useAuthAccessStore((s) => s.user);
+  const canManageSales = user?.role.name === 'Owner' || user?.role.name === 'Manager';
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -52,7 +54,7 @@ export function MaterialSaleSettingsScreen() {
   const materials = useQuery({
     queryKey: ['sales', 'material-options', plantId, 'settings'],
     queryFn: () => salesApi.materialOptions(plantId!, true),
-    enabled: Boolean(plantId && !onlineRequired),
+    enabled: Boolean(plantId && !onlineRequired && canManageSales),
     staleTime: 3_000,
     retry: 1
   });
@@ -129,6 +131,25 @@ export function MaterialSaleSettingsScreen() {
       setBusyId(null);
     }
   };
+
+  if (!canManageSales) {
+    return (
+      <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>
+        <BrickScreenHeader
+          title="Material Sale Settings"
+          subtitle="Restricted setting"
+          showBack={true}
+          onBack={() => router.back()}
+          delay={0}
+        />
+        <View style={styles.body}>
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>Only Owner or Manager accounts can change material sale settings or inventory valuation baselines.</Text>
+          </View>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>
