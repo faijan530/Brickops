@@ -1,85 +1,96 @@
 # BrickOps P0 Tracker Cleanup — Release/Phase-2 Re-Audit
 
-Status: **DONE — AUTHORITATIVE CLEANUP EVIDENCE**  
+Status: **DONE — AUTHORITATIVE SCOPE CORRECTION**  
 Working branch: `integration/p0-production-ready`  
 Release baseline audited: `release/phase-2@fe468f426923d04e36dcaf486efc9f0fb286fdad`  
 Audit date: 2026-09-19
 
 ## Purpose
 
-Re-audit the P0 tracker against the real `release/phase-2` implementation and the current integration branch so active tracking contains only work that still needs to be done.
+Correct the P0 tracker back to the scope actually intended for this production-readiness branch and remove later scope creep.
 
-This supersedes the task-count assumptions in the earlier tracker reconciliation where later implementation/consolidation progress was still represented as pending.
+## Approved scope boundary
 
-## Rules used
+The original P0 program was:
 
-1. If the capability already exists in `release/phase-2`, do not track reimplementation.
-2. If integration already contains the requested implementation, track only concrete hardening/certification gaps.
-3. Pure baseline/gate tasks are not counted as development tasks.
-4. Optional slices are excluded from mandatory P0 unless explicitly approved.
-5. Historical evidence is retained; it is not executable scope.
-6. Any concrete regression discovered later may reopen the smallest affected task only.
+1. **P2A-05 Notifications & Alerts**
+2. **P2B-05A Auth / Tenant / Plant / Onboarding**
+3. **P2B-05D Production Operations**
 
-## Release/Phase-2 capabilities confirmed already present
+Concrete production items explicitly added to this same integration effort:
 
-### Canonical onboarding
+4. **Unified Customer Statement / PDF**
+5. **P2C-02 WhatsApp / Customer Communication**
+6. **Final combined release certification**
 
-`release/phase-2` already contains:
+No other P2C product-growth/support module belongs to this effort.
 
-- `OnboardingStatus` persisted server-side;
-- `GET /onboarding/status`;
-- first-plant onboarding;
-- default-master completion;
-- Web resume/routing from backend-backed onboarding state;
-- Mobile `onboardingApi.status()` and status-driven destination routing.
+## Explicitly OUT OF SCOPE for this tracker
 
-Therefore the old A06 proposal to build another onboarding progression/state model is **NOT_REQUIRED**.
+The following were later additions and must not be treated as required work for this branch:
 
-Final auth/onboarding regression remains part of A07.
+- P2C-01 Curing & Ready-to-Sell Stock;
+- P2C-03 Referral Rewards;
+- Promotions / Subscription Credits;
+- P2C-04 Acquisition Attribution / Campaign / Partner Codes;
+- P2C-05 Trial Activation / Adoption Tracking;
+- P2C-07 Contextual Help;
+- P2C-10 Customer Support / Assisted Service.
+
+They may exist as historical planning documents, but they are **not blockers for P0 production readiness in this integration branch**.
+
+## Already delivered in release/phase-2 — do not reimplement
 
 ### P2C-11
 
-Already delivered in release/phase-2:
-
+Already delivered:
 - plan entitlements;
 - usage metering;
 - tenant analytics.
 
-No P2C-11 development task remains.
+Only final regression evidence is needed.
 
 ### P2C-12 / P2C-12.2
 
-Already delivered in release/phase-2:
-
-- multi-plant creation/management;
+Already delivered:
 - multi-plant responsibility;
-- owner monitoring/plant scope.
+- owner monitoring;
+- multi-plant creation/management.
 
-No P2C-12 development task remains unless a concrete regression is found.
+Only final regression evidence is needed unless a concrete defect is discovered.
 
-### Customer statement baseline
+### Existing onboarding core
 
 `release/phase-2` already contains:
+- persisted `OnboardingStatus`;
+- `GET /onboarding/status`;
+- first-plant onboarding;
+- default-master completion;
+- Web status-driven resume/routing;
+- Mobile status-driven resume/routing.
 
+Therefore the old A06 proposal to create another onboarding progression model is **NOT_REQUIRED**. A07 must certify the existing onboarding behavior instead of rebuilding it.
+
+### Existing Customer Statement baseline
+
+`release/phase-2` already contains:
 - customer statement service;
-- server PDF route/renderer;
-- Web customer statement surface;
-- Mobile statement screen;
-- Mobile authenticated PDF download/share using the server endpoint.
+- server PDF endpoint/renderer;
+- Web statement surface;
+- Mobile authenticated server-PDF download/share.
 
-The release implementation is not sufficient for the final requested production document: it has pagination/document limitations and does not provide the final itemized export contract. Therefore the *baseline* is not a development task; only current integration hardening/certification remains.
+Do not rebuild the baseline. Only the known production document/security gaps remain.
 
-### Invoice/native share baseline
+### Existing invoice/native share baseline
 
 `release/phase-2` already contains:
-
 - invoice PDF;
-- Web invoice PDF download;
-- Mobile authenticated invoice PDF download/share.
+- Web invoice download;
+- Mobile authenticated invoice PDF sharing.
 
-Do not rebuild these as P2C-02 work.
+Do not rebuild these.
 
-## Integration work confirmed already implemented
+## Completed on integration branch
 
 ### Notifications
 
@@ -89,94 +100,49 @@ N00-N07 are complete. N07 has final certification evidence.
 
 A01-A04 are complete with evidence documents 39-42.
 
-A05 implementation is substantially present in small commits, including:
-
-- canonical session active-plant context;
-- active-plant validation/reconciliation;
-- invalidation on plant inactivation;
-- Web explicit reselection;
-- inactive-plant exclusion;
-- Web auth/context hydration;
-- Mobile canonical session plant API and refresh synchronization.
-
-A05 remains **VERIFYING** until focused security/regression evidence is recorded.
+A05 implementation is substantially present and is now verification-only until focused security/regression evidence closes it.
 
 ### Unified Customer Statement
 
-Current integration already contains:
-
-- `getStatementExport()` as PDF data authority;
-- itemized sale lines with quantity/rate/amount;
+Integration already contains:
+- authoritative `getStatementExport()`;
+- itemized sale lines;
+- quantity/rate/amount;
 - transport/GST/invoice references;
-- bounded full-ledger export rather than UI pagination;
-- multi-page PDF layout;
-- shared server PDF consumed by Web and Mobile.
+- bounded full-ledger export;
+- multi-page PDF;
+- shared server PDF for Web/Mobile.
 
-Existing INT-04 evidence records the remaining concrete gaps. Therefore CS00-CS07 must not be executed as eight new feature tasks.
+Only residual security/document/parity certification remains.
 
-### P2C-02 Customer Communication
+### P2C-02 WhatsApp / Customer Communication
 
-Current integration already contains:
-
-- customer communication backend;
-- reminder preview;
+Integration already contains:
+- communication backend;
+- outstanding reminder preview;
 - payment receipt JSON/PDF;
-- editable Web share composer;
-- Web invoice/statement/reminder/receipt share flows;
+- Web share composer;
 - Mobile share composer;
-- Mobile invoice/statement/receipt sharing;
-- WhatsApp deep-link + generic native share fallback;
-- non-financial share audit;
-- truthful native-share status semantics.
+- invoice/statement/reminder/receipt flows;
+- WhatsApp deep link and generic native-share fallback;
+- truthful non-delivery-status semantics;
+- non-financial share audit.
 
-INT-07/INT-08 already audited and fixed several defects.
-
-Therefore W00-W06 must not be treated as new implementation tasks. Order/Challan sharing is **NOT_REQUIRED** while those source domains are absent.
-
-## Confirmed genuinely absent from release and integration
-
-Schema/tree/source inspection confirms no implementation for:
-
-- Machine master;
-- structured Shift master;
-- curing lots/curing workflow;
-- referral domain;
-- promotion domain;
-- subscription-credit ledger;
-- tenant adoption projection;
-- acquisition attribution;
-- growth partner domain;
-- contextual HelpTopic/help registry;
-- SupportRequest/SupportMessage support domain.
-
-These remain genuine P0 work where the P0 program requires them.
-
-## Optional slices removed from mandatory count
-
-The following are not mandatory P0 unless explicitly approved later:
-
-- AC04-06 Partner Reward Status / commission slice;
-- SUP10-09 assisted screen-sharing integration.
-
-They remain product options, not blockers for the mandatory P0 completion tracker.
-
-## Pure gate tasks removed from mandatory count
-
-These are instructions/prerequisite checks, not implementation work:
-
-- C01-00;
-- R03-00;
-- AD05-00;
-- AC04-00;
-- SUP10-00.
-
-Their dependency conditions are embedded in the remaining tasks.
+Only residual source-security/document alignment and final certification remain.
 
 ## Result
 
-The authoritative active scope is now defined only in:
+The authoritative active scope is now only:
 
-- `01-P0-MASTER-TRACKER.md`
-- `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`
+- A05, A07;
+- D00-D08;
+- CS-R01, CS-R02;
+- W-R01, W-R02;
+- REL00-REL03.
 
-Old task catalogues remain historical/reference material only. A future agent must not execute an old task ID unless that ID is explicitly listed as active in the current master tracker/detail file.
+Notifications are complete and remain part of final regression only.
+
+Detailed active scope:
+`44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`
+
+Any older task catalogue containing curing, referral, promotion, adoption, acquisition, contextual help, or customer support is historical only and must not be executed for this P0 branch.
