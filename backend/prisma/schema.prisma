@@ -1128,6 +1128,7 @@ model Production {
   supervisor           User?                           @relation("ProductionSupervisorUser", fields: [supervisorUserId], references: [id], onDelete: SetNull)
   materialConsumptions ProductionMaterialConsumption[]
   labourEntries        LabourEntry[]
+  labourWorkEntries    LabourWorkEntry[]               @relation("ProductionLabourWorkEntries")
   recipe              ProductionRecipe?              @relation(fields: [recipeId], references: [id], onDelete: SetNull)
   costSnapshot        ProductionCostSnapshot?
 
@@ -1225,10 +1226,18 @@ model ProductionCostSnapshot {
   id                String   @id @default(uuid()) @db.Uuid
   tenantId          String   @db.Uuid
   productionId      String   @unique @db.Uuid
-  totalMaterialCost Decimal  @db.Decimal(14, 2)
-  costPerBrick      Decimal  @db.Decimal(14, 4)
-  materialBreakdown Json?
-  createdAt         DateTime @default(now())
+  totalMaterialCost    Decimal  @db.Decimal(14, 2)
+  costPerBrick         Decimal  @db.Decimal(14, 4)
+  materialBreakdown    Json?
+  labourCost           Decimal? @db.Decimal(14, 2)
+  directExpenseCost    Decimal? @db.Decimal(14, 2)
+  totalDirectCost      Decimal? @db.Decimal(14, 2)
+  directCostPerBrick   Decimal? @db.Decimal(14, 4)
+  labourBreakdown      Json?
+  directExpenseBreakdown Json?
+  calculationVersion   Int?
+  costCoverage         String?
+  createdAt            DateTime @default(now())
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id])
   production Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
@@ -1737,6 +1746,7 @@ model LabourWorkEntry {
   tenantId         String               @db.Uuid
   plantId          String               @db.Uuid
   labourId         String               @db.Uuid
+  productionId     String?              @db.Uuid
   workDate         DateTime
   categoryId       String?              @db.Uuid
   labourCategoryId String?              @db.Uuid
@@ -1755,6 +1765,7 @@ model LabourWorkEntry {
   tenant         Tenant           @relation(fields: [tenantId], references: [id])
   plant          Plant            @relation(fields: [plantId], references: [id])
   labour         Labour           @relation(fields: [labourId], references: [id])
+  production     Production?       @relation("ProductionLabourWorkEntries", fields: [productionId], references: [id], onDelete: SetNull)
   category       ExpenseCategory? @relation(fields: [categoryId], references: [id])
   labourCategory LabourCategory? @relation(fields: [labourCategoryId], references: [id])
   createdByUser  User            @relation("LabourWorkCreatedByUser", fields: [createdBy], references: [id])
@@ -1762,6 +1773,7 @@ model LabourWorkEntry {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, workDate])
   @@index([tenantId, labourId, workDate])
+  @@index([tenantId, productionId])
   @@index([tenantId, categoryId, workDate])
   @@index([tenantId, labourCategoryId, workDate])
 }
