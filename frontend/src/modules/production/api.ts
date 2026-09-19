@@ -36,6 +36,22 @@ export interface ProductionDto {
   materialConsumptions?: ProductionMaterialConsumptionDto[];
 }
 
+export type ProductionHistoryFilters = {
+  page?: number;
+  pageSize?: number;
+  plantId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  brickSizeId?: string;
+  recipeId?: string;
+  machineId?: string;
+  shiftId?: string;
+  legacyShift?: string;
+  supervisorUserId?: string;
+  status?: "POSTED" | "REVERSED";
+  hasMaterialOverride?: boolean;
+};
+
 export interface ProductionMachineDto {
   id: string;
   plantId: string;
@@ -255,7 +271,7 @@ export const productionApi = {
     return res.data.data;
   },
 
-  listProductions: async (params?: { page?: number; pageSize?: number; plantId?: string }): Promise<ProductionDto[]> => {
+  listProductions: async (params?: ProductionHistoryFilters): Promise<ProductionDto[]> => {
     const res = await api.get<ApiResponse<ProductionDto[]>>("/productions", { params });
     return res.data.data;
   },
