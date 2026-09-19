@@ -19,6 +19,22 @@ export class ProductionController {
     successResponse(res, "Production fetched", row);
   };
 
+  reverse = async (req: Request, res: Response) => {
+    const result = await this.service.reverse({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      productionId: req.params.id as string,
+      reason: req.body.reason,
+      idempotencyKey: req.body.idempotencyKey,
+      ipAddress: req.ip
+    });
+    successResponse(
+      res,
+      result.reused ? "Production reversal already applied" : "Production reversed",
+      result
+    );
+  };
+
   getCost = async (req: Request, res: Response) => {
     const result = await this.service.getCost(
       req.auth!.tenantId,
