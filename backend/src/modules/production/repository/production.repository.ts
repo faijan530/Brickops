@@ -52,6 +52,8 @@ export class ProductionRepository {
         machine: { select: { id: true, name: true, code: true, status: true } },
         structuredShift: { select: { id: true, name: true, startTime: true, endTime: true, status: true } },
         supervisor: { select: { id: true, fullName: true, status: true } },
+        correction: { select: { id: true, status: true } },
+        correctionOf: { select: { id: true, status: true } },
         recipe: true,
         costSnapshot: true,
         materialConsumptions: {
@@ -78,6 +80,8 @@ export class ProductionRepository {
         machine: { select: { id: true, name: true, code: true, status: true } },
         structuredShift: { select: { id: true, name: true, startTime: true, endTime: true, status: true } },
         supervisor: { select: { id: true, fullName: true, status: true } },
+        correction: { select: { id: true, status: true } },
+        correctionOf: { select: { id: true, status: true } },
         recipe: true,
         costSnapshot: true,
         materialConsumptions: {
