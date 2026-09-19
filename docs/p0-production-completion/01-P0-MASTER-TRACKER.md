@@ -34,8 +34,8 @@ Everything else is outside this program.
 ### Remaining mandatory count
 
 - **3 active tasks**
-- **1 current task:** REL01
-- **1 independently ready task:** REL02
+- **1 verifying task:** REL01 — static PASS; populated DB rehearsal OPEN
+- **1 current task:** REL02
 - **1 blocked final task:** REL03
 
 Do not use the old 92-task or 67-task counts.
@@ -284,22 +284,20 @@ Confirm every approved task is DONE/NOT_REQUIRED with committed evidence.
 No excluded module may be reintroduced as a release blocker.
 
 ## REL01 — Database / Security / Integrity Certification
-**Status: ACTIVE**
+**Status: VERIFYING — static PASS; populated DB rehearsal OPEN**
 
-Verify:
-- forward migrations on populated DB;
-- tenant isolation;
-- plant isolation;
-- RBAC;
-- session security;
-- stock integrity;
-- material/finished-goods ledgers;
-- customer/vendor/payment integrity;
-- production reversal integrity;
-- billing/subscription regression where touched.
+Static review recorded in:
+`61-REL01-DATABASE-SECURITY-INTEGRITY-CERTIFICATION.md`
+
+Static migration, tenant/Plant security, stock/financial integrity, Production reversal and touched billing/subscription review: PASS.
+
+Remaining before REL01 can close:
+- execute the 14 forward migrations against an isolated populated BrickOps database clone/branch and verify the migrated populated state.
+
+The connected Neon workspace available in this session does not expose the BrickOps project, so this execution is not falsely claimed as complete.
 
 ## REL02 — Combined Backend / Web / Mobile Regression
-**Status: READY after REL00**
+**Status: ACTIVE**
 
 Run/perform the agreed final verification for:
 - Notifications;
@@ -356,7 +354,10 @@ Then open:
 
 ```text
 CURRENT
-REL01
+REL02
+
+PARALLEL OPEN GATE
+REL01 populated DB rehearsal
 
 FINAL RELEASE
 REL01 + REL02 → REL03
