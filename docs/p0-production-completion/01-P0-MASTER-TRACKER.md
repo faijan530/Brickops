@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00-D07 DONE; D08 ACTIVE** |
+| Production Operations | **DONE — D00-D08 certified** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **9 active tasks**
-- **1 current task:** D08
-- **8 pending/blocked after D08**
+- **8 active tasks**
+- **1 current task:** CS-R01
+- **7 pending/blocked after CS-R01**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -395,11 +395,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D08 | 1 |
+
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **9** |
+| **TOTAL REMAINING** |  | **8** |
 
 ---
 
@@ -407,10 +407,10 @@ Then open:
 
 ```text
 CURRENT
-D08
+CS-R01
 
-PRODUCTION
-D08
+CUSTOMER STATEMENT
+CS-R01 → CS-R02
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
