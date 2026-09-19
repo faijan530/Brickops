@@ -46,6 +46,7 @@ export async function resolvePostAuth(user: UserSummary): Promise<PostAuthDestin
     await clearActivePlantPreference();
     useAppStore.getState().setActivePlantId(null);
     useAuthAccessStore.getState().setAccess('OPERATIONAL', user, snapshot.verifiedAt);
+    useAuthAccessStore.getState().setPlantReselectionRequired(true);
     return '/plant-context';
   }
 
@@ -68,5 +69,6 @@ export async function resolvePostAuth(user: UserSummary): Promise<PostAuthDestin
   }
 
   useAuthAccessStore.getState().setAccess('OPERATIONAL', user, snapshot.verifiedAt);
+  useAuthAccessStore.getState().setPlantReselectionRequired(false);
   return '/(tabs)';
 }
