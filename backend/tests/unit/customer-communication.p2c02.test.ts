@@ -98,3 +98,25 @@ test("unit: p2c-02 payment receipt sanitizes control characters and safely wraps
   assert.match(pdf, /Customer\\\) 0 0 m/);
   assert.match(pdf, /Current outstanding: 1000\.00/);
 });
+
+
+test("unit: p2c-02 payment receipt uses Unicode-safe Type1 fallback for unsupported scripts", () => {
+  const pdf = buildCustomerPaymentReceiptPdf({
+    businessName: "व्यवसाय شركة",
+    receiptNumber: "PAY-20260919-ABCDEF12",
+    customerName: "ग्राहक أحمد",
+    customerMobile: "9876543210",
+    amount: "500.00",
+    paymentMethod: "UPI",
+    paymentDate: "2026-09-19T08:00:00.000Z",
+    currentOutstanding: "1000.00",
+    availableAdvance: "0.00",
+    status: "ACTIVE",
+    receivedBy: "Owner",
+    notes: "भुगतान دفع"
+  }).toString("latin1");
+
+  assert.match(pdf, /\[U\+0935\]/);
+  assert.match(pdf, /\[U\+0623\]/);
+  assert.doesNotMatch(pdf, /ग्राहक|أحمد|व्यवसाय|شركة/);
+});
