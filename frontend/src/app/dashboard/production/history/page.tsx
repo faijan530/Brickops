@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, IndianRupee, Package2 
 import { usePlants } from "@/modules/auth/hooks";
 import { useBricks } from "@/modules/master-data/hooks";
 import { useProductions } from "@/modules/production/hooks";
+import { ProductionCorrectionActions } from "@/modules/production/components/ProductionCorrectionActions";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
@@ -305,6 +306,19 @@ export default function ProductionHistoryPage() {
 
                   {isExpanded ? (
                     <div className="space-y-4 border-t border-slate-100 bg-slate-50/60 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {row.status === "REVERSED" ? "Reversed production" : "Posted production"}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {row.status === "REVERSED"
+                              ? row.reversalReason || "Original stock effects have been reversed."
+                              : "Reverse only to correct a posted stock-affecting entry."}
+                          </p>
+                        </div>
+                        <ProductionCorrectionActions production={row} onChanged={() => productionsQuery.refetch()} />
+                      </div>
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                         <div className="border-b border-slate-200 px-4 py-3">
                           <h3 className="font-semibold text-slate-900">Material Consumption</h3>
@@ -427,6 +441,19 @@ export default function ProductionHistoryPage() {
                       {isExpanded ? (
                         <tr className="border-b border-slate-100 bg-slate-50/60">
                           <td colSpan={8} className="p-4">
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                              <div>
+                                <p className="text-sm font-semibold text-slate-900">
+                                  {row.status === "REVERSED" ? "Reversed production" : "Posted production"}
+                                </p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                  {row.status === "REVERSED"
+                                    ? row.reversalReason || "Original stock effects have been reversed."
+                                    : "Reverse only to correct a posted stock-affecting entry."}
+                                </p>
+                              </div>
+                              <ProductionCorrectionActions production={row} onChanged={() => productionsQuery.refetch()} />
+                            </div>
                             <div className="grid gap-4 xl:grid-cols-2">
                               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                                 <div className="border-b border-slate-200 px-4 py-3">
