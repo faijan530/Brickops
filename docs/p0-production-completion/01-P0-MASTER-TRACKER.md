@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00-D02 DONE; D03 ACTIVE; D04-D08 PENDING** |
+| Production Operations | **D00-D03 DONE; D04 ACTIVE; D05-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **14 active tasks**
-- **1 current task:** D03
-- **13 pending/blocked after D03**
+- **13 active tasks**
+- **1 current task:** D04
+- **12 pending/blocked after D04**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -177,20 +177,15 @@ Certified in:
 Result: bounded DB-aggregated, unit-aware standard-vs-actual variance analytics are available with zero additional stock movement.
 
 ## D03 — Historical Direct Production Cost
-**Status: ACTIVE**
+**Status: DONE**
 
-Extend current production cost snapshots safely:
-- material cost;
-- explicitly linked labour;
-- explicitly linked direct expense where deterministic;
-- total direct cost;
-- cost per brick;
-- historical immutability.
+Certified in:
+`50-D03-HISTORICAL-DIRECT-COST-CERTIFICATION.md`
 
-Never infer all plant/day labour or expenses.
+Result: immutable material cost plus explicit linked labour now forms safe partial direct cost; unlinked expenses remain excluded rather than inferred.
 
 ## D04 — Production Reversal Engine
-**Status: PENDING**
+**Status: ACTIVE**
 
 Implement safe transactional reversal:
 - required reason;
@@ -409,11 +404,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D03-D08 | 6 |
+| Production | D04-D08 | 5 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **14** |
+| **TOTAL REMAINING** |  | **13** |
 
 ---
 
@@ -421,10 +416,10 @@ Then open:
 
 ```text
 CURRENT
-D03
+D04
 
 PRODUCTION
-D03 → D04 → D05 → D06/D07 → D08
+D04 → D05 → D06/D07 → D08
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
