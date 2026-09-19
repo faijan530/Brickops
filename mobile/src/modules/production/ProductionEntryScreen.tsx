@@ -1124,38 +1124,163 @@ export function ProductionEntryScreen() {
               </View>
             </View>
 
-            {/* 3C. SHIFT & DATE COMPACT ROW */}
+            {/* 3C. STRUCTURED PRODUCTION CONTEXT */}
             <View style={[s.sectionCard, { marginTop: 14 }]}>
-              {/* Shift Selector */}
-              <Text style={s.subSectionTitle}>
-                {t('production.shift', { defaultValue: 'Shift (optional)' })}
-              </Text>
+              <View style={s.sectionCardHeader}>
+                <View style={s.sectionHeaderIconTile}>
+                  <Factory size={16} color="#0B8F52" />
+                </View>
+                <Text style={s.sectionTitle}>Production context</Text>
+              </View>
+
+              <Text style={s.subSectionTitle}>Machine (optional)</Text>
               <View style={s.shiftsRow}>
-                {SHIFTS.map((sh) => {
-                  const isSelected = shift === sh;
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.shiftChip, !machineId ? s.shiftChipSelected : s.shiftChipUnselected]}
+                  onPress={() => setMachineId('')}
+                >
+                  <Text style={[s.shiftChipText, !machineId ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}>None</Text>
+                </PressableMotion>
+                {machineOptions.data.map((machine) => {
+                  const selected = machineId === machine.id;
                   return (
                     <PressableMotion
-                      key={sh}
+                      key={machine.id}
                       scaleOnPress={0.95}
-                      style={[
-                        s.shiftChip,
-                        isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
-                      ]}
-                      onPress={() => setShift(sh)}
-                      accessibilityRole="button"
+                      style={[s.shiftChip, selected ? s.shiftChipSelected : s.shiftChipUnselected]}
+                      onPress={() => setMachineId(machine.id)}
                     >
                       <Text
-                        style={[
-                          s.shiftChipText,
-                          isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
-                        ]}
+                        numberOfLines={1}
+                        style={[s.shiftChipText, selected ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}
                       >
-                        {sh}
+                        {machine.name}
                       </Text>
                     </PressableMotion>
                   );
                 })}
               </View>
+
+              <Text style={s.subSectionTitle}>Shift (optional)</Text>
+              <View style={s.shiftsRow}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.shiftChip, !structuredShiftId ? s.shiftChipSelected : s.shiftChipUnselected]}
+                  onPress={() => setStructuredShiftId('')}
+                >
+                  <Text style={[s.shiftChipText, !structuredShiftId ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}>None</Text>
+                </PressableMotion>
+                {structuredShiftOptions.data.map((row) => {
+                  const selected = structuredShiftId === row.id;
+                  return (
+                    <PressableMotion
+                      key={row.id}
+                      scaleOnPress={0.95}
+                      style={[s.shiftChip, selected ? s.shiftChipSelected : s.shiftChipUnselected]}
+                      onPress={() => {
+                        setStructuredShiftId(row.id);
+                        setShift(row.name);
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[s.shiftChipText, selected ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}
+                      >
+                        {row.name}
+                      </Text>
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+
+              <Text style={s.subSectionTitle}>Supervisor (optional)</Text>
+              <View style={s.shiftsRow}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.shiftChip, !supervisorUserId ? s.shiftChipSelected : s.shiftChipUnselected]}
+                  onPress={() => setSupervisorUserId('')}
+                >
+                  <Text style={[s.shiftChipText, !supervisorUserId ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}>None</Text>
+                </PressableMotion>
+                {eligibleSupervisors.map((person) => {
+                  const selected = supervisorUserId === person.id;
+                  return (
+                    <PressableMotion
+                      key={person.id}
+                      scaleOnPress={0.95}
+                      style={[s.shiftChip, selected ? s.shiftChipSelected : s.shiftChipUnselected]}
+                      onPress={() => setSupervisorUserId(person.id)}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[s.shiftChipText, selected ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}
+                      >
+                        {person.fullName}
+                      </Text>
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+
+              <Text style={s.subSectionTitle}>Planned quantity (optional)</Text>
+              <View style={s.qtyInputRow}>
+                <TextInput
+                  style={s.qtyInput}
+                  value={plannedQuantity}
+                  onChangeText={setPlannedQuantity}
+                  placeholder="Target"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="number-pad"
+                />
+                <View style={s.qtyUnitBadge}>
+                  <Text style={s.qtyUnitText}>pcs</Text>
+                </View>
+              </View>
+
+              {machineOptions.isCached || structuredShiftOptions.isCached || staffOptions.isCached ? (
+                <Text style={s.contextCacheNote}>
+                  Showing last verified production options while offline. Server access is rechecked during sync.
+                </Text>
+              ) : null}
+            </View>
+
+            {/* 3D. LEGACY SHIFT FALLBACK & DATE */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              {/* Legacy Shift fallback for old clients/records */}
+              {!structuredShiftId ? (
+                <>
+                  <Text style={s.subSectionTitle}>
+                    {t('production.shift', { defaultValue: 'Legacy shift (optional)' })}
+                  </Text>
+                  <View style={s.shiftsRow}>
+                    {SHIFTS.map((sh) => {
+                      const isSelected = shift === sh;
+                      return (
+                        <PressableMotion
+                          key={sh}
+                          scaleOnPress={0.95}
+                          style={[
+                            s.shiftChip,
+                            isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
+                          ]}
+                          onPress={() => setShift(sh)}
+                          accessibilityRole="button"
+                        >
+                          <Text
+                            style={[
+                              s.shiftChipText,
+                              isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
+                            ]}
+                          >
+                            {sh}
+                          </Text>
+                        </PressableMotion>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
 
               {/* Production Date Selector */}
               <View style={s.dateSectionHeader}>
@@ -2050,6 +2175,16 @@ const s = StyleSheet.create({
   },
   shiftChipTextUnselected: {
     color: '#64748B',
+  },
+
+  contextCacheNote: {
+    color: '#92400E',
+    fontSize: 10.5,
+    lineHeight: 16,
+    marginTop: 2,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 9,
+    padding: 8,
   },
 
   /* Production Date */
