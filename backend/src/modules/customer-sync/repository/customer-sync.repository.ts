@@ -6,8 +6,7 @@ export class CustomerSyncRepository {
       prisma.customer.findMany({
         where: {
           tenantId,
-          deletedAt: null,
-          ...(customerIds ? { id: { in: customerIds } } : {})
+          deletedAt: null
         },
         select: {
           id: true,
