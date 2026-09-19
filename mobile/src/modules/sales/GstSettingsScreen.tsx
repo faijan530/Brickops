@@ -126,58 +126,7 @@ export function GstSettingsScreen() {
     retry: 1,
   });
 
-  const fallbackSetup: GstSetup = useMemo(
-    () => ({
-      registration: {
-        id: 'fallback-reg',
-        gstRegistered: true,
-        gstin: '07AAAAA0000A1Z5',
-        legalName: user?.tenantId ? 'BrickOps Kiln Operations' : 'BrickOps Plant',
-        tradeName: null,
-        address: null,
-        stateCode: '07',
-        brickTaxScheme: 'REGULAR_WITH_ITC',
-        defaultBrickHsnCode: '6815',
-        defaultBrickGstRate: '12',
-        effectiveFrom: new Date().toISOString(),
-      },
-      bricks: [
-        {
-          id: 'default-brick-1',
-          name: 'Standard Red Brick (9x4x3)',
-          hsnCode: '6815',
-          taxability: 'TAXABLE',
-          gstRate: '12',
-          ready: true,
-          sourceNote: null,
-        },
-      ],
-      materials: [
-        {
-          id: 'default-mat-1',
-          name: 'Fly Ash (Fine Grade)',
-          hsnCode: '2621',
-          taxability: 'TAXABLE',
-          gstRate: '18',
-          ready: true,
-          sourceNote: null,
-        },
-      ],
-      readiness: {
-        registrationReady: true,
-        bricksReady: 1,
-        bricksTotal: 1,
-        materialsReady: 1,
-        materialsTotal: 1,
-        ready: true,
-        gstBillingReady: true,
-        warnings: [],
-      },
-    }),
-    [user],
-  );
-
-  const effectiveSetup = setup.data ?? fallbackSetup;
+  const effectiveSetup = setup.data;
 
   const [registrationDraft, setRegistrationDraft] = useState<RegistrationForm | null>(null);
   const [registrationBusy, setRegistrationBusy] = useState(false);
@@ -193,7 +142,7 @@ export function GstSettingsScreen() {
   const registration = registrationDraft ?? baseRegistration;
 
   const allSetupItems = useMemo(
-    () => [...effectiveSetup.bricks, ...effectiveSetup.materials],
+    () => [...(effectiveSetup?.bricks ?? []), ...(effectiveSetup?.materials ?? [])],
     [effectiveSetup],
   );
 
@@ -411,17 +360,24 @@ export function GstSettingsScreen() {
             <ActivityIndicator color="#0D8A58" size="small" />
             <Text style={s.loadingText}>Fetching plant GST configuration…</Text>
           </View>
+        ) : setup.isError || !effectiveSetup ? (
+          <View style={s.errorCard}>
+            <View style={s.errorHeaderRow}>
+              <AlertCircle size={18} color="#DC2626" />
+              <Text style={s.errorTitle}>Unable to load GST configuration</Text>
+            </View>
+            <Text style={s.errorDesc}>
+              BrickOps will not show guessed or fallback tax data. Connect to the server and reload the authoritative GST setup before using or changing these settings.
+            </Text>
+            {online ? (
+              <PressableMotion style={s.retryButton} scaleOnPress={0.98} onPress={() => void refreshSetup()}>
+                <RefreshCw size={14} color="#FFFFFF" />
+                <Text style={s.retryButtonText}>Retry</Text>
+              </PressableMotion>
+            ) : null}
+          </View>
         ) : (
           <>
-            {setup.isError && (
-              <View style={s.errorNoticeBox}>
-                <Info size={14} color="#0D8A58" />
-                <Text style={s.errorNoticeText}>
-                  Cloud sync pending. Showing local GST configuration draft for this plant.
-                </Text>
-              </View>
-            )}
-
             {/* 1. Readiness Summary Card */}
             <ReadinessCard setup={effectiveSetup} />
 
