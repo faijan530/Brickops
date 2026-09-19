@@ -4,7 +4,7 @@ import { jwtAuthMiddleware } from "../../auth/middleware/jwt-auth.middleware";
 import { requireRoles } from "../../rbac/middleware/role.middleware";
 import { asyncHandler } from "../../../shared/utils/async-handler";
 import { validateRequest } from "../../../core/middleware/validate-request";
-import { createProductionSchema, productionCostPreviewSchema } from "../validator/production.validator";
+import { createProductionSchema, productionCostPreviewSchema, reverseProductionSchema } from "../validator/production.validator";
 
 const router = Router();
 const controller = new ProductionController();
@@ -29,6 +29,13 @@ router.post(
   requireRoles("Owner", "Manager", "Supervisor"),
   validateRequest(productionCostPreviewSchema),
   asyncHandler(controller.previewCost)
+);
+
+router.post(
+  "/:id/reverse",
+  requireRoles("Owner", "Manager"),
+  validateRequest(reverseProductionSchema),
+  asyncHandler(controller.reverse)
 );
 
 router.get(
