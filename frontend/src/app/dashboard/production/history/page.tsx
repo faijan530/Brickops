@@ -1,11 +1,13 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, IndianRupee, Package2 } from "lucide-react";
 import { usePlants } from "@/modules/auth/hooks";
 import { useBricks } from "@/modules/master-data/hooks";
 import { useProductions } from "@/modules/production/hooks";
+import { productionApi } from "@/modules/production/api";
 import { ProductionCorrectionActions } from "@/modules/production/components/ProductionCorrectionActions";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
@@ -45,6 +47,12 @@ export default function ProductionHistoryPage() {
   const [toDate, setToDate] = useState("");
   const [brickSizeId, setBrickSizeId] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [recipeId, setRecipeId] = useState("");
+  const [machineId, setMachineId] = useState("");
+  const [structuredShiftId, setStructuredShiftId] = useState("");
+  const [legacyShift, setLegacyShift] = useState("");
+  const [supervisorUserId, setSupervisorUserId] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"" | "POSTED" | "REVERSED">("");
   const pageSize = 20;
   const fromDateRef = useRef<HTMLInputElement | null>(null);
   const toDateRef = useRef<HTMLInputElement | null>(null);
@@ -52,9 +60,32 @@ export default function ProductionHistoryPage() {
   const plantsQuery = usePlants();
   const brickSizesQuery = useBricks();
   const activePlants = plantsQuery.data ?? [];
-  const activeBrickSizes = (brickSizesQuery.data ?? []).filter((brick: any) => brick.status === "ACTIVE");
+  const historyOptionsQuery = useQuery({
+    queryKey: ["production", "history-filter-options", plantFilter],
+    queryFn: () => productionApi.getHistoryFilterOptions(plantFilter || undefined),
+    enabled: Boolean(plantFilter)
+  });
+  const historyOptions = historyOptionsQuery.data;
+  const fallbackBrickSizes = (brickSizesQuery.data ?? []).filter((brick: any) => brick.status === "ACTIVE");
+  const historyBrickSizes = historyOptions?.bricks ?? fallbackBrickSizes;
+
   const productionsQuery = useProductions({
     plantId: plantFilter || undefined,
+    dateFrom: fromDate || undefined,
+    dateTo: toDate || undefined,
+    brickSizeId: brickSizeId || undefined,
+    recipeId: recipeId || undefined,
+    machineId: machineId || undefined,
+    shiftId: structuredShiftId || undefined,
+    legacyShift: legacyShift || undefined,
+    supervisorUserId: supervisorUserId || undefined,
+    status: statusFilter || undefined,
+    hasMaterialOverride:
+      typeFilter === "OVERRIDES"
+        ? true
+        : typeFilter === "AUTOMATIC"
+          ? false
+          : undefined,
     page,
     pageSize
   });
@@ -72,19 +103,7 @@ export default function ProductionHistoryPage() {
     }
   }, [activePlants, plantFilter]);
 
-  const filteredProductions = useMemo(() => {
-    return productions.filter((row) => {
-      const rowDate = formatDateInput(row.productionDate);
-      const hasOverrides = (row.materialConsumptions ?? []).some((mc) => mc.isOverridden);
-      const rowType = hasOverrides ? "OVERRIDES" : "AUTOMATIC";
-
-      if (fromDate && rowDate < fromDate) return false;
-      if (toDate && rowDate > toDate) return false;
-      if (brickSizeId && row.brickSizeId !== brickSizeId) return false;
-      if (typeFilter && rowType !== typeFilter) return false;
-      return true;
-    });
-  }, [productions, fromDate, toDate, brickSizeId, typeFilter]);
+  const filteredProductions = productions;
 
   const totals = useMemo(() => {
     const totalQty = filteredProductions.reduce((acc, row) => acc + Number(row.quantityProduced || 0), 0);
@@ -97,6 +116,12 @@ export default function ProductionHistoryPage() {
     setToDate("");
     setBrickSizeId("");
     setTypeFilter("");
+    setRecipeId("");
+    setMachineId("");
+    setStructuredShiftId("");
+    setLegacyShift("");
+    setSupervisorUserId("");
+    setStatusFilter("");
     setExpandedId(null);
     setPage(1);
   };
