@@ -13,6 +13,18 @@ router.use(jwtAuthMiddleware);
 router.use(requireRoles("Owner", "Manager", "Supervisor"));
 
 router.get(
+  "/direct-cost",
+  validateRequest(productionVarianceReportSchema),
+  asyncHandler(controller.directCost)
+);
+
+router.get(
+  "/productivity",
+  validateRequest(productionVarianceReportSchema),
+  asyncHandler(controller.productivity)
+);
+
+router.get(
   "/variance",
   validateRequest(productionVarianceReportSchema),
   asyncHandler(controller.variance)
