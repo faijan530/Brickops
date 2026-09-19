@@ -52,13 +52,31 @@ const COLORS = {
   red: "0.78 0.12 0.14"
 } as const;
 
-const cleanText = (value: string) =>
-  value
+const cleanText = (value: string) => {
+  const normalized = value
     .replace(/₹/g, "Rs ")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/[\u2013\u2014]/g, "-")
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "");
+
+  // The current renderer intentionally uses PDF Standard Type1 fonts and has
+  // no embedded Unicode font. Never write raw UTF-8 bytes into a Helvetica
+  // literal string: viewers interpret those bytes inconsistently. Latin text
+  // is normalized to ASCII; unsupported scripts are represented by exact
+  // Unicode code points so the PDF remains valid and information is not
+  // silently replaced/corrupted. Web/Mobile statement views retain original
+  // Unicode strings.
+  return Array.from(normalized)
+    .map((char) => {
+      const codePoint = char.codePointAt(0) ?? 0;
+      if (codePoint >= 0x20 && codePoint <= 0x7e) return char;
+      return `[U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}]`;
+    })
+    .join("")
     .replace(/\s+/g, " ")
     .trim();
+};
 
 const esc = (value: string) =>
   cleanText(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
