@@ -28,7 +28,7 @@ Everything else is outside this program.
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
 | Production Operations | **DONE — D00-D08 certified** |
 | Customer Statement / PDF | **DONE — CS-R01-CS-R02 certified** |
-| WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
+| WhatsApp / Customer Communication | **DONE — W-R01-W-R02 certified** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
@@ -212,36 +212,20 @@ No arbitrary edit of posted stock-affecting production.
 Web/Mobile must use the same rule.
 
 ## D07 — Production History / Reports / Operational Visibility
-**Status: PENDING**
+**Status: DONE**
 
-Complete useful production visibility:
-- filters by date/plant/product/machine/shift/supervisor/status;
-- variance reporting;
-- direct-cost reporting;
-- productivity information;
-- only actionable alerts through existing notification architecture.
+Certified in:
+`54-D07-PRODUCTION-OPERATIONS-INTEGRATION-CERTIFICATION.md`
 
-Do not build another dashboard/domain.
+Result: server-side Production history filtering, historical inactive references, variance/direct-cost/productivity reports, existing dashboard integration, Web/Mobile filters and actionable reversal/correction notifications are certified.
 
 ## D08 — Production Final Certification
-**Status: PENDING after D00-D07**
+**Status: DONE**
 
-Certify:
-- production creation;
-- recipe/material consumption;
-- machine/shift/supervisor metadata;
-- overrides;
-- material and finished stock;
-- cost snapshot;
-- variance;
-- reversal;
-- downstream reversal conflict;
-- Correct Entry;
-- sales/damage/labour interaction;
-- notification/audit integration;
-- offline production-create regression;
-- tenant/plant security;
-- concurrency/idempotency.
+Certified in:
+`55-D08-PRODUCTION-FINAL-CERTIFICATION.md`
+
+Result: integrated Production create/consumption/stock/cost/variance/reversal/conflict/correction/report/notification/offline/security/concurrency behavior is certified at the approved manual/static level, with final combined executable regression retained in REL02.
 
 ---
 
@@ -362,8 +346,6 @@ Then open:
 | Area | IDs | Count |
 |---|---|---:|
 
-| Customer Statement residual | CS-R01, CS-R02 | 2 |
-| WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
 | **TOTAL REMAINING** |  | **4** |
 
