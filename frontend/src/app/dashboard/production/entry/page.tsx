@@ -180,6 +180,9 @@ export default function ProductionEntryPage() {
     try {
       const payload = {
         ...data,
+        machineId: data.machineId || undefined,
+        shiftId: data.shiftId || undefined,
+        supervisorUserId: data.supervisorUserId || undefined,
         recipeId: data.recipeId || undefined,
         recipeName: data.recipeName || undefined,
         recipeVersion: data.recipeVersion || undefined,
