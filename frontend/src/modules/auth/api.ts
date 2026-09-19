@@ -103,3 +103,39 @@ export const setSessionActivePlant = async (activePlantId: string) => {
   }>>("/auth/session/active-plant", { activePlantId });
   return data.data;
 };
+
+
+export interface OwnSession {
+  id: string;
+  status: string;
+  currentSession: boolean;
+  deviceSummary: string;
+  activePlant: { id: string; name: string; status: string } | null;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+}
+
+export const listOwnSessions = async () => {
+  const { data } = await apiClient.get<ApiResponse<OwnSession[]>>("/auth/sessions");
+  return data.data;
+};
+
+export const revokeOwnSession = async (sessionId: string) => {
+  const { data } = await apiClient.post<ApiResponse<{
+    id: string;
+    revoked: true;
+    alreadyInactive: boolean;
+    currentSession: boolean;
+  }>>(`/auth/sessions/${sessionId}/revoke`, {});
+  return data.data;
+};
+
+export const revokeOtherSessions = async () => {
+  const { data } = await apiClient.post<ApiResponse<{
+    revokedCount: number;
+    currentSessionId: string;
+  }>>("/auth/sessions/revoke-others", {});
+  return data.data;
+};
