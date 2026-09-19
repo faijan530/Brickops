@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -100,6 +100,8 @@ function isYesterday(d: Date): boolean {
 
 export function ProductionEntryScreen() {
   const { t } = useTranslation();
+  const params = useLocalSearchParams<{ correctFrom?: string }>();
+  const correctionSourceId = typeof params.correctFrom === 'string' ? params.correctFrom : '';
   const qc = useQueryClient();
   const globalPlantId = useAppStore((s) => s.activePlantId);
   const setGlobalPlantId = useAppStore((s) => s.setActivePlantId);
@@ -292,6 +294,71 @@ export function ProductionEntryScreen() {
     }
   };
 
+  useEffect(() => {
+    if (!correctionSourceId) return;
+    if (access !== 'OPERATIONAL') {
+      setFeedback({
+        type: 'error',
+        message: 'Correct Entry is online-only. Reconnect before loading the reversed production.',
+      });
+      return;
+    }
+
+    let cancelled = false;
+    void productionApi.get(correctionSourceId)
+      .then(async (source) => {
+        if (cancelled) return;
+        if (source.status !== 'REVERSED') {
+          setFeedback({
+            type: 'error',
+            message: 'Only a reversed production can be used for Correct Entry.',
+          });
+          return;
+        }
+
+        await handleSelectProductionPlant(source.plantId);
+        if (cancelled) return;
+        setBrickSizeId(source.brickSizeId);
+        setRecipeId(source.recipeId ?? '');
+        setQuantity(String(source.quantityProduced ?? ''));
+        setShift(source.shift ?? 'Morning');
+        setMachineId(source.machineId ?? '');
+        setStructuredShiftId(source.shiftId ?? '');
+        setSupervisorUserId(source.supervisorUserId ?? '');
+        setPlannedQuantity(source.plannedQuantity ?? '');
+        setNotes(source.notes ?? '');
+        const originalDate = new Date(source.productionDate);
+        if (!Number.isNaN(originalDate.getTime()) && originalDate.getTime() <= Date.now()) {
+          setSelectedDate(originalDate);
+        }
+        setMaterials((source.materialConsumptions ?? []).map((row) => ({
+          materialId: row.materialId,
+          unitId: row.unitId,
+          quantityConsumed: Number(row.quantityConsumed),
+          calculatedQuantity:
+            row.calculatedQuantity == null ? undefined : Number(row.calculatedQuantity),
+          isOverridden: Boolean(row.isOverridden),
+          overrideReason: row.overrideReason ?? undefined,
+        })));
+        setFeedback({
+          type: 'info',
+          message: 'Correct Entry loaded. Saving will create a new production; the reversed original remains unchanged.',
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFeedback({
+            type: 'error',
+            message: 'Could not load the reversed production for correction.',
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [correctionSourceId, access]);
+
   const handleSelectBrick = (bId: string) => {
     setBrickSizeId(bId);
     const defaultRec =
@@ -313,7 +380,7 @@ export function ProductionEntryScreen() {
 
   // Load existing draft on initial mount
   useEffect(() => {
-    if (!user) return;
+    if (!user || correctionSourceId) return;
     void readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_DRAFT').then((row) => {
       if (!row) return;
       setDraftId(row.id);
@@ -337,7 +404,7 @@ export function ProductionEntryScreen() {
       }
       setMaterials(row.payload.materialConsumptions || []);
     });
-  }, [user]);
+  }, [user, correctionSourceId]);
 
   const draft: Draft = useMemo(
     () => ({
@@ -359,7 +426,7 @@ export function ProductionEntryScreen() {
 
   // Auto-save draft debounce
   useEffect(() => {
-    if (!user || !effectivePlantId || (!brickSizeId && !quantity && !notes)) return;
+    if (!user || correctionSourceId || !effectivePlantId || (!brickSizeId && !quantity && !notes)) return;
     const timer = setTimeout(
       () =>
         void saveDraft({
@@ -373,7 +440,7 @@ export function ProductionEntryScreen() {
       500
     );
     return () => clearTimeout(timer);
-  }, [draft, user, effectivePlantId, draftId, brickSizeId, quantity, notes]);
+  }, [draft, user, effectivePlantId, draftId, brickSizeId, quantity, notes, correctionSourceId]);
 
   // Live Auto-Calculation whenever brickSizeId, recipeId, or quantity changes
   const materialsRef = useRef(materials);
@@ -695,6 +762,13 @@ export function ProductionEntryScreen() {
   // Submit production entry
   const submit = async () => {
     if (!user) return;
+    if (correctionSourceId && access !== 'OPERATIONAL') {
+      setFeedback({
+        type: 'error',
+        message: 'Correct Entry is online-only. Reconnect before saving.',
+      });
+      return;
+    }
     setBusy(true);
     setFeedback(null);
 
@@ -799,6 +873,7 @@ export function ProductionEntryScreen() {
       shiftId: structuredShiftId || undefined,
       supervisorUserId: supervisorUserId || undefined,
       plannedQuantity: planned,
+      correctionOfProductionId: correctionSourceId || undefined,
       notes: notes.trim() || undefined,
       recipeId: recipe?.id || undefined,
       recipeName: recipe?.name || undefined,
@@ -880,10 +955,12 @@ export function ProductionEntryScreen() {
     <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
       {/* 1. Mint Screen Header */}
       <BrickScreenHeader
-        title={t('production.record', { defaultValue: 'Record production' })}
-        subtitle={t('production.recordDesc', {
-          defaultValue: 'Log daily brick production\nand auto-calculate materials',
-        })}
+        title={correctionSourceId ? 'Correct production' : t('production.record', { defaultValue: 'Record production' })}
+        subtitle={correctionSourceId
+          ? 'Create a new corrected entry\nfrom the reversed original'
+          : t('production.recordDesc', {
+              defaultValue: 'Log daily brick production\nand auto-calculate materials',
+            })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
         showBack={true}
         onBack={() => router.back()}
