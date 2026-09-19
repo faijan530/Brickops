@@ -299,7 +299,15 @@ export class ProductionRepository {
           productionId: production.id,
           totalMaterialCost,
           costPerBrick,
-          materialBreakdown: materialBreakdown as never
+          materialBreakdown: materialBreakdown as never,
+          labourCost: new Prisma.Decimal(0),
+          directExpenseCost: null,
+          totalDirectCost: totalMaterialCost,
+          directCostPerBrick: costPerBrick,
+          labourBreakdown: [],
+          directExpenseBreakdown: null,
+          calculationVersion: 2,
+          costCoverage: "MATERIAL_PLUS_LINKED_LABOUR"
         }
       });
 
