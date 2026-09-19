@@ -101,6 +101,7 @@ enum MaterialPurchasePaymentStatus {
 enum MaterialStockLedgerType {
   PURCHASE_IN
   PRODUCTION_OUT
+  PRODUCTION_REVERSAL_IN
   ADJUSTMENT
   DAMAGE
 }
@@ -112,9 +113,15 @@ enum MaterialAdjustmentType {
 
 enum ProductionLedgerType {
   PRODUCTION_IN
+  PRODUCTION_REVERSAL
   DAMAGE_OUT
   ADJUSTMENT
   SALE_OUT
+}
+
+enum ProductionStatus {
+  POSTED
+  REVERSED
 }
 
 enum ProductionReferenceType {
@@ -349,6 +356,7 @@ model User {
   materialStockLedgerEntries MaterialStockLedger[] @relation("MaterialStockLedgerCreatedByUser")
   materialAdjustments        MaterialAdjustment[]  @relation("MaterialAdjustmentCreatedByUser")
   productionsCreated         Production[]          @relation("ProductionCreatedByUser")
+  productionsReversed        Production[]          @relation("ProductionReversedByUser")
   supervisedProductions      Production[]          @relation("ProductionSupervisorUser")
   overriddenConsumptions    ProductionMaterialConsumption[] @relation("ProductionConsumptionOverrideActor")
   productionLedgersCreated   ProductionLedger[]    @relation("ProductionLedgerCreatedByUser")
@@ -1115,14 +1123,20 @@ model Production {
   recipeId         String?  @db.Uuid
   recipeName       String?
   recipeVersion    Int?
-  createdBy        String   @db.Uuid
-  createdAt        DateTime @default(now())
+  status            ProductionStatus @default(POSTED)
+  reversalReason    String?
+  reversalIdempotencyKey String?
+  reversedAt        DateTime?
+  reversedBy        String?  @db.Uuid
+  createdBy         String   @db.Uuid
+  createdAt         DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   tenant               Tenant                          @relation(fields: [tenantId], references: [id])
   plant                Plant                           @relation(fields: [plantId], references: [id])
   brickSize            BrickSize                       @relation(fields: [brickSizeId], references: [id])
   createdByUser        User                            @relation("ProductionCreatedByUser", fields: [createdBy], references: [id])
+  reversedByUser       User?                           @relation("ProductionReversedByUser", fields: [reversedBy], references: [id], onDelete: SetNull)
   machine              ProductionMachine?              @relation(fields: [machineId], references: [id], onDelete: SetNull)
   structuredShift      ProductionShift?                @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   supervisor           User?                           @relation("ProductionSupervisorUser", fields: [supervisorUserId], references: [id], onDelete: SetNull)
@@ -1133,7 +1147,9 @@ model Production {
   costSnapshot        ProductionCostSnapshot?
 
   @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, reversalIdempotencyKey])
   @@index([tenantId, plantId, productionDate])
+  @@index([tenantId, plantId, status, productionDate])
   @@index([tenantId, machineId])
   @@index([tenantId, shiftId])
   @@index([tenantId, supervisorUserId])
@@ -1236,8 +1252,10 @@ model ProductionCostSnapshot {
   labourBreakdown      Json?
   directExpenseBreakdown Json?
   calculationVersion   Int?
-  costCoverage         String?
-  createdAt            DateTime @default(now())
+  costCoverage          String?
+  reversedAt            DateTime?
+  reversalReason        String?
+  createdAt             DateTime @default(now())
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id])
   production Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
