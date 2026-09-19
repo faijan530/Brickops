@@ -33,9 +33,9 @@ Everything else is outside this program.
 
 ### Remaining mandatory count
 
-- **5 active tasks**
-- **1 current task:** W-R02
-- **4 pending/blocked after W-R02**
+- **4 active tasks**
+- **1 current task:** REL00
+- **3 pending/blocked after REL00**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -278,34 +278,14 @@ Certified in:
 Result: Statement/Reminder/Invoice/Receipt sharing now inherits authoritative source authorization; Invoice uses canonical Plant scope; unallocated non-Owner receipts fail closed; Statement/Invoice/Receipt share one safe PDF text path.
 
 ## W-R02 — Final WhatsApp / Native Share Certification
-**Status: ACTIVE**
+**Status: DONE**
 
-Certify this real flow:
+Certified in:
+`59-W-R02-WHATSAPP-NATIVE-SHARE-FINAL-CERTIFICATION.md`
 
-```text
-credit sale
-→ share invoice
-→ share statement / outstanding reminder
-→ receive payment
-→ share receipt
-→ share updated statement
-```
+Result: invoice/statement/reminder/receipt native sharing, Web/Mobile fallbacks, editable messages, missing/invalid phone handling, reversal/cancellation truthfulness, privacy-safe audit and zero financial/stock share side effects are certified.
 
-Also verify:
-- customer has no phone;
-- invalid phone;
-- zero due / advance balance;
-- reversed payment;
-- cancelled invoice;
-- Web Share API fallback;
-- Mobile native PDF share;
-- WhatsApp deep-link fallback;
-- user can edit message;
-- no false delivered/read claim;
-- privacy-safe audit/analytics;
-- no financial/stock mutation caused by sharing.
-
-Order/Challan sharing is not required while their owning source domains are absent.
+Order/Challan remain intentionally unavailable while their source domains are outside approved scope.
 
 ---
 
@@ -385,7 +365,7 @@ Then open:
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **5** |
+| **TOTAL REMAINING** |  | **4** |
 
 ---
 
@@ -393,10 +373,10 @@ Then open:
 
 ```text
 CURRENT
-W-R02
+REL00
 
-COMMUNICATION
-W-R02
+FINAL RELEASE
+REL00 → REL01 + REL02 → REL03
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
