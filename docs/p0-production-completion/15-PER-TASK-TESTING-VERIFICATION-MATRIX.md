@@ -1,7 +1,21 @@
 # BrickOps P0 — Per-Task Testing & Verification Matrix
 
-Status: **AUTHORITATIVE**
+Status: **SUPPORTING VERIFICATION REFERENCE — ACTIVE TASK AUTHORITY IS DOCS 01 + 44**
 Execution branch: `integration/p0-production-ready`
+
+> **Cleaned-scope override (2026-09-19):** Only task IDs listed as active in `01-P0-MASTER-TRACKER.md` and `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` are executable. Rows below for historical/removed IDs remain only as test history and must not reactivate work. In particular, do not execute A06, old CS00-CS07, old W00-W07, C01-00, R03-00, AD05-00, AC04-00, SUP10-00, AC04-06 or SUP10-09 unless docs 01/44 explicitly reopen them.
+
+### Active residual-ID verification mapping
+
+| Active ID | Required tier(s) | Focus |
+|---|---|---|
+| A05 | T2,T6,T7 | stale active-plant access, inactivation/access-removal, owner/zero-membership, Web/Mobile reselection/session sync |
+| A07 | T8 | combined auth/tenant/plant/existing-onboarding certification |
+| CS-R01 | T2,T3,T4,T5,T7 | central statement authorization, invalid date order, large documents, Unicode-safe PDF path, HTTP/audit hardening |
+| CS-R02 | T5,T7,T8 | itemization/financial regression + exact Web/Mobile server-PDF parity |
+| W-R01 | T2,T3,T4,T7 | communication inherits statement/invoice authorization and document hardening |
+| W-R02 | T5,T7,T8 | invoice/statement/reminder/receipt end-to-end native share certification |
+
 
 This file is mandatory for every task. A low-reasoning agent must read the row for the current task ID before editing code.
 
