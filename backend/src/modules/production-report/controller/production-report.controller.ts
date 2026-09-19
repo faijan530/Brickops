@@ -5,6 +5,15 @@ import { ProductionReportService } from "../service/production-report.service";
 export class ProductionReportController {
   private readonly service = new ProductionReportService();
 
+  historyFilterOptions = async (req: Request, res: Response): Promise<void> => {
+    const data = await this.service.historyFilterOptions({
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      plantId: typeof req.query.plantId === "string" ? req.query.plantId : undefined
+    });
+    successResponse(res, "Production history filter options fetched", data);
+  };
+
   directCost = async (req: Request, res: Response): Promise<void> => {
     const data = await this.service.directCost({
       tenantId: req.auth!.tenantId,
