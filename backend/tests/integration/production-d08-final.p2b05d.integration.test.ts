@@ -198,7 +198,7 @@ test("integration: D08 full production lifecycle through direct cost, variance a
   assert.equal(auto.status, 200, JSON.stringify(auto.body));
   assert.equal(auto.body.data.recipe.id, ctx.recipe.id);
   assert.equal(auto.body.data.materialConsumptions.length, 1);
-  assert.equal(String(auto.body.data.materialConsumptions[0].calculatedQuantity), "10");
+  assert.equal(Number(auto.body.data.materialConsumptions[0].calculatedQuantity), 10);
 
   const production = await createProduction(owner, ctx, {
     suffix: "success",
@@ -211,7 +211,7 @@ test("integration: D08 full production lifecycle through direct cost, variance a
   assert.equal(production.machineId, ctx.machine.id);
   assert.equal(production.shiftId, ctx.shift.id);
   assert.equal(production.supervisorUserId, ctx.supervisor.id);
-  assert.equal(String(production.plannedQuantity), "120");
+  assert.equal(Number(production.plannedQuantity), 120);
 
   const rawStock = await prisma.materialStock.findUniqueOrThrow({
     where: {
@@ -231,8 +231,8 @@ test("integration: D08 full production lifecycle through direct cost, variance a
       }
     }
   });
-  assert.equal(String(rawStock.currentQuantity), "188");
-  assert.equal(String(finishedStock.availableQuantity), "100");
+  assert.equal(Number(rawStock.currentQuantity), 188);
+  assert.equal(Number(finishedStock.availableQuantity), 100);
 
   const productionOut = await prisma.materialStockLedger.findMany({
     where: {
@@ -242,7 +242,7 @@ test("integration: D08 full production lifecycle through direct cost, variance a
     }
   });
   assert.equal(productionOut.length, 1);
-  assert.equal(String(productionOut[0].quantity), "12");
+  assert.equal(Number(productionOut[0].quantity), 12);
 
   const productionIn = await prisma.productionLedger.findMany({
     where: {
@@ -252,13 +252,13 @@ test("integration: D08 full production lifecycle through direct cost, variance a
     }
   });
   assert.equal(productionIn.length, 1);
-  assert.equal(String(productionIn[0].quantity), "100");
+  assert.equal(Number(productionIn[0].quantity), 100);
 
   const costSnapshot = await prisma.productionCostSnapshot.findUniqueOrThrow({
     where: { productionId: production.id }
   });
-  assert.equal(String(costSnapshot.totalMaterialCost), "120");
-  assert.equal(String(costSnapshot.costPerBrick), "1.2");
+  assert.equal(Number(costSnapshot.totalMaterialCost), 120);
+  assert.equal(Number(costSnapshot.costPerBrick), 1.2);
   assert.equal(costSnapshot.calculationVersion, 2);
 
   const category = await owner.request
@@ -299,10 +299,10 @@ test("integration: D08 full production lifecycle through direct cost, variance a
     .get(`/api/v1/productions/${production.id}/cost`)
     .set("Authorization", `Bearer ${owner.token}`);
   assert.equal(directCost.status, 200, JSON.stringify(directCost.body));
-  assert.equal(directCost.body.data.totalMaterialCost, "120");
-  assert.equal(directCost.body.data.labourCost, "500");
-  assert.equal(directCost.body.data.totalDirectCost, "620");
-  assert.equal(directCost.body.data.costPerBrick, "6.2");
+  assert.equal(Number(directCost.body.data.totalMaterialCost), 120);
+  assert.equal(Number(directCost.body.data.labourCost), 500);
+  assert.equal(Number(directCost.body.data.totalDirectCost), 620);
+  assert.equal(Number(directCost.body.data.costPerBrick), 6.2);
 
   const today = formatDashboardLocalDate(new Date());
   const variance = await owner.request
@@ -320,10 +320,10 @@ test("integration: D08 full production lifecycle through direct cost, variance a
   assert.equal(variance.status, 200, JSON.stringify(variance.body));
   assert.equal(variance.body.data.summary.productionCount, 1);
   assert.equal(variance.body.data.rows.length, 1);
-  assert.equal(variance.body.data.rows[0].standardQuantity, "10");
-  assert.equal(variance.body.data.rows[0].comparableActualQuantity, "12");
-  assert.equal(variance.body.data.rows[0].varianceQuantity, "2");
-  assert.equal(variance.body.data.rows[0].variancePct, "20");
+  assert.equal(Number(variance.body.data.rows[0].standardQuantity), 10);
+  assert.equal(Number(variance.body.data.rows[0].comparableActualQuantity), 12);
+  assert.equal(Number(variance.body.data.rows[0].varianceQuantity), 2);
+  assert.equal(Number(variance.body.data.rows[0].variancePct), 20);
 
   const reverseKey = `d08-reversal-${Date.now()}`;
   const reversal = await owner.request
@@ -354,8 +354,8 @@ test("integration: D08 full production lifecycle through direct cost, variance a
       }
     }
   });
-  assert.equal(String(restoredRaw.currentQuantity), "200");
-  assert.equal(String(restoredFinished.availableQuantity), "0");
+  assert.equal(Number(restoredRaw.currentQuantity), 200);
+  assert.equal(Number(restoredFinished.availableQuantity), 0);
 
   const valuation = await prisma.$queryRaw<Array<{ inventoryValue: unknown; averageUnitCost: unknown }>>`
     SELECT "inventoryValue", "averageUnitCost"
@@ -366,8 +366,8 @@ test("integration: D08 full production lifecycle through direct cost, variance a
     LIMIT 1
   `;
   assert.equal(valuation.length, 1);
-  assert.equal(String(valuation[0].inventoryValue), "2000");
-  assert.equal(String(valuation[0].averageUnitCost), "10");
+  assert.equal(Number(valuation[0].inventoryValue), 2000);
+  assert.equal(Number(valuation[0].averageUnitCost), 10);
 
   assert.equal(
     await prisma.materialStockLedger.count({
