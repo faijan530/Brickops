@@ -50,7 +50,7 @@ import { readLatestDraft, saveDraft, deleteDraft } from '@/core/storage/drafts';
 import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatDate, formatNumber } from '@/core/i18n';
-import { managementApi, type MasterRow, type PlantOption } from '@/modules/management/api';
+import { managementApi, type MasterRow, type PlantOption, type Staff } from '@/modules/management/api';
 import {
   productionApi,
   normalizeRecipes,
@@ -66,6 +66,10 @@ type Draft = {
   recipeId?: string | undefined;
   quantity: string;
   shift: string;
+  machineId?: string | undefined;
+  shiftId?: string | undefined;
+  supervisorUserId?: string | undefined;
+  plannedQuantity?: string | undefined;
   notes: string;
   productionDate?: string | undefined;
   materialConsumptions: MaterialConsumption[];
@@ -144,6 +148,10 @@ export function ProductionEntryScreen() {
   const [recipeId, setRecipeId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [shift, setShift] = useState('Morning');
+  const [machineId, setMachineId] = useState('');
+  const [structuredShiftId, setStructuredShiftId] = useState('');
+  const [supervisorUserId, setSupervisorUserId] = useState('');
+  const [plannedQuantity, setPlannedQuantity] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -166,6 +174,38 @@ export function ProductionEntryScreen() {
     [plantOptions.data, effectivePlantId]
   );
 
+  const machineOptions = useDurableOptions({
+    namespace: `production:machines:${effectivePlantId || 'none'}`,
+    queryKey: ['production', 'machines', effectivePlantId],
+    queryFn: () => productionApi.machines(effectivePlantId),
+    empty: [],
+    enabled: Boolean(effectivePlantId),
+  });
+
+  const structuredShiftOptions = useDurableOptions({
+    namespace: `production:shifts:${effectivePlantId || 'none'}`,
+    queryKey: ['production', 'shifts', effectivePlantId],
+    queryFn: () => productionApi.shifts(effectivePlantId),
+    empty: [],
+    enabled: Boolean(effectivePlantId),
+  });
+
+  const staffOptions = useDurableOptions<{ rows: Staff[]; total: number; page: number; pageSize: number }>({
+    namespace: `production:supervisors:${effectivePlantId || 'none'}`,
+    queryKey: ['production', 'supervisors', effectivePlantId],
+    queryFn: () => managementApi.staff({ page: 1, pageSize: 100, plantId: effectivePlantId, status: 'ACTIVE' }),
+    empty: { rows: [], total: 0, page: 1, pageSize: 100 },
+    enabled: Boolean(effectivePlantId),
+  });
+
+  const eligibleSupervisors = useMemo(
+    () => staffOptions.data.rows.filter((person) =>
+      person.status === 'ACTIVE' &&
+      person.memberships.some((membership) => membership.plant.id === effectivePlantId)
+    ),
+    [staffOptions.data.rows, effectivePlantId]
+  );
+
   // Auto-select initial plant if none set
   useEffect(() => {
     if (!selectedPlantId) {
@@ -179,6 +219,19 @@ export function ProductionEntryScreen() {
       }
     }
   }, [plantOptions.data, globalPlantId, selectedPlantId, setGlobalPlantId]);
+
+  useEffect(() => {
+    if (machineId && !machineOptions.data.some((row) => row.id === machineId)) setMachineId('');
+    if (structuredShiftId && !structuredShiftOptions.data.some((row) => row.id === structuredShiftId)) setStructuredShiftId('');
+    if (supervisorUserId && !eligibleSupervisors.some((row) => row.id === supervisorUserId)) setSupervisorUserId('');
+  }, [
+    machineId,
+    machineOptions.data,
+    structuredShiftId,
+    structuredShiftOptions.data,
+    supervisorUserId,
+    eligibleSupervisors,
+  ]);
 
   const activeRecipes = useMemo(
     () =>
@@ -249,6 +302,10 @@ export function ProductionEntryScreen() {
       setRecipeId(row.payload.recipeId ?? '');
       setQuantity(row.payload.quantity);
       setShift(row.payload.shift || 'Morning');
+      setMachineId(row.payload.machineId ?? '');
+      setStructuredShiftId(row.payload.shiftId ?? '');
+      setSupervisorUserId(row.payload.supervisorUserId ?? '');
+      setPlannedQuantity(row.payload.plannedQuantity ?? '');
       setNotes(row.payload.notes || '');
       if (row.payload.productionDate) {
         const parsed = new Date(row.payload.productionDate);
@@ -267,11 +324,15 @@ export function ProductionEntryScreen() {
       recipeId: recipeId || undefined,
       quantity,
       shift,
+      machineId: machineId || undefined,
+      shiftId: structuredShiftId || undefined,
+      supervisorUserId: supervisorUserId || undefined,
+      plannedQuantity: plannedQuantity || undefined,
       notes,
       productionDate: selectedDate.toISOString(),
       materialConsumptions: materials,
     }),
-    [effectivePlantId, brickSizeId, recipeId, quantity, shift, notes, selectedDate, materials]
+    [effectivePlantId, brickSizeId, recipeId, quantity, shift, machineId, structuredShiftId, supervisorUserId, plannedQuantity, notes, selectedDate, materials]
   );
 
   // Auto-save draft debounce
@@ -457,6 +518,10 @@ export function ProductionEntryScreen() {
       if (row.payload.brickSizeId) setBrickSizeId(row.payload.brickSizeId);
       if (row.payload.recipeId) setRecipeId(row.payload.recipeId);
       if (row.payload.shift) setShift(row.payload.shift);
+      setMachineId(row.payload.machineId ?? '');
+      setStructuredShiftId(row.payload.shiftId ?? '');
+      setSupervisorUserId(row.payload.supervisorUserId ?? '');
+      setPlannedQuantity(row.payload.plannedQuantity ?? '');
       if (row.payload.quantity) setQuantity(row.payload.quantity);
       if (row.payload.notes) setNotes(row.payload.notes);
       if (row.payload.productionDate) {
@@ -678,6 +743,13 @@ export function ProductionEntryScreen() {
       }
     }
 
+    const planned = plannedQuantity.trim() ? Number(plannedQuantity) : undefined;
+    if (planned !== undefined && (!Number.isInteger(planned) || planned <= 0)) {
+      setFeedback({ type: 'error', message: 'Planned quantity must be a positive whole number.' });
+      setBusy(false);
+      return;
+    }
+
     const recipe = activeRecipes.find((r) => r.id === recipeId);
     const key = Crypto.randomUUID();
     const payload: ProductionPayload = {
@@ -702,6 +774,10 @@ export function ProductionEntryScreen() {
         };
       }),
       shift: shift.trim() || undefined,
+      machineId: machineId || undefined,
+      shiftId: structuredShiftId || undefined,
+      supervisorUserId: supervisorUserId || undefined,
+      plannedQuantity: planned,
       notes: notes.trim() || undefined,
       recipeId: recipe?.id || undefined,
       recipeName: recipe?.name || undefined,
@@ -752,6 +828,10 @@ export function ProductionEntryScreen() {
           recipeId: recipeId || undefined,
           quantity,
           shift,
+          machineId: machineId || undefined,
+          shiftId: structuredShiftId || undefined,
+          supervisorUserId: supervisorUserId || undefined,
+          plannedQuantity: plannedQuantity || undefined,
           notes,
           productionDate: selectedDate.toISOString(),
           materialConsumptions: materials,
