@@ -32,6 +32,12 @@ router.post(
 );
 
 router.get(
+  "/:id/cost",
+  requireRoles("Owner", "Manager", "Supervisor"),
+  asyncHandler(controller.getCost)
+);
+
+router.get(
   "/:id",
   requireRoles("Owner", "Manager", "Supervisor"),
   asyncHandler(controller.findById)
