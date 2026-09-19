@@ -13,12 +13,14 @@ This directory is the single execution authority for consolidating all already-d
 1. Read `16-LOW-REASONING-AGENT-RUNBOOK.md`.
 2. Read `00-AGENT-EXECUTION-RULES.md`.
 3. Read `01-P0-MASTER-TRACKER.md`.
-4. Read the row for the current task in `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` **before editing code**.
-5. Consult `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` whenever the task touches a product/business boundary.
-6. If consolidation is not complete, execute the first non-DONE `INT-xx` task from `02-INTEGRATION-CONSOLIDATION-TASKS-PRD-DLD.md`.
-7. After `INT-13 P0_CONSOLIDATED_BASELINE_READY`, execute only dependency-unblocked P0 tasks.
-8. Finish with `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
+4. Read `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
+5. Use `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` only as a verification reference for the active ID.
+6. Consult `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` when a task touches a product/business boundary.
+7. Execute only a dependency-unblocked mandatory ID listed in docs 01/44.
+8. Finish with REL00-REL03 / `14-FINAL-P0-RELEASE-CERTIFICATION.md`.
 9. Only after final certification open the PR from `integration/p0-production-ready` to `release/phase-2`.
+
+Historical INT/task catalogues are not an execution queue anymore.
 
 ## Core rule
 
@@ -50,7 +52,9 @@ This is intentionally optimized for low-reasoning agents and interrupted executi
 
 Already delivered/completed work is intentionally removed from its active task tables and retained in evidence/audit documents.
 
-Release/Phase-2 reconciliation authority:
-- `38-RELEASE-PHASE2-TRACKER-RECONCILIATION.md`
+Release/Phase-2 reconciliation/cleanup authority:
+- `38-RELEASE-PHASE2-TRACKER-RECONCILIATION.md` — earlier reconciliation history.
+- `43-RELEASE-PHASE2-P0-TRACKER-REAUDIT.md` — latest cleanup evidence.
+- `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` — current detailed active scope.
 
-Do not re-add P2C-11, P2C-12/P2C-12.2, Stage-A consolidation, N00–N06, or A00 as development work unless a concrete regression reopens the smallest affected task.
+Do not re-add Phase-2-delivered, historical, gate-only or optional tasks as mandatory development work unless a concrete regression/new product decision explicitly reopens the smallest affected scope.
