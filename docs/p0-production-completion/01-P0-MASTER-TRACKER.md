@@ -25,7 +25,7 @@ Everything else is outside this program.
 | Workstream | Status |
 |---|---|
 | Notifications | **DONE** |
-| Auth / Tenant / Plant / Onboarding | **A01-A05 DONE; A07 VERIFYING** |
+| Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
 | Production Operations | **D00-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
@@ -33,9 +33,9 @@ Everything else is outside this program.
 
 ### Remaining mandatory count
 
-- **18 active tasks**
-- **1 currently VERIFYING:** A07
-- **17 pending/blocked after A07**
+- **17 active tasks**
+- **1 current task:** D00
+- **16 pending/blocked after D00**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -141,22 +141,12 @@ Key result:
 - offline queued writes to revoked plants are blocked before dispatch.
 
 ## A07 — Final Auth / Tenant / Plant / Existing-Onboarding Certification
-**Status: VERIFYING**
+**Status: DONE**
 
-Certify end-to-end:
-- registration/login;
-- current sessions/revocation;
-- tenant business profile;
-- tenant logo;
-- plant metadata/default plant;
-- staff/plant assignment;
-- access removal and reselection;
-- forgot/reset password and old-session revocation;
-- existing onboarding resume/status;
-- tenant/plant/RBAC isolation;
-- affected Web/Mobile/offline flows.
+Certified in:
+`46-A07-AUTH-TENANT-PLANT-ONBOARDING-CERTIFICATION.md`
 
-No new onboarding state machine.
+Result: Auth/Tenant/Plant/existing-Onboarding implementation workstream is closed. No new onboarding state machine was introduced.
 
 ---
 
@@ -417,7 +407,7 @@ Then open:
 ## Completed approved work
 
 - Notifications N00-N07: **8 DONE**
-- Auth A00-A05: **6 DONE**
+- Auth A00-A05 + A07: **7 DONE**
 - A06: **NOT_REQUIRED / covered by existing release onboarding**
 - Statement main integration: **DONE**
 - WhatsApp main integration: **DONE**
@@ -427,12 +417,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Auth/Plant finalization | A07 | 1 |
 | Production | D00-D08 | 9 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **18** |
+| **TOTAL REMAINING** |  | **17** |
 
 ---
 
@@ -440,7 +429,7 @@ Then open:
 
 ```text
 CURRENT
-A07
+D00
 
 PRODUCTION
 D00 → D01 → D02/D03 → D04 → D05 → D06/D07 → D08
