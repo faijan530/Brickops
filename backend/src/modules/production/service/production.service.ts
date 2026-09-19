@@ -239,8 +239,7 @@ export class ProductionService {
         },
         select: {
           id: true,
-          status: true,
-          correction: { select: { id: true } }
+          status: true
         }
       });
       if (!source) {
@@ -255,13 +254,6 @@ export class ProductionService {
           "Production must be reversed before creating a corrected entry",
           409,
           "PRODUCTION_CORRECTION_SOURCE_NOT_REVERSED"
-        );
-      }
-      if (source.correction) {
-        throw new AppError(
-          "A corrected production already exists for this original entry",
-          409,
-          "PRODUCTION_CORRECTION_ALREADY_EXISTS"
         );
       }
     }
