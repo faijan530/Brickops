@@ -4,6 +4,7 @@ import { createLastVerifiedAccess, isOfflineAccessValid, OFFLINE_ACCESS_WINDOW_M
 import { onboardingDestination } from '../src/modules/onboarding/model.ts';
 import { operationalSubscriptionStatus } from '../src/modules/subscription/model.ts';
 import { validateLogin, validateRegistration } from '../src/modules/auth/validation.ts';
+import { requiresExplicitPlantReselection } from '../src/core/plant/session-plant.ts';
 
 const user = { id: 'u1', tenantId: 't1', fullName: 'Owner', role: { name: 'Owner' } };
 
@@ -32,4 +33,29 @@ test('auth validation matches current backend minimums', () => {
   assert.equal(validateLogin('x', 'password'), 'IDENTIFIER_REQUIRED');
   assert.equal(validateRegistration({ businessName: 'MJ Bricks', ownerName: 'Mujahid', mobile: '9876543210', password: 'password' }), null);
   assert.equal(validateRegistration({ businessName: 'MJ Bricks', ownerName: 'Mujahid', mobile: '123', password: 'password' }), 'MOBILE_INVALID');
+});
+
+
+test('invalidated or no-longer-allowed canonical plant requires explicit reselection', () => {
+  assert.equal(
+    requiresExplicitPlantReselection(
+      { activePlantId: null, plantReselectionRequired: true },
+      ['plant-a', 'plant-b']
+    ),
+    true
+  );
+  assert.equal(
+    requiresExplicitPlantReselection(
+      { activePlantId: 'plant-a', plantReselectionRequired: false },
+      ['plant-b']
+    ),
+    true
+  );
+  assert.equal(
+    requiresExplicitPlantReselection(
+      { activePlantId: 'plant-a', plantReselectionRequired: false },
+      ['plant-a', 'plant-b']
+    ),
+    false
+  );
 });
