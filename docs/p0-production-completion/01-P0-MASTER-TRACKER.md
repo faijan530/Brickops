@@ -27,15 +27,15 @@ Everything else is outside this program.
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
 | Production Operations | **DONE — D00-D08 certified** |
-| Customer Statement / PDF | **CS-R01 DONE; CS-R02 ACTIVE** |
+| Customer Statement / PDF | **DONE — CS-R01-CS-R02 certified** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **7 active tasks**
-- **1 current task:** CS-R02
-- **6 pending/blocked after CS-R02**
+- **6 active tasks**
+- **1 current task:** W-R01
+- **5 pending/blocked after W-R01**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -258,26 +258,19 @@ Result: statement view/PDF/share/reminder now share one central tenant/Plant aut
 Unicode note: current Type1 PDF renderer uses a deterministic `[U+XXXX]` no-corruption fallback for unsupported scripts; native non-Latin glyph rendering is not claimed.
 
 ## CS-R02 — Final Statement Certification
-**Status: ACTIVE**
+**Status: DONE**
 
-Certify:
-- opening/closing/outstanding/advance;
-- sale item/type/quantity/rate/amount;
-- transport/GST/invoice references;
-- payments/adjustments;
-- cancelled/reversed records according to current policy;
-- one-page and multi-page output;
-- exact same backend PDF on Web and Mobile;
-- tenant/plant/BOLA negatives;
-- no duplicate client-side renderer;
-- statement generation has zero financial/stock side effects.
+Certified in:
+`57-CS-R02-UNIFIED-CUSTOMER-STATEMENT-FINAL-CERTIFICATION.md`
+
+Result: statement financial semantics, itemized invoice data, cancellation/reversal history, GST, due/advance separation, one/multi-page PDF, Web/Mobile backend parity and zero-side-effect behavior are certified.
 
 ---
 
 # 7. WHATSAPP / CUSTOMER COMMUNICATION — RESIDUAL ONLY
 
 ## W-R01 — Source Security & Document Alignment
-**Status: BLOCKED by CS-R01**
+**Status: ACTIVE**
 
 Ensure communication reuses—not duplicates—the authoritative source rules:
 - statement/reminder inherits central statement authorization;
@@ -394,7 +387,7 @@ Then open:
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **7** |
+| **TOTAL REMAINING** |  | **6** |
 
 ---
 
@@ -402,10 +395,10 @@ Then open:
 
 ```text
 CURRENT
-CS-R02
+W-R01
 
-CUSTOMER STATEMENT
-CS-R02
+COMMUNICATION
+W-R01 → W-R02
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
