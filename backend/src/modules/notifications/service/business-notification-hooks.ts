@@ -213,6 +213,41 @@ export const businessNotificationHooks = {
     dedupeKey: `PRODUCTION_RECORDED:${input.productionId}`
   }),
 
+  productionReversed: (input: { tenantId: string; actorUserId: string; plantId: string; productionId: string; reason: string }) => safePublish({
+    tenantId: input.tenantId,
+    actorUserId: input.actorUserId,
+    plantId: input.plantId,
+    eventType: "PRODUCTION_REVERSED",
+    category: "OPERATIONS",
+    title: "Production reversed",
+    message: `A production entry was reversed. Reason: ${input.reason}`,
+    priority: "HIGH",
+    roleNames: ["Owner", "Manager"],
+    referenceType: "PRODUCTION",
+    referenceId: input.productionId,
+    webPath: "/dashboard/production/history",
+    mobilePath: "/production/history",
+    dedupeKey: `PRODUCTION_REVERSED:${input.productionId}`
+  }),
+
+  productionCorrected: (input: { tenantId: string; actorUserId: string; plantId: string; productionId: string; originalProductionId: string }) => safePublish({
+    tenantId: input.tenantId,
+    actorUserId: input.actorUserId,
+    plantId: input.plantId,
+    eventType: "PRODUCTION_CORRECTED",
+    category: "OPERATIONS",
+    title: "Corrected production recorded",
+    message: "A corrected production was posted from a reversed original entry.",
+    priority: "NORMAL",
+    roleNames: ["Owner", "Manager"],
+    referenceType: "PRODUCTION",
+    referenceId: input.productionId,
+    webPath: "/dashboard/production/history",
+    mobilePath: "/production/history",
+    metadata: { originalProductionId: input.originalProductionId },
+    dedupeKey: `PRODUCTION_CORRECTED:${input.productionId}`
+  }),
+
   productionOverrideRecorded: (input: { tenantId: string; actorUserId: string; plantId: string; productionId: string }) => safePublish({
     tenantId: input.tenantId,
     actorUserId: input.actorUserId,
