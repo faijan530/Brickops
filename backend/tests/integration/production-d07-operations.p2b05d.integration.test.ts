@@ -523,26 +523,30 @@ test("integration: D07 routine production does not notify; reversal/correction n
       status: "ACTIVE"
     }
   });
-  await prisma.materialStock.create({
+  const vendor = await prisma.vendor.create({
     data: {
       tenantId: owner.tenantId,
-      plantId: plant.id,
-      materialId: material.id,
-      unitId: unit.id,
-      currentQuantity: 100
+      name: `D07 Notify Vendor ${Date.now()}`,
+      status: "ACTIVE"
     }
   });
-  await prisma.materialInventoryValuation.create({
-    data: {
-      tenantId: owner.tenantId,
+  const purchase = await owner.request
+    .post("/api/v1/material-purchases")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
       plantId: plant.id,
+      vendorId: vendor.id,
       materialId: material.id,
-      averageUnitCost: 10,
-      inventoryValue: 1000,
-      costMethod: "MOVING_AVERAGE",
-      isTrusted: true
-    }
-  });
+      quantity: 100,
+      rate: 10,
+      transportCost: 0,
+      paymentStatus: "DUE",
+      paidAmount: 0,
+      purchaseDate: new Date().toISOString(),
+      idempotencyKey: `d07-notify-purchase-${Date.now()}`,
+      useAdvance: false
+    });
+  assert.equal(purchase.status, 201, JSON.stringify(purchase.body));
 
   const create = await owner.request
     .post("/api/v1/productions")
