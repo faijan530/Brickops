@@ -54,6 +54,15 @@ export class ProductionMasterService {
     throw error;
   }
 
+  async listSupervisorOptions(input: {
+    tenantId: string;
+    userId: string;
+    plantId: string;
+  }) {
+    await this.accessiblePlant(input.tenantId, input.userId, input.plantId, true);
+    return this.repo.listSupervisorOptions(input.tenantId, input.plantId);
+  }
+
   async listMachines(input: {
     tenantId: string;
     userId: string;
