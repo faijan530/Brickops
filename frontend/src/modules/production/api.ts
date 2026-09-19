@@ -39,6 +39,12 @@ export interface ProductionMachineDto {
   status: "ACTIVE" | "INACTIVE";
 }
 
+export interface ProductionSupervisorDto {
+  id: string;
+  fullName: string;
+  role: { name: string };
+}
+
 export interface ProductionShiftDto {
   id: string;
   plantId: string;
@@ -196,6 +202,13 @@ export interface ProductionDashboardSummaryDto {
 }
 
 export const productionApi = {
+  listSupervisors: async (plantId: string): Promise<ProductionSupervisorDto[]> => {
+    const res = await api.get<ApiResponse<ProductionSupervisorDto[]>>("/production-masters/supervisors", {
+      params: { plantId }
+    });
+    return res.data.data;
+  },
+
   listMachines: async (plantId: string): Promise<ProductionMachineDto[]> => {
     const res = await api.get<ApiResponse<ProductionMachineDto[]>>("/production-masters/machines", {
       params: { plantId, status: "ACTIVE" }
