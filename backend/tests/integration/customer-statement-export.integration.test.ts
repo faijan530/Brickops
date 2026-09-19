@@ -86,12 +86,12 @@ test("integration: unified customer statement export is itemized, read-only, com
   };
 
   const service = new CustomerStatementService();
-  const screen = await service.getStatement({ tenantId, customerId, page: 1, pageSize: 1 });
+  const screen = await service.getStatement({ tenantId, userId, customerId, page: 1, pageSize: 1 });
   assert.equal(screen.statement.openingBalance, 0);
   assert.equal(screen.statement.closingBalance, 2040);
   assert.equal(screen.ledger.pageSize, 1);
 
-  const exported = await service.getStatementExport({ tenantId, customerId });
+  const exported = await service.getStatementExport({ tenantId, userId, customerId });
   assert.equal(exported.summary.openingBalance, 0);
   assert.equal(exported.summary.totalBilling, 5040);
   assert.equal(exported.summary.paymentsReceived, 3000);
@@ -137,7 +137,7 @@ test("integration: unified customer statement export is itemized, read-only, com
   assert.deepEqual(after, before);
 
   const futureFrom = new Date(Date.now() + 60_000).toISOString();
-  const ranged = await service.getStatement({ tenantId, customerId, dateFrom: futureFrom, page: 1, pageSize: 20 });
+  const ranged = await service.getStatement({ tenantId, userId, customerId, dateFrom: futureFrom, page: 1, pageSize: 20 });
   assert.equal(ranged.statement.openingBalance, 2040);
   assert.equal(ranged.statement.closingBalance, 2040);
   assert.equal(ranged.ledger.total, 0);
