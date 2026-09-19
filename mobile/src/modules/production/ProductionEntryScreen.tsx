@@ -216,15 +216,20 @@ export function ProductionEntryScreen() {
   }, [plantOptions.data, globalPlantId, selectedPlantId, setGlobalPlantId]);
 
   useEffect(() => {
-    if (machineId && !machineOptions.data.some((row) => row.id === machineId)) setMachineId('');
-    if (structuredShiftId && !structuredShiftOptions.data.some((row) => row.id === structuredShiftId)) setStructuredShiftId('');
-    if (supervisorUserId && !eligibleSupervisors.some((row) => row.id === supervisorUserId)) setSupervisorUserId('');
+    if (access !== 'OPERATIONAL') return;
+    if (!machineOptions.isLoading && machineId && !machineOptions.data.some((row) => row.id === machineId)) setMachineId('');
+    if (!structuredShiftOptions.isLoading && structuredShiftId && !structuredShiftOptions.data.some((row) => row.id === structuredShiftId)) setStructuredShiftId('');
+    if (!supervisorOptions.isLoading && supervisorUserId && !eligibleSupervisors.some((row) => row.id === supervisorUserId)) setSupervisorUserId('');
   }, [
+    access,
     machineId,
     machineOptions.data,
+    machineOptions.isLoading,
     structuredShiftId,
     structuredShiftOptions.data,
+    structuredShiftOptions.isLoading,
     supervisorUserId,
+    supervisorOptions.isLoading,
     eligibleSupervisors,
   ]);
 
@@ -529,8 +534,7 @@ export function ProductionEntryScreen() {
     const row = await readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_LAST');
     if (row) {
       if (row.payload.plantId) {
-        setSelectedPlantId(row.payload.plantId);
-        setGlobalPlantId(row.payload.plantId);
+        await handleSelectProductionPlant(row.payload.plantId);
       }
       if (row.payload.brickSizeId) setBrickSizeId(row.payload.brickSizeId);
       if (row.payload.recipeId) setRecipeId(row.payload.recipeId);
