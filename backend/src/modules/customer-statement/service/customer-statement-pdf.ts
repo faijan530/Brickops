@@ -396,14 +396,18 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
   const transactionRows = (tx: CustomerStatementExportTransaction): TableRow[] => {
     if (tx.type === "SALE") return saleRows(tx);
     if (tx.type === "PAYMENT") {
+      const reversed = tx.paymentStatus === "REVERSED";
+      const method = tx.paymentMethod
+        ? `${tx.paymentMethod.replace(/_/g, " ")} Payment`
+        : tx.note || "Payment received";
       return [{
         date: formatDate(tx.date),
-        type: "PAYMENT",
-        reference: tx.reference,
-        details: tx.paymentMethod ? `${tx.paymentMethod.replace(/_/g, " ")} Payment` : tx.note || "Payment received",
+        type: reversed ? "PAYMENT REV" : "PAYMENT",
+        reference: `${tx.reference}${reversed ? " (REVERSED)" : ""}`,
+        details: reversed ? `${method} - reversed` : method,
         amount: `${formatMoney(tx.credit)} Cr`,
         balance: formatBalance(tx.balanceAfter),
-        fill: COLORS.softGreen
+        fill: reversed ? COLORS.softRed : COLORS.softGreen
       }];
     }
     const debit = tx.debit > 0;
