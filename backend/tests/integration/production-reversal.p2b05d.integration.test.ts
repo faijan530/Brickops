@@ -506,3 +506,140 @@ test("integration: D05 reversal failure rolls back every compensating mutation",
     0
   );
 });
+
+
+test("integration: D06 Correct Entry requires reversed source, creates a new linked production, and preserves replay", async () => {
+  const owner = await registerTenant();
+  const ctx = await setupReversibleProduction(owner, "correct");
+
+  const basePayload = {
+    plantId: ctx.plant.id,
+    brickSizeId: ctx.brick.id,
+    productionDate: new Date().toISOString(),
+    quantityProduced: 110,
+    materialConsumptions: [{
+      materialId: ctx.material.id,
+      unitId: ctx.unit.id,
+      quantityConsumed: 22,
+      calculatedQuantity: 22
+    }]
+  };
+
+  const beforeReverse = await owner.request
+    .post("/api/v1/productions")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      ...basePayload,
+      correctionOfProductionId: ctx.productionId,
+      idempotencyKey: `d06-before-reverse-${Date.now()}`
+    });
+  assert.equal(beforeReverse.status, 409, JSON.stringify(beforeReverse.body));
+  assert.equal(beforeReverse.body.error.code, "PRODUCTION_CORRECTION_SOURCE_NOT_REVERSED");
+
+  const reversal = await reverse(owner, ctx.productionId, `d06-reverse-${Date.now()}`);
+  assert.equal(reversal.status, 200, JSON.stringify(reversal.body));
+
+  const correctionKey = `d06-correct-${Date.now()}`;
+  const corrected = await owner.request
+    .post("/api/v1/productions")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      ...basePayload,
+      correctionOfProductionId: ctx.productionId,
+      idempotencyKey: correctionKey
+    });
+  assert.equal(corrected.status, 201, JSON.stringify(corrected.body));
+
+  const original = await prisma.production.findUniqueOrThrow({ where: { id: ctx.productionId } });
+  const newProduction = await prisma.production.findUniqueOrThrow({
+    where: { id: corrected.body.data.id }
+  });
+  assert.equal(original.status, "REVERSED");
+  assert.equal(newProduction.status, "POSTED");
+  assert.equal(newProduction.correctionOfProductionId, original.id);
+  assert.notEqual(newProduction.id, original.id);
+  assert.equal(String(original.quantityProduced), "100");
+  assert.equal(String(newProduction.quantityProduced), "110");
+
+  const replay = await owner.request
+    .post("/api/v1/productions")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      ...basePayload,
+      correctionOfProductionId: ctx.productionId,
+      idempotencyKey: correctionKey
+    });
+  assert.equal(replay.status, 200, JSON.stringify(replay.body));
+  assert.equal(replay.body.data.id, newProduction.id);
+
+  const duplicateCorrection = await owner.request
+    .post("/api/v1/productions")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      ...basePayload,
+      correctionOfProductionId: ctx.productionId,
+      idempotencyKey: `d06-second-${Date.now()}`
+    });
+  assert.equal(duplicateCorrection.status, 409, JSON.stringify(duplicateCorrection.body));
+  assert.equal(duplicateCorrection.body.error.code, "PRODUCTION_CORRECTION_ALREADY_EXISTS");
+
+  const detail = await owner.request
+    .get(`/api/v1/productions/${ctx.productionId}`)
+    .set("Authorization", `Bearer ${owner.token}`);
+  assert.equal(detail.status, 200, JSON.stringify(detail.body));
+  assert.equal(detail.body.data.correction.id, newProduction.id);
+});
+
+test("integration: D06 correction source must be same tenant and same plant", async () => {
+  const owner = await registerTenant();
+  const a = await setupReversibleProduction(owner, "corr-a");
+  const b = await setupReversibleProduction(owner, "corr-b");
+
+  const reverseA = await reverse(owner, a.productionId, `d06-rev-a-${Date.now()}`);
+  assert.equal(reverseA.status, 200, JSON.stringify(reverseA.body));
+
+  const crossPlant = await owner.request
+    .post("/api/v1/productions")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      plantId: b.plant.id,
+      brickSizeId: b.brick.id,
+      productionDate: new Date().toISOString(),
+      quantityProduced: 10,
+      correctionOfProductionId: a.productionId,
+      idempotencyKey: `d06-cross-plant-${Date.now()}`,
+      materialConsumptions: [{
+        materialId: b.material.id,
+        unitId: b.unit.id,
+        quantityConsumed: 1,
+        calculatedQuantity: 1
+      }]
+    });
+  assert.equal(crossPlant.status, 404, JSON.stringify(crossPlant.body));
+  assert.equal(crossPlant.body.error.code, "PRODUCTION_CORRECTION_SOURCE_NOT_FOUND");
+
+  const foreign = await registerTenant();
+  const foreignCtx = await setupReversibleProduction(foreign, "foreign-corr");
+  const reverseForeign = await reverse(foreign, foreignCtx.productionId, `d06-foreign-rev-${Date.now()}`);
+  assert.equal(reverseForeign.status, 200, JSON.stringify(reverseForeign.body));
+
+  const crossTenant = await owner.request
+    .post("/api/v1/productions")
+    .set("Authorization", `Bearer ${owner.token}`)
+    .send({
+      plantId: b.plant.id,
+      brickSizeId: b.brick.id,
+      productionDate: new Date().toISOString(),
+      quantityProduced: 10,
+      correctionOfProductionId: foreignCtx.productionId,
+      idempotencyKey: `d06-cross-tenant-${Date.now()}`,
+      materialConsumptions: [{
+        materialId: b.material.id,
+        unitId: b.unit.id,
+        quantityConsumed: 1,
+        calculatedQuantity: 1
+      }]
+    });
+  assert.equal(crossTenant.status, 404, JSON.stringify(crossTenant.body));
+  assert.equal(crossTenant.body.error.code, "PRODUCTION_CORRECTION_SOURCE_NOT_FOUND");
+});
