@@ -17,6 +17,11 @@ export const authApi = {
   logout: (sessionId: string) => apiRequest<Record<string, never>>('/auth/logout', {
     method: 'POST', body: JSON.stringify({ sessionId })
   }),
+  getActivePlant: () => apiRequest<{
+    activePlantId: string | null;
+    plant: { id: string; name: string; isDefault: boolean; timezone?: string | null } | null;
+    plantReselectionRequired: boolean;
+  }>('/auth/session/active-plant'),
   setActivePlant: (activePlantId: string) => apiRequest<{
     activePlantId: string;
     plant: { id: string; name: string; isDefault: boolean; timezone?: string | null };
