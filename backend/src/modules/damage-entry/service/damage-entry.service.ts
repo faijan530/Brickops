@@ -3,6 +3,10 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { DamageEntryRepository } from "../repository/damage-entry.repository";
 import { prisma } from "../../../core/prisma/client";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 
 export class DamageEntryService {
   private readonly repo = new DamageEntryRepository();
@@ -16,12 +20,6 @@ export class DamageEntryService {
     WEATHER_DAMAGE: "RAIN_DAMAGE",
     QUALITY_REJECT: "PRODUCTION_DEFECT"
   };
-
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string, code = "PLANT_ACCESS_FORBIDDEN") {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access damage entries for this plant", 403, code);
-    }
-  }
 
   async create(input: {
     tenantId: string;
@@ -48,8 +46,12 @@ export class DamageEntryService {
     if (!brickSize) throw new AppError("Brick size not found", 404, "BRICK_SIZE_NOT_FOUND");
     if (!input.idempotencyKey) throw new AppError("Idempotency key is required", 400, "DAMAGE_ENTRY_IDEMPOTENCY_REQUIRED");
 
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    this.ensurePlantAccess(userPlants, input.plantId);
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    assertOperationalPlantAccess(
+      plantScope,
+      input.plantId,
+      "You are not authorized to access damage entries for this plant"
+    );
 
     try {
       return await this.repo.create({
