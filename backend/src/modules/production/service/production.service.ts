@@ -34,6 +34,18 @@ export class ProductionService {
     return row;
   }
 
+  async reverse(input: {
+    tenantId: string;
+    userId: string;
+    productionId: string;
+    reason: string;
+    idempotencyKey: string;
+    ipAddress?: string;
+  }) {
+    await this.findById(input.tenantId, input.userId, input.productionId);
+    return this.repo.reverse(input);
+  }
+
   async getCost(tenantId: string, userId: string, id: string) {
     const production = await this.findById(tenantId, userId, id);
     const snapshot = production.costSnapshot;
