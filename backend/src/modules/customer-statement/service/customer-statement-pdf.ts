@@ -472,15 +472,15 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
     ["Payments Received", formatMoney(input.summary.paymentsReceived)],
     ["Period Closing", formatBalance(input.summary.closingBalance)]
   ];
+  if (input.summary.availableAdvance > 0) {
+    closingLines.push(["Customer Advance", formatMoney(input.summary.availableAdvance)]);
+  }
   const ledgerAdjustment = input.summary.otherDebits - input.summary.otherCredits;
-  if (Math.abs(ledgerAdjustment) > 0.004) {
+  if (Math.abs(ledgerAdjustment) > 0.004 && closingLines.length < 5) {
     closingLines.push([
       "Opening / Adjustments",
       `${formatMoney(ledgerAdjustment)} ${ledgerAdjustment > 0 ? "Dr" : "Cr"}`
     ]);
-  }
-  if (input.summary.availableAdvance > 0) {
-    closingLines.push(["Customer Advance", formatMoney(input.summary.availableAdvance)]);
   }
   let closingY = closingTop - 42;
   for (const [label, value] of closingLines.slice(0, 5)) {
