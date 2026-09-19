@@ -46,6 +46,7 @@ export const createWorkEntrySchema = z.object({
   body: z.object({
     plantId: uuidSchema,
     labourId: uuidSchema,
+    productionId: uuidSchema.optional(),
     workDate: z.string().min(1, "Work date is required"),
     categoryId: uuidSchema,
     entryMode: z.enum(["DAY_WISE", "CUSTOM_WORK"]).optional().default("DAY_WISE"),
@@ -84,6 +85,7 @@ export const listWorkEntriesSchema = z.object({
     pageSize: z.string().optional().transform((v) => (v ? parseInt(v, 10) : 50)),
     plantId: uuidSchema.optional(),
     labourId: uuidSchema.optional(),
+    productionId: uuidSchema.optional(),
     categoryId: uuidSchema.optional(),
     entryMode: z.enum(["DAY_WISE", "CUSTOM_WORK"]).optional(),
     fromDate: z.string().optional(),
