@@ -7,6 +7,7 @@ import {
   resolveActivePlantId,
   writeActivePlantPreference,
 } from '@/core/plant/plant-preference';
+import { requiresExplicitPlantReselection } from '@/core/plant/session-plant';
 import { onboardingApi, onboardingDestination } from '@/modules/onboarding/api';
 import { operationalSubscriptionStatus, subscriptionApi } from '@/modules/subscription/api';
 import { authApi } from './api';
@@ -41,10 +42,7 @@ export async function resolvePostAuth(user: UserSummary): Promise<PostAuthDestin
   await writeLastVerifiedAccess(snapshot);
 
   const sessionPlant = await authApi.getActivePlant();
-  if (
-    sessionPlant.plantReselectionRequired ||
-    (sessionPlant.activePlantId && !allowedPlantIds.includes(sessionPlant.activePlantId))
-  ) {
+  if (requiresExplicitPlantReselection(sessionPlant, allowedPlantIds)) {
     await clearActivePlantPreference();
     useAppStore.getState().setActivePlantId(null);
     useAuthAccessStore.getState().setAccess('OPERATIONAL', user, snapshot.verifiedAt);
