@@ -242,6 +242,23 @@ export default function MoreScreen() {
               </View>
             </View>
 
+            <PressableMotion
+              scaleOnPress={0.98}
+              onPress={() => router.push('/sessions')}
+              style={styles.sessionManagementRow}
+              accessibilityRole="button"
+              accessibilityLabel="Sessions and devices"
+            >
+              <View style={[styles.iconTile, styles.slateTile]}>
+                <ShieldCheck size={20} color="#475569" />
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>Sessions & devices</Text>
+                <Text style={styles.rowSub}>Review and sign out other devices</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
+            </PressableMotion>
+
             {/* Red Danger Logout CTA Button */}
             <PressableMotion
               scaleOnPress={0.97}
@@ -496,6 +513,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '400',
+  },
+  sessionManagementRow: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    paddingHorizontal: 12,
   },
   logoutDangerButton: {
     backgroundColor: '#E11D48',
