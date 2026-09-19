@@ -138,6 +138,7 @@ export class LabourService {
     userId: string;
     plantId: string;
     labourId: string;
+    productionId?: string;
     workDate: string;
     categoryId: string;
     entryMode?: LabourEntryMode;
@@ -160,6 +161,7 @@ export class LabourService {
       tenantId: input.tenantId,
       plantId: input.plantId,
       labourId: input.labourId,
+      productionId: input.productionId,
       workDate: new Date(input.workDate),
       categoryId: input.categoryId,
       entryMode: mode,
@@ -243,6 +245,7 @@ export class LabourService {
     pageSize: number;
     plantId?: string;
     labourId?: string;
+    productionId?: string;
     categoryId?: string;
     entryMode?: LabourEntryMode;
     fromDate?: string;
