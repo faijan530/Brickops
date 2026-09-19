@@ -29,16 +29,23 @@ Everything else is outside this program.
 | Production Operations | **DONE — D00-D08 certified** |
 | Customer Statement / PDF | **DONE — CS-R01-CS-R02 certified** |
 | WhatsApp / Customer Communication | **DONE — W-R01-W-R02 certified** |
-| Final release certification | **REL00 DONE; REL01 VERIFYING; REL02 DONE; REL03 BLOCKED by REL01** |
+| Final release certification | **REL00 DONE; REL01 VERIFYING; REL02 DONE; REL03 READY / blocked only by REL01** |
 
 ### Remaining mandatory count
 
-- **2 remaining release tasks**
-- **1 verifying task:** REL01 — static PASS; populated DB rehearsal OPEN
-- **1 blocked final task:** REL03 — unlocks immediately after REL01 closes
+- **2 release-gate statuses remain open**
+- **REL01:** VERIFYING — static PASS; populated DB rehearsal OPEN
+- **REL03:** READY — source/code/evidence RC review PASS; final closure blocked only by REL01
 
-REL02 is DONE and certified in:
+All product implementation and REL02 Backend/Web/Mobile regression work is DONE.
+
+REL02 certification:
 `62-REL02-COMBINED-BACKEND-WEB-MOBILE-REGRESSION-CERTIFICATION.md`
+
+REL03 RC review:
+`63-REL03-PRODUCTION-RC-REVIEW.md`
+
+**Only remaining merge blocker:** execute the 14 forward migrations against an isolated populated BrickOps database clone/branch and validate the migrated state.
 
 Do not use the old 92-task or 67-task counts.
 
@@ -316,7 +323,22 @@ Result:
 No CI or GitHub workflow changes were used.
 
 ## REL03 — Release Candidate Review
-**Status: BLOCKED by REL01 populated-database migration rehearsal**
+**Status: READY — source/code/evidence review PASS; final closure blocked only by REL01 populated-database migration rehearsal**
+
+Reviewed in:
+`63-REL03-PRODUCTION-RC-REVIEW.md`
+
+Current result:
+- Backend review PASS;
+- Web review PASS;
+- Mobile review PASS;
+- branch 0 behind `release/phase-2`;
+- exactly 14 forward migrations;
+- no GitHub workflow changes;
+- no source changes in excluded modules;
+- no unresolved P0 code defect found.
+
+Final merge authorization remains blocked only until REL01 populated-DB migration rehearsal passes.
 
 Final production-readiness review:
 - all P0 evidence complete;
