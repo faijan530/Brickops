@@ -2,6 +2,7 @@ import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { InvoiceService } from "../../invoice/service/invoice.service";
 import { CustomerPaymentReceiptService } from "../../customer-payment/service/customer-payment-receipt.service";
+import { CustomerStatementService } from "../../customer-statement/service/customer-statement.service";
 
 type ShareType = "INVOICE" | "STATEMENT" | "PAYMENT_RECEIPT" | "OUTSTANDING_REMINDER" | "ORDER" | "CHALLAN";
 
@@ -21,21 +22,24 @@ function normalizeIndianMobile(mobile?: string | null) {
 export class CustomerCommunicationService {
   private readonly invoiceService = new InvoiceService();
   private readonly receiptService = new CustomerPaymentReceiptService();
+  private readonly statementService = new CustomerStatementService();
 
   async reminderPreview(tenantId: string, userId: string, customerId: string) {
-    // Current Customer Statement access is tenant-level for the allowed financial roles.
-    // Keep P2C-02 aligned with that existing contract; CS03 later hardens statement plant
-    // scope centrally so sharing automatically inherits the same authority.
-    const [customer, summary, tenant] = await Promise.all([
-      prisma.customer.findFirst({ where: { tenantId, id: customerId, deletedAt: null }, select: { id: true, name: true, mobile: true } }),
+    const authorizedCustomer = await this.statementService.authorizeStatementAccess({
+      tenantId,
+      userId,
+      customerId
+    });
+
+    const [summary, tenant] = await Promise.all([
       prisma.customerAccountSummary.findFirst({ where: { tenantId, customerId } }),
       prisma.tenant.findUnique({ where: { id: tenantId }, select: { businessName: true } })
     ]);
-    if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-
-    // Keep userId part of the service contract so the central statement authorization
-    // hardening can be adopted without changing this endpoint shape.
-    void userId;
+    const customer = {
+      id: authorizedCustomer.id,
+      name: authorizedCustomer.name,
+      mobile: authorizedCustomer.mobile
+    };
 
     const outstanding = Math.max(0, Number(summary?.currentOutstanding ?? 0));
     if (outstanding <= 0) {
@@ -66,13 +70,17 @@ export class CustomerCommunicationService {
       return;
     }
 
-    if (type === "STATEMENT" || type === "OUTSTANDING_REMINDER") {
-      const customer = await prisma.customer.findFirst({
-        where: { tenantId, id: entityId, deletedAt: null },
-        select: { id: true }
+    if (type === "STATEMENT") {
+      await this.statementService.authorizeStatementAccess({
+        tenantId,
+        userId,
+        customerId: entityId
       });
-      if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-      if (type === "OUTSTANDING_REMINDER") await this.reminderPreview(tenantId, userId, entityId);
+      return;
+    }
+
+    if (type === "OUTSTANDING_REMINDER") {
+      await this.reminderPreview(tenantId, userId, entityId);
       return;
     }
 
