@@ -146,3 +146,28 @@ test("unit: long tax invoice paginates without dropping final items and repeats 
   assert.match(pdf, /IGST/);
   assert.match(pdf, /SUMMARY/);
 });
+
+
+test("unit: invoice PDF uses Unicode-safe Type1 fallback for unsupported scripts", () => {
+  const pdf = buildInvoicePdf({
+    ...base,
+    customerName: "ग्राहक أحمد",
+    documentType: "NON_GST_INVOICE",
+    items: [{
+      name: "ईंट طوب",
+      hsnCode: null,
+      quantity: "10",
+      rate: "10.00",
+      taxableValue: "100.00",
+      gstRate: "0.00",
+      cgstAmount: "0.00",
+      sgstAmount: "0.00",
+      igstAmount: "0.00",
+      amount: "100.00"
+    }]
+  }).toString("latin1");
+
+  assert.match(pdf, /\[U\+0917\]/);
+  assert.match(pdf, /\[U\+0623\]/);
+  assert.doesNotMatch(pdf, /ग्राहक|أحمد/);
+});
