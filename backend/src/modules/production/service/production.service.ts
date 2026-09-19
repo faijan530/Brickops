@@ -41,6 +41,10 @@ export class ProductionService {
     brickSizeId: string;
     productionDate: string;
     shift?: string;
+    machineId?: string;
+    shiftId?: string;
+    supervisorUserId?: string;
+    plannedQuantity?: number;
     quantityProduced: number;
     notes?: string;
     recipeId?: string;
@@ -89,6 +93,88 @@ export class ProductionService {
     if (!brickSize) throw new AppError("Brick size not found", 404, "BRICK_SIZE_NOT_FOUND");
     this.ensurePlantAccess(plantScope, input.plantId);
 
+    const [machine, structuredShift, supervisor] = await Promise.all([
+      input.machineId
+        ? prisma.productionMachine.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              id: input.machineId,
+              plantId: input.plantId,
+              status: "ACTIVE",
+              deletedAt: null
+            },
+            select: { id: true, name: true }
+          })
+        : Promise.resolve(null),
+      input.shiftId
+        ? prisma.productionShift.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              id: input.shiftId,
+              plantId: input.plantId,
+              status: "ACTIVE",
+              deletedAt: null
+            },
+            select: { id: true, name: true }
+          })
+        : Promise.resolve(null),
+      input.supervisorUserId
+        ? prisma.user.findFirst({
+            where: {
+              tenantId: input.tenantId,
+              id: input.supervisorUserId,
+              status: "ACTIVE",
+              deletedAt: null
+            },
+            select: { id: true, fullName: true }
+          })
+        : Promise.resolve(null)
+    ]);
+
+    if (input.machineId && !machine) {
+      throw new AppError(
+        "Machine is not active for the selected plant",
+        400,
+        "PRODUCTION_MACHINE_INVALID"
+      );
+    }
+    if (input.shiftId && !structuredShift) {
+      throw new AppError(
+        "Shift is not active for the selected plant",
+        400,
+        "PRODUCTION_SHIFT_INVALID"
+      );
+    }
+    if (input.supervisorUserId) {
+      if (!supervisor) {
+        throw new AppError(
+          "Supervisor is not an active user in this tenant",
+          400,
+          "PRODUCTION_SUPERVISOR_INVALID"
+        );
+      }
+      const supervisorScope = await resolveOperationalPlantScope(
+        input.tenantId,
+        input.supervisorUserId
+      );
+      try {
+        assertOperationalPlantAccess(
+          supervisorScope,
+          input.plantId,
+          "Supervisor is not assigned to the selected plant"
+        );
+      } catch (error) {
+        if (error instanceof AppError) {
+          throw new AppError(
+            "Supervisor is not assigned to the selected plant",
+            400,
+            "PRODUCTION_SUPERVISOR_PLANT_INVALID"
+          );
+        }
+        throw error;
+      }
+    }
+
     if (input.recipeId) {
       const recipe = await prisma.productionRecipe.findFirst({
         where: { tenantId: input.tenantId, id: input.recipeId, brickSizeId: input.brickSizeId, isActive: true, deletedAt: null },
@@ -135,6 +221,15 @@ export class ProductionService {
         brickSizeId: input.brickSizeId,
         productionDate: new Date(input.productionDate),
         shift: input.shift,
+        machineId: machine?.id,
+        machineName: machine?.name,
+        shiftId: structuredShift?.id,
+        shiftName: structuredShift?.name,
+        supervisorUserId: supervisor?.id,
+        supervisorName: supervisor?.fullName,
+        plannedQuantity: typeof input.plannedQuantity === "number"
+          ? new Prisma.Decimal(input.plannedQuantity)
+          : undefined,
         quantityProduced: new Prisma.Decimal(input.quantityProduced),
         notes: input.notes,
         recipeId: input.recipeId,
