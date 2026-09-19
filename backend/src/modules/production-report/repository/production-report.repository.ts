@@ -31,6 +31,79 @@ function relationWhere(input: ProductionVarianceFilters): Prisma.ProductionWhere
 }
 
 export class ProductionReportRepository {
+  async historyFilterOptions(input: {
+    tenantId: string;
+    plantId?: string;
+    plantIds?: string[];
+  }) {
+    const where: Prisma.ProductionWhereInput = {
+      tenantId: input.tenantId,
+      ...(input.plantId
+        ? { plantId: input.plantId }
+        : input.plantIds
+          ? { plantId: { in: input.plantIds } }
+          : {})
+    };
+
+    const [bricks, recipes, machines, shifts, supervisors, legacyShifts] = await Promise.all([
+      prisma.production.groupBy({ by: ["brickSizeId"], where, _count: { _all: true } }),
+      prisma.production.groupBy({ by: ["recipeId"], where: { ...where, recipeId: { not: null } }, _count: { _all: true } }),
+      prisma.production.groupBy({ by: ["machineId"], where: { ...where, machineId: { not: null } }, _count: { _all: true } }),
+      prisma.production.groupBy({ by: ["shiftId"], where: { ...where, shiftId: { not: null } }, _count: { _all: true } }),
+      prisma.production.groupBy({ by: ["supervisorUserId"], where: { ...where, supervisorUserId: { not: null } }, _count: { _all: true } }),
+      prisma.production.groupBy({ by: ["shift"], where: { ...where, shift: { not: null } }, _count: { _all: true } })
+    ]);
+
+    const brickIds = bricks.map((row) => row.brickSizeId);
+    const recipeIds = recipes.flatMap((row) => row.recipeId ? [row.recipeId] : []);
+    const machineIds = machines.flatMap((row) => row.machineId ? [row.machineId] : []);
+    const shiftIds = shifts.flatMap((row) => row.shiftId ? [row.shiftId] : []);
+    const supervisorIds = supervisors.flatMap((row) => row.supervisorUserId ? [row.supervisorUserId] : []);
+
+    const [brickRows, recipeRows, machineRows, shiftRows, supervisorRows] = await Promise.all([
+      brickIds.length
+        ? prisma.brickSize.findMany({
+            where: { tenantId: input.tenantId, id: { in: brickIds } },
+            select: { id: true, name: true, sizeLabel: true, status: true }
+          })
+        : Promise.resolve([]),
+      recipeIds.length
+        ? prisma.productionRecipe.findMany({
+            where: { tenantId: input.tenantId, id: { in: recipeIds } },
+            select: { id: true, name: true, isActive: true, version: true }
+          })
+        : Promise.resolve([]),
+      machineIds.length
+        ? prisma.productionMachine.findMany({
+            where: { tenantId: input.tenantId, id: { in: machineIds } },
+            select: { id: true, name: true, code: true, status: true }
+          })
+        : Promise.resolve([]),
+      shiftIds.length
+        ? prisma.productionShift.findMany({
+            where: { tenantId: input.tenantId, id: { in: shiftIds } },
+            select: { id: true, name: true, startTime: true, endTime: true, status: true }
+          })
+        : Promise.resolve([]),
+      supervisorIds.length
+        ? prisma.user.findMany({
+            where: { tenantId: input.tenantId, id: { in: supervisorIds } },
+            select: { id: true, fullName: true, status: true }
+          })
+        : Promise.resolve([])
+    ]);
+
+    return {
+      bricks: brickRows,
+      recipes: recipeRows,
+      machines: machineRows,
+      shifts: shiftRows,
+      supervisors: supervisorRows,
+      legacyShifts: legacyShifts.flatMap((row) => row.shift ? [row.shift] : []).sort()
+    };
+  }
+
+
   async directCostAggregates(input: ProductionVarianceFilters) {
     const productionFilter = relationWhere(input);
     const [v2Cost, legacyCost, v2Output] = await Promise.all([
