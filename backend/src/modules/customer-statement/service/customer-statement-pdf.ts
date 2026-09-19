@@ -53,24 +53,37 @@ const COLORS = {
 } as const;
 
 const cleanText = (value: string) => {
-  const normalized = value
+  const sanitized = value
     .replace(/₹/g, "Rs ")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/[\u2013\u2014]/g, "-")
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "");
+    .replace(/[\u2013\u2014]/g, "-");
 
   // The current renderer intentionally uses PDF Standard Type1 fonts and has
   // no embedded Unicode font. Never write raw UTF-8 bytes into a Helvetica
-  // literal string: viewers interpret those bytes inconsistently. Latin text
-  // is normalized to ASCII; unsupported scripts are represented by exact
-  // Unicode code points so the PDF remains valid and information is not
-  // silently replaced/corrupted. Web/Mobile statement views retain original
-  // Unicode strings.
-  return Array.from(normalized)
+  // literal string: viewers interpret those bytes inconsistently.
+  //
+  // Latin characters with diacritics are transliterated to their ASCII base
+  // where possible. Non-Latin characters are NOT globally normalized because
+  // NFKD can decompose Arabic/Indic characters and lose their original code
+  // points. Instead every unsupported original code point gets a deterministic
+  // [U+XXXX] fallback. Web/Mobile statement views retain the original Unicode.
+  return Array.from(sanitized)
     .map((char) => {
       const codePoint = char.codePointAt(0) ?? 0;
       if (codePoint >= 0x20 && codePoint <= 0x7e) return char;
+
+      const decomposed = Array.from(char.normalize("NFKD"));
+      const first = decomposed[0];
+      const firstCode = first?.codePointAt(0) ?? 0;
+      if (
+        first &&
+        firstCode >= 0x20 &&
+        firstCode <= 0x7e &&
+        decomposed.slice(1).every((part) => /\p{M}/u.test(part))
+      ) {
+        return first;
+      }
+
       return `[U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}]`;
     })
     .join("")
