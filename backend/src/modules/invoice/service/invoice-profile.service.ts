@@ -2,6 +2,10 @@ import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { GstTaxService, stateCodeFrom } from "../../sales/service/gst-tax.service";
 
 type InvoiceProfileRow = {
@@ -74,13 +78,12 @@ export class InvoiceProfileService {
     });
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
 
-    const memberships = await prisma.userPlant.findMany({
-      where: { tenantId, userId },
-      select: { plantId: true }
-    });
-    if (memberships.length > 0 && !memberships.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to manage invoice settings for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
+    const scope = await resolveOperationalPlantScope(tenantId, userId);
+    assertOperationalPlantAccess(
+      scope,
+      plantId,
+      "You are not authorized to manage invoice settings for this plant"
+    );
     return plant;
   }
 
