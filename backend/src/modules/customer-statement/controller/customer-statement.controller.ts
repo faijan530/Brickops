@@ -15,6 +15,7 @@ export class CustomerStatementController {
   getStatement = async (req: Request, res: Response): Promise<void> => {
     const data = await this.service.getStatement({
       tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
       customerId: String(req.params.customerId),
       dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : undefined,
       dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : undefined,
@@ -44,6 +45,7 @@ export class CustomerStatementController {
     const dateTo = typeof req.query.dateTo === "string" ? req.query.dateTo : undefined;
     const data = await this.service.getStatementExport({
       tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
       customerId: String(req.params.customerId),
       dateFrom,
       dateTo
