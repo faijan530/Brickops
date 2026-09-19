@@ -283,14 +283,12 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
     const cardHeight = 54;
     const cardGap = 8;
     const cardWidth = (CONTENT_WIDTH - cardGap * 3) / 4;
-    const advance = Math.max(input.summary.availableAdvance, Math.max(0, -input.summary.closingBalance));
-    const finalLabel = input.summary.closingBalance > 0 ? "Amount Due" : advance > 0 ? "Customer Advance" : "Closing Balance";
-    const finalValue = input.summary.closingBalance > 0 ? input.summary.closingBalance : advance;
+    const advance = Math.max(0, input.summary.availableAdvance);
     const cards = [
       { label: "Opening Balance", value: formatBalance(input.summary.openingBalance), fill: COLORS.softGray, color: COLORS.navy },
       { label: "Total Billing (Sales)", value: formatMoney(input.summary.totalBilling), fill: COLORS.softBlue, color: COLORS.navy },
       { label: "Payments Received", value: formatMoney(input.summary.paymentsReceived), fill: COLORS.softGreen, color: COLORS.green },
-      { label: finalLabel, value: finalLabel === "Closing Balance" ? formatBalance(input.summary.closingBalance) : formatMoney(finalValue), fill: finalLabel === "Amount Due" ? COLORS.softRed : COLORS.softGreen, color: finalLabel === "Amount Due" ? COLORS.red : COLORS.green }
+      { label: "Current Outstanding", value: formatMoney(Math.max(0, input.summary.currentOutstanding)), fill: input.summary.currentOutstanding > 0 ? COLORS.softRed : COLORS.softGreen, color: input.summary.currentOutstanding > 0 ? COLORS.red : COLORS.green }
     ];
 
     cards.forEach((card, index) => {
@@ -471,7 +469,8 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
   const closingLines: Array<[string, string]> = [
     ["Opening Balance", formatBalance(input.summary.openingBalance)],
     ["Total Billing (Sales)", formatMoney(input.summary.totalBilling)],
-    ["Payments Received", formatMoney(input.summary.paymentsReceived)]
+    ["Payments Received", formatMoney(input.summary.paymentsReceived)],
+    ["Period Closing", formatBalance(input.summary.closingBalance)]
   ];
   const ledgerAdjustment = input.summary.otherDebits - input.summary.otherCredits;
   if (Math.abs(ledgerAdjustment) > 0.004) {
@@ -480,6 +479,9 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
       `${formatMoney(ledgerAdjustment)} ${ledgerAdjustment > 0 ? "Dr" : "Cr"}`
     ]);
   }
+  if (input.summary.availableAdvance > 0) {
+    closingLines.push(["Customer Advance", formatMoney(input.summary.availableAdvance)]);
+  }
   let closingY = closingTop - 42;
   for (const [label, value] of closingLines.slice(0, 5)) {
     textAt(label, MARGIN_X + 12, closingY, 7.7, "F1", COLORS.slate);
@@ -487,11 +489,15 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
     closingY -= 15;
   }
   line(closingTop - 105, MARGIN_X + 12, MARGIN_X + leftWidth - 12, COLORS.border, 0.5);
-  const advance = Math.max(input.summary.availableAdvance, Math.max(0, -input.summary.closingBalance));
-  const closingLabel = input.summary.closingBalance > 0 ? "Amount Due" : advance > 0 ? "Customer Advance" : "Closing Balance";
-  const closingValue = input.summary.closingBalance > 0 ? formatMoney(input.summary.closingBalance) : advance > 0 ? formatMoney(advance) : formatBalance(input.summary.closingBalance);
-  textAt(closingLabel, MARGIN_X + 12, closingTop - 119, 8.2, "F2", input.summary.closingBalance > 0 ? COLORS.red : COLORS.green);
-  textRight(closingValue, MARGIN_X + leftWidth - 12, closingTop - 119, 9.5, "F2", input.summary.closingBalance > 0 ? COLORS.red : COLORS.green);
+  const currentOutstanding = Math.max(0, input.summary.currentOutstanding);
+  const closingLabel = currentOutstanding > 0 ? "Current Outstanding" : input.summary.availableAdvance > 0 ? "Customer Advance" : "Account Position";
+  const closingValue = currentOutstanding > 0
+    ? formatMoney(currentOutstanding)
+    : input.summary.availableAdvance > 0
+      ? formatMoney(input.summary.availableAdvance)
+      : formatBalance(input.summary.closingBalance);
+  textAt(closingLabel, MARGIN_X + 12, closingTop - 119, 8.2, "F2", currentOutstanding > 0 ? COLORS.red : COLORS.green);
+  textRight(closingValue, MARGIN_X + leftWidth - 12, closingTop - 119, 9.5, "F2", currentOutstanding > 0 ? COLORS.red : COLORS.green);
 
   textAt("Notes", rightX + 12, closingTop - 20, 10, "F2");
   const notes = [
