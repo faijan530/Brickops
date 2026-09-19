@@ -27,15 +27,15 @@ Everything else is outside this program.
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
 | Production Operations | **DONE — D00-D08 certified** |
-| Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
+| Customer Statement / PDF | **CS-R01 DONE; CS-R02 ACTIVE** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **8 active tasks**
-- **1 current task:** CS-R01
-- **7 pending/blocked after CS-R01**
+- **7 active tasks**
+- **1 current task:** CS-R02
+- **6 pending/blocked after CS-R02**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -248,22 +248,17 @@ Certify:
 # 6. CUSTOMER STATEMENT / PDF — RESIDUAL ONLY
 
 ## CS-R01 — Statement Security & Document Hardening
-**Status: PENDING**
+**Status: DONE**
 
-Only close the known remaining gaps:
-- one central tenant/plant/RBAC authority for statement view/export/share;
-- safe policy for tenant-wide/unallocated customer financial records;
-- invalid date-range rejection;
-- large statement/resource behavior;
-- production-safe Unicode/non-Latin customer text in PDFs;
-- successful-generation audit timing;
-- safe headers and filenames;
-- no mutation of ledger/stock/payment truth.
+Certified in:
+`56-CS-R01-STATEMENT-SECURITY-DOCUMENT-HARDENING-CERTIFICATION.md`
 
-Do not rebuild statement calculation or PDF data sourcing.
+Result: statement view/PDF/share/reminder now share one central tenant/Plant authority, fail closed for misleading partial balances, enforce date/resource/document safety, and preserve financial/stock truth.
+
+Unicode note: current Type1 PDF renderer uses a deterministic `[U+XXXX]` no-corruption fallback for unsupported scripts; native non-Latin glyph rendering is not claimed.
 
 ## CS-R02 — Final Statement Certification
-**Status: BLOCKED by CS-R01**
+**Status: ACTIVE**
 
 Certify:
 - opening/closing/outstanding/advance;
@@ -399,7 +394,7 @@ Then open:
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **8** |
+| **TOTAL REMAINING** |  | **7** |
 
 ---
 
@@ -407,10 +402,10 @@ Then open:
 
 ```text
 CURRENT
-CS-R01
+CS-R02
 
 CUSTOMER STATEMENT
-CS-R01 → CS-R02
+CS-R02
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
