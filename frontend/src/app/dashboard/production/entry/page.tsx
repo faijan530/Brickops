@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,6 +18,9 @@ import { getErrorMessage } from "@/utils/error";
 
 export default function ProductionEntryPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const correctionSourceId = searchParams.get("correctFrom") ?? "";
+  const correctionAppliedRef = useRef<string | null>(null);
   const plantsQuery = usePlants();
   const brickSizesQuery = useBricks();
   const materialsQuery = useMaterials();
@@ -43,6 +46,7 @@ export default function ProductionEntryPage() {
     register,
     control,
     handleSubmit,
+    reset,
     setValue,
     watch,
     formState: { errors }
@@ -67,6 +71,12 @@ export default function ProductionEntryPage() {
   const quantityProduced = watch("quantityProduced");
   const selectedFormRecipeId = watch("recipeId");
   const selectedFormRecipeVersion = watch("recipeVersion");
+  const correctionSourceQuery = useQuery({
+    queryKey: ["production", "correction-source", correctionSourceId],
+    queryFn: () => productionApi.getProductionById(correctionSourceId),
+    enabled: Boolean(correctionSourceId),
+    retry: false
+  });
   const recipeQuery = useProductionRecipes({ brickSizeId: selectedBrickSizeId || undefined });
   const machinesQuery = useQuery({
     queryKey: ["production", "machines", selectedPlantId],
@@ -109,6 +119,41 @@ export default function ProductionEntryPage() {
       setValue("plantId", activePlants[0].id, { shouldDirty: false });
     }
   }, [activePlants, selectedPlantId, setValue]);
+
+  useEffect(() => {
+    const source = correctionSourceQuery.data;
+    if (!correctionSourceId || !source || correctionAppliedRef.current === source.id) return;
+    if (source.status !== "REVERSED") {
+      setSubmitError("Only a reversed production can be used for Correct Entry.");
+      return;
+    }
+
+    correctionAppliedRef.current = source.id;
+    setSelectedRecipeId(source.recipeId ?? "");
+    reset({
+      plantId: source.plantId,
+      brickSizeId: source.brickSizeId,
+      productionDate: new Date(source.productionDate).toISOString().slice(0, 10),
+      shift: source.shift ?? "",
+      machineId: source.machineId ?? "",
+      shiftId: source.shiftId ?? "",
+      supervisorUserId: source.supervisorUserId ?? "",
+      plannedQuantity: source.plannedQuantity ? Number(source.plannedQuantity) : undefined,
+      quantityProduced: Number(source.quantityProduced),
+      notes: source.notes ?? "",
+      recipeId: source.recipeId ?? "",
+      recipeName: source.recipeName ?? "",
+      recipeVersion: source.recipeVersion ?? undefined,
+      materialConsumptions: (source.materialConsumptions ?? []).map((row) => ({
+        materialId: row.materialId,
+        unitId: row.unitId,
+        quantityConsumed: Number(row.quantityConsumed),
+        calculatedQuantity: row.calculatedQuantity == null ? undefined : Number(row.calculatedQuantity),
+        isOverridden: Boolean(row.isOverridden),
+        overrideReason: row.overrideReason ?? undefined
+      }))
+    });
+  }, [correctionSourceId, correctionSourceQuery.data, reset]);
 
   useEffect(() => {
     if (selectedMachineId && !activeMachines.some((row) => row.id === selectedMachineId)) {
@@ -166,6 +211,14 @@ export default function ProductionEntryPage() {
   const onSubmit = async (data: ProductionFormValues) => {
     if (isSaving) return;
     setSubmitError(null);
+    if (correctionSourceId && typeof navigator !== "undefined" && !navigator.onLine) {
+      setSubmitError("Correct Entry is online-only. Reconnect before saving the corrected production.");
+      return;
+    }
+    if (correctionSourceId && correctionSourceQuery.data?.status !== "REVERSED") {
+      setSubmitError("The original production must be reversed before a corrected entry can be saved.");
+      return;
+    }
     if (staleRecipeWarning && navigator.onLine) {
       setAutoCalcError("Recipe version changed. Please recalculate before saving.");
       return;
@@ -178,6 +231,7 @@ export default function ProductionEntryPage() {
         machineId: data.machineId || undefined,
         shiftId: data.shiftId || undefined,
         supervisorUserId: data.supervisorUserId || undefined,
+        correctionOfProductionId: correctionSourceId || undefined,
         recipeId: data.recipeId || undefined,
         recipeName: data.recipeName || undefined,
         recipeVersion: data.recipeVersion || undefined,
@@ -356,12 +410,26 @@ export default function ProductionEntryPage() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">New Production Entry</h1>
-          <p className="text-sm text-slate-600">Record daily brick production and raw material consumption.</p>
+          <h1 className="text-2xl font-bold text-slate-900">{correctionSourceId ? "Correct Production Entry" : "New Production Entry"}</h1>
+          <p className="text-sm text-slate-600">
+            {correctionSourceId
+              ? "Create a new corrected production. The reversed original remains unchanged in history."
+              : "Record daily brick production and raw material consumption."}
+          </p>
         </div>
       </header>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {correctionSourceId ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Correct Entry is online-only. Review the prefilled values carefully; saving creates a new Production linked to the reversed original.
+          </div>
+        ) : null}
+        {correctionSourceQuery.isError ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            Unable to load the reversed production for correction.
+          </div>
+        ) : null}
         {submitError ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {submitError}
