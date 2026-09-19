@@ -1126,6 +1126,7 @@ model Production {
   status            ProductionStatus @default(POSTED)
   reversalReason    String?
   reversalIdempotencyKey String?
+  correctionOfProductionId String? @unique @db.Uuid
   reversedAt        DateTime?
   reversedBy        String?  @db.Uuid
   createdBy         String   @db.Uuid
@@ -1137,6 +1138,8 @@ model Production {
   brickSize            BrickSize                       @relation(fields: [brickSizeId], references: [id])
   createdByUser        User                            @relation("ProductionCreatedByUser", fields: [createdBy], references: [id])
   reversedByUser       User?                           @relation("ProductionReversedByUser", fields: [reversedBy], references: [id], onDelete: SetNull)
+  correctionOf          Production?                     @relation("ProductionCorrections", fields: [correctionOfProductionId], references: [id], onDelete: SetNull)
+  correction            Production?                     @relation("ProductionCorrections")
   machine              ProductionMachine?              @relation(fields: [machineId], references: [id], onDelete: SetNull)
   structuredShift      ProductionShift?                @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   supervisor           User?                           @relation("ProductionSupervisorUser", fields: [supervisorUserId], references: [id], onDelete: SetNull)
