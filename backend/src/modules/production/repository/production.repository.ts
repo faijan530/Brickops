@@ -17,6 +17,23 @@ type ProductionValueRow = {
   isTrusted: boolean;
 };
 
+export type ListProductionFilters = {
+  page?: number;
+  pageSize?: number;
+  plantId?: string;
+  plantIds?: string[];
+  from?: Date;
+  toExclusive?: Date;
+  brickSizeId?: string;
+  recipeId?: string;
+  machineId?: string;
+  shiftId?: string;
+  legacyShift?: string;
+  supervisorUserId?: string;
+  status?: ProductionStatus;
+  hasMaterialOverride?: boolean;
+};
+
 type PreviewValueRow = {
   materialId: string;
   averageUnitCost: Prisma.Decimal;
@@ -37,11 +54,33 @@ export class ProductionRepository {
     });
   }
 
-  list(tenantId: string, page = 1, pageSize = 50, plantId?: string, plantIds?: string[]) {
-    const where = {
+  list(tenantId: string, filters: ListProductionFilters = {}) {
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? 50;
+    const where: Prisma.ProductionWhereInput = {
       tenantId,
-      ...(plantId ? { plantId } : {}),
-      ...(plantIds && !plantId ? { plantId: { in: plantIds } } : {})
+      ...(filters.plantId ? { plantId: filters.plantId } : {}),
+      ...(filters.plantIds && !filters.plantId ? { plantId: { in: filters.plantIds } } : {}),
+      ...(filters.from || filters.toExclusive
+        ? {
+            productionDate: {
+              ...(filters.from ? { gte: filters.from } : {}),
+              ...(filters.toExclusive ? { lt: filters.toExclusive } : {})
+            }
+          }
+        : {}),
+      ...(filters.brickSizeId ? { brickSizeId: filters.brickSizeId } : {}),
+      ...(filters.recipeId ? { recipeId: filters.recipeId } : {}),
+      ...(filters.machineId ? { machineId: filters.machineId } : {}),
+      ...(filters.shiftId ? { shiftId: filters.shiftId } : {}),
+      ...(filters.legacyShift ? { shift: filters.legacyShift } : {}),
+      ...(filters.supervisorUserId ? { supervisorUserId: filters.supervisorUserId } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.hasMaterialOverride === true
+        ? { materialConsumptions: { some: { isOverridden: true } } }
+        : filters.hasMaterialOverride === false
+          ? { materialConsumptions: { none: { isOverridden: true } } }
+          : {})
     };
     return prisma.production.findMany({
       where,
