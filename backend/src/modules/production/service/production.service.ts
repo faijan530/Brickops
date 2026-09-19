@@ -2,7 +2,8 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
-import { ProductionRepository } from "../repository/production.repository";
+import { ProductionRepository, type ListProductionFilters } from "../repository/production.repository";
+import { parseDashboardLocalDate } from "../../dashboard/utils/dashboard-period";
 import { prisma } from "../../../core/prisma/client";
 
 export class ProductionService {
@@ -19,11 +20,47 @@ export class ProductionService {
     }
   }
 
-  async list(tenantId: string, userId: string, page?: number, pageSize?: number, plantId?: string) {
+  async list(tenantId: string, userId: string, input: {
+    page?: number;
+    pageSize?: number;
+    plantId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    brickSizeId?: string;
+    recipeId?: string;
+    machineId?: string;
+    shiftId?: string;
+    legacyShift?: string;
+    supervisorUserId?: string;
+    status?: "POSTED" | "REVERSED";
+    hasMaterialOverride?: boolean;
+  }) {
     const plantScope = await resolveOperationalPlantScope(tenantId, userId);
-    if (plantId) this.ensurePlantAccess(plantScope, plantId);
-    const scopedPlantIds = plantScope.allPlants ? undefined : plantScope.plantIds;
-    return this.repo.list(tenantId, page, pageSize, plantId, scopedPlantIds);
+    if (input.plantId) this.ensurePlantAccess(plantScope, input.plantId);
+
+    let from: Date | undefined;
+    let toExclusive: Date | undefined;
+    if (input.dateFrom) from = parseDashboardLocalDate(input.dateFrom);
+    if (input.dateTo) {
+      const to = parseDashboardLocalDate(input.dateTo);
+      toExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+    }
+    if (from && toExclusive && from.getTime() >= toExclusive.getTime()) {
+      throw new AppError("dateFrom cannot be after dateTo", 400, "PRODUCTION_HISTORY_RANGE_INVALID");
+    }
+    if (from && toExclusive && (toExclusive.getTime() - from.getTime()) / 86400000 > 366) {
+      throw new AppError("Production history range cannot exceed 366 days", 400, "PRODUCTION_HISTORY_RANGE_TOO_LARGE");
+    }
+
+    const filters: ListProductionFilters = {
+      ...input,
+      plantIds: plantScope.allPlants ? undefined : plantScope.plantIds,
+      from,
+      toExclusive,
+      status: input.status,
+      hasMaterialOverride: input.hasMaterialOverride
+    };
+    return this.repo.list(tenantId, filters);
   }
 
   async findById(tenantId: string, userId: string, id: string) {
