@@ -119,6 +119,24 @@ test("integration: D01 structured production references are additive, plant-safe
     }
   });
   const supervisor = await createSupervisor(owner.tenantId, a.plant.id);
+  const supervisorLogin = await owner.request
+    .post("/api/v1/auth/login")
+    .send({ identifier: supervisor.mobile, password: "Password@123" });
+  assert.equal(supervisorLogin.status, 200, JSON.stringify(supervisorLogin.body));
+  const supervisorToken = supervisorLogin.body.data.accessToken as string;
+
+  const supervisorOptions = await owner.request
+    .get(`/api/v1/production-masters/supervisors?plantId=${a.plant.id}`)
+    .set("Authorization", `Bearer ${supervisorToken}`);
+  assert.equal(supervisorOptions.status, 200, JSON.stringify(supervisorOptions.body));
+  assert.ok(supervisorOptions.body.data.some((row: any) => row.id === supervisor.id));
+  assert.ok(supervisorOptions.body.data.every((row: any) => !("mobile" in row) && !("email" in row)));
+
+  const forbiddenSupervisorOptions = await owner.request
+    .get(`/api/v1/production-masters/supervisors?plantId=${b.plant.id}`)
+    .set("Authorization", `Bearer ${supervisorToken}`);
+  assert.equal(forbiddenSupervisorOptions.status, 403, JSON.stringify(forbiddenSupervisorOptions.body));
+  assert.equal(forbiddenSupervisorOptions.body.error.code, "PLANT_ACCESS_FORBIDDEN");
 
   // Existing clients remain valid with only legacy free-text shift.
   const legacy = await owner.request
