@@ -33,9 +33,9 @@ Everything else is outside this program.
 
 ### Remaining mandatory count
 
-- **6 active tasks**
-- **1 current task:** W-R01
-- **5 pending/blocked after W-R01**
+- **5 active tasks**
+- **1 current task:** W-R02
+- **4 pending/blocked after W-R02**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -270,17 +270,15 @@ Result: statement financial semantics, itemized invoice data, cancellation/rever
 # 7. WHATSAPP / CUSTOMER COMMUNICATION — RESIDUAL ONLY
 
 ## W-R01 — Source Security & Document Alignment
-**Status: ACTIVE**
+**Status: DONE**
 
-Ensure communication reuses—not duplicates—the authoritative source rules:
-- statement/reminder inherits central statement authorization;
-- invoice read/share uses correct plant scope;
-- receipt/invoice/statement customer documents follow the production-safe document text path;
-- no communication-specific financial calculation;
-- no independent duplicate authorization model.
+Certified in:
+`58-W-R01-CUSTOMER-COMMUNICATION-SOURCE-SECURITY-CERTIFICATION.md`
+
+Result: Statement/Reminder/Invoice/Receipt sharing now inherits authoritative source authorization; Invoice uses canonical Plant scope; unallocated non-Owner receipts fail closed; Statement/Invoice/Receipt share one safe PDF text path.
 
 ## W-R02 — Final WhatsApp / Native Share Certification
-**Status: BLOCKED by W-R01 + CS-R02**
+**Status: ACTIVE**
 
 Certify this real flow:
 
@@ -387,7 +385,7 @@ Then open:
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **6** |
+| **TOTAL REMAINING** |  | **5** |
 
 ---
 
@@ -395,10 +393,10 @@ Then open:
 
 ```text
 CURRENT
-W-R01
+W-R02
 
 COMMUNICATION
-W-R01 → W-R02
+W-R02
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
