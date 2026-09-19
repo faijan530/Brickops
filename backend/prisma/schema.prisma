@@ -261,6 +261,8 @@ model Tenant {
   materialStockLedger            MaterialStockLedger[]
   materialAdjustments            MaterialAdjustment[]
   productions                    Production[]
+  productionMachines             ProductionMachine[]
+  productionShifts               ProductionShift[]
   finishedGoodsStocks            FinishedGoodsStock[]
   productionLedgers              ProductionLedger[]
   labourEntries                  LabourEntry[]
@@ -425,6 +427,8 @@ model Plant {
   materialStockLedger MaterialStockLedger[]
   materialAdjustments MaterialAdjustment[]
   productions         Production[]
+  productionMachines  ProductionMachine[]
+  productionShifts    ProductionShift[]
   finishedGoodsStocks FinishedGoodsStock[]
   productionLedgers   ProductionLedger[]
   labourEntries       LabourEntry[]
@@ -446,6 +450,45 @@ model Plant {
   @@unique([tenantId, name])
   @@index([tenantId])
   @@index([tenantId, responsibleUserId])
+}
+
+
+model ProductionMachine {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  plantId   String       @db.Uuid
+  name      String
+  code      String?
+  status    EntityStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  plant  Plant  @relation(fields: [plantId], references: [id])
+
+  @@unique([tenantId, plantId, name])
+  @@unique([tenantId, plantId, code])
+  @@index([tenantId, plantId, status])
+}
+
+model ProductionShift {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  plantId   String       @db.Uuid
+  name      String
+  startTime String?
+  endTime   String?
+  status    EntityStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  plant  Plant  @relation(fields: [plantId], references: [id])
+
+  @@unique([tenantId, plantId, name])
+  @@index([tenantId, plantId, status])
 }
 
 model UserPlant {
