@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Building2, CheckCircle2, Plus, ShieldCheck, UserRound, X } from "lucide-react";
 import { useDashboardLayoutContext } from "@/components/dashboard/layout";
 import { AddPlantDialog } from "@/modules/plant-management/components/AddPlantDialog";
+import { PlantDetailsDialog } from "@/modules/plant-management/components/PlantDetailsDialog";
 import { useStaffList } from "@/modules/staff/hooks";
 import { useUpdatePlant } from "@/modules/plant-management/hooks";
 import { PlantDto } from "@/types/api";
@@ -15,6 +16,7 @@ export default function PlantControlPage() {
   const staffQuery = useStaffList({ page: 1, pageSize: 100, status: "ACTIVE" }, canManage);
   const updatePlant = useUpdatePlant();
   const [selectedPlant, setSelectedPlant] = useState<PlantDto | null>(null);
+  const [detailsPlant, setDetailsPlant] = useState<PlantDto | null>(null);
   const [responsibleUserId, setResponsibleUserId] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedPlantId, setSavedPlantId] = useState<string | null>(null);
@@ -133,16 +135,27 @@ export default function PlantControlPage() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => openAssignment(plant)}
-              className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
-            >
-              {plant.responsibleUser ? "Change Responsible" : "Assign Responsible"}
-            </button>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setDetailsPlant(plant)}
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                {plant.isDefault ? "Default · Details" : "Manage Details"}
+              </button>
+              <button
+                type="button"
+                onClick={() => openAssignment(plant)}
+                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                {plant.responsibleUser ? "Change Responsible" : "Assign Responsible"}
+              </button>
+            </div>
           </article>
         ))}
       </section>
+
+      <PlantDetailsDialog plant={detailsPlant} onClose={() => setDetailsPlant(null)} />
 
       <AddPlantDialog
         open={addPlantOpen}
