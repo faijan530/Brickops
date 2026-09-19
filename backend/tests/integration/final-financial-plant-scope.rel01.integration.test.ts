@@ -71,6 +71,7 @@ async function snapshot(input: {
     cashierLedgerCount,
     customerPaymentCount,
     vendorPaymentCount,
+    saleCount,
     customerSummary,
     vendorSummary
   ] = await Promise.all([
@@ -97,6 +98,7 @@ async function snapshot(input: {
     prisma.cashierLedger.count({ where: { tenantId: input.tenantId, cashierId: input.cashierId } }),
     prisma.customerPayment.count({ where: { tenantId: input.tenantId, customerId: input.customerId } }),
     prisma.vendorPayment.count({ where: { tenantId: input.tenantId, vendorId: input.vendorId } }),
+    prisma.sale.count({ where: { tenantId: input.tenantId, customerId: input.customerId } }),
     prisma.customerAccountSummary.findFirst({
       where: { tenantId: input.tenantId, customerId: input.customerId }
     }),
@@ -114,6 +116,7 @@ async function snapshot(input: {
     cashierLedgerCount,
     customerPaymentCount,
     vendorPaymentCount,
+    saleCount,
     customerOutstanding: String(customerSummary?.currentOutstanding ?? 0),
     customerAdvance: String(customerSummary?.availableAdvance ?? 0),
     vendorOutstanding: String(vendorSummary?.currentOutstanding ?? 0),
@@ -204,6 +207,22 @@ async function assertDeniedPlantMutations(input: {
     });
   assert.equal(customerPayment.status, 403, JSON.stringify(customerPayment.body));
   assert.equal(customerPayment.body.error.code, "PLANT_ACCESS_FORBIDDEN");
+
+  const sale = await owner.request
+    .post("/api/v1/sales")
+    .set("Authorization", `Bearer ${token}`)
+    .send({
+      plantId,
+      customerId,
+      salesDate: new Date().toISOString(),
+      invoiceType: "NON_GST",
+      receivedAmount: 0,
+      transportCharge: 0,
+      idempotencyKey: `rel01-sale-${label}-${Date.now()}`,
+      items: [{ brickSizeId, quantity: 1, rate: 5 }]
+    });
+  assert.equal(sale.status, 403, JSON.stringify(sale.body));
+  assert.equal(sale.body.error.code, "PLANT_ACCESS_FORBIDDEN");
 
   const vendorPayment = await owner.request
     .post("/api/v1/vendor-payments")
