@@ -3,9 +3,9 @@
 Status: **SUPPORTING VERIFICATION REFERENCE — ACTIVE TASK AUTHORITY IS DOCS 01 + 44**
 Execution branch: `integration/p0-production-ready`
 
-> **Cleaned-scope override (2026-09-19):** Only task IDs listed as active in `01-P0-MASTER-TRACKER.md` and `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` are executable. Rows below for historical/removed IDs remain only as test history and must not reactivate work. Entire Curing, Referral/Promotion/Credits, Adoption, Acquisition, Contextual Help, and Customer Support sections are OUT OF CURRENT P0 SCOPE. Also do not execute A06 or old CS00-CS07/W00-W07 as feature tasks; use the residual IDs in doc 44.
+> **Cleaned-scope override (2026-09-19):** `01-P0-MASTER-TRACKER.md` is the sole authority for whether a task is active. `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` is superseded and must not reactivate work. Rows below for historical/removed IDs remain only as test history. Entire Curing, Referral/Promotion/Credits, Adoption, Acquisition, Contextual Help, and Customer Support sections are OUT OF CURRENT P0 SCOPE. Do not execute A06 or historical CS00-CS07/W00-W07 as feature tasks; use this matrix only as verification reference for task IDs that are active in the master tracker.
 
-### Active residual-ID verification mapping
+### Residual/final verification mapping (reference only; master tracker controls active status)
 
 | Active ID | Required tier(s) | Focus |
 |---|---|---|
