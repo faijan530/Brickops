@@ -140,6 +140,34 @@ export class CustomerStatementService {
     return { dateFrom, dateTo };
   }
 
+  async resolveAuthorizedFinancialCustomerIds(input: {
+    tenantId: string;
+    userId: string;
+  }): Promise<string[] | null> {
+    const scope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (scope.allPlants) return null;
+
+    const salePlants = await prisma.sale.findMany({
+      where: { tenantId: input.tenantId },
+      distinct: ["customerId", "plantId"],
+      select: { customerId: true, plantId: true }
+    });
+
+    const plantsByCustomer = new Map<string, Set<string>>();
+    for (const row of salePlants) {
+      const current = plantsByCustomer.get(row.customerId) ?? new Set<string>();
+      current.add(row.plantId);
+      plantsByCustomer.set(row.customerId, current);
+    }
+
+    const allowedPlants = new Set(scope.plantIds);
+    return [...plantsByCustomer.entries()]
+      .filter(([, plantIds]) =>
+        plantIds.size > 0 && [...plantIds].every((plantId) => allowedPlants.has(plantId))
+      )
+      .map(([customerId]) => customerId);
+  }
+
   async authorizeStatementAccess(input: {
     tenantId: string;
     userId: string;
