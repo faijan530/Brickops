@@ -38,6 +38,18 @@ export class CustomerPaymentReceiptService {
       if (payment.cashier?.plantId) referencedPlantIds.add(payment.cashier.plantId);
       for (const allocation of payment.allocations) referencedPlantIds.add(allocation.sale.plantId);
 
+      if (referencedPlantIds.size === 0) {
+        throw new AppError(
+          "Payment receipt Plant scope cannot be verified",
+          403,
+          "PAYMENT_RECEIPT_SCOPE_UNVERIFIABLE",
+          {
+            userMessage:
+              "This payment is not linked to a Plant-scoped sale or cashier, so the full receipt can only be viewed by the Owner."
+          }
+        );
+      }
+
       if ([...referencedPlantIds].some((plantId) => !scope.plantIds.includes(plantId))) {
         throw new AppError("You are not authorized to access this payment receipt", 403, "PLANT_ACCESS_FORBIDDEN");
       }
