@@ -138,7 +138,7 @@ export class CustomerStatementService {
     return { dateFrom, dateTo };
   }
 
-  private async authorizeStatement(input: {
+  async authorizeStatementAccess(input: {
     tenantId: string;
     userId: string;
     customerId: string;
@@ -222,7 +222,7 @@ export class CustomerStatementService {
   }
 
   async getStatement(input: { tenantId: string; userId: string; customerId: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
-    const customer = await this.authorizeStatement(input);
+    const customer = await this.authorizeStatementAccess(input);
     const { dateFrom, dateTo } = this.parseRange(input);
     const where = this.buildWhere({ tenantId: input.tenantId, customerId: input.customerId, dateFrom, dateTo });
 
@@ -275,7 +275,7 @@ export class CustomerStatementService {
   }
 
   async getStatementExport(input: { tenantId: string; userId: string; customerId: string; dateFrom?: string; dateTo?: string }): Promise<CustomerStatementExport> {
-    await this.authorizeStatement(input);
+    await this.authorizeStatementAccess(input);
     const { dateFrom, dateTo } = this.parseRange(input);
     const where = this.buildWhere({ tenantId: input.tenantId, customerId: input.customerId, dateFrom, dateTo });
 
