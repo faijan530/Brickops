@@ -3,7 +3,7 @@
 Status: **SUPPORTING VERIFICATION REFERENCE — ACTIVE TASK AUTHORITY IS DOCS 01 + 44**
 Execution branch: `integration/p0-production-ready`
 
-> **Cleaned-scope override (2026-09-19):** Only task IDs listed as active in `01-P0-MASTER-TRACKER.md` and `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` are executable. Rows below for historical/removed IDs remain only as test history and must not reactivate work. In particular, do not execute A06, old CS00-CS07, old W00-W07, C01-00, R03-00, AD05-00, AC04-00, SUP10-00, AC04-06 or SUP10-09 unless docs 01/44 explicitly reopen them.
+> **Cleaned-scope override (2026-09-19):** Only task IDs listed as active in `01-P0-MASTER-TRACKER.md` and `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md` are executable. Rows below for historical/removed IDs remain only as test history and must not reactivate work. Entire Curing, Referral/Promotion/Credits, Adoption, Acquisition, Contextual Help, and Customer Support sections are OUT OF CURRENT P0 SCOPE. Also do not execute A06 or old CS00-CS07/W00-W07 as feature tasks; use the residual IDs in doc 44.
 
 ### Active residual-ID verification mapping
 
