@@ -1,6 +1,10 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { GstMaterialSaleRepository } from "../repository/gst-material-sale.repository";
 import { GstSalesRepository } from "../repository/gst-sales.repository";
 import { GstItemType, GstTaxability, PricingTaxMode } from "./gst-tax.service";
@@ -42,19 +46,17 @@ export class GstSalesService {
     });
   }
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access sales for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
-  }
-
   private async assertPlantAccess(input: { tenantId: string; userId: string; plantId: string }) {
-    const [plant, userPlants] = await Promise.all([
+    const [plant, plantScope] = await Promise.all([
       this.gstRepo.findPlant(input.tenantId, input.plantId),
-      this.gstRepo.listUserPlants(input.tenantId, input.userId)
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    assertOperationalPlantAccess(
+      plantScope,
+      input.plantId,
+      "You are not authorized to access sales for this plant"
+    );
     return plant;
   }
 
