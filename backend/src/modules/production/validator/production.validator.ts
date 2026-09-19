@@ -70,3 +70,13 @@ export const productionCostPreviewSchema = z.object({
   params: z.object({}),
   query: z.object({})
 });
+
+
+export const reverseProductionSchema = z.object({
+  body: z.object({
+    reason: z.string().trim().min(3, "Reversal reason must be at least 3 characters").max(500),
+    idempotencyKey: z.string().trim().min(8).max(128)
+  }).strict(),
+  params: z.object({ id: z.string().uuid() }),
+  query: z.object({})
+});
