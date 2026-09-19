@@ -436,6 +436,20 @@ Per BrickOps instructions:
 - focused automated tests are committed/registered but are **not claimed as executed** in this GitHub-only code session;
 - the populated DB migration rehearsal is explicitly still OPEN.
 
+## Final connected-workspace recheck — 2026-09-19
+
+After REL02 closure, the connected Neon workspace was checked again before final RC review.
+
+Result:
+- connected Neon project count: **0**;
+- no BrickOps database project/branch is available through the authorized connector;
+- therefore no populated BrickOps clone can be created or migrated from this session;
+- no live/unknown database was touched.
+
+Current integration branch migration inventory remains exactly **14 forward migrations** after `release/phase-2`.
+
+This keeps the populated-database rehearsal as the only open REL01 item.
+
 ## Result
 
 **REL01 static security/integrity review: PASS.**
