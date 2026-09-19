@@ -1,5 +1,9 @@
 # P2C-07 Minimum Contextual-Help Prerequisite for P2C-10 — Small Tasks
 
+> **OUT OF CURRENT P0 SCOPE — 2026-09-19**  
+> Historical planning reference only. Do not execute or count these tasks for `integration/p0-production-ready`. Current authority is `01-P0-MASTER-TRACKER.md` + `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
+
+
 P2C-07 is P1 overall, but P2C-10 P0 requires a curated user-facing help/knowledge layer. Implement only the minimum reusable prerequisite here; full P2C-07 enrichment may continue later.
 
 Execution branch: `integration/p0-production-ready`
