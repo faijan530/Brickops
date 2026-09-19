@@ -2,6 +2,7 @@ import { apiRequest } from '@/core/api/client';
 export type Production={id:string;plantId:string;brickSizeId:string;productionDate:string;shift?:string|null;machineId?:string|null;machineName?:string|null;shiftId?:string|null;shiftName?:string|null;supervisorUserId?:string|null;supervisorName?:string|null;plannedQuantity?:string|null;quantityProduced:string;notes?:string|null;idempotencyKey:string;recipeId?:string|null;recipeName?:string|null;recipeVersion?:number|null;brickSize?:{id:string;name:string;sizeLabel:string};plant?:{id:string;name:string};};
 export type MaterialConsumption={materialId:string;unitId:string;quantityConsumed:number;calculatedQuantity?:number|undefined;isOverridden?:boolean|undefined;overrideReason?:string|undefined};
 export type ProductionPayload={plantId:string;brickSizeId:string;productionDate:string;shift?:string|undefined;machineId?:string|undefined;shiftId?:string|undefined;supervisorUserId?:string|undefined;plannedQuantity?:number|undefined;quantityProduced:number;notes?:string|undefined;recipeId?:string|undefined;recipeName?:string|undefined;recipeVersion?:number|undefined;idempotencyKey:string;materialConsumptions:MaterialConsumption[]};
+export type ProductionSupervisor={id:string;fullName:string;role:{name:string}};
 export type ProductionMachine={id:string;plantId:string;name:string;code?:string|null;status:'ACTIVE'|'INACTIVE'};
 export type ProductionShift={id:string;plantId:string;name:string;startTime?:string|null;endTime?:string|null;status:'ACTIVE'|'INACTIVE'};
 export type Recipe={id:string;name:string;brickSizeId:string;isDefault:boolean;isActive:boolean;version:number;brickSize?:{name:string;sizeLabel:string};materials:{id:string;materialId:string;unitId:string;consumptionPerUnit:string;material?:{name:string};unit?:{code:string}}[]};
@@ -21,6 +22,8 @@ export type CostPreviewResponse = {
 };
 
 export const productionApi = {
+  supervisors: (plantId: string) =>
+    apiRequest<ProductionSupervisor[]>(`/production-masters/supervisors${q({ plantId })}`),
   machines: (plantId: string) =>
     apiRequest<ProductionMachine[]>(`/production-masters/machines${q({ plantId, status: 'ACTIVE' })}`),
   shifts: (plantId: string) =>
