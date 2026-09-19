@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00 DONE; D01 ACTIVE; D02-D08 PENDING** |
+| Production Operations | **D00-D01 DONE; D02 ACTIVE; D03-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **16 active tasks**
-- **1 current task:** D01
-- **15 pending/blocked after D01**
+- **15 active tasks**
+- **1 current task:** D02
+- **14 pending/blocked after D02**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -161,18 +161,15 @@ Certified in:
 Result: additive plant-scoped Machine/Shift masters are available with secure list/create/update/inactivate APIs and no hard-delete path.
 
 ## D01 — Structured Production References
-**Status: ACTIVE**
+**Status: DONE**
 
-Add optional:
-- `machineId`;
-- structured `shiftId` while keeping legacy free-text shift;
-- `supervisorUserId`;
-- `plannedQuantity`.
+Certified in:
+`48-D01-STRUCTURED-PRODUCTION-REFERENCES-CERTIFICATION.md`
 
-Validate active same-tenant/same-plant references for new production. Historical inactive references remain readable.
+Result: additive Machine/Shift/Supervisor/Planned Quantity references are server-authoritative, snapshotted, Web/Mobile supported, offline-safe and legacy-shift compatible.
 
 ## D02 — Material Variance / Process Wastage Analytics
-**Status: PENDING after required D01 foundation**
+**Status: ACTIVE**
 
 Expose:
 - standard material quantity;
@@ -415,11 +412,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D01-D08 | 8 |
+| Production | D02-D08 | 7 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **16** |
+| **TOTAL REMAINING** |  | **15** |
 
 ---
 
@@ -427,10 +424,10 @@ Then open:
 
 ```text
 CURRENT
-D01
+D02
 
 PRODUCTION
-D01 → D02/D03 → D04 → D05 → D06/D07 → D08
+D02/D03 → D04 → D05 → D06/D07 → D08
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
