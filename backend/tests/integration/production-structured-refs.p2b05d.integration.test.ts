@@ -218,6 +218,16 @@ test("integration: D01 structured production references are additive, plant-safe
   assert.equal(historical.shiftName, "Morning Structured");
   assert.equal(historical.supervisorName, supervisor.fullName);
 
+  const historicalDetail = await owner.request
+    .get(`/api/v1/productions/${createdId}`)
+    .set("Authorization", `Bearer ${owner.token}`);
+  assert.equal(historicalDetail.status, 200, JSON.stringify(historicalDetail.body));
+  assert.equal(historicalDetail.body.data.machineName, "Press Alpha");
+  assert.equal(historicalDetail.body.data.shiftName, "Morning Structured");
+  assert.equal(historicalDetail.body.data.supervisorName, supervisor.fullName);
+  assert.equal(historicalDetail.body.data.machine.status, "INACTIVE");
+  assert.equal(historicalDetail.body.data.structuredShift.status, "INACTIVE");
+
   const inactiveMachineUse = await owner.request
     .post("/api/v1/productions")
     .set("Authorization", `Bearer ${owner.token}`)
