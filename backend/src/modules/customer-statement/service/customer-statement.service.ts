@@ -105,6 +105,7 @@ export type CustomerStatementExport = {
     otherDebits: number;
     otherCredits: number;
     closingBalance: number;
+    currentOutstanding: number;
     availableAdvance: number;
   };
   materialSummary: Array<{
@@ -296,9 +297,13 @@ export class CustomerStatementService {
         }
 
         const rowsPromise = this.listAllLedgerRows(tx, where);
-        const [customer, tenant, rows, totalsAgg, openingAgg] = await Promise.all([
+        const [customer, tenant, accountSummary, rows, totalsAgg, openingAgg] = await Promise.all([
           tx.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } }),
           tx.tenant.findFirst({ where: { id: input.tenantId, deletedAt: null }, select: { businessName: true, gstin: true } }),
+          tx.customerAccountSummary.findFirst({
+            where: { tenantId: input.tenantId, customerId: input.customerId },
+            select: { currentOutstanding: true, availableAdvance: true }
+          }),
           rowsPromise,
           tx.customerLedger.aggregate({ where, _sum: { debit: true, credit: true } }),
           dateFrom
@@ -518,7 +523,8 @@ export class CustomerStatementService {
             otherDebits: Math.max(0, totalDebit - totalBilling),
             otherCredits: Math.max(0, totalCredit - paymentsReceived),
             closingBalance,
-            availableAdvance: deriveStatementAvailableAdvance(closingBalance)
+            currentOutstanding: Number(accountSummary?.currentOutstanding ?? Math.max(0, closingBalance)),
+            availableAdvance: Number(accountSummary?.availableAdvance ?? deriveStatementAvailableAdvance(closingBalance))
           },
           materialSummary: Array.from(materialMap.values()).sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name)),
           transactions
