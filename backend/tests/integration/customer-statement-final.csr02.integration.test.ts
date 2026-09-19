@@ -182,8 +182,6 @@ test("integration: CS-R02 financial lifecycle stays itemized, auditable, period-
   assert.equal(firstSaleTx.sale.totalAmount, 70);
 
   const reversedPayment = full.transactions.find(
-    (row) => row.type === "PAYMENT" && row.referenceId === undefined && row.paymentStatus === "REVERSED"
-  ) ?? full.transactions.find(
     (row) => row.type === "PAYMENT" && row.paymentStatus === "REVERSED"
   );
   assert.ok(reversedPayment);
