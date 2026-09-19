@@ -8,6 +8,7 @@ import {
   createMachineSchema,
   createShiftSchema,
   listProductionMastersSchema,
+  listProductionSupervisorsSchema,
   updateMachineSchema,
   updateShiftSchema
 } from "../validator/production-master.validator";
@@ -16,6 +17,12 @@ const router = Router();
 const controller = new ProductionMasterController();
 
 router.use(jwtAuthMiddleware);
+
+router.get(
+  "/supervisors",
+  validateRequest(listProductionSupervisorsSchema),
+  asyncHandler(controller.listSupervisors)
+);
 
 router.get(
   "/machines",
