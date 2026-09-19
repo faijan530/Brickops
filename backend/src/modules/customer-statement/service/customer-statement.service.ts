@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -115,6 +116,75 @@ export type CustomerStatementExport = {
 };
 
 export class CustomerStatementService {
+  private static readonly MAX_EXPORT_LEDGER_ROWS = 5_000;
+  private static readonly MAX_EXPORT_ITEM_LINES = 20_000;
+
+  private parseRange(input: { dateFrom?: string; dateTo?: string }) {
+    const dateFrom = input.dateFrom ? new Date(input.dateFrom) : undefined;
+    const dateTo = input.dateTo ? new Date(input.dateTo) : undefined;
+    if (dateFrom && Number.isNaN(dateFrom.getTime())) {
+      throw new AppError("Invalid statement start date", 400, "CUSTOMER_STATEMENT_DATE_INVALID");
+    }
+    if (dateTo && Number.isNaN(dateTo.getTime())) {
+      throw new AppError("Invalid statement end date", 400, "CUSTOMER_STATEMENT_DATE_INVALID");
+    }
+    if (dateFrom && dateTo && dateFrom.getTime() > dateTo.getTime()) {
+      throw new AppError(
+        "Statement start date cannot be after end date",
+        400,
+        "CUSTOMER_STATEMENT_DATE_RANGE_INVALID"
+      );
+    }
+    return { dateFrom, dateTo };
+  }
+
+  private async authorizeStatement(input: {
+    tenantId: string;
+    userId: string;
+    customerId: string;
+  }) {
+    const customer = await prisma.customer.findFirst({
+      where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null }
+    });
+    if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
+
+    const scope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (scope.allPlants) return customer;
+
+    const salePlants = await prisma.sale.findMany({
+      where: { tenantId: input.tenantId, customerId: input.customerId },
+      distinct: ["plantId"],
+      select: { plantId: true }
+    });
+
+    if (salePlants.length === 0) {
+      throw new AppError(
+        "This customer statement contains tenant-wide financial entries without a Plant-scoped sales history",
+        403,
+        "CUSTOMER_STATEMENT_SCOPE_UNVERIFIABLE",
+        {
+          userMessage:
+            "This full customer statement cannot be safely limited to your Plant access. Ask the Owner to view or share it."
+        }
+      );
+    }
+
+    const allowed = new Set(scope.plantIds);
+    if (salePlants.some((row) => !allowed.has(row.plantId))) {
+      throw new AppError(
+        "Customer statement spans Plants outside the user's access",
+        403,
+        "CUSTOMER_STATEMENT_PLANT_SCOPE_FORBIDDEN",
+        {
+          userMessage:
+            "This customer has financial activity across Plants outside your access, so BrickOps cannot show a partial or misleading statement."
+        }
+      );
+    }
+
+    return customer;
+  }
+
   private async listAllLedgerRows(tx: Prisma.TransactionClient, where: Prisma.CustomerLedgerWhereInput) {
     const rows: StatementLedgerRow[] = [];
     let cursorId: string | undefined;
@@ -151,12 +221,9 @@ export class CustomerStatementService {
     };
   }
 
-  async getStatement(input: { tenantId: string; customerId: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
-    const customer = await prisma.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } });
-    if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-
-    const dateFrom = input.dateFrom ? new Date(input.dateFrom) : undefined;
-    const dateTo = input.dateTo ? new Date(input.dateTo) : undefined;
+  async getStatement(input: { tenantId: string; userId: string; customerId: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
+    const customer = await this.authorizeStatement(input);
+    const { dateFrom, dateTo } = this.parseRange(input);
     const where = this.buildWhere({ tenantId: input.tenantId, customerId: input.customerId, dateFrom, dateTo });
 
     const page = input.page ?? 1;
@@ -207,13 +274,26 @@ export class CustomerStatementService {
     };
   }
 
-  async getStatementExport(input: { tenantId: string; customerId: string; dateFrom?: string; dateTo?: string }): Promise<CustomerStatementExport> {
-    const dateFrom = input.dateFrom ? new Date(input.dateFrom) : undefined;
-    const dateTo = input.dateTo ? new Date(input.dateTo) : undefined;
+  async getStatementExport(input: { tenantId: string; userId: string; customerId: string; dateFrom?: string; dateTo?: string }): Promise<CustomerStatementExport> {
+    await this.authorizeStatement(input);
+    const { dateFrom, dateTo } = this.parseRange(input);
     const where = this.buildWhere({ tenantId: input.tenantId, customerId: input.customerId, dateFrom, dateTo });
 
     return prisma.$transaction(
       async (tx) => {
+        const exportRowCount = await tx.customerLedger.count({ where });
+        if (exportRowCount > CustomerStatementService.MAX_EXPORT_LEDGER_ROWS) {
+          throw new AppError(
+            "Customer statement is too large to export safely in one document",
+            413,
+            "CUSTOMER_STATEMENT_EXPORT_TOO_LARGE",
+            {
+              userMessage:
+                "This statement is too large for one PDF. Select a smaller date range and try again."
+            }
+          );
+        }
+
         const rowsPromise = this.listAllLedgerRows(tx, where);
         const [customer, tenant, rows, totalsAgg, openingAgg] = await Promise.all([
           tx.customer.findFirst({ where: { tenantId: input.tenantId, id: input.customerId, deletedAt: null } }),
@@ -263,6 +343,22 @@ export class CustomerStatementService {
             )
           )
         ).flat();
+
+        const itemLineCount = sales.reduce(
+          (count, sale) => count + Math.max(sale.invoiceSnapshot?.items?.length ?? 0, sale.items.length),
+          0
+        );
+        if (itemLineCount > CustomerStatementService.MAX_EXPORT_ITEM_LINES) {
+          throw new AppError(
+            "Customer statement has too many item lines to render safely",
+            413,
+            "CUSTOMER_STATEMENT_EXPORT_TOO_LARGE",
+            {
+              userMessage:
+                "This statement contains too many sale line items for one PDF. Select a smaller date range and try again."
+            }
+          );
+        }
 
         const payments = (
           await Promise.all(
