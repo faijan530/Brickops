@@ -277,7 +277,7 @@ export default function CustomerStatementPage() {
             <p className="text-xl font-semibold text-rose-600">Outstanding {formatCurrency(outstanding)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenPayment(true)}>Record Payment</button>
+            {canAdjust ? <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenPayment(true)}>Record Payment</button> : null}
             {canAdjust ? <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenAdjustment(true)}>Adjust Balance</button> : null}
             <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition disabled:opacity-50" type="button" onClick={() => void handlePrint()} disabled={downloadPdf.isPending}>Print</button>
             <ButtonLoader className="onboard-btn-primary" isLoading={downloadPdf.isPending} loadingText="Preparing..." onClick={handleDownload}>Download PDF</ButtonLoader>
@@ -368,7 +368,7 @@ export default function CustomerStatementPage() {
                           <p className="text-xs text-slate-600">{row.paymentMethod.replace("_", " ")}</p>
                         </div>
                       </div>
-                      {row.status !== "REVERSED" ? (
+                      {canAdjust && row.status !== "REVERSED" ? (
                         <div className="pt-1 flex justify-end">
                           <button
                             className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50 hover:bg-rose-100 transition"
