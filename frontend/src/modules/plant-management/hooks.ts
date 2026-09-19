@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createPlant, CreatePlantPayload, updatePlant, UpdatePlantPayload } from "./api";
+import { createPlant, CreatePlantPayload, setDefaultPlant, updatePlant, UpdatePlantPayload } from "./api";
 
 export const useCreatePlant = () => {
   const queryClient = useQueryClient();
@@ -26,6 +26,19 @@ export const useUpdatePlant = () => {
       queryClient.invalidateQueries({ queryKey: ["staff"] });
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    }
+  });
+};
+
+
+export const useSetDefaultPlant = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (plantId: string) => setDefaultPlant(plantId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["plants"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
     }
   });
 };
