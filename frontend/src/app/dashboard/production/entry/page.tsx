@@ -184,13 +184,26 @@ export default function ProductionEntryPage() {
       return;
     }
 
-    const defaultRecipe = activeRecipes.find((recipe) => recipe.isDefault) ?? activeRecipes[0];
+    const correctionRecipeId = correctionSourceId
+      ? correctionSourceQuery.data?.recipeId ?? undefined
+      : undefined;
+    const correctionRecipe = correctionRecipeId
+      ? activeRecipes.find((recipe) => recipe.id === correctionRecipeId)
+      : undefined;
+    const defaultRecipe = correctionRecipe ?? activeRecipes.find((recipe) => recipe.isDefault) ?? activeRecipes[0];
     const nextRecipeId = defaultRecipe?.id ?? "";
 
     if (selectedRecipeId !== nextRecipeId) {
       setSelectedRecipeId(nextRecipeId);
     }
-  }, [activeRecipes, selectedBrickSizeId, selectedRecipeId, setValue]);
+  }, [
+    activeRecipes,
+    selectedBrickSizeId,
+    selectedRecipeId,
+    setValue,
+    correctionSourceId,
+    correctionSourceQuery.data?.recipeId
+  ]);
 
   useEffect(() => {
     if (!selectedRecipeId) {
