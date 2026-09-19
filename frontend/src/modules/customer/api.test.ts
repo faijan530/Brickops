@@ -16,7 +16,7 @@ describe("customer statement PDF API", () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({
       data: blob,
       headers: {
-        "content-disposition": 'attachment; filename="Saifuzzma-Statement-2026-09-01-to-2026-09-18.pdf"'
+        "content-disposition": 'attachment; filename="customer-Statement-2026-09-01-to-2026-09-18.pdf"; filename*=UTF-8\'\'%E0%A4%97%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B9%E0%A4%95-Statement-2026-09-01-to-2026-09-18.pdf'
       }
     });
 
@@ -33,7 +33,7 @@ describe("customer statement PDF API", () => {
       responseType: "blob"
     });
     expect(result.blob).toBe(blob);
-    expect(result.fileName).toBe("Saifuzzma-Statement-2026-09-01-to-2026-09-18.pdf");
+    expect(result.fileName).toBe("ग्राहक-Statement-2026-09-01-to-2026-09-18.pdf");
   });
 
   it("uses a safe fallback filename if the server omits Content-Disposition", async () => {
