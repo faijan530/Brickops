@@ -43,6 +43,9 @@ export class ProductionRepository {
         plant: true,
         brickSize: true,
         createdByUser: { select: { id: true, fullName: true } },
+        machine: { select: { id: true, name: true, code: true, status: true } },
+        structuredShift: { select: { id: true, name: true, startTime: true, endTime: true, status: true } },
+        supervisor: { select: { id: true, fullName: true, status: true } },
         recipe: true,
         costSnapshot: true,
         materialConsumptions: {
@@ -66,6 +69,9 @@ export class ProductionRepository {
         plant: true,
         brickSize: true,
         createdByUser: { select: { id: true, fullName: true } },
+        machine: { select: { id: true, name: true, code: true, status: true } },
+        structuredShift: { select: { id: true, name: true, startTime: true, endTime: true, status: true } },
+        supervisor: { select: { id: true, fullName: true, status: true } },
         recipe: true,
         costSnapshot: true,
         materialConsumptions: {
@@ -85,6 +91,13 @@ export class ProductionRepository {
     brickSizeId: string;
     productionDate: Date;
     shift?: string;
+    machineId?: string;
+    machineName?: string;
+    shiftId?: string;
+    shiftName?: string;
+    supervisorUserId?: string;
+    supervisorName?: string;
+    plannedQuantity?: Prisma.Decimal;
     quantityProduced: Prisma.Decimal;
     notes?: string;
     recipeId?: string;
