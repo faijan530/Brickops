@@ -12,7 +12,6 @@ import { useBricks, useMaterials, useUnits } from "@/modules/master-data/hooks";
 import { productionApi } from "@/modules/production/api";
 import { useProductionRecipes } from "@/modules/production/hooks";
 import { useProductionStore } from "@/modules/production/store";
-import { useStaffList } from "@/modules/staff/hooks";
 import { productionSchema, type ProductionFormValues } from "@/modules/production/validation";
 import { calculateFromRecipe } from "@/modules/production/calculation";
 import { getErrorMessage } from "@/utils/error";
@@ -81,10 +80,12 @@ export default function ProductionEntryPage() {
     enabled: Boolean(selectedPlantId),
     staleTime: 30_000
   });
-  const supervisorsQuery = useStaffList(
-    { page: 1, pageSize: 100, plantId: selectedPlantId || undefined, status: "ACTIVE" },
-    Boolean(selectedPlantId)
-  );
+  const supervisorsQuery = useQuery({
+    queryKey: ["production", "supervisors", selectedPlantId],
+    queryFn: () => productionApi.listSupervisors(selectedPlantId),
+    enabled: Boolean(selectedPlantId),
+    staleTime: 30_000
+  });
   const activePlants = plantsQuery.data ?? [];
   const activeBrickSizes = (brickSizesQuery.data ?? []).filter((b: any) => b.status === "ACTIVE");
   const activeMaterials = (materialsQuery.data ?? []).filter((m: any) => m.status === "ACTIVE");
@@ -92,13 +93,7 @@ export default function ProductionEntryPage() {
   const activeRecipes = useMemo(() => (recipeQuery.data ?? []).filter((r) => r.isActive), [recipeQuery.data]);
   const activeMachines = machinesQuery.data ?? [];
   const activeShifts = shiftsQuery.data ?? [];
-  const eligibleSupervisors = useMemo(
-    () => (supervisorsQuery.data?.rows ?? []).filter((row) =>
-      row.status === "ACTIVE" &&
-      row.memberships.some((membership) => membership.plant.id === selectedPlantId)
-    ),
-    [supervisorsQuery.data?.rows, selectedPlantId]
-  );
+  const eligibleSupervisors = supervisorsQuery.data ?? [];
   const currentConsumptions = watch("materialConsumptions");
   const hasOverrides = useMemo(
     () =>
