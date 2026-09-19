@@ -30,6 +30,7 @@ import "./production-variance.p2b05d.integration.test";
 import "./production-direct-cost.p2b05d.integration.test";
 import "./production-reversal.p2b05d.integration.test";
 import "./production-d07-operations.p2b05d.integration.test";
+import "./production-d08-final.p2b05d.integration.test";
 import "./finished-stock.integration.test";
 import "./production-ledger.integration.test";
 import "./production-dashboard-damage.feature6-7.integration.test";
