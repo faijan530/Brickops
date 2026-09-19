@@ -8,6 +8,7 @@ import {
   requiresExplicitPlantReselection,
   shouldForcePlantReselectionNavigation
 } from '../src/core/plant/session-plant.ts';
+import { resolveActivePlantId } from '../src/core/plant/plant-preference.ts';
 
 const user = { id: 'u1', tenantId: 't1', fullName: 'Owner', role: { name: 'Owner' } };
 
@@ -69,4 +70,10 @@ test('forced plant reselection globally redirects operational routes but not the
   assert.equal(shouldForcePlantReselectionNavigation(true, true, '/plant-context'), false);
   assert.equal(shouldForcePlantReselectionNavigation(false, true, '/production/new'), false);
   assert.equal(shouldForcePlantReselectionNavigation(true, false, '/login'), false);
+});
+
+
+test('offline restart preserves the saved allowed plant instead of silently switching to first allowed', () => {
+  assert.equal(resolveActivePlantId('plant-b', ['plant-a', 'plant-b'], null), 'plant-b');
+  assert.equal(resolveActivePlantId('removed-plant', ['plant-a', 'plant-b'], null), 'plant-a');
 });
