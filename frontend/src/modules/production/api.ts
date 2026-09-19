@@ -20,6 +20,11 @@ export interface ProductionDto {
   recipeId?: string | null;
   recipeName?: string | null;
   recipeVersion?: number | null;
+  status?: "POSTED" | "REVERSED";
+  reversalReason?: string | null;
+  reversedAt?: string | null;
+  correctionOfProductionId?: string | null;
+  correction?: { id: string; status: "POSTED" | "REVERSED" } | null;
   costSnapshot?: ProductionCostSnapshotDto | null;
   createdAt: string;
   updatedAt: string;
@@ -232,6 +237,7 @@ export const productionApi = {
     shiftId?: string;
     supervisorUserId?: string;
     plannedQuantity?: number;
+    correctionOfProductionId?: string;
     quantityProduced: number;
     notes?: string;
     recipeId?: string;
@@ -242,6 +248,11 @@ export const productionApi = {
   }): Promise<{ data: ProductionDto; reused?: boolean }> => {
     const res = await api.post<ApiResponse<ProductionDto>>("/productions", data);
     return res.data;
+  },
+
+  reverseProduction: async (id: string, data: { reason: string; idempotencyKey: string }): Promise<{ production: ProductionDto; reused: boolean }> => {
+    const res = await api.post<ApiResponse<{ production: ProductionDto; reused: boolean }>>(`/productions/${id}/reverse`, data);
+    return res.data.data;
   },
 
   listProductions: async (params?: { page?: number; pageSize?: number; plantId?: string }): Promise<ProductionDto[]> => {
