@@ -17,19 +17,18 @@ git log -5 --oneline
 Then read, in this order:
 1. `README.md`
 2. `00-AGENT-EXECUTION-RULES.md`
-3. `01-P0-MASTER-TRACKER.md`
-4. `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`
-5. current active task's supporting historical PRD/DLD section only when doc 44 points to that domain
-6. `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` as a verification reference; ignore rows for IDs removed by docs 01/44
-7. `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` if the task touches a parent product contract.
+3. `01-P0-MASTER-TRACKER.md` — single scope/task authority
+4. current active task's supporting historical PRD/DLD section only when needed for domain detail
+5. `15-PER-TASK-TESTING-VERIFICATION-MATRIX.md` as a verification reference; ignore rows for IDs removed by the master tracker
+6. `17-SOURCE-AUTHORITY-DEPENDENCY-MAP.md` if the task touches a parent product contract.
 
-**Authority rule:** docs 01 and 44 decide whether a task exists. Older catalogues/matrix rows never reactivate a removed task.
+**Authority rule:** `01-P0-MASTER-TRACKER.md` alone decides whether a task exists. Older catalogues/matrix rows never reactivate a removed task.
 
 Do not read dozens of unrelated modules and do not start multiple task IDs.
 
 ## 2. Select the task deterministically
 
-Use only `01-P0-MASTER-TRACKER.md` + `44-P0-ACTIVE-REMAINING-WORK-DETAILS.md`.
+Use only `01-P0-MASTER-TRACKER.md` to select work.
 
 Selection order:
 - resume the single active `VERIFYING` / `IN_PROGRESS` task first;
@@ -37,7 +36,7 @@ Selection order:
 - never execute historical INT, N00-N06, A00, A06, old CS00-CS07, old W00-W07, removed gate tasks, or optional tasks unless the master tracker explicitly reopens the smallest concrete gap;
 - work on exactly one active task ID at a time.
 
-If an old PRD/DLD conflicts with docs 01/44 about whether work is still required, **docs 01/44 win**. Use the old document only for domain intent.
+If an old PRD/DLD conflicts with the master tracker about whether work is still required, **the master tracker wins**. Use old documents only for domain intent.
 
 ## 3. Before editing code
 
