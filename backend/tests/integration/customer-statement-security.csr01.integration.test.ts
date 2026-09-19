@@ -372,7 +372,7 @@ test("integration: CS-R01 statement BOLA, date validation, PDF headers/audit and
   assert.equal(after.paymentCount, before.paymentCount);
   assert.equal(String(after.summary.currentOutstanding), String(before.summary.currentOutstanding));
   assert.equal(String(after.summary.totalSales), String(before.summary.totalSales));
-  assert.equal(String(after.summary.totalPaid), String(before.summary.totalPaid));
+  assert.equal(String(after.summary.totalReceived), String(before.summary.totalReceived));
   assert.equal(String(after.finished.availableQuantity), String(before.finished.availableQuantity));
 });
 
