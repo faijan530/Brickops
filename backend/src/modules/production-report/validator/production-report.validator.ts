@@ -14,3 +14,12 @@ export const productionVarianceReportSchema = z.object({
     supervisorUserId: z.string().uuid().optional()
   }).strict()
 });
+
+
+export const productionHistoryFilterOptionsSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({}),
+  query: z.object({
+    plantId: z.string().uuid().optional()
+  }).strict()
+});
