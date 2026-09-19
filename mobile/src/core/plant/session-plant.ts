@@ -10,3 +10,12 @@ export function requiresExplicitPlantReselection(
   return session.plantReselectionRequired
     || Boolean(session.activePlantId && !allowedPlantIds.includes(session.activePlantId));
 }
+
+
+export function shouldForcePlantReselectionNavigation(
+  required: boolean,
+  operational: boolean,
+  pathname: string
+): boolean {
+  return required && operational && pathname !== '/plant-context';
+}
