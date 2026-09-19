@@ -1,4 +1,10 @@
-import { Prisma, ProductionLedgerType, ProductionReferenceType } from "@prisma/client";
+import {
+  MaterialStockLedgerType,
+  Prisma,
+  ProductionLedgerType,
+  ProductionReferenceType,
+  ProductionStatus
+} from "@prisma/client";
 import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { roundCostMoney, roundCostPerBrick } from "../../../shared/utils/decimal-policy";
@@ -331,6 +337,293 @@ export class ProductionRepository {
 
       return { production, reused: false };
     });
+  }
+
+  async reverse(input: {
+    tenantId: string;
+    productionId: string;
+    userId: string;
+    reason: string;
+    idempotencyKey: string;
+    ipAddress?: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`production-reversal:${input.tenantId}:${input.productionId}`}, 0))`;
+      await tx.$executeRaw`SELECT "id" FROM "Production" WHERE "tenantId" = ${input.tenantId}::uuid AND "id" = ${input.productionId}::uuid FOR UPDATE`;
+
+      const production = await tx.production.findFirst({
+        where: { tenantId: input.tenantId, id: input.productionId },
+        include: {
+          materialConsumptions: true,
+          costSnapshot: true
+        }
+      });
+      if (!production) {
+        throw new AppError("Production not found", 404, "PRODUCTION_NOT_FOUND");
+      }
+
+      if (production.status === ProductionStatus.REVERSED) {
+        if (production.reversalIdempotencyKey === input.idempotencyKey) {
+          return { production, reused: true };
+        }
+        throw new AppError(
+          "Production is already reversed",
+          409,
+          "PRODUCTION_ALREADY_REVERSED"
+        );
+      }
+
+      const originalLedger = await tx.productionLedger.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          referenceType: ProductionReferenceType.PRODUCTION,
+          referenceId: production.id,
+          ledgerType: ProductionLedgerType.PRODUCTION_IN
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+      });
+      if (!originalLedger) {
+        throw new AppError(
+          "Original production stock ledger is missing",
+          409,
+          "PRODUCTION_REVERSAL_LEDGER_MISSING"
+        );
+      }
+
+      const stockKey = {
+        tenantId_plantId_brickSizeId: {
+          tenantId: input.tenantId,
+          plantId: production.plantId,
+          brickSizeId: production.brickSizeId
+        }
+      } as const;
+
+      await tx.$executeRaw`
+        SELECT "id"
+        FROM "FinishedGoodsStock"
+        WHERE "tenantId" = ${input.tenantId}::uuid
+          AND "plantId" = ${production.plantId}::uuid
+          AND "brickSizeId" = ${production.brickSizeId}::uuid
+        FOR UPDATE
+      `;
+
+      const finishedStock = await tx.finishedGoodsStock.findUnique({
+        where: stockKey
+      });
+      if (!finishedStock || finishedStock.availableQuantity.lt(production.quantityProduced)) {
+        throw new AppError(
+          "Produced stock is no longer fully available for reversal",
+          409,
+          "PRODUCTION_REVERSAL_STOCK_CONFLICT",
+          {
+            availableQuantity: finishedStock?.availableQuantity.toString() ?? "0",
+            requiredQuantity: production.quantityProduced.toString()
+          }
+        );
+      }
+
+      const laterLedgers = await tx.productionLedger.findMany({
+        where: {
+          tenantId: input.tenantId,
+          plantId: production.plantId,
+          brickSizeId: production.brickSizeId,
+          createdAt: { gte: originalLedger.createdAt },
+          NOT: { id: originalLedger.id }
+        },
+        select: {
+          id: true,
+          ledgerType: true,
+          referenceType: true,
+          referenceId: true,
+          quantity: true,
+          createdAt: true
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+      });
+
+      const adjustmentIds = laterLedgers
+        .filter(
+          (row) =>
+            row.ledgerType === ProductionLedgerType.ADJUSTMENT &&
+            row.referenceType === ProductionReferenceType.ADJUSTMENT &&
+            row.referenceId
+        )
+        .map((row) => row.referenceId as string);
+
+      const adjustments = adjustmentIds.length
+        ? await tx.finishedGoodsAdjustment.findMany({
+            where: {
+              tenantId: input.tenantId,
+              id: { in: adjustmentIds }
+            },
+            select: { id: true, adjustmentType: true }
+          })
+        : [];
+      const decrementAdjustmentIds = new Set(
+        adjustments
+          .filter((row) => row.adjustmentType === "DECREMENT")
+          .map((row) => row.id)
+      );
+
+      const consumingMovement = laterLedgers.find((row) => {
+        if (row.ledgerType === ProductionLedgerType.SALE_OUT) return true;
+        if (row.ledgerType === ProductionLedgerType.DAMAGE_OUT) return true;
+        if (row.ledgerType === ProductionLedgerType.PRODUCTION_REVERSAL) return true;
+        if (row.ledgerType === ProductionLedgerType.ADJUSTMENT) {
+          if (
+            row.referenceType === ProductionReferenceType.ADJUSTMENT &&
+            row.referenceId &&
+            decrementAdjustmentIds.has(row.referenceId)
+          ) {
+            return true;
+          }
+          if (
+            row.referenceType !== ProductionReferenceType.ADJUSTMENT &&
+            row.referenceType !== ProductionReferenceType.SALE
+          ) {
+            return true;
+          }
+        }
+        return false;
+      });
+
+      if (consumingMovement) {
+        throw new AppError(
+          "Production cannot be reversed because finished stock was consumed after this production",
+          409,
+          "PRODUCTION_REVERSAL_STOCK_CONFLICT",
+          {
+            conflictingLedgerId: consumingMovement.id,
+            ledgerType: consumingMovement.ledgerType,
+            referenceType: consumingMovement.referenceType,
+            referenceId: consumingMovement.referenceId,
+            quantity: consumingMovement.quantity.toString()
+          }
+        );
+      }
+
+      const decremented = await tx.finishedGoodsStock.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          plantId: production.plantId,
+          brickSizeId: production.brickSizeId,
+          availableQuantity: { gte: production.quantityProduced }
+        },
+        data: {
+          availableQuantity: { decrement: production.quantityProduced }
+        }
+      });
+      if (decremented.count !== 1) {
+        throw new AppError(
+          "Produced stock changed during reversal",
+          409,
+          "PRODUCTION_REVERSAL_STOCK_CONFLICT"
+        );
+      }
+      const nextFinishedStock = await tx.finishedGoodsStock.findUniqueOrThrow({
+        where: stockKey
+      });
+
+      for (const consumption of [...production.materialConsumptions].sort((a, b) =>
+        a.materialId.localeCompare(b.materialId)
+      )) {
+        const materialStockKey = {
+          tenantId_plantId_materialId: {
+            tenantId: input.tenantId,
+            plantId: production.plantId,
+            materialId: consumption.materialId
+          }
+        } as const;
+
+        const restored = await tx.materialStock.upsert({
+          where: materialStockKey,
+          update: {
+            currentQuantity: { increment: consumption.quantityConsumed }
+          },
+          create: {
+            tenantId: input.tenantId,
+            plantId: production.plantId,
+            materialId: consumption.materialId,
+            unitId: consumption.unitId,
+            currentQuantity: consumption.quantityConsumed
+          }
+        });
+
+        await tx.materialStockLedger.create({
+          data: {
+            tenantId: input.tenantId,
+            plantId: production.plantId,
+            materialId: consumption.materialId,
+            ledgerType: MaterialStockLedgerType.PRODUCTION_REVERSAL_IN,
+            referenceType: "PRODUCTION",
+            referenceId: production.id,
+            quantity: consumption.quantityConsumed,
+            balanceAfter: restored.currentQuantity,
+            notes: `Production reversal: ${input.reason}`,
+            createdBy: input.userId
+          }
+        });
+      }
+
+      await tx.productionLedger.create({
+        data: {
+          tenantId: input.tenantId,
+          plantId: production.plantId,
+          brickSizeId: production.brickSizeId,
+          ledgerType: ProductionLedgerType.PRODUCTION_REVERSAL,
+          referenceType: ProductionReferenceType.PRODUCTION,
+          referenceId: production.id,
+          quantity: production.quantityProduced,
+          balanceAfter: nextFinishedStock.availableQuantity,
+          notes: `Production reversal: ${input.reason}`,
+          createdBy: input.userId
+        }
+      });
+
+      const reversedAt = new Date();
+      const updated = await tx.production.update({
+        where: { id: production.id },
+        data: {
+          status: ProductionStatus.REVERSED,
+          reversalReason: input.reason,
+          reversalIdempotencyKey: input.idempotencyKey,
+          reversedAt,
+          reversedBy: input.userId
+        }
+      });
+
+      if (production.costSnapshot) {
+        await tx.productionCostSnapshot.update({
+          where: { productionId: production.id },
+          data: {
+            reversedAt,
+            reversalReason: input.reason
+          }
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: input.tenantId,
+          userId: input.userId,
+          action: "PRODUCTION_REVERSED",
+          entityType: "production",
+          entityId: production.id,
+          oldValue: {
+            status: production.status,
+            quantityProduced: production.quantityProduced.toString()
+          } as never,
+          newValue: {
+            status: ProductionStatus.REVERSED,
+            reason: input.reason,
+            reversalIdempotencyKey: input.idempotencyKey
+          } as never,
+          ipAddress: input.ipAddress
+        }
+      });
+
+      return { production: updated, reused: false };
+    }, { maxWait: 10000, timeout: 25000 });
   }
 
   async previewCost(input: {
