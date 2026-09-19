@@ -26,16 +26,16 @@ Everything else is outside this program.
 |---|---|
 | Notifications | **DONE** |
 | Auth / Tenant / Plant / Onboarding | **DONE — A01-A05 + A07 certified; A06 NOT_REQUIRED** |
-| Production Operations | **D00-D03 DONE; D04 ACTIVE; D05-D08 PENDING** |
+| Production Operations | **D00-D05 DONE; D06 ACTIVE; D07-D08 PENDING** |
 | Customer Statement / PDF | **Main implementation DONE; 2 residual tasks PENDING** |
 | WhatsApp / Customer Communication | **Main implementation DONE; 2 residual tasks PENDING** |
 | Final release certification | **REL00-REL03 PENDING** |
 
 ### Remaining mandatory count
 
-- **13 active tasks**
-- **1 current task:** D04
-- **12 pending/blocked after D04**
+- **11 active tasks**
+- **1 current task:** D06
+- **10 pending/blocked after D06**
 
 Do not use the old 92-task or 67-task counts.
 
@@ -185,32 +185,23 @@ Certified in:
 Result: immutable material cost plus explicit linked labour now forms safe partial direct cost; unlinked expenses remain excluded rather than inferred.
 
 ## D04 — Production Reversal Engine
-**Status: ACTIVE**
+**Status: DONE**
 
-Implement safe transactional reversal:
-- required reason;
-- compensate finished stock;
-- restore exact raw-material consumption;
-- compensating ledgers;
-- audit;
-- immutable REVERSED state;
-- no hard delete.
+Certified in:
+`51-D04-PRODUCTION-REVERSAL-CERTIFICATION.md`
+
+Result: atomic immutable reversal restores exact raw stock/value, compensates finished stock/ledgers, audits reason/actor and never hard-deletes Production.
 
 ## D05 — Reversal Conflict / Concurrency / Exactly-Once
-**Status: PENDING after D04**
+**Status: DONE**
 
-Protect reversal when produced stock was already consumed by sale/damage/adjustment/other downstream activity.
+Certified in:
+`52-D05-REVERSAL-CONCURRENCY-CERTIFICATION.md`
 
-Required:
-- explicit conflict;
-- concurrent reversal safety;
-- sale-vs-reversal race safety;
-- retry/idempotency;
-- no negative/corrupt stock;
-- full rollback on transaction failure.
+Result: downstream consumption fails with explicit stock conflict; reversal/retry and sale-vs-reversal races are lock-safe and exactly-once.
 
 ## D06 — Correct Entry Flow
-**Status: PENDING after D05**
+**Status: ACTIVE**
 
 Correction means:
 1. reverse incorrect production;
@@ -404,11 +395,11 @@ Then open:
 
 | Area | IDs | Count |
 |---|---|---:|
-| Production | D04-D08 | 5 |
+| Production | D06-D08 | 3 |
 | Customer Statement residual | CS-R01, CS-R02 | 2 |
 | WhatsApp residual | W-R01, W-R02 | 2 |
 | Final release | REL00-REL03 | 4 |
-| **TOTAL REMAINING** |  | **13** |
+| **TOTAL REMAINING** |  | **11** |
 
 ---
 
@@ -416,10 +407,10 @@ Then open:
 
 ```text
 CURRENT
-D04
+D06
 
 PRODUCTION
-D04 → D05 → D06/D07 → D08
+D06/D07 → D08
 
 DOCUMENTS / COMMUNICATION
 CS-R01 → CS-R02
