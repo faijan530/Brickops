@@ -19,6 +19,13 @@ export const productionSchema = z.object({
       return dt.getTime() <= today.getTime();
     }, "Production date cannot be in the future"),
   shift: z.string().optional(),
+  machineId: z.string().optional(),
+  shiftId: z.string().optional(),
+  supervisorUserId: z.string().optional(),
+  plannedQuantity: z.preprocess(
+    (value) => value === "" || value === undefined ? undefined : value,
+    z.coerce.number().int().positive("Planned quantity must be positive").optional()
+  ),
   quantityProduced: z.coerce.number().positive("Quantity must be positive"),
   recipeId: z.string().optional(),
   recipeName: z.string().optional(),
