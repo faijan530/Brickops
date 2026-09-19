@@ -1,13 +1,7 @@
-const cleanText = (value: string) => String(value ?? "")
-  .replace(/[\u0000-\u001f\u007f]/g, " ")
-  .replace(/[\u2013\u2014]/g, "-")
-  .replace(/\s+/g, " ")
-  .trim();
+import { cleanType1PdfText, escapeType1PdfLiteral } from "../../../shared/pdf/type1-text";
 
-const esc = (text: string) => cleanText(text)
-  .replace(/\\/g, "\\\\")
-  .replace(/\(/g, "\\(")
-  .replace(/\)/g, "\\)");
+const cleanText = (value: string) => cleanType1PdfText(value);
+const esc = (value: string) => escapeType1PdfLiteral(value);
 
 function wrapText(value: string, maxChars = 82) {
   const text = cleanText(value);
