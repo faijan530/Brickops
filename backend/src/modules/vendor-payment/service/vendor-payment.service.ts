@@ -1,6 +1,10 @@
 import { Prisma, VendorPaymentMethod, PaymentPurpose } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { VendorPaymentRepository } from "../repository/vendor-payment.repository";
 
 export class VendorPaymentService {
@@ -30,11 +34,19 @@ export class VendorPaymentService {
       throw new AppError("Plant ID is required when cashier is selected", 400, "PLANT_REQUIRED");
     }
 
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
     if (input.plantId) {
-      const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-      if (userPlants.length > 0 && !userPlants.some((p) => p.plantId === input.plantId)) {
-        throw new AppError("You are not authorized to make payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-      }
+      assertOperationalPlantAccess(
+        plantScope,
+        input.plantId,
+        "You are not authorized to make payments for this plant"
+      );
+    } else if (!plantScope.allPlants && plantScope.plantIds.length === 0) {
+      throw new AppError(
+        "You are not authorized to make tenant-wide vendor payments without Plant responsibility",
+        403,
+        "PLANT_ACCESS_FORBIDDEN"
+      );
     }
 
     const vendor = await this.repo.findVendor(input.tenantId, input.vendorId);
@@ -68,19 +80,36 @@ export class VendorPaymentService {
     const payment = await this.repo.findById(input.tenantId, input.paymentId);
     if (!payment) throw new AppError("Vendor payment not found", 404, "VENDOR_PAYMENT_NOT_FOUND");
 
-    const userPlants = await this.repo.listUserPlants(input.tenantId, input.userId);
-    // If the payment is linked to a purchase, verify user plant access
+    const plantScope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    let hasPlantProvenance = Boolean(payment.plantId);
+
+    // If the payment is linked to a purchase, verify that Plant through the
+    // same canonical A05 scope used by other operational financial flows.
     if (payment.idempotencyKey && payment.idempotencyKey.endsWith(":pay")) {
       const purchaseKey = payment.idempotencyKey.slice(0, -4);
       const purchase = await this.repo.findPurchaseByKey(input.tenantId, purchaseKey);
-      if (purchase && userPlants.length > 0 && !userPlants.some((p) => p.plantId === purchase.plantId)) {
-        throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+      if (purchase) {
+        hasPlantProvenance = true;
+        assertOperationalPlantAccess(
+          plantScope,
+          purchase.plantId,
+          "You are not authorized to reverse payments for this plant"
+        );
       }
     }
 
-    // Verify user plant access if plantId is explicitly set on vendor payment
-    if (payment.plantId && userPlants.length > 0 && !userPlants.some((p) => p.plantId === payment.plantId)) {
-      throw new AppError("You are not authorized to reverse payments for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+    if (payment.plantId) {
+      assertOperationalPlantAccess(
+        plantScope,
+        payment.plantId,
+        "You are not authorized to reverse payments for this plant"
+      );
+    } else if (!hasPlantProvenance && !plantScope.allPlants && plantScope.plantIds.length === 0) {
+      throw new AppError(
+        "You are not authorized to reverse tenant-wide vendor payments without Plant responsibility",
+        403,
+        "PLANT_ACCESS_FORBIDDEN"
+      );
     }
 
     const result = await this.repo.reverseWithFinancials(input);
