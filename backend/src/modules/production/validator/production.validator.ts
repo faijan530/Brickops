@@ -81,3 +81,24 @@ export const reverseProductionSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
   query: z.object({})
 });
+
+
+export const listProductionsSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({}),
+  query: z.object({
+    page: z.coerce.number().int().min(1).optional(),
+    pageSize: z.coerce.number().int().min(1).max(200).optional(),
+    plantId: z.string().uuid().optional(),
+    dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    brickSizeId: z.string().uuid().optional(),
+    recipeId: z.string().uuid().optional(),
+    machineId: z.string().uuid().optional(),
+    shiftId: z.string().uuid().optional(),
+    legacyShift: z.string().trim().min(1).max(100).optional(),
+    supervisorUserId: z.string().uuid().optional(),
+    status: z.enum(["POSTED", "REVERSED"]).optional(),
+    hasMaterialOverride: z.enum(["true", "false"]).optional()
+  }).strict()
+});
