@@ -7,6 +7,13 @@ export interface ProductionDto {
   brickSizeId: string;
   productionDate: string;
   shift: string | null;
+  machineId?: string | null;
+  machineName?: string | null;
+  shiftId?: string | null;
+  shiftName?: string | null;
+  supervisorUserId?: string | null;
+  supervisorName?: string | null;
+  plannedQuantity?: string | null;
   quantityProduced: string;
   notes: string | null;
   idempotencyKey: string;
@@ -18,7 +25,27 @@ export interface ProductionDto {
   updatedAt: string;
   plant?: { id: string; name: string };
   brickSize?: { id: string; name: string; sizeLabel: string };
+  machine?: { id: string; name: string; code?: string | null; status: string } | null;
+  structuredShift?: { id: string; name: string; startTime?: string | null; endTime?: string | null; status: string } | null;
+  supervisor?: { id: string; fullName: string; status: string } | null;
   materialConsumptions?: ProductionMaterialConsumptionDto[];
+}
+
+export interface ProductionMachineDto {
+  id: string;
+  plantId: string;
+  name: string;
+  code?: string | null;
+  status: "ACTIVE" | "INACTIVE";
+}
+
+export interface ProductionShiftDto {
+  id: string;
+  plantId: string;
+  name: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  status: "ACTIVE" | "INACTIVE";
 }
 
 export interface ProductionMaterialConsumptionDto {
@@ -169,11 +196,29 @@ export interface ProductionDashboardSummaryDto {
 }
 
 export const productionApi = {
+  listMachines: async (plantId: string): Promise<ProductionMachineDto[]> => {
+    const res = await api.get<ApiResponse<ProductionMachineDto[]>>("/production-masters/machines", {
+      params: { plantId, status: "ACTIVE" }
+    });
+    return res.data.data;
+  },
+
+  listShifts: async (plantId: string): Promise<ProductionShiftDto[]> => {
+    const res = await api.get<ApiResponse<ProductionShiftDto[]>>("/production-masters/shifts", {
+      params: { plantId, status: "ACTIVE" }
+    });
+    return res.data.data;
+  },
+
   createProduction: async (data: {
     plantId: string;
     brickSizeId: string;
     productionDate: string;
     shift?: string;
+    machineId?: string;
+    shiftId?: string;
+    supervisorUserId?: string;
+    plannedQuantity?: number;
     quantityProduced: number;
     notes?: string;
     recipeId?: string;
