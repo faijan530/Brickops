@@ -28,6 +28,7 @@ import {
   IconShieldAlert,
   PeopleHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import {
   formatCurrencyINR,
@@ -60,6 +61,8 @@ export function CustomerDetailScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = (useAppStore((s) => s.locale) ?? 'en-IN') as SupportedLocale;
+  const user = useAuthAccessStore((s) => s.user);
+  const canManageCustomerFinance = user?.role.name === 'Owner' || user?.role.name === 'Manager';
 
   const [activeHistoryTab, setActiveHistoryTab] = useState<HistoryTab>('PAYMENTS');
   const [shareDraft, setShareDraft] = useState<ShareDraft | null>(null);
@@ -353,21 +356,23 @@ export function CustomerDetailScreen() {
               {/* 3. Action Buttons Bar */}
               <MotionView delay={50} duration={240} translateY={4}>
                 <View style={s.actionsBar}>
-                  <PressableMotion
-                    scaleOnPress={0.96}
-                    style={s.primaryActionBtn}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/customers/[id]/payment',
-                        params: { id: id! },
-                      })
-                    }
-                  >
-                    <IconHandRupeePayment size={16} color="#FFFFFF" />
-                    <Text style={s.primaryActionBtnText}>
-                      {t('customers.receive', { defaultValue: 'Receive money' })}
-                    </Text>
-                  </PressableMotion>
+                  {canManageCustomerFinance ? (
+                    <PressableMotion
+                      scaleOnPress={0.96}
+                      style={s.primaryActionBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/customers/[id]/payment',
+                          params: { id: id! },
+                        })
+                      }
+                    >
+                      <IconHandRupeePayment size={16} color="#FFFFFF" />
+                      <Text style={s.primaryActionBtnText}>
+                        {t('customers.receive', { defaultValue: 'Receive money' })}
+                      </Text>
+                    </PressableMotion>
+                  ) : null}
 
                   <PressableMotion
                     scaleOnPress={0.96}
@@ -385,21 +390,23 @@ export function CustomerDetailScreen() {
                     </Text>
                   </PressableMotion>
 
-                  <PressableMotion
-                    scaleOnPress={0.96}
-                    style={s.secondaryActionBtn}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/customers/[id]/edit',
-                        params: { id: id! },
-                      })
-                    }
-                  >
-                    <Pencil size={14} color="#475569" strokeWidth={2.2} />
-                    <Text style={[s.secondaryActionBtnText, { color: '#475569' }]}>
-                      {t('customers.edit', { defaultValue: 'Edit customer' })}
-                    </Text>
-                  </PressableMotion>
+                  {canManageCustomerFinance ? (
+                    <PressableMotion
+                      scaleOnPress={0.96}
+                      style={s.secondaryActionBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/customers/[id]/edit',
+                          params: { id: id! },
+                        })
+                      }
+                    >
+                      <Pencil size={14} color="#475569" strokeWidth={2.2} />
+                      <Text style={[s.secondaryActionBtnText, { color: '#475569' }]}>
+                        {t('customers.edit', { defaultValue: 'Edit customer' })}
+                      </Text>
+                    </PressableMotion>
+                  ) : null}
                 </View>
               </MotionView>
 
@@ -522,7 +529,7 @@ export function CustomerDetailScreen() {
                                 >
                                   <Text style={s.receiptBtnText}>Share Receipt</Text>
                                 </PressableMotion>
-                                {p.status === 'ACTIVE' ? (
+                                {canManageCustomerFinance && p.status === 'ACTIVE' ? (
                                   <PressableMotion
                                     scaleOnPress={0.96}
                                     style={s.reverseBtn}
@@ -592,7 +599,7 @@ export function CustomerDetailScreen() {
                                 </View>
                               </View>
 
-                              {x.status === 'ACTIVE' && (
+                              {canManageCustomerFinance && x.status === 'ACTIVE' && (
                                 <PressableMotion
                                   scaleOnPress={0.96}
                                   style={s.reverseBtn}
