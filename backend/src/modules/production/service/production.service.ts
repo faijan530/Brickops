@@ -34,6 +34,48 @@ export class ProductionService {
     return row;
   }
 
+  async getCost(tenantId: string, userId: string, id: string) {
+    const production = await this.findById(tenantId, userId, id);
+    const snapshot = production.costSnapshot;
+    if (!snapshot) {
+      return {
+        productionId: production.id,
+        status: "UNAVAILABLE",
+        calculationVersion: null,
+        coverage: "NO_SNAPSHOT",
+        totalMaterialCost: null,
+        labourCost: null,
+        directExpenseCost: null,
+        totalDirectCost: null,
+        costPerBrick: null,
+        materialBreakdown: null,
+        labourBreakdown: null,
+        directExpenseBreakdown: null
+      };
+    }
+
+    const calculationVersion = snapshot.calculationVersion ?? 1;
+    const totalDirectCost = snapshot.totalDirectCost ?? snapshot.totalMaterialCost;
+    const directCostPerBrick = snapshot.directCostPerBrick ?? snapshot.costPerBrick;
+    const legacy = calculationVersion < 2;
+
+    return {
+      productionId: production.id,
+      status: legacy ? "LEGACY_PARTIAL" : "PARTIAL",
+      calculationVersion,
+      coverage: snapshot.costCoverage ?? "LEGACY_MATERIAL_ONLY",
+      totalMaterialCost: snapshot.totalMaterialCost.toString(),
+      labourCost: snapshot.labourCost?.toString() ?? (legacy ? null : "0"),
+      directExpenseCost: snapshot.directExpenseCost?.toString() ?? null,
+      totalDirectCost: totalDirectCost.toString(),
+      costPerBrick: directCostPerBrick.toString(),
+      materialBreakdown: snapshot.materialBreakdown,
+      labourBreakdown: snapshot.labourBreakdown,
+      directExpenseBreakdown: snapshot.directExpenseBreakdown,
+      directExpensePolicy: "EXPLICIT_LINK_ONLY_NOT_AVAILABLE"
+    };
+  }
+
   async create(input: {
     tenantId: string;
     userId: string;
