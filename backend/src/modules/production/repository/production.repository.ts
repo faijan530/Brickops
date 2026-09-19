@@ -416,8 +416,7 @@ export class ProductionRepository {
           409,
           "PRODUCTION_REVERSAL_STOCK_CONFLICT",
           {
-            availableQuantity: finishedStock?.availableQuantity.toString() ?? "0",
-            requiredQuantity: production.quantityProduced.toString()
+            userMessage: `Produced stock is no longer fully available. Available: ${finishedStock?.availableQuantity.toString() ?? "0"}, required for reversal: ${production.quantityProduced.toString()}.`
           }
         );
       }
@@ -493,11 +492,7 @@ export class ProductionRepository {
           409,
           "PRODUCTION_REVERSAL_STOCK_CONFLICT",
           {
-            conflictingLedgerId: consumingMovement.id,
-            ledgerType: consumingMovement.ledgerType,
-            referenceType: consumingMovement.referenceType,
-            referenceId: consumingMovement.referenceId,
-            quantity: consumingMovement.quantity.toString()
+            userMessage: `Production cannot be reversed because a later ${consumingMovement.ledgerType} stock movement consumed this brick stock.`
           }
         );
       }
