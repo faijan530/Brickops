@@ -7,6 +7,7 @@ import "./customer-statement-security.csr01.integration.test";
 import "./customer-statement-final.csr02.integration.test";
 import "./customer-communication-source-security.wr01.integration.test";
 import "./customer-communication-final.wr02.integration.test";
+import "./customer-financial-scope.rel02.integration.test";
 import "./dashboard-analytics.integration.test";
 import "./dashboard-reports.p2a01.integration.test";
 import "./platform-subscription.p2a02.integration.test";
