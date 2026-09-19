@@ -16,6 +16,26 @@ export class ProductionMasterRepository {
     });
   }
 
+  listSupervisorOptions(tenantId: string, plantId: string) {
+    return prisma.user.findMany({
+      where: {
+        tenantId,
+        status: "ACTIVE",
+        deletedAt: null,
+        OR: [
+          { role: { name: "Owner" } },
+          { memberships: { some: { plantId, isActive: true } } }
+        ]
+      },
+      select: {
+        id: true,
+        fullName: true,
+        role: { select: { name: true } }
+      },
+      orderBy: [{ fullName: "asc" }, { id: "asc" }]
+    });
+  }
+
   createMachine(input: { tenantId: string; plantId: string; name: string; code?: string | null }) {
     return prisma.productionMachine.create({
       data: {
