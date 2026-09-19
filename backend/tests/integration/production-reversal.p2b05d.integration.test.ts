@@ -162,18 +162,18 @@ test("integration: D04 production reversal restores exact stock/value once and p
       }
     }
   });
-  const beforeValuation = await prisma.materialInventoryValuation.findUniqueOrThrow({
-    where: {
-      tenantId_plantId_materialId: {
-        tenantId: owner.tenantId,
-        plantId: ctx.plant.id,
-        materialId: ctx.material.id
-      }
-    }
-  });
+  const beforeValuation = await prisma.$queryRaw<Array<{ inventoryValue: unknown; averageUnitCost: unknown }>>`
+    SELECT "inventoryValue", "averageUnitCost"
+    FROM "MaterialInventoryValuation"
+    WHERE "tenantId" = ${owner.tenantId}::uuid
+      AND "plantId" = ${ctx.plant.id}::uuid
+      AND "materialId" = ${ctx.material.id}::uuid
+    LIMIT 1
+  `;
+  assert.ok(beforeValuation[0]);
   assert.equal(String(beforeMaterial.currentQuantity), "80");
   assert.equal(String(beforeFinished.availableQuantity), "100");
-  assert.equal(String(beforeValuation.inventoryValue), "800");
+  assert.equal(String(beforeValuation[0].inventoryValue), "800");
 
   const key = `d04-reverse-${Date.now()}`;
   const result = await reverse(owner, ctx.productionId, key);
@@ -205,20 +205,20 @@ test("integration: D04 production reversal restores exact stock/value once and p
       }
     }
   });
-  const valuation = await prisma.materialInventoryValuation.findUniqueOrThrow({
-    where: {
-      tenantId_plantId_materialId: {
-        tenantId: owner.tenantId,
-        plantId: ctx.plant.id,
-        materialId: ctx.material.id
-      }
-    }
-  });
+  const valuation = await prisma.$queryRaw<Array<{ inventoryValue: unknown; averageUnitCost: unknown }>>`
+    SELECT "inventoryValue", "averageUnitCost"
+    FROM "MaterialInventoryValuation"
+    WHERE "tenantId" = ${owner.tenantId}::uuid
+      AND "plantId" = ${ctx.plant.id}::uuid
+      AND "materialId" = ${ctx.material.id}::uuid
+    LIMIT 1
+  `;
+  assert.ok(valuation[0]);
 
   assert.equal(String(material.currentQuantity), "100");
   assert.equal(String(finished.availableQuantity), "0");
-  assert.equal(String(valuation.inventoryValue), "1000");
-  assert.equal(String(valuation.averageUnitCost), "10");
+  assert.equal(String(valuation[0].inventoryValue), "1000");
+  assert.equal(String(valuation[0].averageUnitCost), "10");
 
   const rawReversalLedgers = await prisma.materialStockLedger.findMany({
     where: {
@@ -230,13 +230,13 @@ test("integration: D04 production reversal restores exact stock/value once and p
   assert.equal(rawReversalLedgers.length, 1);
   assert.equal(String(rawReversalLedgers[0].quantity), "20");
 
-  const valueReversalLedgers = await prisma.inventoryValueLedger.findMany({
-    where: {
-      tenantId: owner.tenantId,
-      referenceId: ctx.productionId,
-      movementType: "PRODUCTION_REVERSAL_IN"
-    }
-  });
+  const valueReversalLedgers = await prisma.$queryRaw<Array<{ valueDelta: unknown }>>`
+    SELECT "valueDelta"
+    FROM "InventoryValueLedger"
+    WHERE "tenantId" = ${owner.tenantId}::uuid
+      AND "referenceId" = ${ctx.productionId}::uuid
+      AND "movementType" = 'PRODUCTION_REVERSAL_IN'
+  `;
   assert.equal(valueReversalLedgers.length, 1);
   assert.equal(String(valueReversalLedgers[0].valueDelta), "200");
 
@@ -438,15 +438,18 @@ test("integration: D05 reversal failure rolls back every compensating mutation",
   const owner = await registerTenant();
   const ctx = await setupReversibleProduction(owner, "rollback");
 
-  const originalValueRows = await prisma.inventoryValueLedger.findMany({
-    where: {
-      tenantId: owner.tenantId,
-      referenceId: ctx.productionId,
-      movementType: "PRODUCTION_OUT"
-    }
-  });
+  const originalValueRows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id"
+    FROM "InventoryValueLedger"
+    WHERE "tenantId" = ${owner.tenantId}::uuid
+      AND "referenceId" = ${ctx.productionId}::uuid
+      AND "movementType" = 'PRODUCTION_OUT'
+  `;
   assert.equal(originalValueRows.length, 1);
-  await prisma.inventoryValueLedger.delete({ where: { id: originalValueRows[0].id } });
+  await prisma.$executeRaw`
+    DELETE FROM "InventoryValueLedger"
+    WHERE "id" = ${originalValueRows[0].id}::uuid
+  `;
 
   const beforeMaterial = await prisma.materialStock.findUniqueOrThrow({
     where: {
