@@ -79,8 +79,18 @@ export class ProductionService {
     idempotencyKey: string;
     ipAddress?: string;
   }) {
-    await this.findById(input.tenantId, input.userId, input.productionId);
-    return this.repo.reverse(input);
+    const current = await this.findById(input.tenantId, input.userId, input.productionId);
+    const result = await this.repo.reverse(input);
+    if (!result.reused) {
+      await businessNotificationHooks.productionReversed({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: current.plantId,
+        productionId: input.productionId,
+        reason: input.reason
+      });
+    }
+    return result;
   }
 
   async getCost(tenantId: string, userId: string, id: string) {
@@ -328,12 +338,6 @@ export class ProductionService {
       if (material.unitId !== row.unitId) throw new AppError("Invalid unit for selected material", 400, "PRODUCTION_UNIT_MISMATCH");
     }
 
-    const hasOverride = input.materialConsumptions.some((row) =>
-      typeof row.calculatedQuantity === "number"
-        ? row.calculatedQuantity !== row.quantityConsumed
-        : Boolean(row.isOverridden)
-    );
-
     try {
       const result = await this.repo.createWithTransaction({
         tenantId: input.tenantId,
@@ -376,22 +380,14 @@ export class ProductionService {
         }))
       });
 
-      if (!result.reused) {
-        await businessNotificationHooks.productionRecorded({
+      if (!result.reused && input.correctionOfProductionId) {
+        await businessNotificationHooks.productionCorrected({
           tenantId: input.tenantId,
           actorUserId: input.userId,
           plantId: input.plantId,
           productionId: result.production.id,
-          quantity: result.production.quantityProduced
+          originalProductionId: input.correctionOfProductionId
         });
-        if (hasOverride) {
-          await businessNotificationHooks.productionOverrideRecorded({
-            tenantId: input.tenantId,
-            actorUserId: input.userId,
-            plantId: input.plantId,
-            productionId: result.production.id
-          });
-        }
       }
       return result;
     } catch (error: any) {
