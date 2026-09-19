@@ -4,7 +4,10 @@ import { createLastVerifiedAccess, isOfflineAccessValid, OFFLINE_ACCESS_WINDOW_M
 import { onboardingDestination } from '../src/modules/onboarding/model.ts';
 import { operationalSubscriptionStatus } from '../src/modules/subscription/model.ts';
 import { validateLogin, validateRegistration } from '../src/modules/auth/validation.ts';
-import { requiresExplicitPlantReselection } from '../src/core/plant/session-plant.ts';
+import {
+  requiresExplicitPlantReselection,
+  shouldForcePlantReselectionNavigation
+} from '../src/core/plant/session-plant.ts';
 
 const user = { id: 'u1', tenantId: 't1', fullName: 'Owner', role: { name: 'Owner' } };
 
@@ -58,4 +61,12 @@ test('invalidated or no-longer-allowed canonical plant requires explicit reselec
     ),
     false
   );
+});
+
+
+test('forced plant reselection globally redirects operational routes but not the chooser itself', () => {
+  assert.equal(shouldForcePlantReselectionNavigation(true, true, '/production/new'), true);
+  assert.equal(shouldForcePlantReselectionNavigation(true, true, '/plant-context'), false);
+  assert.equal(shouldForcePlantReselectionNavigation(false, true, '/production/new'), false);
+  assert.equal(shouldForcePlantReselectionNavigation(true, false, '/login'), false);
 });
