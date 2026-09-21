@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import * as Notifications from 'expo-notifications';
+import type * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -28,7 +28,28 @@ export {
   notificationChannelForPriority
 };
 
+type NotificationsModule = typeof Notifications;
+
 let lastHandledNotificationIdentifier: string | null = null;
+
+function isExpoGo(): boolean {
+  return (
+    Constants.appOwnership === 'expo' ||
+    (Constants as any).executionEnvironment === 'storeClient'
+  );
+}
+
+function getNotificationsModule(): NotificationsModule | null {
+  if (isExpoGo()) {
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-notifications') as NotificationsModule;
+  } catch {
+    return null;
+  }
+}
 
 function resolveProjectId() {
   const fromExpoConfig = Constants.expoConfig?.extra?.eas?.projectId;
@@ -41,18 +62,19 @@ function resolveProjectId() {
 }
 
 export async function configureNotificationChannels() {
-  if (Platform.OS !== 'android') return;
+  const notifications = getNotificationsModule();
+  if (!notifications || Platform.OS !== 'android') return;
 
-  await Notifications.setNotificationChannelAsync(IMPORTANT_NOTIFICATION_CHANNEL, {
+  await notifications.setNotificationChannelAsync(IMPORTANT_NOTIFICATION_CHANNEL, {
     name: 'Important BrickOps alerts',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 150, 250],
     lightColor: '#07833F',
   });
 
-  await Notifications.setNotificationChannelAsync(URGENT_NOTIFICATION_CHANNEL, {
+  await notifications.setNotificationChannelAsync(URGENT_NOTIFICATION_CHANNEL, {
     name: 'Urgent BrickOps alerts',
-    importance: Notifications.AndroidImportance.MAX,
+    importance: notifications.AndroidImportance.MAX,
     vibrationPattern: [0, 300, 150, 300, 150, 300],
     lightColor: '#B91C1C',
     sound: 'default',
@@ -60,7 +82,10 @@ export async function configureNotificationChannels() {
 }
 
 export function configureForegroundNotificationHandling() {
-  Notifications.setNotificationHandler({
+  const notifications = getNotificationsModule();
+  if (!notifications) return;
+
+  notifications.setNotificationHandler({
     handleNotification: async (notification) => {
       const priority = notification.request.content.data?.priority;
       return {
@@ -74,15 +99,18 @@ export function configureForegroundNotificationHandling() {
 }
 
 export async function registerExpoPushDevice() {
+  const notifications = getNotificationsModule();
+  if (!notifications) return null;
+
   try {
     // Android 13+ only shows the notification permission prompt after at least one
     // notification channel exists, so channels must be created before token acquisition.
     await configureNotificationChannels();
 
-    const existing = await Notifications.getPermissionsAsync();
+    const existing = await notifications.getPermissionsAsync();
     let status = existing.status;
     if (shouldRequestPermission(status)) {
-      status = (await Notifications.requestPermissionsAsync()).status;
+      status = (await notifications.requestPermissionsAsync()).status;
     }
     if (status !== 'granted') return null;
 
@@ -92,7 +120,7 @@ export async function registerExpoPushDevice() {
       return null;
     }
 
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    const token = (await notifications.getExpoPushTokenAsync({ projectId })).data;
     const [storedToken, registeredAt] = await Promise.all([
       SecureStore.getItemAsync(PUSH_TOKEN_STORAGE_KEY),
       SecureStore.getItemAsync(PUSH_TOKEN_REGISTERED_AT_KEY),
@@ -163,8 +191,11 @@ async function openNotificationResponse(response: Notifications.NotificationResp
 }
 
 export async function handleLastNotificationResponse() {
+  const notifications = getNotificationsModule();
+  if (!notifications) return;
+
   try {
-    const response = await Notifications.getLastNotificationResponseAsync();
+    const response = await notifications.getLastNotificationResponseAsync();
     if (response) await openNotificationResponse(response);
   } catch (error) {
     telemetry.captureError(error, 'notifications.push.lastResponse');
@@ -172,13 +203,19 @@ export async function handleLastNotificationResponse() {
 }
 
 export function installNotificationResponseListener() {
-  return Notifications.addNotificationResponseReceivedListener((response) => {
+  const notifications = getNotificationsModule();
+  if (!notifications) return { remove: () => {} };
+
+  return notifications.addNotificationResponseReceivedListener((response) => {
     void openNotificationResponse(response);
   });
 }
 
 export function installPushTokenRefreshListener() {
-  return Notifications.addPushTokenListener(() => {
+  const notifications = getNotificationsModule();
+  if (!notifications) return { remove: () => {} };
+
+  return notifications.addPushTokenListener(() => {
     void registerExpoPushDevice();
   });
 }

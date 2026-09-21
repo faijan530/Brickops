@@ -385,7 +385,8 @@ export function SaleDetailScreen() {
       onSharePdf={sharePdf}
       onWhatsApp={shareWhatsApp}
     />
-  </>;
+  </>
+  );
 }
 
 function Metric({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
