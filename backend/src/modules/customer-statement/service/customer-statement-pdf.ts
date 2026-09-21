@@ -29,14 +29,14 @@ const FOOTER_RESERVE = 58;
 const TABLE_HEADER_HEIGHT = 22;
 const TABLE_ROW_HEIGHT = 20;
 const COLS = [
-  { key: "date", label: "Date", width: 58 },
-  { key: "type", label: "Type", width: 48 },
-  { key: "reference", label: "Reference", width: 82 },
-  { key: "details", label: "Details", width: 115 },
-  { key: "quantity", label: "Qty", width: 55 },
-  { key: "rate", label: "Rate", width: 45 },
-  { key: "amount", label: "Amount", width: 64 },
-  { key: "balance", label: "Balance", width: 56 }
+  { key: "date", label: "Date", width: 50 },
+  { key: "type", label: "Type", width: 44 },
+  { key: "reference", label: "Reference", width: 78 },
+  { key: "details", label: "Details", width: 100 },
+  { key: "quantity", label: "Qty", width: 44 },
+  { key: "rate", label: "Rate", width: 55 },
+  { key: "amount", label: "Amount", width: 70 },
+  { key: "balance", label: "Balance", width: 82 }
 ] as const;
 
 const COLORS = {
@@ -56,8 +56,27 @@ const COLORS = {
 const cleanText = (value: string) => cleanType1PdfText(value);
 const esc = (value: string) => escapeType1PdfLiteral(value);
 
-const approximateWidth = (value: string, size: number, bold = false) =>
-  cleanText(value).length * size * (bold ? 0.55 : 0.5);
+const approximateWidth = (value: string, size: number, bold = false) => {
+  const text = cleanText(value);
+  let totalEm = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "." || ch === "," || ch === ":" || ch === ";" || ch === "!" || ch === "'" || ch === "|" || ch === "i" || ch === "l") {
+      totalEm += 0.28;
+    } else if (ch === " " || ch === "1" || ch === "t" || ch === "j" || ch === "(" || ch === ")") {
+      totalEm += 0.35;
+    } else if (ch === "-" || ch === "f" || ch === "r") {
+      totalEm += 0.40;
+    } else if (ch === "M" || ch === "W" || ch === "m" || ch === "w") {
+      totalEm += 0.82;
+    } else if (ch >= "A" && ch <= "Z") {
+      totalEm += 0.68;
+    } else {
+      totalEm += 0.55;
+    }
+  }
+  return totalEm * size * (bold ? 1.08 : 1.0);
+};
 
 const truncate = (value: string, maxWidth: number, size: number, bold = false) => {
   const normalized = cleanText(value);
@@ -257,7 +276,14 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
       const x = MARGIN_X + index * (cardWidth + cardGap);
       rect(x, cardsTop - cardHeight, cardWidth, cardHeight, card.fill);
       textAt(card.label, x + 9, cardsTop - 18, 7.2, "F1", COLORS.slate);
-      textAt(truncate(card.value, cardWidth - 18, 11, true), x + 9, cardsTop - 39, 11, "F2", card.color);
+      const cardVal = cleanText(String(card.value));
+      const maxCardW = cardWidth - 16;
+      let cardValSize = 10.5;
+      const estCardW = approximateWidth(cardVal, cardValSize, true);
+      if (estCardW > maxCardW && cardVal.length > 0) {
+        cardValSize = Math.max(7.2, cardValSize * (maxCardW / estCardW));
+      }
+      textAt(cardVal, x + 8, cardsTop - 39, cardValSize, "F2", card.color);
     });
 
     textAt("Transaction Details", MARGIN_X, 530, 11, "F2");
@@ -291,12 +317,40 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
     for (const col of COLS) {
       const raw = row[col.key] ?? "";
       const font: FontKey = row.bold ? "F2" : "F1";
-      const size = row.bold ? 6.7 : 6.5;
+      const baseSize = row.bold ? 6.7 : 6.5;
       const numeric = col.key === "quantity" || col.key === "rate" || col.key === "amount" || col.key === "balance";
-      const display = truncate(String(raw), col.width - 8, size, row.bold);
+
+      let colSize = baseSize;
+      let display: string;
+      const maxW = col.width - 6;
+
+      if (numeric) {
+        // Financial values and quantities must NEVER be truncated with ellipsis (...)
+        display = cleanText(String(raw));
+        const estWidth = approximateWidth(display, colSize, row.bold);
+        if (estWidth > maxW && display.length > 0) {
+          const scale = maxW / estWidth;
+          colSize = Math.max(5.0, baseSize * scale);
+        }
+      } else if (col.key === "reference" || col.key === "type") {
+        display = cleanText(String(raw));
+        const estWidth = approximateWidth(display, colSize, row.bold);
+        if (estWidth > maxW && display.length > 0) {
+          const scale = maxW / estWidth;
+          if (baseSize * scale >= 5.0) {
+            colSize = baseSize * scale;
+          } else {
+            colSize = 5.0;
+            display = truncate(display, maxW, 5.0, row.bold);
+          }
+        }
+      } else {
+        display = truncate(String(raw), maxW, baseSize, row.bold);
+      }
+
       if (display) {
-        if (numeric) textRight(display, x + col.width - 4, top - 13, size, font, col.key === "balance" ? COLORS.navy : COLORS.slate);
-        else textAt(display, x + 4, top - 13, size, font, row.bold ? COLORS.navy : COLORS.slate);
+        if (numeric) textRight(display, x + col.width - 3, top - 13, colSize, font, col.key === "balance" ? COLORS.navy : COLORS.slate);
+        else textAt(display, x + 3, top - 13, colSize, font, row.bold ? COLORS.navy : COLORS.slate);
       }
       if (x > MARGIN_X) cmd(`${COLORS.border} RG 0.35 w ${x} ${top - TABLE_ROW_HEIGHT} m ${x} ${top} l S`);
       x += col.width;
