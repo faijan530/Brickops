@@ -4,6 +4,9 @@ import {
   updateAccessToken
 } from '@/core/auth/secure-session';
 import { getAppConfig } from '@/core/config';
+import { clearActivePlantPreference, writeActivePlantPreference } from '@/core/plant/plant-preference';
+import { useAuthAccessStore } from '@/core/auth/access-state';
+import { useAppStore } from '@/core/state/app-store';
 import { extractApiError, unwrapApiPayload } from './envelope';
 import { type AppApiError, classifyHttpStatus, friendlyApiMessage, isRetryableMethod } from './errors';
 
@@ -20,6 +23,8 @@ type FetchResult = {
 
 type RefreshEnvelope = {
   accessToken: string;
+  activePlantId?: string | null;
+  plantReselectionRequired?: boolean;
 };
 
 let refreshPromise: Promise<string | null> | null = null;
@@ -65,6 +70,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     }
 
     if (!result.response.ok) {
+      const extracted = extractApiError(result.payload);
+      if (result.response.status === 409 && extracted.code === 'ACTIVE_PLANT_RESELECTION_REQUIRED') {
+        await clearActivePlantPreference();
+        useAppStore.getState().setActivePlantId(null);
+        useAuthAccessStore.getState().setPlantReselectionRequired(true);
+      }
       throw toApiRequestError(result.response.status, result.payload);
     }
 
@@ -120,6 +131,18 @@ export async function refreshAccessToken(): Promise<string | null> {
 
     const persisted = await updateAccessToken(refreshed.accessToken);
     if (!persisted) return null;
+
+    if (refreshed.activePlantId) {
+      await writeActivePlantPreference(refreshed.activePlantId);
+      useAppStore.getState().setActivePlantId(refreshed.activePlantId);
+    } else {
+      await clearActivePlantPreference();
+      useAppStore.getState().setActivePlantId(null);
+    }
+    useAuthAccessStore.getState().setPlantReselectionRequired(
+      Boolean(refreshed.plantReselectionRequired)
+    );
+
     return refreshed.accessToken;
   })().finally(() => {
     refreshPromise = null;

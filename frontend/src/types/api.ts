@@ -37,6 +37,9 @@ export interface PlantDto {
   state: string;
   district: string;
   mobile?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  timezone?: string | null;
   isDefault: boolean;
   status?: "ACTIVE" | "INACTIVE";
   responsibleUserId?: string | null;

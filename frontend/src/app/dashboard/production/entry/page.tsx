@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Loader2, Save, Plus, Trash2 } from "lucide-react";
@@ -17,6 +18,9 @@ import { getErrorMessage } from "@/utils/error";
 
 export default function ProductionEntryPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const correctionSourceId = searchParams.get("correctFrom") ?? "";
+  const correctionAppliedRef = useRef<string | null>(null);
   const plantsQuery = usePlants();
   const brickSizesQuery = useBricks();
   const materialsQuery = useMaterials();
@@ -42,6 +46,7 @@ export default function ProductionEntryPage() {
     register,
     control,
     handleSubmit,
+    reset,
     setValue,
     watch,
     formState: { errors }
@@ -59,16 +64,46 @@ export default function ProductionEntryPage() {
   });
 
   const selectedPlantId = watch("plantId");
+  const selectedMachineId = watch("machineId");
+  const selectedStructuredShiftId = watch("shiftId");
+  const selectedSupervisorUserId = watch("supervisorUserId");
   const selectedBrickSizeId = watch("brickSizeId");
   const quantityProduced = watch("quantityProduced");
   const selectedFormRecipeId = watch("recipeId");
   const selectedFormRecipeVersion = watch("recipeVersion");
+  const correctionSourceQuery = useQuery({
+    queryKey: ["production", "correction-source", correctionSourceId],
+    queryFn: () => productionApi.getProductionById(correctionSourceId),
+    enabled: Boolean(correctionSourceId),
+    retry: false
+  });
   const recipeQuery = useProductionRecipes({ brickSizeId: selectedBrickSizeId || undefined });
+  const machinesQuery = useQuery({
+    queryKey: ["production", "machines", selectedPlantId],
+    queryFn: () => productionApi.listMachines(selectedPlantId),
+    enabled: Boolean(selectedPlantId),
+    staleTime: 30_000
+  });
+  const shiftsQuery = useQuery({
+    queryKey: ["production", "shifts", selectedPlantId],
+    queryFn: () => productionApi.listShifts(selectedPlantId),
+    enabled: Boolean(selectedPlantId),
+    staleTime: 30_000
+  });
+  const supervisorsQuery = useQuery({
+    queryKey: ["production", "supervisors", selectedPlantId],
+    queryFn: () => productionApi.listSupervisors(selectedPlantId),
+    enabled: Boolean(selectedPlantId),
+    staleTime: 30_000
+  });
   const activePlants = plantsQuery.data ?? [];
   const activeBrickSizes = (brickSizesQuery.data ?? []).filter((b: any) => b.status === "ACTIVE");
   const activeMaterials = (materialsQuery.data ?? []).filter((m: any) => m.status === "ACTIVE");
   const activeUnits = (unitsQuery.data ?? []).filter((u: any) => u.status === "ACTIVE");
   const activeRecipes = useMemo(() => (recipeQuery.data ?? []).filter((r) => r.isActive), [recipeQuery.data]);
+  const activeMachines = machinesQuery.data ?? [];
+  const activeShifts = shiftsQuery.data ?? [];
+  const eligibleSupervisors = supervisorsQuery.data ?? [];
   const currentConsumptions = watch("materialConsumptions");
   const hasOverrides = useMemo(
     () =>
@@ -86,6 +121,61 @@ export default function ProductionEntryPage() {
   }, [activePlants, selectedPlantId, setValue]);
 
   useEffect(() => {
+    const source = correctionSourceQuery.data;
+    if (!correctionSourceId || !source || correctionAppliedRef.current === source.id) return;
+    if (source.status !== "REVERSED") {
+      setSubmitError("Only a reversed production can be used for Correct Entry.");
+      return;
+    }
+
+    correctionAppliedRef.current = source.id;
+    setSelectedRecipeId(source.recipeId ?? "");
+    reset({
+      plantId: source.plantId,
+      brickSizeId: source.brickSizeId,
+      productionDate: new Date(source.productionDate).toISOString().slice(0, 10),
+      shift: source.shift ?? "",
+      machineId: source.machineId ?? "",
+      shiftId: source.shiftId ?? "",
+      supervisorUserId: source.supervisorUserId ?? "",
+      plannedQuantity: source.plannedQuantity ? Number(source.plannedQuantity) : undefined,
+      quantityProduced: Number(source.quantityProduced),
+      notes: source.notes ?? "",
+      recipeId: source.recipeId ?? "",
+      recipeName: source.recipeName ?? "",
+      recipeVersion: source.recipeVersion ?? undefined,
+      materialConsumptions: (source.materialConsumptions ?? []).map((row) => ({
+        materialId: row.materialId,
+        unitId: row.unitId,
+        quantityConsumed: Number(row.quantityConsumed),
+        calculatedQuantity: row.calculatedQuantity == null ? undefined : Number(row.calculatedQuantity),
+        isOverridden: Boolean(row.isOverridden),
+        overrideReason: row.overrideReason ?? undefined
+      }))
+    });
+  }, [correctionSourceId, correctionSourceQuery.data, reset]);
+
+  useEffect(() => {
+    if (selectedMachineId && !activeMachines.some((row) => row.id === selectedMachineId)) {
+      setValue("machineId", "", { shouldDirty: true });
+    }
+    if (selectedStructuredShiftId && !activeShifts.some((row) => row.id === selectedStructuredShiftId)) {
+      setValue("shiftId", "", { shouldDirty: true });
+    }
+    if (selectedSupervisorUserId && !eligibleSupervisors.some((row) => row.id === selectedSupervisorUserId)) {
+      setValue("supervisorUserId", "", { shouldDirty: true });
+    }
+  }, [
+    activeMachines,
+    activeShifts,
+    eligibleSupervisors,
+    selectedMachineId,
+    selectedStructuredShiftId,
+    selectedSupervisorUserId,
+    setValue
+  ]);
+
+  useEffect(() => {
     if (!selectedBrickSizeId) {
       if (selectedRecipeId) setSelectedRecipeId("");
       setValue("recipeId", "", { shouldDirty: false });
@@ -94,13 +184,26 @@ export default function ProductionEntryPage() {
       return;
     }
 
-    const defaultRecipe = activeRecipes.find((recipe) => recipe.isDefault) ?? activeRecipes[0];
+    const correctionRecipeId = correctionSourceId
+      ? correctionSourceQuery.data?.recipeId ?? undefined
+      : undefined;
+    const correctionRecipe = correctionRecipeId
+      ? activeRecipes.find((recipe) => recipe.id === correctionRecipeId)
+      : undefined;
+    const defaultRecipe = correctionRecipe ?? activeRecipes.find((recipe) => recipe.isDefault) ?? activeRecipes[0];
     const nextRecipeId = defaultRecipe?.id ?? "";
 
     if (selectedRecipeId !== nextRecipeId) {
       setSelectedRecipeId(nextRecipeId);
     }
-  }, [activeRecipes, selectedBrickSizeId, selectedRecipeId, setValue]);
+  }, [
+    activeRecipes,
+    selectedBrickSizeId,
+    selectedRecipeId,
+    setValue,
+    correctionSourceId,
+    correctionSourceQuery.data?.recipeId
+  ]);
 
   useEffect(() => {
     if (!selectedRecipeId) {
@@ -121,6 +224,14 @@ export default function ProductionEntryPage() {
   const onSubmit = async (data: ProductionFormValues) => {
     if (isSaving) return;
     setSubmitError(null);
+    if (correctionSourceId && typeof navigator !== "undefined" && !navigator.onLine) {
+      setSubmitError("Correct Entry is online-only. Reconnect before saving the corrected production.");
+      return;
+    }
+    if (correctionSourceId && correctionSourceQuery.data?.status !== "REVERSED") {
+      setSubmitError("The original production must be reversed before a corrected entry can be saved.");
+      return;
+    }
     if (staleRecipeWarning && navigator.onLine) {
       setAutoCalcError("Recipe version changed. Please recalculate before saving.");
       return;
@@ -130,6 +241,10 @@ export default function ProductionEntryPage() {
     try {
       const payload = {
         ...data,
+        machineId: data.machineId || undefined,
+        shiftId: data.shiftId || undefined,
+        supervisorUserId: data.supervisorUserId || undefined,
+        correctionOfProductionId: correctionSourceId || undefined,
         recipeId: data.recipeId || undefined,
         recipeName: data.recipeName || undefined,
         recipeVersion: data.recipeVersion || undefined,
@@ -308,12 +423,26 @@ export default function ProductionEntryPage() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">New Production Entry</h1>
-          <p className="text-sm text-slate-600">Record daily brick production and raw material consumption.</p>
+          <h1 className="text-2xl font-bold text-slate-900">{correctionSourceId ? "Correct Production Entry" : "New Production Entry"}</h1>
+          <p className="text-sm text-slate-600">
+            {correctionSourceId
+              ? "Create a new corrected production. The reversed original remains unchanged in history."
+              : "Record daily brick production and raw material consumption."}
+          </p>
         </div>
       </header>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {correctionSourceId ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Correct Entry is online-only. Review the prefilled values carefully; saving creates a new Production linked to the reversed original.
+          </div>
+        ) : null}
+        {correctionSourceQuery.isError ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            Unable to load the reversed production for correction.
+          </div>
+        ) : null}
         {submitError ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {submitError}
@@ -358,16 +487,76 @@ export default function ProductionEntryPage() {
           </label>
 
           <label className="block">
+            <span className="text-sm font-medium text-slate-700">Machine</span>
+            <select
+              {...register("machineId")}
+              disabled={!selectedPlantId || machinesQuery.isLoading}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm disabled:bg-slate-50"
+            >
+              <option value="">No machine selected</option>
+              {activeMachines.map((machine) => (
+                <option key={machine.id} value={machine.id}>
+                  {machine.name}{machine.code ? ` · ${machine.code}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
             <span className="text-sm font-medium text-slate-700">Shift</span>
+            <select
+              {...register("shiftId")}
+              disabled={!selectedPlantId || shiftsQuery.isLoading}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm disabled:bg-slate-50"
+            >
+              <option value="">No structured shift selected</option>
+              {activeShifts.map((shift) => (
+                <option key={shift.id} value={shift.id}>
+                  {shift.name}{shift.startTime && shift.endTime ? ` · ${shift.startTime}–${shift.endTime}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Supervisor</span>
+            <select
+              {...register("supervisorUserId")}
+              disabled={!selectedPlantId || supervisorsQuery.isLoading}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm disabled:bg-slate-50"
+            >
+              <option value="">No supervisor selected</option>
+              {eligibleSupervisors.map((person) => (
+                <option key={person.id} value={person.id}>{person.fullName} · {person.role.name}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Planned Quantity</span>
+            <input
+              type="number"
+              step="1"
+              min="1"
+              {...register("plannedQuantity")}
+              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
+              placeholder="Optional target, e.g. 5500"
+            />
+            {errors.plannedQuantity && <p className="mt-1 text-xs text-red-500">{errors.plannedQuantity.message}</p>}
+          </label>
+
+          <label className="block">
+            <span className="text-sm font-medium text-slate-700">Legacy Shift / Note</span>
             <select
               {...register("shift")}
               className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"
             >
-              <option value="">Select Shift</option>
+              <option value="">Not required</option>
               <option value="MORNING">Morning</option>
               <option value="AFTERNOON">Afternoon</option>
               <option value="NIGHT">Night</option>
             </select>
+            <span className="mt-1 block text-xs text-slate-500">Kept for compatibility with older production records. Prefer the structured Shift above.</span>
           </label>
 
           <label className="block">

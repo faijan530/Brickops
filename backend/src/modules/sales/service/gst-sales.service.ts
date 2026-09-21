@@ -1,5 +1,10 @@
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { GstMaterialSaleRepository } from "../repository/gst-material-sale.repository";
 import { GstSalesRepository } from "../repository/gst-sales.repository";
 import { GstItemType, GstTaxability, PricingTaxMode } from "./gst-tax.service";
@@ -20,19 +25,38 @@ export class GstSalesService {
     return item.itemType === "MATERIAL" || "materialId" in item;
   }
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access sales for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
+  private async notifyCreated(input: { tenantId: string; userId: string; plantId: string }, result: unknown) {
+    const envelope = result as {
+      sale?: { id?: string; invoiceNumber?: string | null; totalAmount?: unknown };
+      id?: string;
+      invoiceNumber?: string | null;
+      totalAmount?: unknown;
+      reused?: boolean;
+    };
+    if (envelope.reused) return;
+    const sale = envelope.sale ?? envelope;
+    if (!sale.id) return;
+    await businessNotificationHooks.saleCreated({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      plantId: input.plantId,
+      saleId: sale.id,
+      invoiceNumber: sale.invoiceNumber,
+      totalAmount: sale.totalAmount
+    });
   }
 
   private async assertPlantAccess(input: { tenantId: string; userId: string; plantId: string }) {
-    const [plant, userPlants] = await Promise.all([
+    const [plant, plantScope] = await Promise.all([
       this.gstRepo.findPlant(input.tenantId, input.plantId),
-      this.gstRepo.listUserPlants(input.tenantId, input.userId)
+      resolveOperationalPlantScope(input.tenantId, input.userId)
     ]);
     if (!plant) throw new AppError("Plant not found or inactive", 404, "PLANT_NOT_FOUND");
-    this.ensurePlantAccess(userPlants, input.plantId);
+    assertOperationalPlantAccess(
+      plantScope,
+      input.plantId,
+      "You are not authorized to access sales for this plant"
+    );
     return plant;
   }
 
@@ -129,7 +153,7 @@ export class GstSalesService {
     }
 
     if (materialItems.length > 0) {
-      return this.gstMaterialRepo.create({
+      const result = await this.gstMaterialRepo.create({
         tenantId: input.tenantId,
         userId: input.userId,
         plantId: input.plantId,
@@ -148,9 +172,11 @@ export class GstSalesService {
         cashierId: input.cashierId,
         useAdvance: input.useAdvance
       });
+      await this.notifyCreated(input, result);
+      return result;
     }
 
-    return this.gstRepo.create({
+    const result = await this.gstRepo.create({
       tenantId: input.tenantId,
       userId: input.userId,
       plantId: input.plantId,
@@ -169,6 +195,8 @@ export class GstSalesService {
       cashierId: input.cashierId,
       useAdvance: input.useAdvance
     });
+    await this.notifyCreated(input, result);
+    return result;
   }
 
   async taxPreview(input: {

@@ -214,28 +214,24 @@ test("integration: P2C-12 multi-plant responsibility, scope and activity securit
   assert.equal(crossTenant.status, 400);
   assert.equal(crossTenant.body.error.code, "RESPONSIBLE_USER_INVALID");
 
-  // Responsibility Negative Tests: Manager, Supervisor, Accountant, Inactive, Deleted, Malformed must be rejected
-  const rejectManager = await request
-    .patch(`/api/v1/plants/${plantA.id}`)
-    .set("Authorization", `Bearer ${token}`)
-    .send({ responsibleUserId: manager.id });
-  assert.equal(rejectManager.status, 400);
-  assert.equal(rejectManager.body.error.code, "RESPONSIBLE_USER_INVALID");
+  // The Owner controls responsibility assignment, but the assignee may be any
+  // active same-tenant user. Responsibility grants/reactivates UserPlant access.
+  for (const assignee of [manager, supervisor, accountant]) {
+    const assigned = await request
+      .patch(`/api/v1/plants/${plantA.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ responsibleUserId: assignee.id });
+    assert.equal(assigned.status, 200);
+    assert.equal(assigned.body.data.responsibleUser.id, assignee.id);
 
-  const rejectSupervisor = await request
-    .patch(`/api/v1/plants/${plantA.id}`)
-    .set("Authorization", `Bearer ${token}`)
-    .send({ responsibleUserId: supervisor.id });
-  assert.equal(rejectSupervisor.status, 400);
-  assert.equal(rejectSupervisor.body.error.code, "RESPONSIBLE_USER_INVALID");
+    const membership = await prisma.userPlant.findUnique({
+      where: { userId_plantId: { userId: assignee.id, plantId: plantA.id } }
+    });
+    assert.ok(membership);
+    assert.equal(membership.isActive, true);
+  }
 
-  const rejectAccountant = await request
-    .patch(`/api/v1/plants/${plantA.id}`)
-    .set("Authorization", `Bearer ${token}`)
-    .send({ responsibleUserId: accountant.id });
-  assert.equal(rejectAccountant.status, 400);
-  assert.equal(rejectAccountant.body.error.code, "RESPONSIBLE_USER_INVALID");
-
+  // Inactive, deleted, cross-tenant and malformed assignees remain invalid.
   const rejectInactive = await request
     .patch(`/api/v1/plants/${plantA.id}`)
     .set("Authorization", `Bearer ${token}`)

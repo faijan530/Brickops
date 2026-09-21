@@ -39,6 +39,7 @@ export default function CustomerStatementPage() {
   const [confirmReversePayment, setConfirmReversePayment] = useState<CustomerPaymentDto | null>(null);
   const [reversalReason, setReversalReason] = useState("");
   const [reversalError, setReversalError] = useState<string | null>(null);
+  const [statementExportError, setStatementExportError] = useState<string | null>(null);
 
   const toggleExpandPurchase = (rowId: string) => {
     setExpandedPurchaseIds((prev) => ({ ...prev, [rowId]: !prev[rowId] }));
@@ -85,6 +86,7 @@ export default function CustomerStatementPage() {
   const purchaseTotal = Number(statement.data?.summary?.totalSales ?? 0);
   const paymentTotal = Number(statement.data?.summary?.totalReceived ?? 0);
   const outstanding = Number(statement.data?.summary?.currentOutstanding ?? 0);
+  const hasPeriodFilter = Boolean(dateFrom || dateTo);
   const adjustments = outstanding - (purchaseTotal - paymentTotal);
 
   const refreshAll = async () => {
@@ -118,15 +120,41 @@ export default function CustomerStatementPage() {
 
   const handleDownload = async () => {
     if (!id) return;
-    const blob = await downloadPdf.mutateAsync({ customerId: id, params: dateFilters });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `customer-statement-${id}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    setStatementExportError(null);
+    try {
+      const { blob, fileName } = await downloadPdf.mutateAsync({ customerId: id, params: dateFilters });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch (error) {
+      setStatementExportError(errorMapper(error).userMessage || "Unable to download customer statement.");
+    }
+  };
+
+  const handlePrint = async () => {
+    if (!id) return;
+    setStatementExportError(null);
+    const printWindow = window.open("about:blank", "_blank");
+    if (!printWindow) {
+      setStatementExportError("Pop-ups are blocked. Allow pop-ups for this site to open the statement for printing.");
+      return;
+    }
+    try {
+      printWindow.document.title = "Preparing customer statement...";
+      printWindow.document.body.innerHTML = "<p style=\"font-family:Arial,sans-serif;padding:24px\">Preparing customer statement...</p>";
+      const { blob } = await downloadPdf.mutateAsync({ customerId: id, params: dateFilters });
+      const url = URL.createObjectURL(blob);
+      printWindow.location.replace(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      printWindow.close();
+      setStatementExportError(errorMapper(error).userMessage || "Unable to prepare customer statement for printing.");
+    }
   };
 
   const submitPayment = async () => {
@@ -240,6 +268,7 @@ export default function CustomerStatementPage() {
     <div className="space-y-5">
       <PageBackLink href="/dashboard/customers" label="Back to Customers" />
       {paymentActionMessage ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{paymentActionMessage}</p> : null}
+      {statementExportError ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{statementExportError}</p> : null}
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -248,19 +277,26 @@ export default function CustomerStatementPage() {
             <p className="text-xl font-semibold text-rose-600">Outstanding {formatCurrency(outstanding)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenPayment(true)}>Record Payment</button>
+            {canAdjust ? <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenPayment(true)}>Record Payment</button> : null}
             {canAdjust ? <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => setOpenAdjustment(true)}>Adjust Balance</button> : null}
-            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition" type="button" onClick={() => window.print()}>Print</button>
+            <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 transition disabled:opacity-50" type="button" onClick={() => void handlePrint()} disabled={downloadPdf.isPending}>Print</button>
             <ButtonLoader className="onboard-btn-primary" isLoading={downloadPdf.isPending} loadingText="Preparing..." onClick={handleDownload}>Download PDF</ButtonLoader>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="Total Sales" value={formatCurrency(purchaseTotal)} />
-        <Metric label="Total Received" value={formatCurrency(paymentTotal)} />
-        <Metric label="Outstanding Receivable" value={formatCurrency(outstanding)} tone={outstanding > 0 ? "danger" : "default"} />
-        <Metric label="Available Customer Advance" value={formatCurrency(Number(statement.data?.summary?.availableAdvance ?? 0))} tone="success" />
+      <section className="space-y-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Metric label={hasPeriodFilter ? "All-time Sales" : "Total Sales"} value={formatCurrency(purchaseTotal)} />
+          <Metric label={hasPeriodFilter ? "All-time Received" : "Total Received"} value={formatCurrency(paymentTotal)} />
+          <Metric label="Current Outstanding" value={formatCurrency(outstanding)} tone={outstanding > 0 ? "danger" : "default"} />
+          <Metric label="Current Customer Advance" value={formatCurrency(Number(statement.data?.summary?.availableAdvance ?? 0))} tone="success" />
+        </div>
+        {hasPeriodFilter ? (
+          <p className="text-xs text-slate-500">
+            Date filters apply to the ledger, opening/closing balance and exported PDF. The account cards above remain current/all-time values.
+          </p>
+        ) : null}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -332,7 +368,7 @@ export default function CustomerStatementPage() {
                           <p className="text-xs text-slate-600">{row.paymentMethod.replace("_", " ")}</p>
                         </div>
                       </div>
-                      {row.status !== "REVERSED" ? (
+                      {canAdjust && row.status !== "REVERSED" ? (
                         <div className="pt-1 flex justify-end">
                           <button
                             className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50 hover:bg-rose-100 transition"

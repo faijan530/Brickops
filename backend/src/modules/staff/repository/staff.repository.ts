@@ -2,6 +2,7 @@ import { prisma } from "../../../core/prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
 import { EntityStatus, Prisma } from "@prisma/client";
+import { revokeAllActiveUserSessions } from "../../auth/service/session.service";
 
 export interface ListStaffFilters {
   page?: number;
@@ -461,10 +462,7 @@ export class StaffRepository {
 
       // 7. Revoke active sessions if required
       if (shouldRevokeSessions) {
-        await tx.session.updateMany({
-          where: { userId: id, status: "ACTIVE" },
-          data: { status: "REVOKED", revokedAt: new Date() }
-        });
+        await revokeAllActiveUserSessions({ userId: id, tenantId }, tx);
       }
 
       // 8. Write AuditLogs

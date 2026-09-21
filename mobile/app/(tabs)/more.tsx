@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   BarChart3,
+  Bell,
   Building2,
   ChevronRight,
   Globe,
@@ -65,6 +66,24 @@ export default function MoreScreen() {
         <MotionView delay={30} duration={240} translateY={6}>
           <Text style={styles.sectionHeaderTitle}>PREFERENCES & SYSTEM</Text>
           <View style={styles.navCard}>
+            <PressableMotion
+              scaleOnPress={0.98}
+              style={styles.navRow}
+              onPress={() => router.push('/notifications')}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+            >
+              <View style={[styles.iconTile, styles.blueTile]}>
+                <Bell size={20} color="#1473E6" />
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>Notifications</Text>
+                <Text style={styles.rowSub}>Unread updates, alerts & important activity</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
+            </PressableMotion>
+
+            <View style={styles.divider} />
             {/* Language Selection Row */}
             <PressableMotion
               scaleOnPress={0.98}
@@ -139,6 +158,24 @@ export default function MoreScreen() {
           <View style={styles.navCard}>
             {isOwner ? (
               <>
+                <PressableMotion
+                  scaleOnPress={0.98}
+                  style={styles.navRow}
+                  onPress={() => router.push('/business-profile')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Business profile"
+                >
+                  <View style={[styles.iconTile, styles.orangeTile]}>
+                    <Building2 size={20} color="#F97316" />
+                  </View>
+                  <View style={styles.rowContent}>
+                    <Text style={styles.rowTitle}>Business profile</Text>
+                    <Text style={styles.rowSub}>Identity, contact, GST & timezone</Text>
+                  </View>
+                  <ChevronRight size={18} color="#94A3B8" />
+                </PressableMotion>
+                <View style={styles.divider} />
+
                 <PressableMotion
                   scaleOnPress={0.98}
                   style={styles.navRow}
@@ -222,6 +259,23 @@ export default function MoreScreen() {
                 </Text>
               </View>
             </View>
+
+            <PressableMotion
+              scaleOnPress={0.98}
+              onPress={() => router.push('/sessions')}
+              style={styles.sessionManagementRow}
+              accessibilityRole="button"
+              accessibilityLabel="Sessions and devices"
+            >
+              <View style={[styles.iconTile, styles.slateTile]}>
+                <ShieldCheck size={20} color="#475569" />
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowTitle}>Sessions & devices</Text>
+                <Text style={styles.rowSub}>Review and sign out other devices</Text>
+              </View>
+              <ChevronRight size={18} color="#94A3B8" />
+            </PressableMotion>
 
             {/* Red Danger Logout CTA Button */}
             <PressableMotion
@@ -477,6 +531,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '400',
+  },
+  sessionManagementRow: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    paddingHorizontal: 12,
   },
   logoutDangerButton: {
     backgroundColor: '#E11D48',

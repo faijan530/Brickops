@@ -1,5 +1,6 @@
 import { ExpensePaymentMethod, ExpenseStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { assertOperationalPlantAccess, resolveOperationalPlantScope } from "../../../shared/security/plant-scope";
 import { ExpenseRepository } from "../repository/expense.repository";
 
@@ -38,11 +39,21 @@ export class ExpenseService {
     if (input.paidByUserId && !paidByUser) throw new AppError("Paid by user not found or inactive", 404, "EXPENSE_PAID_BY_USER_NOT_FOUND");
     this.ensurePlantAccess(plantScope, input.plantId);
 
-    return this.repo.create({
+    const result = await this.repo.create({
       ...input,
       expenseDate: new Date(input.expenseDate),
       paymentTimestamp: input.paymentTimestamp ? new Date(input.paymentTimestamp) : undefined
     });
+    if (!result.reused) {
+      await businessNotificationHooks.expenseRecorded({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: input.plantId,
+        expenseId: result.expense.id,
+        amount: Number(result.expense.amount)
+      });
+    }
+    return result;
   }
 
   async list(input: {
@@ -119,6 +130,14 @@ export class ExpenseService {
         }
       });
       if (!result) throw new AppError("Expense not found", 404, "EXPENSE_NOT_FOUND");
+      if (input.updates.status === ExpenseStatus.CANCELLED && !result.reused) {
+        await businessNotificationHooks.expenseCancelled({
+          tenantId: input.tenantId,
+          actorUserId: input.userId,
+          plantId: result.expense.plantId,
+          expenseId: result.expense.id
+        });
+      }
       return result;
     } catch (error: any) {
       if (error.message?.includes("Expense update restricted")) {

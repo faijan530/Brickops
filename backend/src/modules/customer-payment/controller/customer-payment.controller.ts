@@ -2,9 +2,11 @@ import { Request, Response } from "express";
 import { StatusCodes } from "http-status-codes";
 import { successResponse } from "../../../shared/utils/api-response";
 import { CustomerPaymentService } from "../service/customer-payment.service";
+import { CustomerPaymentReceiptService } from "../service/customer-payment-receipt.service";
 
 export class CustomerPaymentController {
   private readonly service = new CustomerPaymentService();
+  private readonly receiptService = new CustomerPaymentReceiptService();
 
   private toNumber = (value: unknown): number | undefined => {
     if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
@@ -58,5 +60,25 @@ export class CustomerPaymentController {
       search: typeof req.query.search === "string" ? req.query.search : undefined
     });
     successResponse(res, "Customer payments fetched", data);
+  };
+
+  getReceipt = async (req: Request, res: Response): Promise<void> => {
+    const data = await this.receiptService.getReceipt(
+      req.auth!.tenantId,
+      req.auth!.userId,
+      String(req.params.paymentId)
+    );
+    successResponse(res, "Customer payment receipt fetched", data);
+  };
+
+  getReceiptPdf = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.receiptService.getReceiptPdf(
+      req.auth!.tenantId,
+      req.auth!.userId,
+      String(req.params.paymentId)
+    );
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename=${result.receiptNumber}.pdf`);
+    res.status(200).send(result.pdf);
   };
 }

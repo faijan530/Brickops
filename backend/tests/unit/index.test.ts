@@ -8,6 +8,8 @@ import "./cashier-funding.validator.test";
 import "./customer-payment.service.test";
 import "./customer-reconciliation.test";
 import "./customer-outstanding-report-pdf.test";
+import "./customer-statement-pdf.test";
+import "./customer-statement.service.test";
 import "./customer-summary.validator.test";
 import "./customer.validator.test";
 import "./dashboard-period.test";
@@ -36,3 +38,14 @@ import "./invoice-amount-in-words.p2a-e13.test";
 import "./invoice-pdf.p2a-e13.test";
 import "./labour-calc.test";
 import "./labour-category.test";
+import "./notification-policy.test";
+import "./notification-outbox.test";
+import "./notification-delivery.test";
+import "./notification-push-content.test";
+import "./notification-targeting.test";
+import "./notifications.validator.test";
+import "./subscription-risk-notification.test";
+
+import "./customer-communication.p2c02.test";
+
+import "./tenant-logo.p2b05a.test";

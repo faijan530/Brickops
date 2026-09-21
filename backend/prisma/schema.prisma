@@ -101,6 +101,7 @@ enum MaterialPurchasePaymentStatus {
 enum MaterialStockLedgerType {
   PURCHASE_IN
   PRODUCTION_OUT
+  PRODUCTION_REVERSAL_IN
   ADJUSTMENT
   DAMAGE
 }
@@ -112,9 +113,15 @@ enum MaterialAdjustmentType {
 
 enum ProductionLedgerType {
   PRODUCTION_IN
+  PRODUCTION_REVERSAL
   DAMAGE_OUT
   ADJUSTMENT
   SALE_OUT
+}
+
+enum ProductionStatus {
+  POSTED
+  REVERSED
 }
 
 enum ProductionReferenceType {
@@ -217,8 +224,18 @@ enum SubscriptionPaymentStatus {
 model Tenant {
   id                             String                          @id @default(uuid()) @db.Uuid
   businessName                   String
+  legalName                      String?
   businessType                   String?
   gstin                          String?                         @unique
+  address                        String?
+  state                          String?
+  district                       String?
+  pincode                        String?
+  mobile                         String?
+  email                          String?
+  defaultTimezone                String                          @default("Asia/Kolkata")
+  defaultLocale                  String                          @default("en-IN")
+  logoStorageKey                 String?
   status                         EntityStatus                    @default(ACTIVE)
   createdAt                      DateTime                        @default(now())
   updatedAt                      DateTime                        @updatedAt
@@ -251,6 +268,8 @@ model Tenant {
   materialStockLedger            MaterialStockLedger[]
   materialAdjustments            MaterialAdjustment[]
   productions                    Production[]
+  productionMachines             ProductionMachine[]
+  productionShifts               ProductionShift[]
   finishedGoodsStocks            FinishedGoodsStock[]
   productionLedgers              ProductionLedger[]
   labourEntries                  LabourEntry[]
@@ -285,8 +304,30 @@ model Tenant {
   subscriptionPayments           SubscriptionPayment[]
   subscriptionEvents             SubscriptionEvent[]
   platformAdminAuditLogs         PlatformAdminAuditLog[]
+  notifications                  Notification[]
+  notificationRecipients         NotificationRecipient[]
+  notificationPreferences        NotificationPreference[]
+  notificationDevices            NotificationDevice[]
+  notificationOutbox              NotificationOutbox[]
+  notificationDeliveries          NotificationDelivery[]
+  notificationConditionStates     NotificationConditionState[]
+  logoAssets                      TenantLogoAsset[]
 
   @@index([createdAt])
+}
+
+model TenantLogoAsset {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  storageKey String   @unique
+  mimeType   String
+  bytes      Bytes
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }
 
 model User {
@@ -315,6 +356,8 @@ model User {
   materialStockLedgerEntries MaterialStockLedger[] @relation("MaterialStockLedgerCreatedByUser")
   materialAdjustments        MaterialAdjustment[]  @relation("MaterialAdjustmentCreatedByUser")
   productionsCreated         Production[]          @relation("ProductionCreatedByUser")
+  productionsReversed        Production[]          @relation("ProductionReversedByUser")
+  supervisedProductions      Production[]          @relation("ProductionSupervisorUser")
   overriddenConsumptions    ProductionMaterialConsumption[] @relation("ProductionConsumptionOverrideActor")
   productionLedgersCreated   ProductionLedger[]    @relation("ProductionLedgerCreatedByUser")
   labourEntriesCreated       LabourEntry[]         @relation("LabourEntryCreatedByUser")
@@ -338,6 +381,11 @@ model User {
   labourPaymentsCreated          LabourPayment[]            @relation("LabourPaymentCreatedByUser")
   labourLedgersCreated           LabourLedger[]             @relation("LabourLedgerCreatedByUser")
   createdLabourCategories        LabourCategory[]           @relation("LabourCategoryCreatedByUser")
+  notificationsActed             Notification[]              @relation("NotificationActorUser")
+  notificationRecipients         NotificationRecipient[]
+  notificationPreferences        NotificationPreference[]
+  notificationDevices            NotificationDevice[]
+  notificationDeliveries         NotificationDelivery[]
 
   @@index([tenantId])
   @@index([tenantId, email])
@@ -366,6 +414,9 @@ model Plant {
   state               String
   district            String
   mobile              String?
+  latitude            Float?
+  longitude           Float?
+  timezone            String?
   isDefault           Boolean               @default(false)
   status              EntityStatus          @default(ACTIVE)
   responsibleUserId   String?               @db.Uuid
@@ -385,6 +436,8 @@ model Plant {
   materialStockLedger MaterialStockLedger[]
   materialAdjustments MaterialAdjustment[]
   productions         Production[]
+  productionMachines  ProductionMachine[]
+  productionShifts    ProductionShift[]
   finishedGoodsStocks FinishedGoodsStock[]
   productionLedgers   ProductionLedger[]
   labourEntries       LabourEntry[]
@@ -400,10 +453,53 @@ model Plant {
   labourPayments                 LabourPayment[]
   labourLedgers                  LabourLedger[]
   labourAccountSummaries         LabourAccountSummary[]
+  notifications                  Notification[]
+  conditionStates                NotificationConditionState[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
   @@index([tenantId, responsibleUserId])
+}
+
+
+model ProductionMachine {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  plantId   String       @db.Uuid
+  name      String
+  code      String?
+  status    EntityStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  plant       Plant        @relation(fields: [plantId], references: [id])
+  productions Production[]
+
+  @@unique([tenantId, plantId, name])
+  @@unique([tenantId, plantId, code])
+  @@index([tenantId, plantId, status])
+}
+
+model ProductionShift {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  plantId   String       @db.Uuid
+  name      String
+  startTime String?
+  endTime   String?
+  status    EntityStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  plant       Plant        @relation(fields: [plantId], references: [id])
+  productions Production[]
+
+  @@unique([tenantId, plantId, name])
+  @@index([tenantId, plantId, status])
 }
 
 model UserPlant {
@@ -432,6 +528,7 @@ model Session {
   ipAddress      String?
   userAgent      String?
   activePlantId  String?       @db.Uuid
+  plantReselectionRequired Boolean @default(false)
   expiresAt      DateTime
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
@@ -1013,27 +1110,52 @@ model Production {
   brickSizeId      String   @db.Uuid
   productionDate   DateTime
   shift            String?
+  machineId        String?  @db.Uuid
+  machineName      String?
+  shiftId          String?  @db.Uuid
+  shiftName        String?
+  supervisorUserId String?  @db.Uuid
+  supervisorName   String?
+  plannedQuantity  Decimal? @db.Decimal(14, 0)
   quantityProduced Decimal  @db.Decimal(14, 0)
   notes            String?
   idempotencyKey   String?
   recipeId         String?  @db.Uuid
   recipeName       String?
   recipeVersion    Int?
-  createdBy        String   @db.Uuid
-  createdAt        DateTime @default(now())
+  status            ProductionStatus @default(POSTED)
+  reversalReason    String?
+  reversalIdempotencyKey String?
+  correctionOfProductionId String? @unique @db.Uuid
+  reversedAt        DateTime?
+  reversedBy        String?  @db.Uuid
+  createdBy         String   @db.Uuid
+  createdAt         DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   tenant               Tenant                          @relation(fields: [tenantId], references: [id])
   plant                Plant                           @relation(fields: [plantId], references: [id])
   brickSize            BrickSize                       @relation(fields: [brickSizeId], references: [id])
   createdByUser        User                            @relation("ProductionCreatedByUser", fields: [createdBy], references: [id])
+  reversedByUser       User?                           @relation("ProductionReversedByUser", fields: [reversedBy], references: [id], onDelete: SetNull)
+  correctionOf          Production?                     @relation("ProductionCorrections", fields: [correctionOfProductionId], references: [id], onDelete: SetNull)
+  correction            Production?                     @relation("ProductionCorrections")
+  machine              ProductionMachine?              @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  structuredShift      ProductionShift?                @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  supervisor           User?                           @relation("ProductionSupervisorUser", fields: [supervisorUserId], references: [id], onDelete: SetNull)
   materialConsumptions ProductionMaterialConsumption[]
   labourEntries        LabourEntry[]
+  labourWorkEntries    LabourWorkEntry[]               @relation("ProductionLabourWorkEntries")
   recipe              ProductionRecipe?              @relation(fields: [recipeId], references: [id], onDelete: SetNull)
   costSnapshot        ProductionCostSnapshot?
 
   @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, reversalIdempotencyKey])
   @@index([tenantId, plantId, productionDate])
+  @@index([tenantId, plantId, status, productionDate])
+  @@index([tenantId, machineId])
+  @@index([tenantId, shiftId])
+  @@index([tenantId, supervisorUserId])
 }
 
 model ProductionMaterialConsumption {
@@ -1123,10 +1245,20 @@ model ProductionCostSnapshot {
   id                String   @id @default(uuid()) @db.Uuid
   tenantId          String   @db.Uuid
   productionId      String   @unique @db.Uuid
-  totalMaterialCost Decimal  @db.Decimal(14, 2)
-  costPerBrick      Decimal  @db.Decimal(14, 4)
-  materialBreakdown Json?
-  createdAt         DateTime @default(now())
+  totalMaterialCost    Decimal  @db.Decimal(14, 2)
+  costPerBrick         Decimal  @db.Decimal(14, 4)
+  materialBreakdown    Json?
+  labourCost           Decimal? @db.Decimal(14, 2)
+  directExpenseCost    Decimal? @db.Decimal(14, 2)
+  totalDirectCost      Decimal? @db.Decimal(14, 2)
+  directCostPerBrick   Decimal? @db.Decimal(14, 4)
+  labourBreakdown      Json?
+  directExpenseBreakdown Json?
+  calculationVersion   Int?
+  costCoverage          String?
+  reversedAt            DateTime?
+  reversalReason        String?
+  createdAt             DateTime @default(now())
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id])
   production Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
@@ -1425,6 +1557,7 @@ model Alert {
   @@index([tenantId, isResolved, createdAt])
   @@index([tenantId, plantId, isResolved])
   @@index([tenantId, alertType, createdAt])
+  @@index([isResolved, severity, createdAt])
 }
 
 model ReportExport {
@@ -1634,6 +1767,7 @@ model LabourWorkEntry {
   tenantId         String               @db.Uuid
   plantId          String               @db.Uuid
   labourId         String               @db.Uuid
+  productionId     String?              @db.Uuid
   workDate         DateTime
   categoryId       String?              @db.Uuid
   labourCategoryId String?              @db.Uuid
@@ -1652,6 +1786,7 @@ model LabourWorkEntry {
   tenant         Tenant           @relation(fields: [tenantId], references: [id])
   plant          Plant            @relation(fields: [plantId], references: [id])
   labour         Labour           @relation(fields: [labourId], references: [id])
+  production     Production?       @relation("ProductionLabourWorkEntries", fields: [productionId], references: [id], onDelete: SetNull)
   category       ExpenseCategory? @relation(fields: [categoryId], references: [id])
   labourCategory LabourCategory? @relation(fields: [labourCategoryId], references: [id])
   createdByUser  User            @relation("LabourWorkCreatedByUser", fields: [createdBy], references: [id])
@@ -1659,6 +1794,7 @@ model LabourWorkEntry {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, plantId, workDate])
   @@index([tenantId, labourId, workDate])
+  @@index([tenantId, productionId])
   @@index([tenantId, categoryId, workDate])
   @@index([tenantId, labourCategoryId, workDate])
 }
@@ -1943,4 +2079,201 @@ model PlatformAdminAuditLog {
   @@index([platformAdminId, createdAt])
   @@index([tenantId, createdAt])
   @@index([action, createdAt])
+}
+
+
+enum NotificationConditionStatus {
+  ACTIVE
+  CLEARED
+}
+
+model NotificationConditionState {
+  id              String                      @id @default(uuid()) @db.Uuid
+  tenantId        String                      @db.Uuid
+  plantId         String?                     @db.Uuid
+  conditionType   String
+  referenceType   String
+  referenceId     String                      @db.Uuid
+  status          NotificationConditionStatus @default(CLEARED)
+  occurrence      Int                         @default(0)
+  fingerprint     String?
+  activatedAt     DateTime?
+  clearedAt       DateTime?
+  lastEvaluatedAt DateTime                    @default(now())
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @default(now()) @updatedAt
+  tenant          Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plant           Plant?                      @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, conditionType, referenceType, referenceId])
+  @@index([conditionType, status, lastEvaluatedAt])
+  @@index([tenantId, status, lastEvaluatedAt])
+  @@index([tenantId, plantId, conditionType, status])
+}
+
+enum NotificationOutboxStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model NotificationOutbox {
+  id            String                   @id @default(uuid()) @db.Uuid
+  tenantId      String                   @db.Uuid
+  eventCode     String
+  aggregateType String
+  aggregateId   String
+  payload       Json                     @default("{}")
+  status        NotificationOutboxStatus @default(PENDING)
+  attempts      Int                      @default(0)
+  availableAt   DateTime                 @default(now())
+  processedAt   DateTime?
+  lastErrorCode String?
+  dedupeKey     String
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @default(now()) @updatedAt
+  tenant        Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deliveries    NotificationDelivery[]
+
+  @@unique([tenantId, dedupeKey])
+  @@index([status, availableAt])
+  @@index([tenantId, status, availableAt])
+  @@index([tenantId, aggregateType, aggregateId])
+}
+
+enum NotificationChannel {
+  PUSH
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+model NotificationDelivery {
+  id                String                     @id @default(uuid()) @db.Uuid
+  tenantId          String                     @db.Uuid
+  outboxId          String                     @db.Uuid
+  notificationId    String?                    @db.Uuid
+  userId            String?                    @db.Uuid
+  channel           NotificationChannel
+  destinationMasked String?
+  templateCode      String?
+  locale            String?
+  status            NotificationDeliveryStatus @default(PENDING)
+  provider          String
+  providerMessageId String?
+  attemptCount      Int                        @default(0)
+  nextAttemptAt     DateTime?
+  lastAttemptAt     DateTime?
+  lastErrorCode     String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  failedAt          DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @default(now()) @updatedAt
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outbox            NotificationOutbox         @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+  notification      Notification?              @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  user              User?                      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([outboxId, userId, channel])
+  @@index([status, nextAttemptAt])
+  @@index([tenantId, status, nextAttemptAt])
+  @@index([tenantId, userId, createdAt(sort: Desc)])
+  @@index([notificationId])
+}
+
+model Notification {
+  id            String                  @id @default(uuid()) @db.Uuid
+  tenantId      String                  @db.Uuid
+  plantId       String?                 @db.Uuid
+  eventType     String
+  category      String
+  title         String
+  message       String
+  priority      String                  @default("NORMAL")
+  referenceType String?
+  referenceId   String?                 @db.Uuid
+  webPath       String?
+  mobilePath    String?
+  actorUserId   String?                 @db.Uuid
+  metadata      Json?
+  dedupeKey     String?
+  expiresAt     DateTime?
+  createdAt     DateTime                @default(now())
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plant         Plant?                  @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  actorUser     User?                   @relation("NotificationActorUser", fields: [actorUserId], references: [id], onDelete: SetNull)
+  recipients    NotificationRecipient[]
+  notificationDeliveries NotificationDelivery[]
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, plantId, createdAt(sort: Desc)])
+  @@index([eventType, createdAt(sort: Desc)])
+}
+
+model NotificationRecipient {
+  id             String       @id @default(uuid()) @db.Uuid
+  tenantId       String       @db.Uuid
+  notificationId String       @db.Uuid
+  userId         String       @db.Uuid
+  seenAt         DateTime?
+  readAt         DateTime?
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([tenantId, userId, readAt])
+  @@index([tenantId, userId, seenAt])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model NotificationPreference {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @db.Uuid
+  userId          String   @db.Uuid
+  category        String
+  inAppEnabled    Boolean  @default(true)
+  pushEnabled     Boolean  @default(false)
+  emailEnabled    Boolean  @default(false)
+  smsEnabled      Boolean  @default(false)
+  minimumPriority String   @default("NORMAL")
+  updatedAt       DateTime @default(now()) @updatedAt
+  createdAt       DateTime @default(now())
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@index([tenantId, userId])
+}
+
+model NotificationDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  userId     String   @db.Uuid
+  platform   String
+  provider   String
+  token      String   @unique
+  enabled    Boolean  @default(true)
+  lastSeenAt DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+  createdAt  DateTime @default(now())
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, enabled])
 }

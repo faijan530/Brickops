@@ -11,6 +11,39 @@ type CurrentPublicPriceRow = {
   currency: string;
 };
 
+export type TenantProfileUpdateInput = {
+  businessName?: string;
+  legalName?: string | null;
+  address?: string | null;
+  state?: string | null;
+  district?: string | null;
+  pincode?: string | null;
+  mobile?: string | null;
+  email?: string | null;
+  gstin?: string | null;
+  defaultTimezone?: string;
+  defaultLocale?: string;
+};
+
+const tenantProfileSelect = {
+  id: true,
+  businessName: true,
+  legalName: true,
+  businessType: true,
+  gstin: true,
+  address: true,
+  state: true,
+  district: true,
+  pincode: true,
+  mobile: true,
+  email: true,
+  defaultTimezone: true,
+  defaultLocale: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true
+} satisfies Prisma.TenantSelect;
+
 function addUtcDays(start: Date, days: number) {
   const end = new Date(start);
   end.setUTCDate(end.getUTCDate() + days);
@@ -19,7 +52,69 @@ function addUtcDays(start: Date, days: number) {
 
 export class TenantRepository {
   async getTenantById(tenantId: string) {
-    return prisma.tenant.findUnique({ where: { id: tenantId } });
+    return prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        id: true,
+        businessName: true,
+        legalName: true,
+        businessType: true,
+        gstin: true,
+        address: true,
+        state: true,
+        district: true,
+        pincode: true,
+        mobile: true,
+        email: true,
+        defaultTimezone: true,
+        defaultLocale: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        deletedAt: true
+      }
+    });
+  }
+
+  async getTenantProfile(tenantId: string) {
+    return prisma.tenant.findFirst({
+      where: { id: tenantId, deletedAt: null },
+      select: tenantProfileSelect
+    });
+  }
+
+  async updateTenantProfile(tenantId: string, updates: TenantProfileUpdateInput) {
+    if (updates.gstin) {
+      const duplicate = await prisma.tenant.findFirst({
+        where: {
+          gstin: updates.gstin,
+          id: { not: tenantId },
+          deletedAt: null
+        },
+        select: { id: true }
+      });
+      if (duplicate) {
+        throw new AppError("GSTIN already registered", 409, "TENANT_DUPLICATE_GSTIN");
+      }
+    }
+
+    try {
+      return await prisma.tenant.update({
+        where: { id: tenantId },
+        data: updates,
+        select: tenantProfileSelect
+      });
+    } catch (error) {
+      if (
+        error
+        && typeof error === "object"
+        && "code" in error
+        && (error as { code?: string }).code === "P2002"
+      ) {
+        throw new AppError("GSTIN already registered", 409, "TENANT_DUPLICATE_GSTIN");
+      }
+      throw error;
+    }
   }
 
   async getOwnerSummary(tenantId: string) {
@@ -104,7 +199,9 @@ export class TenantRepository {
           data: {
             businessName: input.businessName,
             businessType: input.businessType ?? "Brick Manufacturing",
-            gstin: input.gstin ?? null
+            gstin: input.gstin ?? null,
+            mobile: input.mobile,
+            email: input.email?.toLowerCase() ?? null
           }
         });
 

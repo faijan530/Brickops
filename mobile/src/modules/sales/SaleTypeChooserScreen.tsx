@@ -6,21 +6,44 @@ import { Screen } from '@/design-system/components/Screen';
 import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader';
 import { MotionView, PressableMotion } from '@/design-system/motion/BrickMotion';
 import { SalesHeaderIllustration, IconChevronRight, IconTag } from '@/design-system/components/BrickIcons';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { salesApi } from './api';
 
 export function SaleTypeChooserScreen() {
   const plantId = useAppStore((s) => s.activePlantId);
+  const user = useAuthAccessStore((s) => s.user);
+  const canManageSales = user?.role.name === 'Owner' || user?.role.name === 'Manager';
 
   const materials = useQuery({
     queryKey: ['sales', 'material-options', plantId],
     queryFn: () => salesApi.materialOptions(plantId!),
-    enabled: Boolean(plantId),
+    enabled: Boolean(plantId && canManageSales),
     staleTime: 5_000
   });
 
   const sellableMaterials = materials.data ?? [];
   const sellableCount = sellableMaterials.length;
+
+  if (!canManageSales) {
+    return (
+      <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>
+        <BrickScreenHeader
+          title="Sales & billing"
+          subtitle="View-only access"
+          showBack={true}
+          onBack={() => router.back()}
+          delay={0}
+        />
+        <View style={styles.body}>
+          <View style={styles.card}>
+            <Text style={styles.title}>Sale creation is restricted</Text>
+            <Text style={styles.desc}>Only Owner or Manager accounts can create sales or change sales configuration. You can continue to review existing sales and invoices.</Text>
+          </View>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen style={styles.safe} contentStyle={styles.content} scroll={true}>

@@ -7,6 +7,10 @@ import { clearSessionCredentials, readSessionCredentials } from '@/core/auth/sec
 import { clearLastVerifiedAccess, isOfflineAccessValid, readLastVerifiedAccess } from '@/core/auth/access-snapshot';
 import { useAuthAccessStore } from '@/core/auth/access-state';
 import { getConnectivitySnapshot, isProbablyOnline } from '@/core/connectivity/network';
+import {
+  readActivePlantPreference,
+  resolveActivePlantId
+} from '@/core/plant/plant-preference';
 import { useAppStore } from '@/core/state/app-store';
 import { IconBrickOpsLogo } from '@/design-system/components/BrickIcons';
 import { BrickLoadingSpinner } from '@/design-system/components/BrickLoadingSpinner';
@@ -31,8 +35,11 @@ export function AuthBootstrapScreen() {
 
     if (!isProbablyOnline(connectivity)) {
       if (isOfflineAccessValid(snapshot)) {
+        const savedPlantId = await readActivePlantPreference();
+        const offlinePlantId = resolveActivePlantId(savedPlantId, snapshot.allowedPlantIds, null);
         useAuthAccessStore.getState().setAccess('OFFLINE_LAST_VERIFIED', snapshot.user, snapshot.verifiedAt);
-        useAppStore.getState().setActivePlantId(snapshot.allowedPlantIds[0] ?? null);
+        useAuthAccessStore.getState().setPlantReselectionRequired(false);
+        useAppStore.getState().setActivePlantId(offlinePlantId);
         router.replace('/(tabs)');
       } else {
         useAuthAccessStore.getState().setAccess('ANONYMOUS');

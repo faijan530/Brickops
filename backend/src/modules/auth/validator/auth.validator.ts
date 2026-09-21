@@ -57,7 +57,28 @@ export const refreshSchema = z.object({
 });
 
 export const logoutSchema = z.object({
-  body: z.object({ sessionId: z.string().uuid() }),
+  body: z.object({ sessionId: z.string().uuid().optional() }).default({}),
+  params: z.object({}),
+  query: z.object({})
+});
+
+export const sessionIdParamSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({ id: z.string().uuid() }),
+  query: z.object({})
+});
+
+export const emptyAuthRequestSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({}),
+  query: z.object({})
+});
+
+
+export const setActivePlantSchema = z.object({
+  body: z.object({
+    activePlantId: z.string().uuid()
+  }).strict(),
   params: z.object({}),
   query: z.object({})
 });

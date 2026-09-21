@@ -10,6 +10,7 @@ interface AuthState {
   sessionId: string | null;
   user: LoginUserDto | null;
   activePlantId: string | null;
+  plantReselectionRequired: boolean;
   onboarding: OnboardingStatus | null;
   setAuth: (input: {
     accessToken: string;
@@ -17,9 +18,12 @@ interface AuthState {
     sessionId: string;
     user: LoginUserDto;
     onboarding: OnboardingStatus | null;
+    activePlantId?: string | null;
+    plantReselectionRequired?: boolean;
   }) => void;
   setAccessToken: (token: string) => void;
-  setActivePlantId: (plantId: string) => void;
+  setActivePlantId: (plantId: string | null) => void;
+  setSessionPlantContext: (activePlantId: string | null, plantReselectionRequired: boolean) => void;
   setOnboarding: (onboarding: OnboardingStatus) => void;
   clearAuth: () => void;
 }
@@ -32,14 +36,16 @@ export const useAuthStore = create<AuthState>()(
       sessionId: null,
       user: null,
       activePlantId: null,
+      plantReselectionRequired: false,
       onboarding: null,
-      setAuth: ({ accessToken, refreshToken, sessionId, user, onboarding }) =>
-        set({ accessToken, refreshToken, sessionId, user, onboarding }),
+      setAuth: ({ accessToken, refreshToken, sessionId, user, onboarding, activePlantId = null, plantReselectionRequired = false }) =>
+        set({ accessToken, refreshToken, sessionId, user, onboarding, activePlantId, plantReselectionRequired }),
       setAccessToken: (token) => set({ accessToken: token }),
       setActivePlantId: (plantId) => set({ activePlantId: plantId }),
+      setSessionPlantContext: (activePlantId, plantReselectionRequired) => set({ activePlantId, plantReselectionRequired }),
       setOnboarding: (onboarding) => set({ onboarding }),
       clearAuth: () =>
-        set({ accessToken: null, refreshToken: null, sessionId: null, user: null, activePlantId: null, onboarding: null })
+        set({ accessToken: null, refreshToken: null, sessionId: null, user: null, activePlantId: null, plantReselectionRequired: false, onboarding: null })
     }),
     {
       name: "brickops-auth-cache",

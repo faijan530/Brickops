@@ -180,6 +180,19 @@ test("integration: P2C-12 operating profitability excludes GST/purchases from pr
     }
   });
 
+  // Owner scope remains tenant-wide even when only a subset of UserPlant rows exists.
+  // UserPlant is still the access authority for every non-Owner role.
+  await prisma.userPlant.upsert({
+    where: { userId_plantId: { userId, plantId: plantA.id } },
+    create: { tenantId, userId, plantId: plantA.id, isActive: true },
+    update: { isActive: true }
+  });
+
+  const ownerUnassignedPlant = await request
+    .get(`/api/v1/dashboard/profitability?plantId=${plantB.id}&period=TODAY`)
+    .set("Authorization", `Bearer ${token}`);
+  assert.equal(ownerUnassignedPlant.status, 200);
+
   const ownerProfit = await request
     .get(`/api/v1/dashboard/profitability?plantId=${plantA.id}&period=TODAY`)
     .set("Authorization", `Bearer ${token}`);

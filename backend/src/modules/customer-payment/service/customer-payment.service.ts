@@ -1,5 +1,6 @@
 import { Prisma, CustomerPaymentMethod, PaymentPurpose } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
 import { CustomerPaymentRepository } from "../repository/customer-payment.repository";
 
 export class CustomerPaymentService {
@@ -42,7 +43,7 @@ export class CustomerPaymentService {
     const customer = await this.repo.findCustomer(input.tenantId, input.customerId);
     if (!customer) throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
 
-    return this.repo.createPaymentWithLedgerAndSummary({
+    const result = await this.repo.createPaymentWithLedgerAndSummary({
       tenantId: input.tenantId,
       customerId: input.customerId,
       amount: new Prisma.Decimal(input.amount),
@@ -55,6 +56,17 @@ export class CustomerPaymentService {
       cashierId: input.cashierId,
       purpose: input.purpose ?? PaymentPurpose.AUTO
     });
+
+    if (!result.reused) {
+      await businessNotificationHooks.customerPaymentRecorded({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        customerId: input.customerId,
+        paymentId: result.payment.id,
+        amount: input.amount
+      });
+    }
+    return result;
   }
 
   async reverse(input: {
@@ -71,7 +83,7 @@ export class CustomerPaymentService {
     const customer = await this.repo.findCustomer(input.tenantId, input.customerId);
     if (!customer) throw new AppError("Customer not found or inactive", 404, "CUSTOMER_NOT_FOUND");
 
-    return this.repo.reverseWithFinancials({
+    const result = await this.repo.reverseWithFinancials({
       tenantId: input.tenantId,
       customerId: input.customerId,
       paymentId: input.paymentId,
@@ -79,5 +91,12 @@ export class CustomerPaymentService {
       reason,
       ipAddress: input.ipAddress
     });
+    await businessNotificationHooks.customerPaymentReversed({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      customerId: input.customerId,
+      paymentId: input.paymentId
+    });
+    return result;
   }
 }

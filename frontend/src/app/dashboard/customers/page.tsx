@@ -8,6 +8,7 @@ import { ErrorState, RetryState } from "@/components/feedback";
 import { ButtonLoader, CardSkeleton, TableSkeleton } from "@/components/ui/loading";
 import { useCreateCustomer } from "@/modules/master-data/hooks";
 import { useCustomerOutstanding, useDownloadCustomerOutstandingPdf } from "@/modules/customer/hooks";
+import { useAuthStore } from "@/store/auth.store";
 import { errorMapper } from "@/utils/error";
 
 type CustomerFilters = {
@@ -25,6 +26,8 @@ const EMPTY_FILTERS: CustomerFilters = {
 };
 
 export default function CustomersPage() {
+  const currentUser = useAuthStore((state) => state.user);
+  const canManageCustomers = currentUser?.role?.name === "Owner" || currentUser?.role?.name === "Manager";
   const [filters, setFilters] = useState<CustomerFilters>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState<CustomerFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
@@ -191,7 +194,9 @@ export default function CustomersPage() {
           <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] md:text-4xl">Customers</h2>
           <p className="text-sm text-slate-600">Manage buyers, billing details and due records.</p>
         </div>
-        <button className="onboard-btn-primary px-5" onClick={() => { setOpenForm(true); setFormError(null); setFieldErrors({}); }} type="button">+ Add Customer</button>
+        {canManageCustomers ? (
+          <button className="onboard-btn-primary px-5" onClick={() => { setOpenForm(true); setFormError(null); setFieldErrors({}); }} type="button">+ Add Customer</button>
+        ) : null}
       </div>
 
       {exportError ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{exportError}</div> : null}
@@ -473,7 +478,7 @@ export default function CustomersPage() {
         <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50" disabled={!receivables.data || receivables.data.page * receivables.data.pageSize >= receivables.data.total} onClick={() => setPage((p) => p + 1)}>Next</button>
       </div>
 
-      {openForm ? (
+      {openForm && canManageCustomers ? (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4" onClick={() => setOpenForm(false)}>
           <div
             className="mx-auto my-4 flex w-full max-w-3xl max-h-[calc(100vh-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"

@@ -14,7 +14,12 @@ export const createProductionSchema = z.object({
     plantId: z.string().uuid(),
     brickSizeId: z.string().uuid(),
     productionDate: z.string().datetime(),
-    shift: z.string().optional(),
+    shift: z.string().trim().max(100).optional(),
+    machineId: z.string().uuid().optional(),
+    shiftId: z.string().uuid().optional(),
+    supervisorUserId: z.string().uuid().optional(),
+    plannedQuantity: z.coerce.number().int().positive().optional(),
+    correctionOfProductionId: z.string().uuid().optional(),
     quantityProduced: z.coerce.number().positive(),
     recipeId: z.string().uuid().optional(),
     recipeName: z.string().optional(),
@@ -65,4 +70,35 @@ export const productionCostPreviewSchema = z.object({
   }),
   params: z.object({}),
   query: z.object({})
+});
+
+
+export const reverseProductionSchema = z.object({
+  body: z.object({
+    reason: z.string().trim().min(3, "Reversal reason must be at least 3 characters").max(500),
+    idempotencyKey: z.string().trim().min(8).max(128)
+  }).strict(),
+  params: z.object({ id: z.string().uuid() }),
+  query: z.object({})
+});
+
+
+export const listProductionsSchema = z.object({
+  body: z.object({}).default({}),
+  params: z.object({}),
+  query: z.object({
+    page: z.coerce.number().int().min(1).optional(),
+    pageSize: z.coerce.number().int().min(1).max(200).optional(),
+    plantId: z.string().uuid().optional(),
+    dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    brickSizeId: z.string().uuid().optional(),
+    recipeId: z.string().uuid().optional(),
+    machineId: z.string().uuid().optional(),
+    shiftId: z.string().uuid().optional(),
+    legacyShift: z.string().trim().min(1).max(100).optional(),
+    supervisorUserId: z.string().uuid().optional(),
+    status: z.enum(["POSTED", "REVERSED"]).optional(),
+    hasMaterialOverride: z.enum(["true", "false"]).optional()
+  }).strict()
 });

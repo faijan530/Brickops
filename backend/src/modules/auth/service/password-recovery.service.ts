@@ -4,6 +4,7 @@ import { config } from "../../../core/config";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
 import { hashPassword } from "../utils/password";
+import { revokeAllActiveUserSessions } from "./session.service";
 import { PasswordRecoveryRepository, type PasswordRecoveryRequestStatus } from "../repository/password-recovery.repository";
 
 const PUBLIC_REQUEST_MESSAGE =
@@ -175,10 +176,10 @@ export class PasswordRecoveryService {
         throw recoveryError("RECOVERY_STATE_CONFLICT", "Password recovery state changed unexpectedly. Please request a new recovery code.", 409);
       }
 
-      await tx.session.updateMany({
-        where: { userId: challenge.userId, status: "ACTIVE" },
-        data: { status: "REVOKED", revokedAt: new Date() }
-      });
+      await revokeAllActiveUserSessions({
+        userId: challenge.userId,
+        tenantId: challenge.tenantId
+      }, tx);
       await tx.$executeRaw(Prisma.sql`
         UPDATE "PasswordRecoveryChallenge"
         SET "supersededAt" = NOW(), "updatedAt" = NOW()

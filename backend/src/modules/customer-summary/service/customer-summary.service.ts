@@ -1,22 +1,20 @@
-import { AppError } from "../../../core/exceptions/app-error";
-import { CustomerRepository } from "../../customer/repository/customer.repository";
 import { CustomerSummaryRepository } from "../repository/customer-summary.repository";
 import { buildSalesReportDateRangeLabel, formatSalesReportDate, formatSalesReportDateTime } from "../../sales/service/sales-report-format";
 import { buildCustomerOutstandingReportPdf } from "./customer-outstanding-report-pdf";
+import { CustomerStatementService } from "../../customer-statement/service/customer-statement.service";
 
 export class CustomerSummaryService {
   private readonly repo = new CustomerSummaryRepository();
-  private readonly customerRepo = new CustomerRepository();
+  private readonly statementService = new CustomerStatementService();
 
-  async getByCustomer(tenantId: string, customerId: string) {
-    const customer = await this.customerRepo.findById(tenantId, customerId);
-    if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
-
+  async getByCustomer(tenantId: string, userId: string, customerId: string) {
+    await this.statementService.authorizeStatementAccess({ tenantId, userId, customerId });
     return this.repo.getByCustomer(tenantId, customerId);
   }
 
-  listOutstanding(
+  async listOutstanding(
     tenantId: string,
+    userId: string,
     page?: number,
     pageSize?: number,
     filters?: {
@@ -32,6 +30,7 @@ export class CustomerSummaryService {
       paymentStatus?: "DUE" | "PAID";
     }
   ) {
+    const customerIds = await this.statementService.resolveAuthorizedFinancialCustomerIds({ tenantId, userId });
     return this.repo.listOutstanding(tenantId, page, pageSize, {
       search: filters?.search,
       state: filters?.state,
@@ -42,12 +41,14 @@ export class CustomerSummaryService {
       overdueDays: filters?.overdueDays,
       salesDateFrom: filters?.salesDateFrom ? new Date(filters.salesDateFrom) : undefined,
       salesDateTo: filters?.salesDateTo ? new Date(filters.salesDateTo) : undefined,
-      paymentStatus: filters?.paymentStatus
+      paymentStatus: filters?.paymentStatus,
+      customerIds: customerIds ?? undefined
     });
   }
 
   async exportPdf(
     tenantId: string,
+    userId: string,
     filters?: {
       search?: string;
       state?: string;
@@ -61,6 +62,7 @@ export class CustomerSummaryService {
       paymentStatus?: "DUE" | "PAID";
     }
   ) {
+    const customerIds = await this.statementService.resolveAuthorizedFinancialCustomerIds({ tenantId, userId });
     const report = await this.repo.listOutstandingForPdf(tenantId, {
       search: filters?.search,
       state: filters?.state,
@@ -71,7 +73,8 @@ export class CustomerSummaryService {
       overdueDays: filters?.overdueDays,
       salesDateFrom: filters?.salesDateFrom ? new Date(filters.salesDateFrom) : undefined,
       salesDateTo: filters?.salesDateTo ? new Date(filters.salesDateTo) : undefined,
-      paymentStatus: filters?.paymentStatus
+      paymentStatus: filters?.paymentStatus,
+      customerIds: customerIds ?? undefined
     });
 
     if (!report.rows.length) {
@@ -106,13 +109,13 @@ export class CustomerSummaryService {
     };
   }
 
-  getDashboard(tenantId: string) {
-    return this.repo.getDashboard(tenantId);
+  async getDashboard(tenantId: string, userId: string) {
+    const customerIds = await this.statementService.resolveAuthorizedFinancialCustomerIds({ tenantId, userId });
+    return this.repo.getDashboard(tenantId, customerIds ?? undefined);
   }
 
-  async reconcile(tenantId: string, customerId: string) {
-    const customer = await this.customerRepo.findById(tenantId, customerId);
-    if (!customer) throw new AppError("Customer not found", 404, "CUSTOMER_NOT_FOUND");
+  async reconcile(tenantId: string, userId: string, customerId: string) {
+    await this.statementService.authorizeStatementAccess({ tenantId, userId, customerId });
     return this.repo.reconcile(tenantId, customerId);
   }
 }

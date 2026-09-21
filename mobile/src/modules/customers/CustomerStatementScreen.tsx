@@ -23,12 +23,18 @@ import {
   PeopleHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
 import { useAppStore } from '@/core/state/app-store';
-import { downloadAuthenticatedFile } from '@/core/api/authenticated-file';
 import {
   formatCurrencyINR,
   formatDate,
   type SupportedLocale,
 } from '@/core/i18n';
+import { customerCommunicationApi } from '@/modules/customer-communication/api';
+import { MobileShareComposer } from '@/modules/customer-communication/MobileShareComposer';
+import {
+  buildStatementShareMessage,
+  openWhatsAppMessage,
+  shareAuthenticatedPdf,
+} from '@/modules/customer-communication/share';
 import { customersApi } from './api';
 
 export function CustomerStatementScreen() {
@@ -42,33 +48,87 @@ export function CustomerStatementScreen() {
     enabled: Boolean(id),
   });
 
-  const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
 
   const data = query.data;
 
-  const share = async () => {
-    if (!id) return;
-    setDownloading(true);
+  const prepareShare = async () => {
+    if (!id || !data) return;
+    setSharing(true);
     setMsg(null);
+    setShareStatus(null);
+    setShareError(null);
     try {
-      await downloadAuthenticatedFile({
-        path: `/customer-statements/${id}/pdf`,
-        fileName: `customer-statement-${id}.pdf`,
-        mimeType: 'application/pdf',
-        shareTitle: t('customers.statement', { defaultValue: 'Customer Statement' }),
-      });
+      const tenant = await customerCommunicationApi.tenant();
+      setShareMessage(buildStatementShareMessage({
+        businessName: tenant.businessName,
+        customerName: data.customer.name,
+        outstanding: data.summary?.currentOutstanding ?? Math.max(0, data.statement.closingBalance),
+      }));
+      setShareOpen(true);
+    } catch (error: any) {
       setMsg({
-        text: t('customers.statementShared', { defaultValue: 'Statement exported successfully.' }),
-        type: 'success',
-      });
-    } catch {
-      setMsg({
-        text: t('customers.statementShareFailed', { defaultValue: 'Unable to download statement PDF.' }),
+        text: error?.userMessage ?? error?.message ?? 'Unable to prepare statement sharing.',
         type: 'error',
       });
     } finally {
-      setDownloading(false);
+      setSharing(false);
+    }
+  };
+
+  const recordShare = async () => {
+    if (!id) return;
+    await customerCommunicationApi.recordShareStarted('STATEMENT', id).catch(() => undefined);
+  };
+
+  const sharePdf = async (_editedMessage: string) => {
+    if (!id || !data) return;
+    setSharing(true);
+    setShareError(null);
+    setShareStatus(null);
+    try {
+      const status = await shareAuthenticatedPdf({
+        path: `/customer-statements/${id}/pdf`,
+        fileName: `customer-statement-${data.customer.name}.pdf`,
+        title: t('customers.statement', { defaultValue: 'Customer Statement' }),
+      });
+      setShareStatus(status);
+      setMsg({ text: status, type: 'success' });
+      await recordShare();
+    } catch (error: any) {
+      const text = error?.userMessage ?? error?.message ?? 'Unable to download/share statement PDF.';
+      setShareError(text);
+      setMsg({ text, type: 'error' });
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const shareWhatsApp = async (editedMessage: string) => {
+    if (!data) return;
+    setSharing(true);
+    setShareError(null);
+    setShareStatus(null);
+    try {
+      const status = await openWhatsAppMessage({
+        message: editedMessage,
+        mobile: data.customer.mobile,
+        title: t('customers.statement', { defaultValue: 'Customer Statement' }),
+      });
+      setShareStatus(status);
+      setMsg({ text: status, type: 'success' });
+      await recordShare();
+    } catch (error: any) {
+      const text = error?.userMessage ?? error?.message ?? 'Unable to open WhatsApp sharing.';
+      setShareError(text);
+      setMsg({ text, type: 'error' });
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -171,21 +231,28 @@ export function CustomerStatementScreen() {
                 </View>
               </MotionView>
 
+              <MotionView delay={45} duration={220} translateY={3}>
+                <View style={s.periodNote}>
+                  <Text style={s.periodNoteTitle}>Statement period</Text>
+                  <Text style={s.periodNoteValue}>All time</Text>
+                </View>
+              </MotionView>
+
               {/* 3. Export PDF Action Button */}
               <MotionView delay={50} duration={240} translateY={4}>
                 <PressableMotion
                   scaleOnPress={0.97}
-                  style={[s.exportBtn, downloading && s.exportBtnDisabled]}
-                  onPress={() => void share()}
-                  disabled={downloading}
+                  style={[s.exportBtn, sharing && s.exportBtnDisabled]}
+                  onPress={() => void prepareShare()}
+                  disabled={sharing}
                 >
-                  {downloading ? (
+                  {sharing ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <>
                       <IconOpenBook size={18} color="#FFFFFF" />
                       <Text style={s.exportBtnText}>
-                        {t('customers.shareStatement', { defaultValue: 'Download & Share PDF' })}
+                        {t('customers.shareStatement', { defaultValue: 'Share Statement' })}
                       </Text>
                     </>
                   )}
@@ -284,6 +351,22 @@ export function CustomerStatementScreen() {
           )}
         </ScrollView>
       </Screen>
+
+      <MobileShareComposer
+        visible={shareOpen}
+        title="Share customer statement"
+        initialMessage={shareMessage}
+        busy={sharing}
+        statusMessage={shareStatus}
+        errorMessage={shareError}
+        onClose={() => {
+          setShareOpen(false);
+          setShareStatus(null);
+          setShareError(null);
+        }}
+        onSharePdf={sharePdf}
+        onWhatsApp={shareWhatsApp}
+      />
     </View>
   );
 }
@@ -397,6 +480,28 @@ const s = StyleSheet.create({
     height: 32,
     backgroundColor: '#E2E8F0',
     marginHorizontal: 12,
+  },
+
+  periodNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  periodNoteTitle: {
+    color: '#64748B',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  periodNoteValue: {
+    color: '#0F172A',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
 
   /* Export Button */

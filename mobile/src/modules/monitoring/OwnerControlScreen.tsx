@@ -27,6 +27,7 @@ import { BrickScreenHeader } from '@/design-system/components/BrickScreenHeader'
 import { BrickLoadingSpinner } from '@/design-system/components/BrickLoadingSpinner';
 import { MotionView, PressableMotion } from '@/design-system/motion';
 import { dashboardApi, type DashboardPeriod } from '@/modules/dashboard/api';
+import { authApi } from '@/modules/auth/api';
 import { monitoringApi, type MonitoringPlant, type MonitoringStaff, type ProfitabilityConfidence } from './api';
 import {
   canUseOwnerControl,
@@ -136,8 +137,9 @@ export function OwnerControlScreen() {
   const chooseActivePlant = async (plant: MonitoringPlant) => {
     setFeedback(null);
     try {
-      await writeActivePlantPreference(plant.id);
-      setActivePlantId(plant.id);
+      const selected = await authApi.setActivePlant(plant.id);
+      await writeActivePlantPreference(selected.activePlantId);
+      setActivePlantId(selected.activePlantId);
       await qc.invalidateQueries();
       setFeedback(`${plant.name} is now the active mobile plant. New mobile entries will use this plant.`);
     } catch {

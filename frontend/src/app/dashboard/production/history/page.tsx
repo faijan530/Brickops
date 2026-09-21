@@ -1,11 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, IndianRupee, Package2 } from "lucide-react";
 import { usePlants } from "@/modules/auth/hooks";
 import { useBricks } from "@/modules/master-data/hooks";
 import { useProductions } from "@/modules/production/hooks";
+import { productionApi } from "@/modules/production/api";
+import { ProductionCorrectionActions } from "@/modules/production/components/ProductionCorrectionActions";
 import { EmptyState, ErrorState } from "@/components/feedback";
 import { TableSkeleton } from "@/components/ui/loading";
 import { getErrorMessage } from "@/utils/error";
@@ -26,7 +29,6 @@ const formatDate = (value: string) =>
     year: "numeric"
   });
 
-const formatDateInput = (value: string) => new Date(value).toISOString().slice(0, 10);
 const formatFilterDate = (value: string) =>
   value
     ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", {
@@ -44,6 +46,12 @@ export default function ProductionHistoryPage() {
   const [toDate, setToDate] = useState("");
   const [brickSizeId, setBrickSizeId] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [recipeId, setRecipeId] = useState("");
+  const [machineId, setMachineId] = useState("");
+  const [structuredShiftId, setStructuredShiftId] = useState("");
+  const [legacyShift, setLegacyShift] = useState("");
+  const [supervisorUserId, setSupervisorUserId] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"" | "POSTED" | "REVERSED">("");
   const pageSize = 20;
   const fromDateRef = useRef<HTMLInputElement | null>(null);
   const toDateRef = useRef<HTMLInputElement | null>(null);
@@ -51,9 +59,32 @@ export default function ProductionHistoryPage() {
   const plantsQuery = usePlants();
   const brickSizesQuery = useBricks();
   const activePlants = plantsQuery.data ?? [];
-  const activeBrickSizes = (brickSizesQuery.data ?? []).filter((brick: any) => brick.status === "ACTIVE");
+  const historyOptionsQuery = useQuery({
+    queryKey: ["production", "history-filter-options", plantFilter],
+    queryFn: () => productionApi.getHistoryFilterOptions(plantFilter || undefined),
+    enabled: Boolean(plantFilter)
+  });
+  const historyOptions = historyOptionsQuery.data;
+  const fallbackBrickSizes = (brickSizesQuery.data ?? []).filter((brick: any) => brick.status === "ACTIVE");
+  const historyBrickSizes = historyOptions?.bricks ?? fallbackBrickSizes;
+
   const productionsQuery = useProductions({
     plantId: plantFilter || undefined,
+    dateFrom: fromDate || undefined,
+    dateTo: toDate || undefined,
+    brickSizeId: brickSizeId || undefined,
+    recipeId: recipeId || undefined,
+    machineId: machineId || undefined,
+    shiftId: structuredShiftId || undefined,
+    legacyShift: legacyShift || undefined,
+    supervisorUserId: supervisorUserId || undefined,
+    status: statusFilter || undefined,
+    hasMaterialOverride:
+      typeFilter === "OVERRIDES"
+        ? true
+        : typeFilter === "AUTOMATIC"
+          ? false
+          : undefined,
     page,
     pageSize
   });
@@ -71,19 +102,7 @@ export default function ProductionHistoryPage() {
     }
   }, [activePlants, plantFilter]);
 
-  const filteredProductions = useMemo(() => {
-    return productions.filter((row) => {
-      const rowDate = formatDateInput(row.productionDate);
-      const hasOverrides = (row.materialConsumptions ?? []).some((mc) => mc.isOverridden);
-      const rowType = hasOverrides ? "OVERRIDES" : "AUTOMATIC";
-
-      if (fromDate && rowDate < fromDate) return false;
-      if (toDate && rowDate > toDate) return false;
-      if (brickSizeId && row.brickSizeId !== brickSizeId) return false;
-      if (typeFilter && rowType !== typeFilter) return false;
-      return true;
-    });
-  }, [productions, fromDate, toDate, brickSizeId, typeFilter]);
+  const filteredProductions = productions;
 
   const totals = useMemo(() => {
     const totalQty = filteredProductions.reduce((acc, row) => acc + Number(row.quantityProduced || 0), 0);
@@ -96,6 +115,12 @@ export default function ProductionHistoryPage() {
     setToDate("");
     setBrickSizeId("");
     setTypeFilter("");
+    setRecipeId("");
+    setMachineId("");
+    setStructuredShiftId("");
+    setLegacyShift("");
+    setSupervisorUserId("");
+    setStatusFilter("");
     setExpandedId(null);
     setPage(1);
   };
@@ -186,8 +211,10 @@ export default function ProductionHistoryPage() {
             className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
           >
             <option value="">All Brick Sizes</option>
-            {activeBrickSizes.map((brick) => (
-              <option key={brick.id} value={brick.id}>{brick.name}</option>
+            {historyBrickSizes.map((brick: any) => (
+              <option key={brick.id} value={brick.id}>
+                {brick.name}{brick.status === "INACTIVE" ? " · inactive" : ""}
+              </option>
             ))}
           </select>
 
@@ -213,13 +240,106 @@ export default function ProductionHistoryPage() {
           </button>
         </div>
 
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <select
+            value={recipeId}
+            onChange={(e) => {
+              setRecipeId(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Recipes</option>
+            {(historyOptions?.recipes ?? []).map((recipe) => (
+              <option key={recipe.id} value={recipe.id}>
+                {recipe.name}{!recipe.isActive ? " · inactive" : ""}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={machineId}
+            onChange={(e) => {
+              setMachineId(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Machines</option>
+            {(historyOptions?.machines ?? []).map((machine) => (
+              <option key={machine.id} value={machine.id}>
+                {machine.name}{machine.status === "INACTIVE" ? " · inactive" : ""}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={structuredShiftId}
+            onChange={(e) => {
+              setStructuredShiftId(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Structured Shifts</option>
+            {(historyOptions?.shifts ?? []).map((shift) => (
+              <option key={shift.id} value={shift.id}>
+                {shift.name}{shift.status === "INACTIVE" ? " · inactive" : ""}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={legacyShift}
+            onChange={(e) => {
+              setLegacyShift(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Legacy Shifts</option>
+            {(historyOptions?.legacyShifts ?? []).map((shift) => (
+              <option key={shift} value={shift}>{shift}</option>
+            ))}
+          </select>
+
+          <select
+            value={supervisorUserId}
+            onChange={(e) => {
+              setSupervisorUserId(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Supervisors</option>
+            {(historyOptions?.supervisors ?? []).map((supervisor) => (
+              <option key={supervisor.id} value={supervisor.id}>
+                {supervisor.fullName}{supervisor.status === "INACTIVE" ? " · inactive" : ""}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as "" | "POSTED" | "REVERSED");
+              setPage(1);
+            }}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Statuses</option>
+            <option value="POSTED">Posted</option>
+            <option value="REVERSED">Reversed</option>
+          </select>
+        </div>
+
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
             <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
               <Package2 className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-600">Total Production</p>
+              <p className="text-sm text-slate-600">Visible Production</p>
               <p className="text-2xl font-semibold text-emerald-700">{numberFormatter.format(totals.totalQty)} bricks</p>
             </div>
           </div>
@@ -228,7 +348,7 @@ export default function ProductionHistoryPage() {
               <IndianRupee className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-600">Total Production Cost</p>
+              <p className="text-sm text-slate-600">Visible Material Cost</p>
               <p className="text-2xl font-semibold text-blue-700">{currencyFormatter.format(totals.totalCost)}</p>
             </div>
           </div>
@@ -305,6 +425,19 @@ export default function ProductionHistoryPage() {
 
                   {isExpanded ? (
                     <div className="space-y-4 border-t border-slate-100 bg-slate-50/60 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {row.status === "REVERSED" ? "Reversed production" : "Posted production"}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {row.status === "REVERSED"
+                              ? row.reversalReason || "Original stock effects have been reversed."
+                              : "Reverse only to correct a posted stock-affecting entry."}
+                          </p>
+                        </div>
+                        <ProductionCorrectionActions production={row} onChanged={() => productionsQuery.refetch()} />
+                      </div>
                       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                         <div className="border-b border-slate-200 px-4 py-3">
                           <h3 className="font-semibold text-slate-900">Material Consumption</h3>
@@ -427,6 +560,19 @@ export default function ProductionHistoryPage() {
                       {isExpanded ? (
                         <tr className="border-b border-slate-100 bg-slate-50/60">
                           <td colSpan={8} className="p-4">
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                              <div>
+                                <p className="text-sm font-semibold text-slate-900">
+                                  {row.status === "REVERSED" ? "Reversed production" : "Posted production"}
+                                </p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                  {row.status === "REVERSED"
+                                    ? row.reversalReason || "Original stock effects have been reversed."
+                                    : "Reverse only to correct a posted stock-affecting entry."}
+                                </p>
+                              </div>
+                              <ProductionCorrectionActions production={row} onChanged={() => productionsQuery.refetch()} />
+                            </div>
                             <div className="grid gap-4 xl:grid-cols-2">
                               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                                 <div className="border-b border-slate-200 px-4 py-3">

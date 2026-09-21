@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { productionApi } from "./api";
+import { productionApi, type ProductionHistoryFilters } from "./api";
 import { useProductionStore } from "./store";
 import { productionReplayApi, replayQueue } from "./replay";
 import { useAuthStore } from "@/store/auth.store";
@@ -22,7 +22,7 @@ export const productionKeys = {
   recipeList: (filters: Record<string, any>) => [...productionKeys.recipes(), { filters }] as const,
 };
 
-export function useProductions(filters: { page?: number; pageSize?: number; plantId?: string }) {
+export function useProductions(filters: ProductionHistoryFilters) {
   return useQuery({
     queryKey: productionKeys.productionList(filters),
     queryFn: () => productionApi.listProductions(filters),

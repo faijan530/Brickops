@@ -2,6 +2,12 @@ import "./vendor-financial.integration.test";
 import "./vendor-profile.integration.test";
 import "./customer-profile.integration.test";
 import "./customer-financial.integration.test";
+import "./customer-statement-export.integration.test";
+import "./customer-statement-security.csr01.integration.test";
+import "./customer-statement-final.csr02.integration.test";
+import "./customer-communication-source-security.wr01.integration.test";
+import "./customer-communication-final.wr02.integration.test";
+import "./customer-financial-scope.rel02.integration.test";
 import "./dashboard-analytics.integration.test";
 import "./dashboard-reports.p2a01.integration.test";
 import "./platform-subscription.p2a02.integration.test";
@@ -23,6 +29,13 @@ import "./expense.integration.test";
 import "./material-purchase.integration.test";
 import "./inventory.integration.test";
 import "./production.integration.test";
+import "./production-masters.p2b05d.integration.test";
+import "./production-structured-refs.p2b05d.integration.test";
+import "./production-variance.p2b05d.integration.test";
+import "./production-direct-cost.p2b05d.integration.test";
+import "./production-reversal.p2b05d.integration.test";
+import "./production-d07-operations.p2b05d.integration.test";
+import "./production-d08-final.p2b05d.integration.test";
 import "./finished-stock.integration.test";
 import "./production-ledger.integration.test";
 import "./production-dashboard-damage.feature6-7.integration.test";
@@ -42,3 +55,20 @@ import "./multi-plant-creation.p2c12.integration.test";
 import "./dashboard-profitability.p2c12.integration.test";
 import "./password-recovery.p2ae12.integration.test";
 import "./password-recovery-stale-flow.p2ae12.integration.test";
+import "./auth-sessions.p2b05a.integration.test";
+import "./tenant-profile.p2b05a.integration.test";
+import "./tenant-logo.p2b05a.integration.test";
+import "./plant-metadata-default.p2b05a.integration.test";
+import "./active-plant-safety.p2b05a.integration.test";
+
+import "./notifications.p2a05.integration.test";
+
+import "./notification-outbox.p2a05.integration.test";
+
+import "./notification-delivery.p2a05.integration.test";
+
+import "./notification-evaluators.p2a05.integration.test";
+
+import "./notification-e2e.p2a05.integration.test";
+
+import "./final-financial-plant-scope.rel01.integration.test";

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { enqueueSubscriptionTransitionNotification } from "../../notifications/service/subscription-transition-notification";
 import { getBillingProvider } from "../provider/billing-provider.factory";
 
 type ProviderSubscriptionRow = {
@@ -150,7 +151,7 @@ export class BillingCancellationService {
         `);
         if (changed === 0) throw new AppError("Cancellation request state changed during provider update", 409, "BILLING_CHANGE_STATE_CONFLICT");
 
-        await tx.tenantSubscription.update({ where: { tenantId }, data: { cancelAtPeriodEnd: true } });
+        const after = await tx.tenantSubscription.update({ where: { tenantId }, data: { cancelAtPeriodEnd: true } });
         await tx.$executeRaw(Prisma.sql`
           UPDATE billing."ProviderSubscription"
           SET "cancelAtPeriodEnd" = true,
@@ -158,8 +159,9 @@ export class BillingCancellationService {
               "updatedAt" = CURRENT_TIMESTAMP
           WHERE "id" = ${mapping.id}::uuid AND "provider" = ${provider.name}
         `);
+        const notificationIdempotencyKey = `cancellation-scheduled-${requestId}`;
         await tx.subscriptionEvent.upsert({
-          where: { tenantId_idempotencyKey: { tenantId, idempotencyKey: `cancellation-scheduled-${requestId}` } },
+          where: { tenantId_idempotencyKey: { tenantId, idempotencyKey: notificationIdempotencyKey } },
           create: {
             tenantId,
             subscriptionId: subscription.id,
@@ -167,11 +169,18 @@ export class BillingCancellationService {
             previousStatus: subscription.status,
             newStatus: subscription.status,
             reason: "Paid subscription will end at the current billing-period boundary; no FREE fallback will be activated",
-            idempotencyKey: `cancellation-scheduled-${requestId}`,
+            idempotencyKey: notificationIdempotencyKey,
             metadata: { changeRequestId: requestId, effectiveAt: effectiveAt.toISOString(), provider: provider.name, providerSubscriptionId: mapping.providerSubscriptionId }
           },
           update: {}
         });
+
+        await enqueueSubscriptionTransitionNotification({
+          before: subscription,
+          after,
+          eventType: "CANCELLATION_SCHEDULED",
+          idempotencyKey: notificationIdempotencyKey
+        }, tx);
       });
     } catch {
       throw new AppError("Provider accepted cancellation but BrickOps reconciliation is pending", 503, "BILLING_CHANGE_RECONCILIATION_PENDING", {

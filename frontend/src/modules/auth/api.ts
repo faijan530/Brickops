@@ -30,6 +30,8 @@ export interface AuthPayload {
   sessionId: string;
   user: LoginUserDto;
   onboarding: OnboardingStatus;
+  activePlantId?: string | null;
+  plantReselectionRequired?: boolean;
 }
 
 export const registerBusiness = async (payload: RegisterPayload) => {
@@ -89,5 +91,51 @@ export const completeDefaults = async (payload: {
 
 export const getOnboardingStatus = async () => {
   const { data } = await apiClient.get<ApiResponse<OnboardingStatus>>("/onboarding/status");
+  return data.data;
+};
+
+
+export const setSessionActivePlant = async (activePlantId: string) => {
+  const { data } = await apiClient.put<ApiResponse<{
+    activePlantId: string;
+    plant: { id: string; name: string; isDefault: boolean; timezone?: string | null };
+    plantReselectionRequired: false;
+  }>>("/auth/session/active-plant", { activePlantId });
+  return data.data;
+};
+
+
+export interface OwnSession {
+  id: string;
+  status: string;
+  currentSession: boolean;
+  deviceSummary: string;
+  activePlant: { id: string; name: string; status: string } | null;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+}
+
+export const listOwnSessions = async () => {
+  const { data } = await apiClient.get<ApiResponse<OwnSession[]>>("/auth/sessions");
+  return data.data;
+};
+
+export const revokeOwnSession = async (sessionId: string) => {
+  const { data } = await apiClient.post<ApiResponse<{
+    id: string;
+    revoked: true;
+    alreadyInactive: boolean;
+    currentSession: boolean;
+  }>>(`/auth/sessions/${sessionId}/revoke`, {});
+  return data.data;
+};
+
+export const revokeOtherSessions = async () => {
+  const { data } = await apiClient.post<ApiResponse<{
+    revokedCount: number;
+    currentSessionId: string;
+  }>>("/auth/sessions/revoke-others", {});
   return data.data;
 };

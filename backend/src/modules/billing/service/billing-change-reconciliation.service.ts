@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { enqueueSubscriptionTransitionNotification } from "../../notifications/service/subscription-transition-notification";
 
 type ScheduledChangeRow = {
   providerSubscriptionRowId: string;
@@ -69,7 +70,7 @@ export class BillingChangeReconciliationService {
       const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
       if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
 
-      await tx.tenantSubscription.update({
+      const after = await tx.tenantSubscription.update({
         where: { tenantId: locked.tenantId },
         data: {
           planId: locked.toPlanId,
@@ -107,11 +108,12 @@ export class BillingChangeReconciliationService {
         WHERE "id" = ${locked.changeRequestId}::uuid AND "status" IN ('PROVIDER_PENDING','SCHEDULED')
       `);
 
+      const notificationIdempotencyKey = `plan-change-effective-${input.provider}-${input.providerEventId}`;
       await tx.subscriptionEvent.upsert({
         where: {
           tenantId_idempotencyKey: {
             tenantId: locked.tenantId,
-            idempotencyKey: `plan-change-effective-${input.provider}-${input.providerEventId}`
+            idempotencyKey: notificationIdempotencyKey
           }
         },
         create: {
@@ -121,7 +123,7 @@ export class BillingChangeReconciliationService {
           previousStatus: subscription.status,
           newStatus: "ACTIVE",
           reason: "Scheduled provider plan change became effective",
-          idempotencyKey: `plan-change-effective-${input.provider}-${input.providerEventId}`,
+          idempotencyKey: notificationIdempotencyKey,
           metadata: {
             changeRequestId: locked.changeRequestId,
             changeType: locked.changeType,
@@ -136,6 +138,13 @@ export class BillingChangeReconciliationService {
         },
         update: {}
       });
+
+      await enqueueSubscriptionTransitionNotification({
+        before: subscription,
+        after,
+        eventType: "PLAN_CHANGE_EFFECTIVE",
+        idempotencyKey: notificationIdempotencyKey
+      }, tx);
 
       return { applied: true, changeRequestId: locked.changeRequestId, changeType: locked.changeType, planId: locked.toPlanId };
     });
@@ -182,7 +191,7 @@ export class BillingChangeReconciliationService {
       const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
       if (!subscription) throw new AppError("Subscription not found", 404, "SUBSCRIPTION_NOT_FOUND");
 
-      await tx.tenantSubscription.update({
+      const after = await tx.tenantSubscription.update({
         where: { tenantId: locked.tenantId },
         data: {
           status: "CANCELLED",
@@ -235,6 +244,13 @@ export class BillingChangeReconciliationService {
         },
         update: {}
       });
+
+      await enqueueSubscriptionTransitionNotification({
+        before: subscription,
+        after,
+        eventType: "SUBSCRIPTION_CANCELLED",
+        idempotencyKey
+      }, tx);
 
       return { applied: true, changeRequestId: locked.changeRequestId, planId: subscription.planId, status: "CANCELLED" as const };
     });

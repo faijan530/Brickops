@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { enqueueSubscriptionTransitionNotification } from "../../notifications/service/subscription-transition-notification";
 import { RazorpayPaymentProvider } from "../provider/razorpay-payment.provider";
 import { BillingChangeReconciliationService } from "./billing-change-reconciliation.service";
 import { BillingService } from "./billing.service";
@@ -301,23 +302,24 @@ export class BillingWebhookService {
       const subscription = await tx.tenantSubscription.findUnique({ where: { tenantId: locked.tenantId } });
       if (!subscription) return false;
       const next = internalLifecycle(lifecycle);
-      if (next) {
-        await tx.tenantSubscription.update({
-          where: { tenantId: locked.tenantId },
-          data: {
-            status: next.status,
-            currentPeriodStart: currentStart ?? undefined,
-            currentPeriodEnd: currentEnd ?? undefined,
-            graceEndsAt: next.clearRecovery ? null : undefined,
-            suspendedAt: next.suspended ? eventCreatedAt : next.clearRecovery ? null : undefined,
-            suspensionReason: next.suspended ? next.reason : next.clearRecovery ? null : undefined,
-            cancelledAt: next.cancelled ? eventCreatedAt : undefined
-          }
-        });
-      }
+      const after = next
+        ? await tx.tenantSubscription.update({
+            where: { tenantId: locked.tenantId },
+            data: {
+              status: next.status,
+              currentPeriodStart: currentStart ?? undefined,
+              currentPeriodEnd: currentEnd ?? undefined,
+              graceEndsAt: next.clearRecovery ? null : undefined,
+              suspendedAt: next.suspended ? eventCreatedAt : next.clearRecovery ? null : undefined,
+              suspensionReason: next.suspended ? next.reason : next.clearRecovery ? null : undefined,
+              cancelledAt: next.cancelled ? eventCreatedAt : undefined
+            }
+          })
+        : subscription;
 
+      const notificationIdempotencyKey = `provider-event-razorpay-${providerEventId}`;
       await tx.subscriptionEvent.upsert({
-        where: { tenantId_idempotencyKey: { tenantId: locked.tenantId, idempotencyKey: `provider-event-razorpay-${providerEventId}` } },
+        where: { tenantId_idempotencyKey: { tenantId: locked.tenantId, idempotencyKey: notificationIdempotencyKey } },
         create: {
           tenantId: locked.tenantId,
           subscriptionId: locked.subscriptionId,
@@ -325,11 +327,20 @@ export class BillingWebhookService {
           previousStatus: subscription.status,
           newStatus: next?.status ?? subscription.status,
           reason: `Razorpay subscription lifecycle event: ${eventType}`,
-          idempotencyKey: `provider-event-razorpay-${providerEventId}`,
+          idempotencyKey: notificationIdempotencyKey,
           metadata: { provider: "razorpay", providerSubscriptionId, providerStatus: lifecycle, eventCreatedAt: eventCreatedAt.toISOString() }
         },
         update: {}
       });
+
+      if (next) {
+        await enqueueSubscriptionTransitionNotification({
+          before: subscription,
+          after,
+          eventType: `PROVIDER_${eventType.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`,
+          idempotencyKey: notificationIdempotencyKey
+        }, tx);
+      }
       return true;
     });
   }

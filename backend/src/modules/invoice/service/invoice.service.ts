@@ -1,6 +1,10 @@
 import { InvoiceType, Prisma, SalesStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { GstTaxService } from "../../sales/service/gst-tax.service";
 import { amountToIndianCurrencyWords } from "./amount-in-words";
 import { buildInvoicePdf } from "./invoice-pdf";
@@ -37,23 +41,23 @@ export class InvoiceService {
   private readonly gstTaxService = new GstTaxService();
   private readonly profileService = new InvoiceProfileService();
 
-  private ensurePlantAccess(userPlants: Array<{ plantId: string }>, plantId: string) {
-    if (userPlants.length > 0 && !userPlants.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to access invoices for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
-  }
-
   private async getAuthorizedSnapshot(tenantId: string, userId: string, saleId: string) {
-    const snapshot = await prisma.invoiceSnapshot.findFirst({
-      where: { tenantId, saleId },
-      include: {
-        items: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
-        sale: { select: { salesStatus: true } }
-      }
-    });
+    const [snapshot, scope] = await Promise.all([
+      prisma.invoiceSnapshot.findFirst({
+        where: { tenantId, saleId },
+        include: {
+          items: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+          sale: { select: { salesStatus: true } }
+        }
+      }),
+      resolveOperationalPlantScope(tenantId, userId)
+    ]);
     if (!snapshot) throw new AppError("Invoice not found", 404, "INVOICE_NOT_FOUND");
-    const userPlants = await prisma.userPlant.findMany({ where: { tenantId, userId }, select: { plantId: true } });
-    this.ensurePlantAccess(userPlants, snapshot.plantId);
+    assertOperationalPlantAccess(
+      scope,
+      snapshot.plantId,
+      "You are not authorized to access invoices for this plant"
+    );
     return snapshot;
   }
 
@@ -135,9 +139,15 @@ export class InvoiceService {
   }
 
   async listInvoices(input: { tenantId: string; userId: string; plantId?: string; customerName?: string; invoiceType?: InvoiceType; search?: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) {
-    const userPlants = await prisma.userPlant.findMany({ where: { tenantId: input.tenantId, userId: input.userId }, select: { plantId: true } });
-    if (input.plantId) this.ensurePlantAccess(userPlants, input.plantId);
-    const scopedPlantIds = userPlants.length > 0 ? userPlants.map((row) => row.plantId) : undefined;
+    const scope = await resolveOperationalPlantScope(input.tenantId, input.userId);
+    if (input.plantId) {
+      assertOperationalPlantAccess(
+        scope,
+        input.plantId,
+        "You are not authorized to access invoices for this plant"
+      );
+    }
+    const scopedPlantIds = scope.allPlants ? undefined : scope.plantIds;
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 20;
     const where: Prisma.InvoiceSnapshotWhereInput = {

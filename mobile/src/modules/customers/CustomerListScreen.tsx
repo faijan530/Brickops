@@ -52,6 +52,7 @@ export function CustomerListScreen() {
   const qc = useQueryClient();
   const user = useAuthAccessStore((s) => s.user);
   const mode = useAuthAccessStore((s) => s.mode);
+  const canManageCustomers = user?.role.name === 'Owner' || user?.role.name === 'Manager';
   const locale = (useAppStore((s) => s.locale) ?? 'en-IN') as SupportedLocale;
 
   const [search, setSearch] = useState('');
@@ -184,20 +185,22 @@ export function CustomerListScreen() {
 
       {/* 2. Top Action Bar: Add Customer CTA + Offline/Status Indicator */}
       <View style={s.topActionsBar}>
-        <PressableMotion
-          scaleOnPress={0.97}
-          style={s.addCustomerBtn}
-          onPress={() => router.push('/customers/new')}
-          accessibilityRole="button"
-          accessibilityLabel="Add new customer"
-        >
-          <View style={s.addIconCircle}>
-            <IconPlus size={15} color="#FFFFFF" />
-          </View>
-          <Text style={s.addCustomerBtnText}>
-            {t('customers.add', { defaultValue: 'Add customer' })}
-          </Text>
-        </PressableMotion>
+        {canManageCustomers ? (
+          <PressableMotion
+            scaleOnPress={0.97}
+            style={s.addCustomerBtn}
+            onPress={() => router.push('/customers/new')}
+            accessibilityRole="button"
+            accessibilityLabel="Add new customer"
+          >
+            <View style={s.addIconCircle}>
+              <IconPlus size={15} color="#FFFFFF" />
+            </View>
+            <Text style={s.addCustomerBtnText}>
+              {t('customers.add', { defaultValue: 'Add customer' })}
+            </Text>
+          </PressableMotion>
+        ) : null}
 
         {!query.data && cached ? (
           <View style={s.offlineBadge}>
@@ -408,13 +411,15 @@ export function CustomerListScreen() {
               <Text style={s.resetFilterBtnText}>Clear Filters</Text>
             </PressableMotion>
           )}
-          <PressableMotion
-            scaleOnPress={0.96}
-            style={s.addCustomerQuickBtn}
-            onPress={() => router.push('/customers/new')}
-          >
-            <Text style={s.addCustomerQuickBtnText}>+ Add First Customer</Text>
-          </PressableMotion>
+          {canManageCustomers ? (
+            <PressableMotion
+              scaleOnPress={0.96}
+              style={s.addCustomerQuickBtn}
+              onPress={() => router.push('/customers/new')}
+            >
+              <Text style={s.addCustomerQuickBtnText}>+ Add First Customer</Text>
+            </PressableMotion>
+          ) : null}
         </View>
       </View>
     );
@@ -534,21 +539,23 @@ export function CustomerListScreen() {
 
                   {/* Bottom Action Strip: Quick Receive Payment + Statement */}
                   <View style={s.cardActionsStrip}>
-                    <PressableMotion
-                      scaleOnPress={0.96}
-                      style={s.receiveMoneyBtn}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/customers/[id]/payment',
-                          params: { id: item.id },
-                        })
-                      }
-                    >
-                      <IconHandRupeePayment size={14} color="#0D8A58" />
-                      <Text style={s.receiveMoneyBtnText}>
-                        {t('customers.receive', { defaultValue: 'Receive money' })}
-                      </Text>
-                    </PressableMotion>
+                    {canManageCustomers ? (
+                      <PressableMotion
+                        scaleOnPress={0.96}
+                        style={s.receiveMoneyBtn}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/customers/[id]/payment',
+                            params: { id: item.id },
+                          })
+                        }
+                      >
+                        <IconHandRupeePayment size={14} color="#0D8A58" />
+                        <Text style={s.receiveMoneyBtnText}>
+                          {t('customers.receive', { defaultValue: 'Receive money' })}
+                        </Text>
+                      </PressableMotion>
+                    ) : null}
 
                     <PressableMotion
                       scaleOnPress={0.96}

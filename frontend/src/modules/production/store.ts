@@ -26,6 +26,10 @@ export type ProductionEntryPayload = {
     brickSizeId: string;
     productionDate: string;
     shift?: string;
+    machineId?: string;
+    shiftId?: string;
+    supervisorUserId?: string;
+    plannedQuantity?: number;
     quantityProduced: number;
     notes?: string;
     recipeId?: string;

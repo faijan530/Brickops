@@ -4,6 +4,11 @@ import { createLastVerifiedAccess, isOfflineAccessValid, OFFLINE_ACCESS_WINDOW_M
 import { onboardingDestination } from '../src/modules/onboarding/model.ts';
 import { operationalSubscriptionStatus } from '../src/modules/subscription/model.ts';
 import { validateLogin, validateRegistration } from '../src/modules/auth/validation.ts';
+import {
+  requiresExplicitPlantReselection,
+  shouldForcePlantReselectionNavigation
+} from '../src/core/plant/session-plant.ts';
+import { resolveActivePlantId } from '../src/core/plant/plant-preference.ts';
 
 const user = { id: 'u1', tenantId: 't1', fullName: 'Owner', role: { name: 'Owner' } };
 
@@ -32,4 +37,43 @@ test('auth validation matches current backend minimums', () => {
   assert.equal(validateLogin('x', 'password'), 'IDENTIFIER_REQUIRED');
   assert.equal(validateRegistration({ businessName: 'MJ Bricks', ownerName: 'Mujahid', mobile: '9876543210', password: 'password' }), null);
   assert.equal(validateRegistration({ businessName: 'MJ Bricks', ownerName: 'Mujahid', mobile: '123', password: 'password' }), 'MOBILE_INVALID');
+});
+
+
+test('invalidated or no-longer-allowed canonical plant requires explicit reselection', () => {
+  assert.equal(
+    requiresExplicitPlantReselection(
+      { activePlantId: null, plantReselectionRequired: true },
+      ['plant-a', 'plant-b']
+    ),
+    true
+  );
+  assert.equal(
+    requiresExplicitPlantReselection(
+      { activePlantId: 'plant-a', plantReselectionRequired: false },
+      ['plant-b']
+    ),
+    true
+  );
+  assert.equal(
+    requiresExplicitPlantReselection(
+      { activePlantId: 'plant-a', plantReselectionRequired: false },
+      ['plant-a', 'plant-b']
+    ),
+    false
+  );
+});
+
+
+test('forced plant reselection globally redirects operational routes but not the chooser itself', () => {
+  assert.equal(shouldForcePlantReselectionNavigation(true, true, '/production/new'), true);
+  assert.equal(shouldForcePlantReselectionNavigation(true, true, '/plant-context'), false);
+  assert.equal(shouldForcePlantReselectionNavigation(false, true, '/production/new'), false);
+  assert.equal(shouldForcePlantReselectionNavigation(true, false, '/login'), false);
+});
+
+
+test('offline restart preserves the saved allowed plant instead of silently switching to first allowed', () => {
+  assert.equal(resolveActivePlantId('plant-b', ['plant-a', 'plant-b'], null), 'plant-b');
+  assert.equal(resolveActivePlantId('removed-plant', ['plant-a', 'plant-b'], null), 'plant-a');
 });

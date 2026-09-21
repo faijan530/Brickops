@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -51,6 +51,7 @@ import { useDurableOptions } from '@/core/storage/use-durable-options';
 import { enqueueOutbox } from '@/core/sync/outbox';
 import { formatDate, formatNumber } from '@/core/i18n';
 import { managementApi, type MasterRow, type PlantOption } from '@/modules/management/api';
+import { authApi } from '@/modules/auth/api';
 import {
   productionApi,
   normalizeRecipes,
@@ -66,6 +67,10 @@ type Draft = {
   recipeId?: string | undefined;
   quantity: string;
   shift: string;
+  machineId?: string | undefined;
+  shiftId?: string | undefined;
+  supervisorUserId?: string | undefined;
+  plannedQuantity?: string | undefined;
   notes: string;
   productionDate?: string | undefined;
   materialConsumptions: MaterialConsumption[];
@@ -95,6 +100,8 @@ function isYesterday(d: Date): boolean {
 
 export function ProductionEntryScreen() {
   const { t } = useTranslation();
+  const params = useLocalSearchParams<{ correctFrom?: string }>();
+  const correctionSourceId = typeof params.correctFrom === 'string' ? params.correctFrom : '';
   const qc = useQueryClient();
   const globalPlantId = useAppStore((s) => s.activePlantId);
   const setGlobalPlantId = useAppStore((s) => s.setActivePlantId);
@@ -144,6 +151,10 @@ export function ProductionEntryScreen() {
   const [recipeId, setRecipeId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [shift, setShift] = useState('Morning');
+  const [machineId, setMachineId] = useState('');
+  const [structuredShiftId, setStructuredShiftId] = useState('');
+  const [supervisorUserId, setSupervisorUserId] = useState('');
+  const [plannedQuantity, setPlannedQuantity] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -166,6 +177,32 @@ export function ProductionEntryScreen() {
     [plantOptions.data, effectivePlantId]
   );
 
+  const machineOptions = useDurableOptions({
+    namespace: `production:machines:${effectivePlantId || 'none'}`,
+    queryKey: ['production', 'machines', effectivePlantId],
+    queryFn: () => productionApi.machines(effectivePlantId),
+    empty: [],
+    enabled: Boolean(effectivePlantId),
+  });
+
+  const structuredShiftOptions = useDurableOptions({
+    namespace: `production:shifts:${effectivePlantId || 'none'}`,
+    queryKey: ['production', 'shifts', effectivePlantId],
+    queryFn: () => productionApi.shifts(effectivePlantId),
+    empty: [],
+    enabled: Boolean(effectivePlantId),
+  });
+
+  const supervisorOptions = useDurableOptions({
+    namespace: `production:supervisors:${effectivePlantId || 'none'}`,
+    queryKey: ['production', 'supervisors', effectivePlantId],
+    queryFn: () => productionApi.supervisors(effectivePlantId),
+    empty: [],
+    enabled: Boolean(effectivePlantId),
+  });
+
+  const eligibleSupervisors = supervisorOptions.data;
+
   // Auto-select initial plant if none set
   useEffect(() => {
     if (!selectedPlantId) {
@@ -179,6 +216,24 @@ export function ProductionEntryScreen() {
       }
     }
   }, [plantOptions.data, globalPlantId, selectedPlantId, setGlobalPlantId]);
+
+  useEffect(() => {
+    if (access !== 'OPERATIONAL') return;
+    if (!machineOptions.isLoading && machineId && !machineOptions.data.some((row) => row.id === machineId)) setMachineId('');
+    if (!structuredShiftOptions.isLoading && structuredShiftId && !structuredShiftOptions.data.some((row) => row.id === structuredShiftId)) setStructuredShiftId('');
+    if (!supervisorOptions.isLoading && supervisorUserId && !eligibleSupervisors.some((row) => row.id === supervisorUserId)) setSupervisorUserId('');
+  }, [
+    access,
+    machineId,
+    machineOptions.data,
+    machineOptions.isLoading,
+    structuredShiftId,
+    structuredShiftOptions.data,
+    structuredShiftOptions.isLoading,
+    supervisorUserId,
+    supervisorOptions.isLoading,
+    eligibleSupervisors,
+  ]);
 
   const activeRecipes = useMemo(
     () =>
@@ -217,6 +272,93 @@ export function ProductionEntryScreen() {
   }, [brickOptions.data, recipeOptions.data, brickSizeId]);
 
   // When brickSizeId changes, auto-select its default recipe
+  const handleSelectProductionPlant = async (plantId: string) => {
+    try {
+      if (access === 'OPERATIONAL') {
+        const selected = await authApi.setActivePlant(plantId);
+        setSelectedPlantId(selected.activePlantId);
+        setGlobalPlantId(selected.activePlantId);
+      } else {
+        setSelectedPlantId(plantId);
+        setGlobalPlantId(plantId);
+      }
+      setMachineId('');
+      setStructuredShiftId('');
+      setSupervisorUserId('');
+      setShowPlantSwitcher(false);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Could not switch the active plant. Refresh access and try again.',
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!correctionSourceId) return;
+    if (access !== 'OPERATIONAL') {
+      setFeedback({
+        type: 'error',
+        message: 'Correct Entry is online-only. Reconnect before loading the reversed production.',
+      });
+      return;
+    }
+
+    let cancelled = false;
+    void productionApi.get(correctionSourceId)
+      .then(async (source) => {
+        if (cancelled) return;
+        if (source.status !== 'REVERSED') {
+          setFeedback({
+            type: 'error',
+            message: 'Only a reversed production can be used for Correct Entry.',
+          });
+          return;
+        }
+
+        await handleSelectProductionPlant(source.plantId);
+        if (cancelled) return;
+        setBrickSizeId(source.brickSizeId);
+        setRecipeId(source.recipeId ?? '');
+        setQuantity(String(source.quantityProduced ?? ''));
+        setShift(source.shift ?? 'Morning');
+        setMachineId(source.machineId ?? '');
+        setStructuredShiftId(source.shiftId ?? '');
+        setSupervisorUserId(source.supervisorUserId ?? '');
+        setPlannedQuantity(source.plannedQuantity ?? '');
+        setNotes(source.notes ?? '');
+        const originalDate = new Date(source.productionDate);
+        if (!Number.isNaN(originalDate.getTime()) && originalDate.getTime() <= Date.now()) {
+          setSelectedDate(originalDate);
+        }
+        setMaterials((source.materialConsumptions ?? []).map((row) => ({
+          materialId: row.materialId,
+          unitId: row.unitId,
+          quantityConsumed: Number(row.quantityConsumed),
+          calculatedQuantity:
+            row.calculatedQuantity == null ? undefined : Number(row.calculatedQuantity),
+          isOverridden: Boolean(row.isOverridden),
+          overrideReason: row.overrideReason ?? undefined,
+        })));
+        setFeedback({
+          type: 'info',
+          message: 'Correct Entry loaded. Saving will create a new production; the reversed original remains unchanged.',
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFeedback({
+            type: 'error',
+            message: 'Could not load the reversed production for correction.',
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [correctionSourceId, access]);
+
   const handleSelectBrick = (bId: string) => {
     setBrickSizeId(bId);
     const defaultRec =
@@ -238,7 +380,7 @@ export function ProductionEntryScreen() {
 
   // Load existing draft on initial mount
   useEffect(() => {
-    if (!user) return;
+    if (!user || correctionSourceId) return;
     void readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_DRAFT').then((row) => {
       if (!row) return;
       setDraftId(row.id);
@@ -249,6 +391,10 @@ export function ProductionEntryScreen() {
       setRecipeId(row.payload.recipeId ?? '');
       setQuantity(row.payload.quantity);
       setShift(row.payload.shift || 'Morning');
+      setMachineId(row.payload.machineId ?? '');
+      setStructuredShiftId(row.payload.shiftId ?? '');
+      setSupervisorUserId(row.payload.supervisorUserId ?? '');
+      setPlannedQuantity(row.payload.plannedQuantity ?? '');
       setNotes(row.payload.notes || '');
       if (row.payload.productionDate) {
         const parsed = new Date(row.payload.productionDate);
@@ -258,7 +404,7 @@ export function ProductionEntryScreen() {
       }
       setMaterials(row.payload.materialConsumptions || []);
     });
-  }, [user]);
+  }, [user, correctionSourceId]);
 
   const draft: Draft = useMemo(
     () => ({
@@ -267,16 +413,20 @@ export function ProductionEntryScreen() {
       recipeId: recipeId || undefined,
       quantity,
       shift,
+      machineId: machineId || undefined,
+      shiftId: structuredShiftId || undefined,
+      supervisorUserId: supervisorUserId || undefined,
+      plannedQuantity: plannedQuantity || undefined,
       notes,
       productionDate: selectedDate.toISOString(),
       materialConsumptions: materials,
     }),
-    [effectivePlantId, brickSizeId, recipeId, quantity, shift, notes, selectedDate, materials]
+    [effectivePlantId, brickSizeId, recipeId, quantity, shift, machineId, structuredShiftId, supervisorUserId, plannedQuantity, notes, selectedDate, materials]
   );
 
   // Auto-save draft debounce
   useEffect(() => {
-    if (!user || !effectivePlantId || (!brickSizeId && !quantity && !notes)) return;
+    if (!user || correctionSourceId || !effectivePlantId || (!brickSizeId && !quantity && !notes)) return;
     const timer = setTimeout(
       () =>
         void saveDraft({
@@ -290,7 +440,7 @@ export function ProductionEntryScreen() {
       500
     );
     return () => clearTimeout(timer);
-  }, [draft, user, effectivePlantId, draftId, brickSizeId, quantity, notes]);
+  }, [draft, user, effectivePlantId, draftId, brickSizeId, quantity, notes, correctionSourceId]);
 
   // Live Auto-Calculation whenever brickSizeId, recipeId, or quantity changes
   const materialsRef = useRef(materials);
@@ -451,12 +601,15 @@ export function ProductionEntryScreen() {
     const row = await readLatestDraft<Draft>(user.tenantId, user.id, 'PRODUCTION_LAST');
     if (row) {
       if (row.payload.plantId) {
-        setSelectedPlantId(row.payload.plantId);
-        setGlobalPlantId(row.payload.plantId);
+        await handleSelectProductionPlant(row.payload.plantId);
       }
       if (row.payload.brickSizeId) setBrickSizeId(row.payload.brickSizeId);
       if (row.payload.recipeId) setRecipeId(row.payload.recipeId);
       if (row.payload.shift) setShift(row.payload.shift);
+      setMachineId(row.payload.machineId ?? '');
+      setStructuredShiftId(row.payload.shiftId ?? '');
+      setSupervisorUserId(row.payload.supervisorUserId ?? '');
+      setPlannedQuantity(row.payload.plannedQuantity ?? '');
       if (row.payload.quantity) setQuantity(row.payload.quantity);
       if (row.payload.notes) setNotes(row.payload.notes);
       if (row.payload.productionDate) {
@@ -609,6 +762,13 @@ export function ProductionEntryScreen() {
   // Submit production entry
   const submit = async () => {
     if (!user) return;
+    if (correctionSourceId && access !== 'OPERATIONAL') {
+      setFeedback({
+        type: 'error',
+        message: 'Correct Entry is online-only. Reconnect before saving.',
+      });
+      return;
+    }
     setBusy(true);
     setFeedback(null);
 
@@ -678,6 +838,13 @@ export function ProductionEntryScreen() {
       }
     }
 
+    const planned = plannedQuantity.trim() ? Number(plannedQuantity) : undefined;
+    if (planned !== undefined && (!Number.isInteger(planned) || planned <= 0)) {
+      setFeedback({ type: 'error', message: 'Planned quantity must be a positive whole number.' });
+      setBusy(false);
+      return;
+    }
+
     const recipe = activeRecipes.find((r) => r.id === recipeId);
     const key = Crypto.randomUUID();
     const payload: ProductionPayload = {
@@ -702,6 +869,11 @@ export function ProductionEntryScreen() {
         };
       }),
       shift: shift.trim() || undefined,
+      machineId: machineId || undefined,
+      shiftId: structuredShiftId || undefined,
+      supervisorUserId: supervisorUserId || undefined,
+      plannedQuantity: planned,
+      correctionOfProductionId: correctionSourceId || undefined,
       notes: notes.trim() || undefined,
       recipeId: recipe?.id || undefined,
       recipeName: recipe?.name || undefined,
@@ -752,6 +924,10 @@ export function ProductionEntryScreen() {
           recipeId: recipeId || undefined,
           quantity,
           shift,
+          machineId: machineId || undefined,
+          shiftId: structuredShiftId || undefined,
+          supervisorUserId: supervisorUserId || undefined,
+          plannedQuantity: plannedQuantity || undefined,
           notes,
           productionDate: selectedDate.toISOString(),
           materialConsumptions: materials,
@@ -779,10 +955,12 @@ export function ProductionEntryScreen() {
     <Screen style={s.screenSafeArea} contentStyle={s.screenContent}>
       {/* 1. Mint Screen Header */}
       <BrickScreenHeader
-        title={t('production.record', { defaultValue: 'Record production' })}
-        subtitle={t('production.recordDesc', {
-          defaultValue: 'Log daily brick production\nand auto-calculate materials',
-        })}
+        title={correctionSourceId ? 'Correct production' : t('production.record', { defaultValue: 'Record production' })}
+        subtitle={correctionSourceId
+          ? 'Create a new corrected entry\nfrom the reversed original'
+          : t('production.recordDesc', {
+              defaultValue: 'Log daily brick production\nand auto-calculate materials',
+            })}
         illustration={<ProductionHeaderIllustration width={128} height={102} />}
         showBack={true}
         onBack={() => router.back()}
@@ -855,11 +1033,7 @@ export function ProductionEntryScreen() {
                         s.plantOptionRow,
                         isSelected && s.plantOptionRowSelected,
                       ]}
-                      onPress={() => {
-                        setSelectedPlantId(p.id);
-                        setGlobalPlantId(p.id);
-                        setShowPlantSwitcher(false);
-                      }}
+                      onPress={() => void handleSelectProductionPlant(p.id)}
                     >
                       <Factory size={16} color={isSelected ? '#078A45' : '#64748B'} />
                       <Text
@@ -1044,38 +1218,163 @@ export function ProductionEntryScreen() {
               </View>
             </View>
 
-            {/* 3C. SHIFT & DATE COMPACT ROW */}
+            {/* 3C. STRUCTURED PRODUCTION CONTEXT */}
             <View style={[s.sectionCard, { marginTop: 14 }]}>
-              {/* Shift Selector */}
-              <Text style={s.subSectionTitle}>
-                {t('production.shift', { defaultValue: 'Shift (optional)' })}
-              </Text>
+              <View style={s.sectionCardHeader}>
+                <View style={s.sectionHeaderIconTile}>
+                  <Factory size={16} color="#0B8F52" />
+                </View>
+                <Text style={s.sectionTitle}>Production context</Text>
+              </View>
+
+              <Text style={s.subSectionTitle}>Machine (optional)</Text>
               <View style={s.shiftsRow}>
-                {SHIFTS.map((sh) => {
-                  const isSelected = shift === sh;
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.shiftChip, !machineId ? s.shiftChipSelected : s.shiftChipUnselected]}
+                  onPress={() => setMachineId('')}
+                >
+                  <Text style={[s.shiftChipText, !machineId ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}>None</Text>
+                </PressableMotion>
+                {machineOptions.data.map((machine) => {
+                  const selected = machineId === machine.id;
                   return (
                     <PressableMotion
-                      key={sh}
+                      key={machine.id}
                       scaleOnPress={0.95}
-                      style={[
-                        s.shiftChip,
-                        isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
-                      ]}
-                      onPress={() => setShift(sh)}
-                      accessibilityRole="button"
+                      style={[s.shiftChip, selected ? s.shiftChipSelected : s.shiftChipUnselected]}
+                      onPress={() => setMachineId(machine.id)}
                     >
                       <Text
-                        style={[
-                          s.shiftChipText,
-                          isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
-                        ]}
+                        numberOfLines={1}
+                        style={[s.shiftChipText, selected ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}
                       >
-                        {sh}
+                        {machine.name}
                       </Text>
                     </PressableMotion>
                   );
                 })}
               </View>
+
+              <Text style={s.subSectionTitle}>Shift (optional)</Text>
+              <View style={s.shiftsRow}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.shiftChip, !structuredShiftId ? s.shiftChipSelected : s.shiftChipUnselected]}
+                  onPress={() => setStructuredShiftId('')}
+                >
+                  <Text style={[s.shiftChipText, !structuredShiftId ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}>None</Text>
+                </PressableMotion>
+                {structuredShiftOptions.data.map((row) => {
+                  const selected = structuredShiftId === row.id;
+                  return (
+                    <PressableMotion
+                      key={row.id}
+                      scaleOnPress={0.95}
+                      style={[s.shiftChip, selected ? s.shiftChipSelected : s.shiftChipUnselected]}
+                      onPress={() => {
+                        setStructuredShiftId(row.id);
+                        setShift(row.name);
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[s.shiftChipText, selected ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}
+                      >
+                        {row.name}
+                      </Text>
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+
+              <Text style={s.subSectionTitle}>Supervisor (optional)</Text>
+              <View style={s.shiftsRow}>
+                <PressableMotion
+                  scaleOnPress={0.95}
+                  style={[s.shiftChip, !supervisorUserId ? s.shiftChipSelected : s.shiftChipUnselected]}
+                  onPress={() => setSupervisorUserId('')}
+                >
+                  <Text style={[s.shiftChipText, !supervisorUserId ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}>None</Text>
+                </PressableMotion>
+                {eligibleSupervisors.map((person) => {
+                  const selected = supervisorUserId === person.id;
+                  return (
+                    <PressableMotion
+                      key={person.id}
+                      scaleOnPress={0.95}
+                      style={[s.shiftChip, selected ? s.shiftChipSelected : s.shiftChipUnselected]}
+                      onPress={() => setSupervisorUserId(person.id)}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[s.shiftChipText, selected ? s.shiftChipTextSelected : s.shiftChipTextUnselected]}
+                      >
+                        {person.fullName}
+                      </Text>
+                    </PressableMotion>
+                  );
+                })}
+              </View>
+
+              <Text style={s.subSectionTitle}>Planned quantity (optional)</Text>
+              <View style={s.qtyInputRow}>
+                <TextInput
+                  style={s.qtyInput}
+                  value={plannedQuantity}
+                  onChangeText={setPlannedQuantity}
+                  placeholder="Target"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="number-pad"
+                />
+                <View style={s.qtyUnitBadge}>
+                  <Text style={s.qtyUnitText}>pcs</Text>
+                </View>
+              </View>
+
+              {machineOptions.isCached || structuredShiftOptions.isCached || supervisorOptions.isCached ? (
+                <Text style={s.contextCacheNote}>
+                  Showing last verified production options while offline. Server access is rechecked during sync.
+                </Text>
+              ) : null}
+            </View>
+
+            {/* 3D. LEGACY SHIFT FALLBACK & DATE */}
+            <View style={[s.sectionCard, { marginTop: 14 }]}>
+              {/* Legacy Shift fallback for old clients/records */}
+              {!structuredShiftId ? (
+                <>
+                  <Text style={s.subSectionTitle}>
+                    {t('production.shift', { defaultValue: 'Legacy shift (optional)' })}
+                  </Text>
+                  <View style={s.shiftsRow}>
+                    {SHIFTS.map((sh) => {
+                      const isSelected = shift === sh;
+                      return (
+                        <PressableMotion
+                          key={sh}
+                          scaleOnPress={0.95}
+                          style={[
+                            s.shiftChip,
+                            isSelected ? s.shiftChipSelected : s.shiftChipUnselected,
+                          ]}
+                          onPress={() => setShift(sh)}
+                          accessibilityRole="button"
+                        >
+                          <Text
+                            style={[
+                              s.shiftChipText,
+                              isSelected ? s.shiftChipTextSelected : s.shiftChipTextUnselected,
+                            ]}
+                          >
+                            {sh}
+                          </Text>
+                        </PressableMotion>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
 
               {/* Production Date Selector */}
               <View style={s.dateSectionHeader}>
@@ -1970,6 +2269,16 @@ const s = StyleSheet.create({
   },
   shiftChipTextUnselected: {
     color: '#64748B',
+  },
+
+  contextCacheNote: {
+    color: '#92400E',
+    fontSize: 10.5,
+    lineHeight: 16,
+    marginTop: 2,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 9,
+    padding: 8,
   },
 
   /* Production Date */

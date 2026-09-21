@@ -28,22 +28,47 @@ import {
   IconShieldAlert,
   PeopleHeaderIllustration,
 } from '@/design-system/components/BrickIcons';
+import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import {
   formatCurrencyINR,
   formatDate,
   type SupportedLocale,
 } from '@/core/i18n';
+import { customerCommunicationApi, type CustomerShareType } from '@/modules/customer-communication/api';
+import { MobileShareComposer } from '@/modules/customer-communication/MobileShareComposer';
+import {
+  buildReceiptShareMessage,
+  buildStatementShareMessage,
+  openWhatsAppMessage,
+  shareAuthenticatedPdf,
+} from '@/modules/customer-communication/share';
 import { customersApi } from './api';
 
 type HistoryTab = 'PAYMENTS' | 'SETTLEMENTS';
+
+type ShareDraft = {
+  type: CustomerShareType;
+  entityId: string;
+  title: string;
+  message: string;
+  mobile?: string | null;
+  path: string;
+  fileName: string;
+};
 
 export function CustomerDetailScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const locale = (useAppStore((s) => s.locale) ?? 'en-IN') as SupportedLocale;
+  const user = useAuthAccessStore((s) => s.user);
+  const canManageCustomerFinance = user?.role.name === 'Owner' || user?.role.name === 'Manager';
 
   const [activeHistoryTab, setActiveHistoryTab] = useState<HistoryTab>('PAYMENTS');
+  const [shareDraft, setShareDraft] = useState<ShareDraft | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
 
   const customer = useQuery({
     queryKey: ['customers', 'detail', id],
@@ -78,6 +103,133 @@ export function CustomerDetailScreen() {
   const paymentRows = payments.data?.rows ?? [];
   const settlementRows = settlements.data?.rows ?? [];
 
+  const resetShareFeedback = () => {
+    setShareStatus(null);
+    setShareError(null);
+  };
+
+  const prepareStatement = async () => {
+    if (!id || !c) return;
+    setShareBusy(true);
+    resetShareFeedback();
+    try {
+      const tenant = await customerCommunicationApi.tenant();
+      setShareDraft({
+        type: 'STATEMENT',
+        entityId: id,
+        title: 'Share customer statement',
+        message: buildStatementShareMessage({
+          businessName: tenant.businessName,
+          customerName: c.name,
+          outstanding: sm?.currentOutstanding ?? 0,
+        }),
+        mobile: c.mobile,
+        path: `/customer-statements/${id}/pdf`,
+        fileName: `customer-statement-${c.name}.pdf`,
+      });
+    } catch (error: any) {
+      setShareError(error?.userMessage ?? error?.message ?? 'Unable to prepare statement sharing.');
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const prepareReminder = async () => {
+    if (!id) return;
+    setShareBusy(true);
+    resetShareFeedback();
+    try {
+      const preview = await customerCommunicationApi.reminderPreview(id);
+      setShareDraft({
+        type: 'OUTSTANDING_REMINDER',
+        entityId: id,
+        title: 'Send outstanding reminder',
+        message: preview.message,
+        mobile: preview.mobile,
+        path: `/customer-statements/${id}/pdf`,
+        fileName: `customer-statement-${preview.customerName}.pdf`,
+      });
+    } catch (error: any) {
+      setShareError(
+        error?.code === 'CUSTOMER_NO_OUTSTANDING'
+          ? 'This customer has no outstanding amount. A payment reminder was not created.'
+          : error?.userMessage ?? error?.message ?? 'Unable to prepare the reminder.',
+      );
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const prepareReceipt = async (paymentId: string) => {
+    setShareBusy(true);
+    resetShareFeedback();
+    try {
+      const receipt = await customerCommunicationApi.paymentReceipt(paymentId);
+      setShareDraft({
+        type: 'PAYMENT_RECEIPT',
+        entityId: paymentId,
+        title: receipt.payment.status === 'REVERSED' ? 'Share reversed payment receipt' : 'Share payment receipt',
+        message: buildReceiptShareMessage({
+          businessName: receipt.businessName,
+          customerName: receipt.payment.customer.name,
+          receiptNumber: receipt.receiptNumber,
+          amount: receipt.payment.amount,
+          currentOutstanding: receipt.currentOutstanding,
+          status: receipt.payment.status,
+        }),
+        mobile: receipt.payment.customer.mobile,
+        path: `/customer-payments/${paymentId}/receipt/pdf`,
+        fileName: `${receipt.receiptNumber}.pdf`,
+      });
+    } catch (error: any) {
+      setShareError(error?.userMessage ?? error?.message ?? 'Unable to prepare the payment receipt.');
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const recordShare = async (draft: ShareDraft) => {
+    await customerCommunicationApi.recordShareStarted(draft.type, draft.entityId).catch(() => undefined);
+  };
+
+  const sharePdf = async (_editedMessage: string) => {
+    if (!shareDraft) return;
+    setShareBusy(true);
+    resetShareFeedback();
+    try {
+      const status = await shareAuthenticatedPdf({
+        path: shareDraft.path,
+        fileName: shareDraft.fileName,
+        title: shareDraft.title,
+      });
+      setShareStatus(status);
+      await recordShare(shareDraft);
+    } catch (error: any) {
+      setShareError(error?.userMessage ?? error?.message ?? 'Unable to open native document sharing.');
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const shareWhatsApp = async (editedMessage: string) => {
+    if (!shareDraft) return;
+    setShareBusy(true);
+    resetShareFeedback();
+    try {
+      const status = await openWhatsAppMessage({
+        message: editedMessage,
+        mobile: shareDraft.mobile,
+        title: shareDraft.title,
+      });
+      setShareStatus(status);
+      await recordShare(shareDraft);
+    } catch (error: any) {
+      setShareError(error?.userMessage ?? error?.message ?? 'Unable to open WhatsApp sharing.');
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
   return (
     <View style={s.outerContainer}>
       <Screen scroll={false} style={s.screenSafeArea} contentStyle={s.screenContent}>
@@ -96,6 +248,8 @@ export function CustomerDetailScreen() {
           contentContainerStyle={s.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {shareError && !shareDraft ? <View style={s.shareErrorBanner}><Text style={s.shareErrorText}>{shareError}</Text></View> : null}
+          {shareStatus && !shareDraft ? <View style={s.shareStatusBanner}><Text style={s.shareStatusText}>{shareStatus}</Text></View> : null}
           {customer.isLoading ? (
             <ShimmerProvider>
               <View style={s.skeletonStack}>
@@ -202,21 +356,23 @@ export function CustomerDetailScreen() {
               {/* 3. Action Buttons Bar */}
               <MotionView delay={50} duration={240} translateY={4}>
                 <View style={s.actionsBar}>
-                  <PressableMotion
-                    scaleOnPress={0.96}
-                    style={s.primaryActionBtn}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/customers/[id]/payment',
-                        params: { id: id! },
-                      })
-                    }
-                  >
-                    <IconHandRupeePayment size={16} color="#FFFFFF" />
-                    <Text style={s.primaryActionBtnText}>
-                      {t('customers.receive', { defaultValue: 'Receive money' })}
-                    </Text>
-                  </PressableMotion>
+                  {canManageCustomerFinance ? (
+                    <PressableMotion
+                      scaleOnPress={0.96}
+                      style={s.primaryActionBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/customers/[id]/payment',
+                          params: { id: id! },
+                        })
+                      }
+                    >
+                      <IconHandRupeePayment size={16} color="#FFFFFF" />
+                      <Text style={s.primaryActionBtnText}>
+                        {t('customers.receive', { defaultValue: 'Receive money' })}
+                      </Text>
+                    </PressableMotion>
+                  ) : null}
 
                   <PressableMotion
                     scaleOnPress={0.96}
@@ -234,20 +390,43 @@ export function CustomerDetailScreen() {
                     </Text>
                   </PressableMotion>
 
+                  {canManageCustomerFinance ? (
+                    <PressableMotion
+                      scaleOnPress={0.96}
+                      style={s.secondaryActionBtn}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/customers/[id]/edit',
+                          params: { id: id! },
+                        })
+                      }
+                    >
+                      <Pencil size={14} color="#475569" strokeWidth={2.2} />
+                      <Text style={[s.secondaryActionBtnText, { color: '#475569' }]}>
+                        {t('customers.edit', { defaultValue: 'Edit customer' })}
+                      </Text>
+                    </PressableMotion>
+                  ) : null}
+                </View>
+              </MotionView>
+
+              <MotionView delay={60} duration={240} translateY={4}>
+                <View style={s.communicationBar}>
                   <PressableMotion
                     scaleOnPress={0.96}
-                    style={s.secondaryActionBtn}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/customers/[id]/edit',
-                        params: { id: id! },
-                      })
-                    }
+                    style={s.shareActionBtn}
+                    disabled={shareBusy}
+                    onPress={() => void prepareStatement()}
                   >
-                    <Pencil size={14} color="#475569" strokeWidth={2.2} />
-                    <Text style={[s.secondaryActionBtnText, { color: '#475569' }]}>
-                      {t('customers.edit', { defaultValue: 'Edit customer' })}
-                    </Text>
+                    <Text style={s.shareActionText}>{shareBusy ? 'Preparing...' : 'Share Statement'}</Text>
+                  </PressableMotion>
+                  <PressableMotion
+                    scaleOnPress={0.96}
+                    style={[s.reminderActionBtn, due <= 0 && s.actionDisabled]}
+                    disabled={shareBusy || due <= 0}
+                    onPress={() => void prepareReminder()}
+                  >
+                    <Text style={s.reminderActionText}>Send Reminder</Text>
                   </PressableMotion>
                 </View>
               </MotionView>
@@ -341,27 +520,37 @@ export function CustomerDetailScreen() {
                                 </View>
                               </View>
 
-                              {p.status === 'ACTIVE' && (
+                              <View style={s.historyActionsRow}>
                                 <PressableMotion
                                   scaleOnPress={0.96}
-                                  style={s.reverseBtn}
-                                  onPress={() =>
-                                    router.push({
-                                      pathname: '/customers/[id]/reverse',
-                                      params: {
-                                        id: id!,
-                                        kind: 'payment',
-                                        targetId: p.id,
-                                      },
-                                    })
-                                  }
+                                  style={s.receiptBtn}
+                                  disabled={shareBusy}
+                                  onPress={() => void prepareReceipt(p.id)}
                                 >
-                                  <RotateCcw size={12} color="#DC2626" strokeWidth={2.2} />
-                                  <Text style={s.reverseBtnText}>
-                                    {t('customers.reverse', { defaultValue: 'Reverse' })}
-                                  </Text>
+                                  <Text style={s.receiptBtnText}>Share Receipt</Text>
                                 </PressableMotion>
-                              )}
+                                {canManageCustomerFinance && p.status === 'ACTIVE' ? (
+                                  <PressableMotion
+                                    scaleOnPress={0.96}
+                                    style={s.reverseBtn}
+                                    onPress={() =>
+                                      router.push({
+                                        pathname: '/customers/[id]/reverse',
+                                        params: {
+                                          id: id!,
+                                          kind: 'payment',
+                                          targetId: p.id,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <RotateCcw size={12} color="#DC2626" strokeWidth={2.2} />
+                                    <Text style={s.reverseBtnText}>
+                                      {t('customers.reverse', { defaultValue: 'Reverse' })}
+                                    </Text>
+                                  </PressableMotion>
+                                ) : null}
+                              </View>
                             </View>
                           );
                         })}
@@ -410,7 +599,7 @@ export function CustomerDetailScreen() {
                                 </View>
                               </View>
 
-                              {x.status === 'ACTIVE' && (
+                              {canManageCustomerFinance && x.status === 'ACTIVE' && (
                                 <PressableMotion
                                   scaleOnPress={0.96}
                                   style={s.reverseBtn}
@@ -443,6 +632,21 @@ export function CustomerDetailScreen() {
           )}
         </ScrollView>
       </Screen>
+
+      <MobileShareComposer
+        visible={Boolean(shareDraft)}
+        title={shareDraft?.title ?? 'Share'}
+        initialMessage={shareDraft?.message ?? ''}
+        busy={shareBusy}
+        statusMessage={shareStatus}
+        errorMessage={shareError}
+        onClose={() => {
+          setShareDraft(null);
+          resetShareFeedback();
+        }}
+        onSharePdf={sharePdf}
+        onWhatsApp={shareWhatsApp}
+      />
     </View>
   );
 }
@@ -477,6 +681,22 @@ const s = StyleSheet.create({
   skeletonStack: {
     gap: 12,
   },
+  shareErrorBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+    padding: 11,
+  },
+  shareErrorText: { color: '#B91C1C', fontSize: 12.5, fontWeight: '700' },
+  shareStatusBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    backgroundColor: '#F0FDF4',
+    padding: 11,
+  },
+  shareStatusText: { color: '#15803D', fontSize: 12.5, fontWeight: '700' },
 
   /* Profile Card */
   profileCard: {
@@ -630,6 +850,28 @@ const s = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
   },
+  communicationBar: { flexDirection: 'row', gap: 8 },
+  shareActionBtn: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    backgroundColor: '#F0FDF4',
+  },
+  shareActionText: { color: '#15803D', fontSize: 12.5, fontWeight: '800' },
+  reminderActionBtn: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: '#0D8A58',
+  },
+  reminderActionText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' },
+  actionDisabled: { opacity: 0.45 },
 
   /* History Section */
   historySection: {
@@ -721,6 +963,17 @@ const s = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
+  historyActionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
+  receiptBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: 7,
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  receiptBtnText: { color: '#15803D', fontSize: 11, fontWeight: '800' },
   reverseBtn: {
     flexDirection: 'row',
     alignItems: 'center',

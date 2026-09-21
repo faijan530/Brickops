@@ -23,9 +23,14 @@ export class AuthRepository {
     return prisma.session.create({ data: input });
   }
 
-  async revokeSessionById(sessionId: string): Promise<void> {
+  async revokeSessionById(sessionId: string, tenantId: string, userId: string): Promise<void> {
     await prisma.session.updateMany({
-      where: { id: sessionId, status: "ACTIVE" },
+      where: {
+        id: sessionId,
+        tenantId,
+        userId,
+        status: "ACTIVE"
+      },
       data: { status: "REVOKED", revokedAt: new Date() }
     });
   }

@@ -29,7 +29,7 @@ export class CashierController {
 
   listUsers = async (req: Request, res: Response): Promise<void> => {
     const plantId = typeof req.query.plantId === "string" ? req.query.plantId : undefined;
-    const users = await this.service.listUsers(req.auth!.tenantId, plantId);
+    const users = await this.service.listUsers(req.auth!.tenantId, req.auth!.userId, plantId);
     successResponse(res, "Users fetched successfully", users);
   };
 

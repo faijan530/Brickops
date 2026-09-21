@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
   ClipboardList,
+  History,
   HardHat,
   Layers,
   ShieldAlert,
@@ -29,7 +30,7 @@ interface ToolItem {
   defaultTitle: string;
   descriptionKey: string;
   defaultDescription: string;
-  route: '/production/recipes' | '/production/ledger' | '/production/damage' | '/production/labour';
+  route: '/production/recipes' | '/production/history' | '/production/ledger' | '/production/damage' | '/production/labour';
   accentColor: string;
   tileBg: string;
   tileBorder: string;
@@ -37,6 +38,18 @@ interface ToolItem {
 }
 
 const PRODUCTION_TOOLS: ToolItem[] = [
+  {
+    id: 'history',
+    titleKey: 'production.history',
+    defaultTitle: 'Production history',
+    descriptionKey: 'production.historyDesc',
+    defaultDescription: 'Review, reverse & correct production',
+    route: '/production/history',
+    accentColor: '#0F766E',
+    tileBg: '#F0FDFA',
+    tileBorder: '#CCFBF1',
+    icon: ({ size, color }) => <History size={size} color={color} strokeWidth={2.2} />,
+  },
   {
     id: 'recipes',
     titleKey: 'production.recipes',

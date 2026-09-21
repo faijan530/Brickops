@@ -1,6 +1,19 @@
 import { apiClient } from "@/services/api/client";
 import { ApiResponse } from "@/types/api";
 
+const fileNameFromDisposition = (disposition: string, fallback: string) => {
+  const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (utf8) {
+    try {
+      return decodeURIComponent(utf8.replace(/^["']|["']$/g, ""));
+    } catch {
+      // Fall back to the ASCII filename below.
+    }
+  }
+  const ascii = disposition.match(/filename="([^"]+)"/i)?.[1];
+  return ascii || fallback;
+};
+
 export type CustomerPaymentMethod = "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
 export type CustomerReceivablePaymentStatus = "DUE" | "PAID";
 export type CustomerPaymentStatus = "ACTIVE" | "REVERSED";
@@ -291,10 +304,9 @@ export const downloadCustomerOutstandingPdf = async (params?: {
     responseType: "blob"
   });
   const disposition = String(response.headers["content-disposition"] ?? "");
-  const match = disposition.match(/filename="([^"]+)"/i);
   return {
     blob: response.data as Blob,
-    fileName: match?.[1] ?? "brickops-customer-outstanding-report.pdf"
+    fileName: fileNameFromDisposition(disposition, "brickops-customer-outstanding-report.pdf")
   };
 };
 
@@ -308,5 +320,9 @@ export const downloadCustomerStatementPdf = async (customerId: string, params?: 
     params,
     responseType: "blob"
   });
-  return response.data as Blob;
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  return {
+    blob: response.data as Blob,
+    fileName: fileNameFromDisposition(disposition, `customer-statement-${customerId}.pdf`)
+  };
 };

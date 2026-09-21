@@ -2,6 +2,10 @@ import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { GstTaxService, stateCodeFrom } from "../../sales/service/gst-tax.service";
 
 type InvoiceProfileRow = {
@@ -74,13 +78,12 @@ export class InvoiceProfileService {
     });
     if (!plant) throw new AppError("Plant not found", 404, "PLANT_NOT_FOUND");
 
-    const memberships = await prisma.userPlant.findMany({
-      where: { tenantId, userId },
-      select: { plantId: true }
-    });
-    if (memberships.length > 0 && !memberships.some((row) => row.plantId === plantId)) {
-      throw new AppError("You are not authorized to manage invoice settings for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
-    }
+    const scope = await resolveOperationalPlantScope(tenantId, userId);
+    assertOperationalPlantAccess(
+      scope,
+      plantId,
+      "You are not authorized to manage invoice settings for this plant"
+    );
     return plant;
   }
 
@@ -98,7 +101,20 @@ export class InvoiceProfileService {
   async getProfile(tenantId: string, userId: string, plantId: string) {
     const plant = await this.assertPlantAccess(tenantId, userId, plantId);
     const [tenant, profile, registration] = await Promise.all([
-      prisma.tenant.findFirst({ where: { id: tenantId, deletedAt: null }, select: { businessName: true, gstin: true } }),
+      prisma.tenant.findFirst({
+        where: { id: tenantId, deletedAt: null },
+        select: {
+          businessName: true,
+          legalName: true,
+          gstin: true,
+          address: true,
+          state: true,
+          district: true,
+          pincode: true,
+          mobile: true,
+          email: true
+        }
+      }),
       this.getSavedProfile(tenantId, plantId),
       this.gstTaxService.getRegistration({ tenantId, plantId })
     ]);
@@ -109,16 +125,16 @@ export class InvoiceProfileService {
       tenantId,
       plantId,
       businessName: registration?.tradeName ?? tenant.businessName,
-      legalName: registration?.legalName ?? null,
-      addressLine1: registration?.address ?? plant.address,
+      legalName: registration?.legalName ?? tenant.legalName ?? null,
+      addressLine1: registration?.address ?? tenant.address ?? plant.address,
       addressLine2: null,
       city: "",
-      district: plant.district || null,
-      state: plant.state,
-      stateCode: registration?.stateCode ?? stateCodeFrom(plant.state, registration?.gstin ?? tenant.gstin),
-      postalCode: "",
-      phone: plant.mobile ?? null,
-      email: null,
+      district: (tenant.district ?? plant.district) || null,
+      state: tenant.state ?? plant.state,
+      stateCode: registration?.stateCode ?? stateCodeFrom(tenant.state ?? plant.state, registration?.gstin ?? tenant.gstin),
+      postalCode: tenant.pincode ?? "",
+      phone: tenant.mobile ?? plant.mobile ?? null,
+      email: tenant.email ?? null,
       invoiceTerms: null,
       createdAt: null,
       updatedAt: null

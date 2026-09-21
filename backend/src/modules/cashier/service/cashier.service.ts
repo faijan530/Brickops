@@ -5,27 +5,29 @@ import {
   CashierFundingSourceType
 } from "../repository/cashier.repository";
 import { AuditRepository } from "../../audit/repository/audit.repository";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 
 export class CashierService {
   private readonly repo = new CashierRepository();
   private readonly auditRepo = new AuditRepository();
 
-  private async getAuthorizedPlants(tenantId: string, userId: string): Promise<string[]> {
-    const memberships = await prisma.userPlant.findMany({
-      where: { tenantId, userId, isActive: true },
-      select: { plantId: true }
-    });
-    return memberships.map((m) => m.plantId);
+  private getPlantScope(tenantId: string, userId: string) {
+    return resolveOperationalPlantScope(tenantId, userId);
   }
 
-  private ensurePlantAccess(authorizedPlantIds: string[], plantId: string) {
-    if (authorizedPlantIds.length > 0 && !authorizedPlantIds.includes(plantId)) {
-      throw new AppError(
-        "You are not authorized to perform actions for this plant",
-        403,
-        "PLANT_ACCESS_FORBIDDEN"
-      );
-    }
+  private ensurePlantAccess(
+    scope: Awaited<ReturnType<typeof resolveOperationalPlantScope>>,
+    plantId: string
+  ) {
+    assertOperationalPlantAccess(
+      scope,
+      plantId,
+      "You are not authorized to perform actions for this plant"
+    );
   }
 
   async create(
@@ -39,8 +41,8 @@ export class CashierService {
       ipAddress?: string;
     }
   ) {
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
-    this.ensurePlantAccess(authorizedPlants, input.plantId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, input.plantId);
 
     const [targetUser, plant] = await Promise.all([
       this.repo.findUser(tenantId, input.userId),
@@ -107,8 +109,8 @@ export class CashierService {
     const cashier = await this.repo.findById(tenantId, cashierId);
     if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
 
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
-    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, cashier.plantId);
 
     if (input.isActive !== undefined) {
       await this.repo.update(tenantId, cashierId, input.isActive);
@@ -128,27 +130,25 @@ export class CashierService {
   }
 
   async list(tenantId: string, userId: string, plantId?: string) {
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
     if (plantId) {
-      this.ensurePlantAccess(authorizedPlants, plantId);
+      this.ensurePlantAccess(plantScope, plantId);
       return this.repo.list(tenantId, plantId);
     }
 
-    // If user has plant restrictions, filter by their authorized plants
-    if (authorizedPlants.length > 0) {
-      const allList = await this.repo.list(tenantId);
-      return allList.filter((row) => authorizedPlants.includes(row.plantId));
-    }
+    if (plantScope.allPlants) return this.repo.list(tenantId);
+    if (plantScope.plantIds.length === 0) return [];
 
-    return this.repo.list(tenantId);
+    const allList = await this.repo.list(tenantId);
+    return allList.filter((row) => plantScope.plantIds.includes(row.plantId));
   }
 
   async getSummary(tenantId: string, userId: string, cashierId: string) {
     const cashier = await this.repo.findById(tenantId, cashierId);
     if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
 
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
-    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, cashier.plantId);
 
     return this.repo.getSummary(tenantId, cashierId);
   }
@@ -169,8 +169,8 @@ export class CashierService {
     const cashier = await this.repo.findById(tenantId, cashierId);
     if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
 
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
-    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, cashier.plantId);
 
     return this.repo.getLedger(tenantId, cashierId, query.page, query.pageSize, {
       transactionType: query.transactionType,
@@ -180,7 +180,11 @@ export class CashierService {
     });
   }
 
-  async listUsers(tenantId: string, plantId?: string) {
+  async listUsers(tenantId: string, userId: string, plantId?: string) {
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    if (plantId) this.ensurePlantAccess(plantScope, plantId);
+    if (!plantScope.allPlants && plantScope.plantIds.length === 0) return [];
+
     const users = await prisma.user.findMany({
       where: {
         tenantId,
@@ -195,7 +199,13 @@ export class CashierService {
                 none: { plantId, isActive: true }
               }
             }
-          : {})
+          : !plantScope.allPlants
+            ? {
+                memberships: {
+                  some: { plantId: { in: plantScope.plantIds }, isActive: true }
+                }
+              }
+            : {})
       },
       select: {
         id: true,
@@ -242,8 +252,8 @@ export class CashierService {
     if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
     if (!cashier.isActive) throw new AppError("Cashier is inactive", 400, "CASHIER_INACTIVE");
 
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
-    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, cashier.plantId);
 
     const amount = new Prisma.Decimal(input.amount);
     const transactionDate = new Date(input.transactionDate);
@@ -312,8 +322,8 @@ export class CashierService {
     const cashier = await this.repo.findById(tenantId, input.cashierId);
     if (!cashier) throw new AppError("Cashier not found", 404, "CASHIER_NOT_FOUND");
 
-    const authorizedPlants = await this.getAuthorizedPlants(tenantId, userId);
-    this.ensurePlantAccess(authorizedPlants, cashier.plantId);
+    const plantScope = await this.getPlantScope(tenantId, userId);
+    this.ensurePlantAccess(plantScope, cashier.plantId);
 
     const receivedByUser = await this.repo.findUser(tenantId, input.receivedByUserId);
     if (!receivedByUser) throw new AppError("Received by user not found or inactive", 404, "USER_NOT_FOUND");
@@ -342,6 +352,15 @@ export class CashierService {
         referenceType: "CASH_HANDOVER",
         referenceId: result.handover.id
       }
+    });
+
+    await businessNotificationHooks.cashHandoverRecorded({
+      tenantId,
+      actorUserId: userId,
+      plantId: cashier.plantId,
+      handoverId: result.handover.id,
+      receivedByUserId: input.receivedByUserId,
+      amount: input.amount
     });
 
     return result.handover;

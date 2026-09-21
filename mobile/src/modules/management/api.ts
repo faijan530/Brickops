@@ -6,6 +6,10 @@ export type PlantOption = {
   address?: string;
   state?: string;
   district?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  timezone?: string | null;
+  isDefault?: boolean;
   status?: 'ACTIVE' | 'INACTIVE';
   responsibleUserId?: string | null;
   responsibleUser?: { id: string; fullName: string; role?: { name: string } } | null;
@@ -17,6 +21,9 @@ export type CreatePlantPayload = {
   state: string;
   district: string;
   mobile?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  timezone?: string | null;
 };
 
 export type RoleOption = { id: string; name: string };
@@ -64,6 +71,13 @@ export const managementApi = {
       method: 'PATCH',
       body: JSON.stringify({ responsibleUserId })
     }),
+  updatePlantMetadata: (plantId: string, patch: Partial<Pick<PlantOption, 'latitude' | 'longitude' | 'timezone'>>) =>
+    apiRequest<PlantOption>(`/plants/${plantId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch)
+    }),
+  setDefaultPlant: (plantId: string) =>
+    apiRequest<PlantOption>(`/plants/${plantId}/set-default`, { method: 'POST' }),
   staff: (params: Record<string, string | number | undefined> = {}) =>
     apiRequest<{ rows: Staff[]; total: number; page: number; pageSize: number }>(`/staff${qs({ page: 1, pageSize: 100, ...params })}`),
   createStaff: (payload: {

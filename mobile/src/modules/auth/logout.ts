@@ -5,10 +5,12 @@ import { useAuthAccessStore } from '@/core/auth/access-state';
 import { useAppStore } from '@/core/state/app-store';
 import { queryClient } from '@/core/query/query-client';
 import { unregisterBackgroundSyncTask } from '@/core/sync/background-sync';
+import { unregisterExpoPushDevice } from '@/modules/notifications/push';
 
 export async function logoutCurrentAccount(): Promise<void> {
   const credentials = await readSessionCredentials();
   if (credentials) {
+    try { await unregisterExpoPushDevice(); } catch { /* push cleanup must not block logout */ }
     try { await authApi.logout(credentials.sessionId); } catch { /* local logout must still complete */ }
   }
   await unregisterBackgroundSyncTask();

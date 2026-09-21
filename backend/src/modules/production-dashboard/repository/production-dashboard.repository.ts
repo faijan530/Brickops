@@ -29,7 +29,8 @@ function productionWhere(filters: SummaryFilters): Prisma.ProductionWhereInput {
     productionDate: {
       gte: filters.range.from,
       lte: filters.range.to
-    }
+    },
+    status: "POSTED"
   };
 }
 
@@ -54,7 +55,10 @@ export class ProductionDashboardRepository {
       finishedStockTotals,
       finishedStockPlantWise,
       labourTotals,
-      labourPlantWise
+      labourPlantWise,
+      reversedCount,
+      overrideCount,
+      directCostTotals
     ] = await Promise.all([
       prisma.production.aggregate({
         where: {
@@ -64,7 +68,8 @@ export class ProductionDashboardRepository {
           productionDate: {
             gte: new Date(new Date().setHours(0, 0, 0, 0)),
             lte: new Date(new Date().setHours(23, 59, 59, 999))
-          }
+          },
+          status: "POSTED"
         },
         _sum: { quantityProduced: true }
       }),
@@ -95,6 +100,34 @@ export class ProductionDashboardRepository {
         by: ["plantId"],
         where: labourWhere(filters),
         _sum: { wageAmount: true, workerCount: true },
+        _count: { _all: true }
+      }),
+      prisma.production.count({
+        where: {
+          tenantId: filters.tenantId,
+          ...(filters.plantId ? { plantId: filters.plantId } : {}),
+          ...(filters.plantIds && !filters.plantId ? { plantId: { in: filters.plantIds } } : {}),
+          productionDate: { gte: filters.range.from, lte: filters.range.to },
+          status: "REVERSED"
+        }
+      }),
+      prisma.production.count({
+        where: {
+          ...productionWhere(filters),
+          materialConsumptions: { some: { isOverridden: true } }
+        }
+      }),
+      prisma.productionCostSnapshot.aggregate({
+        where: {
+          tenantId: filters.tenantId,
+          calculationVersion: { gte: 2 },
+          production: productionWhere(filters)
+        },
+        _sum: {
+          totalMaterialCost: true,
+          labourCost: true,
+          totalDirectCost: true
+        },
         _count: { _all: true }
       })
     ]);
@@ -137,6 +170,14 @@ export class ProductionDashboardRepository {
           plantName: plantNameById.get(row.plantId) ?? "Unknown plant",
           damagedQuantity: String(row._sum.damagedQuantity ?? 0)
         }))
+      },
+      operationsSummary: {
+        reversedProductionCount: reversedCount,
+        productionWithOverridesCount: overrideCount,
+        costedProductionCount: directCostTotals._count._all,
+        totalMaterialCost: String(directCostTotals._sum.totalMaterialCost ?? 0),
+        linkedLabourCost: String(directCostTotals._sum.labourCost ?? 0),
+        knownDirectCost: String(directCostTotals._sum.totalDirectCost ?? 0)
       },
       labourCostSummary: {
         totalWageAmount: String(labourTotals._sum.wageAmount ?? 0),

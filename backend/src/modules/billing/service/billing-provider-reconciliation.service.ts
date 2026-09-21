@@ -1,6 +1,7 @@
 import { Prisma, type SubscriptionStatus } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
 import { prisma } from "../../../core/prisma/client";
+import { enqueueSubscriptionTransitionNotification } from "../../notifications/service/subscription-transition-notification";
 import { getBillingProvider } from "../provider/billing-provider.factory";
 import type { ProviderSubscriptionSnapshot } from "../provider/payment-provider";
 import { BillingChangeReconciliationService } from "./billing-change-reconciliation.service";
@@ -101,7 +102,7 @@ export class BillingProviderReconciliationService {
       if (transition.status === "ACTIVE" && ["PAST_DUE", "GRACE", "SUSPENDED"].includes(previousStatus) && !paidEvidenceRecovered) {
         return { applied: true, internalStatusChanged: false, providerStatus: snapshot.status, internalStatus: previousStatus, actionRequired: "OUTSTANDING_PAYMENT_REQUIRED" };
       }
-      await tx.tenantSubscription.update({
+      const after = await tx.tenantSubscription.update({
         where: { tenantId: locked.tenantId },
         data: {
           status: transition.status,
@@ -129,6 +130,13 @@ export class BillingProviderReconciliationService {
         },
         update: {}
       });
+
+      await enqueueSubscriptionTransitionNotification({
+        before: subscription,
+        after,
+        eventType: "PROVIDER_STATE_RECONCILED",
+        idempotencyKey
+      }, tx);
       return { applied: true, internalStatusChanged: previousStatus !== transition.status, previousStatus, status: transition.status };
     });
   }

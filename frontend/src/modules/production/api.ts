@@ -7,18 +7,81 @@ export interface ProductionDto {
   brickSizeId: string;
   productionDate: string;
   shift: string | null;
+  machineId?: string | null;
+  machineName?: string | null;
+  shiftId?: string | null;
+  shiftName?: string | null;
+  supervisorUserId?: string | null;
+  supervisorName?: string | null;
+  plannedQuantity?: string | null;
   quantityProduced: string;
   notes: string | null;
   idempotencyKey: string;
   recipeId?: string | null;
   recipeName?: string | null;
   recipeVersion?: number | null;
+  status?: "POSTED" | "REVERSED";
+  reversalReason?: string | null;
+  reversedAt?: string | null;
+  correctionOfProductionId?: string | null;
+  correction?: { id: string; status: "POSTED" | "REVERSED" } | null;
   costSnapshot?: ProductionCostSnapshotDto | null;
   createdAt: string;
   updatedAt: string;
   plant?: { id: string; name: string };
   brickSize?: { id: string; name: string; sizeLabel: string };
+  machine?: { id: string; name: string; code?: string | null; status: string } | null;
+  structuredShift?: { id: string; name: string; startTime?: string | null; endTime?: string | null; status: string } | null;
+  supervisor?: { id: string; fullName: string; status: string } | null;
   materialConsumptions?: ProductionMaterialConsumptionDto[];
+}
+
+export type ProductionHistoryFilters = {
+  page?: number;
+  pageSize?: number;
+  plantId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  brickSizeId?: string;
+  recipeId?: string;
+  machineId?: string;
+  shiftId?: string;
+  legacyShift?: string;
+  supervisorUserId?: string;
+  status?: "POSTED" | "REVERSED";
+  hasMaterialOverride?: boolean;
+};
+
+export interface ProductionHistoryFilterOptionsDto {
+  bricks: Array<{ id: string; name: string; sizeLabel: string; status: string }>;
+  recipes: Array<{ id: string; name: string; isActive: boolean; version: number }>;
+  machines: Array<{ id: string; name: string; code?: string | null; status: string }>;
+  shifts: Array<{ id: string; name: string; startTime?: string | null; endTime?: string | null; status: string }>;
+  supervisors: Array<{ id: string; fullName: string; status: string }>;
+  legacyShifts: string[];
+}
+
+export interface ProductionMachineDto {
+  id: string;
+  plantId: string;
+  name: string;
+  code?: string | null;
+  status: "ACTIVE" | "INACTIVE";
+}
+
+export interface ProductionSupervisorDto {
+  id: string;
+  fullName: string;
+  role: { name: string };
+}
+
+export interface ProductionShiftDto {
+  id: string;
+  plantId: string;
+  name: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  status: "ACTIVE" | "INACTIVE";
 }
 
 export interface ProductionMaterialConsumptionDto {
@@ -160,6 +223,14 @@ export interface ProductionDashboardSummaryDto {
     totalDamaged: string;
     plantWise: Array<{ plantId: string; plantName: string; availableQuantity: string; damagedQuantity: string }>;
   };
+  operationsSummary?: {
+    reversedProductionCount: number;
+    productionWithOverridesCount: number;
+    costedProductionCount: number;
+    totalMaterialCost: string;
+    linkedLabourCost: string;
+    knownDirectCost: string;
+  };
   labourCostSummary: {
     totalWageAmount: string;
     totalWorkerCount: number;
@@ -169,11 +240,44 @@ export interface ProductionDashboardSummaryDto {
 }
 
 export const productionApi = {
+  getHistoryFilterOptions: async (plantId?: string): Promise<ProductionHistoryFilterOptionsDto> => {
+    const res = await api.get<ApiResponse<ProductionHistoryFilterOptionsDto>>("/production-reports/history-filter-options", {
+      params: { plantId }
+    });
+    return res.data.data;
+  },
+
+  listSupervisors: async (plantId: string): Promise<ProductionSupervisorDto[]> => {
+    const res = await api.get<ApiResponse<ProductionSupervisorDto[]>>("/production-masters/supervisors", {
+      params: { plantId }
+    });
+    return res.data.data;
+  },
+
+  listMachines: async (plantId: string): Promise<ProductionMachineDto[]> => {
+    const res = await api.get<ApiResponse<ProductionMachineDto[]>>("/production-masters/machines", {
+      params: { plantId, status: "ACTIVE" }
+    });
+    return res.data.data;
+  },
+
+  listShifts: async (plantId: string): Promise<ProductionShiftDto[]> => {
+    const res = await api.get<ApiResponse<ProductionShiftDto[]>>("/production-masters/shifts", {
+      params: { plantId, status: "ACTIVE" }
+    });
+    return res.data.data;
+  },
+
   createProduction: async (data: {
     plantId: string;
     brickSizeId: string;
     productionDate: string;
     shift?: string;
+    machineId?: string;
+    shiftId?: string;
+    supervisorUserId?: string;
+    plannedQuantity?: number;
+    correctionOfProductionId?: string;
     quantityProduced: number;
     notes?: string;
     recipeId?: string;
@@ -186,7 +290,12 @@ export const productionApi = {
     return res.data;
   },
 
-  listProductions: async (params?: { page?: number; pageSize?: number; plantId?: string }): Promise<ProductionDto[]> => {
+  reverseProduction: async (id: string, data: { reason: string; idempotencyKey: string }): Promise<{ production: ProductionDto; reused: boolean }> => {
+    const res = await api.post<ApiResponse<{ production: ProductionDto; reused: boolean }>>(`/productions/${id}/reverse`, data);
+    return res.data.data;
+  },
+
+  listProductions: async (params?: ProductionHistoryFilters): Promise<ProductionDto[]> => {
     const res = await api.get<ApiResponse<ProductionDto[]>>("/productions", { params });
     return res.data.data;
   },

@@ -33,6 +33,17 @@ apiClient.interceptors.response.use(
       window.dispatchEvent(new CustomEvent("brickops:offline", { detail: mappedError.userMessage }));
     }
 
+    if (error.response?.status === 409 && mappedError.code === "ACTIVE_PLANT_RESELECTION_REQUIRED") {
+      useAuthStore.getState().setSessionPlantContext(null, true);
+      if (
+        typeof window !== "undefined"
+        && window.location.pathname !== "/dashboard/select-plant"
+      ) {
+        window.location.href = "/dashboard/select-plant";
+      }
+      return Promise.reject(mappedError);
+    }
+
     if (error.response?.status !== 401 || !originalRequest || originalRequest._retry || isAuthEndpoint(error.config?.url)) {
       return Promise.reject(mappedError);
     }
@@ -61,9 +72,18 @@ apiClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const response = await apiClient.post<ApiResponse<{ accessToken: string }>>("/auth/refresh", { refreshToken });
-      const newAccessToken = response.data.data.accessToken;
+      const response = await apiClient.post<ApiResponse<{
+        accessToken: string;
+        activePlantId: string | null;
+        plantReselectionRequired: boolean;
+      }>>("/auth/refresh", { refreshToken });
+      const refreshed = response.data.data;
+      const newAccessToken = refreshed.accessToken;
       useAuthStore.getState().setAccessToken(newAccessToken);
+      useAuthStore.getState().setSessionPlantContext(
+        refreshed.activePlantId ?? null,
+        refreshed.plantReselectionRequired ?? false
+      );
       queue.forEach(({ resolve }) => resolve(newAccessToken));
       queue = [];
       originalRequest.headers = originalRequest.headers ?? {};

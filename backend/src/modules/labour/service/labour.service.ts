@@ -1,5 +1,10 @@
 import { Prisma, LabourWorkType, LabourEntryMode, ExpensePaymentMethod } from "@prisma/client";
 import { AppError } from "../../../core/exceptions/app-error";
+import { businessNotificationHooks } from "../../notifications/service/business-notification-hooks";
+import {
+  assertOperationalPlantAccess,
+  resolveOperationalPlantScope
+} from "../../../shared/security/plant-scope";
 import { LabourRepository } from "../repository/labour.repository";
 
 export class LabourService {
@@ -10,15 +15,11 @@ export class LabourService {
   }
 
   private async checkPlantAccess(tenantId: string, userId: string, targetPlantId?: string): Promise<string[] | undefined> {
-    const userPlants = await this.repo.listUserPlants(tenantId, userId);
-    if (userPlants.length === 0) return undefined; // Admin/Owner with global access
-    const allowedPlantIds = userPlants.map((p) => p.plantId);
-
-    if (targetPlantId && !allowedPlantIds.includes(targetPlantId)) {
-      throw new AppError("You are not authorized for this plant", 403, "PLANT_ACCESS_FORBIDDEN");
+    const scope = await resolveOperationalPlantScope(tenantId, userId);
+    if (targetPlantId) {
+      assertOperationalPlantAccess(scope, targetPlantId, "You are not authorized for this plant");
     }
-
-    return allowedPlantIds;
+    return scope.allPlants ? undefined : scope.plantIds;
   }
 
   async listLabours(input: {
@@ -137,6 +138,7 @@ export class LabourService {
     userId: string;
     plantId: string;
     labourId: string;
+    productionId?: string;
     workDate: string;
     categoryId: string;
     entryMode?: LabourEntryMode;
@@ -159,6 +161,7 @@ export class LabourService {
       tenantId: input.tenantId,
       plantId: input.plantId,
       labourId: input.labourId,
+      productionId: input.productionId,
       workDate: new Date(input.workDate),
       categoryId: input.categoryId,
       entryMode: mode,
@@ -242,6 +245,7 @@ export class LabourService {
     pageSize: number;
     plantId?: string;
     labourId?: string;
+    productionId?: string;
     categoryId?: string;
     entryMode?: LabourEntryMode;
     fromDate?: string;
@@ -266,7 +270,7 @@ export class LabourService {
   }) {
     await this.checkPlantAccess(input.tenantId, input.userId, input.plantId);
 
-    return this.repo.createPayment({
+    const result = await this.repo.createPayment({
       tenantId: input.tenantId,
       plantId: input.plantId,
       labourId: input.labourId,
@@ -279,6 +283,17 @@ export class LabourService {
       userId: input.userId,
       ipAddress: input.ipAddress
     });
+    if (!result.reused) {
+      await businessNotificationHooks.labourPaymentRecorded({
+        tenantId: input.tenantId,
+        actorUserId: input.userId,
+        plantId: input.plantId,
+        labourId: input.labourId,
+        paymentId: result.payment.id,
+        amount: Number(result.payment.amount)
+      });
+    }
+    return result;
   }
 
   async reversePayment(input: {
@@ -291,7 +306,15 @@ export class LabourService {
     const payment = await this.repo.findPaymentById(input.tenantId, input.paymentId);
     if (!payment) throw new AppError("Labour payment not found", 404, "PAYMENT_NOT_FOUND");
     await this.checkPlantAccess(input.tenantId, input.userId, payment.plantId);
-    return this.repo.reversePayment(input);
+    const result = await this.repo.reversePayment(input);
+    await businessNotificationHooks.labourPaymentReversed({
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      plantId: payment.plantId,
+      labourId: payment.labourId,
+      paymentId: payment.id
+    });
+    return result;
   }
 
   async listPayments(input: {

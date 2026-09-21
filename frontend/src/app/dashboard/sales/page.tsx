@@ -46,6 +46,7 @@ export default function SalesPage() {
 
   const activePlantId = useAuthStore((s) => s.activePlantId);
   const user = useAuthStore((s) => s.user);
+  const canManageSales = user?.role?.name === "Owner" || user?.role?.name === "Manager";
   const scopeKey = user ? `${user.tenantId}:${user.id}` : "anonymous";
   const queue = useSalesStore((s) => s.queue);
   const scopedQueue = useMemo(() => queue.filter((entry) => entry.scopeKey === scopeKey), [queue, scopeKey]);
@@ -136,9 +137,11 @@ export default function SalesPage() {
           >
             Download PDF
           </ButtonLoader>
-          <Link className="onboard-btn-primary px-5" href="/dashboard/sales/new">
-            + New Sale
-          </Link>
+          {canManageSales ? (
+            <Link className="onboard-btn-primary px-5" href="/dashboard/sales/new">
+              + New Sale
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -403,13 +406,15 @@ export default function SalesPage() {
                       </Link>
                     ) : null}
                   </div>
-                  <Link
-                    href={`/dashboard/sales/${row.id}`}
-                    className="inline-flex items-center gap-1.5 text-rose-600 hover:text-rose-800 hover:underline"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Delete</span>
-                  </Link>
+                  {canManageSales ? (
+                    <Link
+                      href={`/dashboard/sales/${row.id}`}
+                      className="inline-flex items-center gap-1.5 text-rose-600 hover:text-rose-800 hover:underline"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>Cancel</span>
+                    </Link>
+                  ) : null}
                 </div>
               </div>
             );
@@ -482,10 +487,12 @@ export default function SalesPage() {
                               <span>Customer Statement</span>
                             </span>
                           )}
-                          <Link className="flex min-h-11 items-center gap-2 border-t border-slate-100 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50" href={`/dashboard/sales/${row.id}`} onClick={() => setOpenActionId(null)}>
-                            <Trash2 className="h-4 w-4" />
-                            <span>Delete Sale</span>
-                          </Link>
+                          {canManageSales ? (
+                            <Link className="flex min-h-11 items-center gap-2 border-t border-slate-100 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50" href={`/dashboard/sales/${row.id}`} onClick={() => setOpenActionId(null)}>
+                              <Trash2 className="h-4 w-4" />
+                              <span>Cancel Sale</span>
+                            </Link>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>

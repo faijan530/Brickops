@@ -4,12 +4,25 @@ import { verifyAccessToken } from "../utils/jwt";
 import { securityLogger, updateRequestContext } from "../../../core/logger";
 import { prisma } from "../../../core/prisma/client";
 import { SubscriptionAccessService } from "../../../core/subscription/subscription-access.service";
+import { sessionService } from "../service/session.service";
 
 const subscriptionAccess = new SubscriptionAccessService();
 
 function mayBypassSubscriptionGuard(req: Request) {
   if (req.method === "OPTIONS") return true;
-  return req.originalUrl.startsWith("/api/v1/auth/logout") || req.originalUrl.startsWith("/api/v1/subscription");
+  return req.originalUrl.startsWith("/api/v1/auth/logout")
+    || req.originalUrl.startsWith("/api/v1/auth/sessions")
+    || req.originalUrl.startsWith("/api/v1/auth/session/active-plant")
+    || req.originalUrl.startsWith("/api/v1/subscription");
+}
+
+function mayBypassPlantReselectionGuard(req: Request) {
+  if (req.method === "OPTIONS") return true;
+  if (req.originalUrl.startsWith("/api/v1/auth/logout")) return true;
+  if (req.originalUrl.startsWith("/api/v1/auth/sessions")) return true;
+  if (req.originalUrl.startsWith("/api/v1/auth/session/active-plant")) return true;
+  if (req.originalUrl.startsWith("/api/v1/subscription")) return true;
+  return req.method === "GET" && req.originalUrl.startsWith("/api/v1/plants");
 }
 
 export const jwtAuthMiddleware = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
@@ -51,35 +64,52 @@ export const jwtAuthMiddleware = async (req: Request, _res: Response, next: Next
       return next(new AppError("Unauthorized", 401, "AUTH_UNAUTHORIZED"));
     }
 
-    if (dbSession.user.role.name !== payload.roleName) {
-      securityLogger.invalidJwt({ path: req.originalUrl, method: req.method, reason: "ROLE_MISMATCH_WITH_DB" });
+    if (
+      dbSession.userId !== payload.sub
+      || dbSession.tenantId !== payload.tenantId
+      || dbSession.user.roleId !== payload.roleId
+      || dbSession.user.role.name !== payload.roleName
+    ) {
+      securityLogger.invalidJwt({ path: req.originalUrl, method: req.method, reason: "SESSION_IDENTITY_MISMATCH" });
       return next(new AppError("Unauthorized", 401, "AUTH_UNAUTHORIZED"));
     }
 
-    if (payload.activePlantId) {
-      const hasPlantAccess = await prisma.userPlant.findFirst({
-        where: { userId: dbSession.userId, plantId: payload.activePlantId, isActive: true }
+    const plantContext = await sessionService.reconcileActivePlant({
+      sessionId: dbSession.id,
+      tenantId: dbSession.tenantId,
+      userId: dbSession.userId,
+      activePlantId: dbSession.activePlantId,
+      plantReselectionRequired: dbSession.plantReselectionRequired
+    });
+
+    if (plantContext.plantReselectionRequired && !mayBypassPlantReselectionGuard(req)) {
+      securityLogger.invalidJwt({
+        path: req.originalUrl,
+        method: req.method,
+        reason: "ACTIVE_PLANT_RESELECTION_REQUIRED"
       });
-      if (!hasPlantAccess) {
-        securityLogger.invalidJwt({ path: req.originalUrl, method: req.method, reason: "PLANT_ACCESS_REVOKED" });
-        return next(new AppError("Unauthorized", 401, "AUTH_UNAUTHORIZED"));
-      }
+      return next(new AppError(
+        "Select an active plant to continue",
+        409,
+        "ACTIVE_PLANT_RESELECTION_REQUIRED",
+        { userMessage: "Your previous plant is no longer available. Select an active plant to continue." }
+      ));
     }
 
     req.auth = {
-      userId: payload.sub,
-      tenantId: payload.tenantId,
-      roleId: payload.roleId,
-      roleName: payload.roleName,
-      activePlantId: payload.activePlantId,
-      sessionId: payload.sessionId
+      userId: dbSession.userId,
+      tenantId: dbSession.tenantId,
+      roleId: dbSession.user.roleId,
+      roleName: dbSession.user.role.name,
+      activePlantId: plantContext.activePlantId ?? undefined,
+      sessionId: dbSession.id
     };
-    updateRequestContext({ userId: payload.sub, tenantId: payload.tenantId });
+    updateRequestContext({ userId: dbSession.userId, tenantId: dbSession.tenantId });
 
     // Billing/subscription recovery remains reachable after trial/subscription expiry.
     // All normal tenant operations, including reads, fail closed once access is no longer operational.
     if (!mayBypassSubscriptionGuard(req)) {
-      await subscriptionAccess.assertTenantOperationalAccess(payload.tenantId);
+      await subscriptionAccess.assertTenantOperationalAccess(dbSession.tenantId);
     }
 
     next();
