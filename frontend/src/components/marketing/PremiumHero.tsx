@@ -44,42 +44,6 @@ const TRUST_POINTS = [
   },
 ] as const;
 
-// 13 WORKFLOW STEPS - MATHEMATICALLY PRECISE ELLIPTICAL / CIRCULAR ORBIT
-const RAW_STEPS = [
-  { step: 1, title: "Plant Setup", icon: Factory, labelLines: ["Plant Setup"] },
-  { step: 2, title: "Purchases", icon: ShoppingCart, labelLines: ["Purchases"] },
-  { step: 3, title: "Materials", icon: Package, labelLines: ["Materials"] },
-  { step: 4, title: "Production", icon: Settings, labelLines: ["Production"] },
-  { step: 5, title: "Brick Stock", icon: Boxes, labelLines: ["Brick Stock"] },
-  { step: 6, title: "Labor", icon: IndianRupee, labelLines: ["Labor"] },
-  { step: 6, title: "Sales", icon: IndianRupee, labelLines: ["Sales"] },
-  { step: 7, title: "Payments", icon: Wallet, labelLines: ["Payments"] },
-  { step: 8, title: "Parties", icon: Users, labelLines: ["Parties"] },
-  { step: 9, title: "Labour", icon: User, labelLines: ["Labour"] },
-  { step: 10, title: "Labour", icon: FileText, labelLines: ["Labour"] },
-  { step: 11, title: "Income", icon: ArrowUp, labelLines: ["Income"] },
-  { step: 12, title: "Profit & Loss", icon: PieChart, labelLines: ["Profit & Loss"] },
-  { step: 13, title: "Reports", icon: BarChart3, labelLines: ["Reports"] },
-] as const;
-
-// Mathematically Exact Orbit Radii Percentages of container
-const RX_PERCENT = 43.6; // Horizontal Radius %
-const RY_PERCENT = 46.8; // Vertical Radius % for perfect vertical clearance
-
-const WORKFLOW_13_STEPS = RAW_STEPS.map((item, idx) => {
-  // -90deg places Step 1 at top-center (12 o'clock)
-  const angleDeg = -90 + idx * (360 / RAW_STEPS.length);
-  const angleRad = (angleDeg * Math.PI) / 180;
-  const x = 50 + RX_PERCENT * Math.cos(angleRad);
-  const y = 50 + RY_PERCENT * Math.sin(angleRad);
-  return {
-    ...item,
-    angleDeg,
-    xPercent: Number(x.toFixed(3)),
-    yPercent: Number(y.toFixed(3)),
-  };
-});
-
 export function PremiumHero() {
   return (
     <section className="relative isolate overflow-hidden overflow-x-clip bg-[#FAF9F7] text-[#0F1B33]">
@@ -94,7 +58,7 @@ export function PremiumHero() {
           />
           {/* Desktop Left-to-Right Warm-White Gradient Fade for Pristine Text Readability */}
           <div className="absolute inset-y-0 left-0 hidden lg:block w-48 xl:w-64 bg-gradient-to-r from-[#FAF9F7] via-[#FAF9F7]/85 to-transparent" />
-          {/* Subtle Local Contrast Softening for Orbit Readability */}
+          {/* Subtle Local Contrast Softening for Visual Readability */}
           <div className="absolute inset-0 hidden lg:block bg-gradient-to-t from-[#FAF9F7]/40 via-transparent to-[#FAF9F7]/20" />
         </div>
 
@@ -204,56 +168,19 @@ export function PremiumHero() {
             </div>
           </motion.div>
 
-          {/* RIGHT PRODUCT VISUAL COLUMN (~55% width on desktop, full width on mobile with interactive ring) */}
+          {/* RIGHT PRODUCT VISUAL COLUMN (~55% width on desktop) */}
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="relative lg:col-span-6 xl:col-span-6 flex flex-col items-center justify-center min-h-0"
           >
-            {/* Universal Orbit Container (Mobile, Tablet & Desktop) */}
+            {/* Clean Hero Visual Container */}
             <div className="relative w-full max-w-[355px] xs:max-w-[395px] sm:max-w-[460px] md:max-w-[480px] lg:max-w-[475px] xl:max-w-[520px] aspect-[1/1.24] xs:aspect-[1/1.2] sm:aspect-square flex items-center justify-center flex-none mx-auto my-3 sm:my-0">
               
-              {/* Localized Ambient Glow behind phone & orbit */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[280px] w-[280px] xs:h-[320px] xs:w-[320px] sm:h-[390px] sm:w-[390px] md:h-[420px] md:w-[420px] xl:h-[460px] xl:w-[460px] rounded-full bg-white/85 backdrop-blur-xs shadow-[0_0_80px_rgba(255,255,255,0.95)]"
-              />
 
-              {/* Mathematically Exact SVG Orbit Ellipse */}
-              <svg
-                className="pointer-events-none absolute inset-0 block h-full w-full"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                fill="none"
-                aria-hidden="true"
-              >
-                {/* Dashed Base Orbit Ellipse */}
-                <ellipse
-                  cx="50"
-                  cy="50"
-                  rx={RX_PERCENT}
-                  ry={RY_PERCENT}
-                  stroke="#CBD5E1"
-                  strokeWidth="0.45"
-                  strokeDasharray="1.2 1.2"
-                  opacity="0.85"
-                />
-                {/* Low-Opacity BrickOps Orange Directional Accent Orbit */}
-                <ellipse
-                  cx="50"
-                  cy="50"
-                  rx={RX_PERCENT}
-                  ry={RY_PERCENT}
-                  stroke="#E9500E"
-                  strokeWidth="0.5"
-                  strokeDasharray="2.5 4.5"
-                  strokeDashoffset="3"
-                  opacity="0.55"
-                />
-              </svg>
 
-              {/* CENTRAL PHONE MOCKUP (Well-Proportioned for Web & Mobile) */}
+              {/* CENTRAL PHONE MOCKUP (Clean, No Rings or Floating Icons) */}
               <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[136px] xs:w-[154px] sm:w-[195px] md:w-[205px] lg:w-[208px] xl:w-[226px] flex-none origin-center transition-transform duration-200">
                 {/* Phone Outer Chassis */}
                 <div className="relative rounded-[22px] xs:rounded-[26px] sm:rounded-[30px] md:rounded-[34px] xl:rounded-[36px] border-[3.5px] xs:border-[4.5px] sm:border-[5px] md:border-[5.5px] xl:border-[6px] border-[#0F1B33] bg-[#0F1B33] p-0.5 sm:p-1 shadow-[0_16px_40px_-10px_rgba(15,27,51,0.35)] sm:shadow-[0_22px_50px_-12px_rgba(15,27,51,0.38)] ring-1 ring-slate-900/10">
@@ -342,51 +269,6 @@ export function PremiumHero() {
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* 13 WORKFLOW NODES — MATHEMATICALLY PRECISE ELLIPTICAL PLACEMENT (ALL SCREENS) */}
-              <div className="block">
-                {WORKFLOW_13_STEPS.map((item, idx) => (
-                  <div
-                    key={`${item.title}-${item.step}-${idx}`}
-                    style={{
-                      left: `${item.xPercent}%`,
-                      top: `${item.yPercent}%`,
-                      transform: "translate(-50%, -50%)",
-                    }}
-                    className="absolute z-30 flex flex-col items-center pointer-events-auto select-none"
-                  >
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.3, delay: 0.02 * idx }}
-                      whileHover={{ scale: 1.05 }}
-                      className="flex flex-col items-center text-center group cursor-default"
-                    >
-                      {/* Circular White Icon Surface */}
-                      <div className="relative flex h-7 w-7 xs:h-8 xs:w-8 sm:h-7.5 sm:w-7.5 md:h-8 md:w-8 lg:h-8 lg:w-8 xl:h-9 xl:w-9 items-center justify-center rounded-full border border-slate-200/90 bg-white shadow-[0_2px_8px_rgba(15,27,51,0.08)] transition-all duration-200 group-hover:border-orange-300 group-hover:shadow-[0_4px_14px_rgba(233,80,14,0.18)]">
-                        {/* BrickOps Orange Step Badge */}
-                        <span className="absolute -top-1 -right-1 xs:-top-1.5 xs:-right-1.5 z-10 flex h-3.5 w-3.5 xs:h-4 xs:w-4 sm:h-4 sm:w-4 xl:h-4.5 xl:w-4.5 items-center justify-center rounded-full bg-[#E9500E] text-[6.5px] xs:text-[7.5px] sm:text-[7.5px] lg:text-[8px] xl:text-[8.5px] font-black text-white shadow-2xs border border-white sm:border-2">
-                          {item.step}
-                        </span>
-                        {/* Node Icon */}
-                        <item.icon className="h-3.5 w-3.5 xs:h-4 xs:w-4 sm:h-3.5 sm:w-3.5 lg:h-4 lg:w-4 xl:h-4.5 xl:w-4.5 text-slate-700 group-hover:text-[#E9500E] transition-colors" />
-                      </div>
-                      
-                      {/* Crisp Clean Label Badge */}
-                      <div className="mt-0.5 sm:mt-0.5 flex flex-col items-center justify-center rounded border border-slate-200/80 bg-white/95 backdrop-blur-2xs px-1 py-0.5 shadow-2xs max-w-[46px] xs:max-w-[54px] sm:max-w-[62px] md:max-w-[66px] xl:max-w-[72px]">
-                        {item.labelLines.map((line) => (
-                          <span
-                            key={line}
-                            className="block text-[6.5px] xs:text-[7.5px] sm:text-[7px] md:text-[7.5px] xl:text-[8.5px] font-bold leading-[1.15] text-[#0F1B33] whitespace-nowrap text-center"
-                          >
-                            {line}
-                          </span>
-                        ))}
-                      </div>
-                    </motion.div>
-                  </div>
-                ))}
               </div>
 
             </div>
