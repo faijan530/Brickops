@@ -17,6 +17,26 @@ export function buildNotificationRecipientWhere(input: NotificationTargetingInpu
 
   if (!audienceFilters.length) return null;
 
+  const plantFilters: Prisma.UserWhereInput[] = input.plantId
+    ? [
+        {
+          OR: [
+            { role: { name: "Owner" } },
+            {
+              memberships: {
+                some: {
+                  tenantId: input.tenantId,
+                  plantId: input.plantId,
+                  isActive: true,
+                  plant: { tenantId: input.tenantId, status: "ACTIVE" as const, deletedAt: null }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    : [];
+
   return {
     tenantId: input.tenantId,
     status: "ACTIVE",
@@ -24,19 +44,7 @@ export function buildNotificationRecipientWhere(input: NotificationTargetingInpu
     ...(input.actorUserId && !input.includeActor ? { id: { not: input.actorUserId } } : {}),
     AND: [
       { OR: audienceFilters },
-      ...(input.plantId ? [{ OR: [
-        { role: { name: "Owner" } },
-        {
-          memberships: {
-            some: {
-              tenantId: input.tenantId,
-              plantId: input.plantId,
-              isActive: true,
-              plant: { tenantId: input.tenantId, status: "ACTIVE", deletedAt: null }
-            }
-          }
-        }
-      ] }] : [])
+      ...plantFilters
     ]
   };
 }

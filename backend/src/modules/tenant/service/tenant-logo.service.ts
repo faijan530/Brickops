@@ -29,10 +29,10 @@ export class TenantLogoService {
 
   private storageUnavailable(operation: string) {
     return new AppError(
-      "Logo storage is temporarily unavailable. Please try again.",
+      `Logo storage is temporarily unavailable during ${operation}. Please try again.`,
       503,
       "TENANT_LOGO_STORAGE_UNAVAILABLE",
-      { operation }
+      { userMessage: "Logo storage is temporarily unavailable. Please try again." }
     );
   }
 

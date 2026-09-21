@@ -2,6 +2,7 @@ import { CustomerSummaryRepository } from "../repository/customer-summary.reposi
 import { buildSalesReportDateRangeLabel, formatSalesReportDate, formatSalesReportDateTime } from "../../sales/service/sales-report-format";
 import { buildCustomerOutstandingReportPdf } from "./customer-outstanding-report-pdf";
 import { CustomerStatementService } from "../../customer-statement/service/customer-statement.service";
+import { AppError } from "../../../core/exceptions/app-error";
 
 export class CustomerSummaryService {
   private readonly repo = new CustomerSummaryRepository();

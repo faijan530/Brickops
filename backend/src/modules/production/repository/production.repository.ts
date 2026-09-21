@@ -355,7 +355,7 @@ export class ProductionRepository {
           totalDirectCost: totalMaterialCost,
           directCostPerBrick: costPerBrick,
           labourBreakdown: [],
-          directExpenseBreakdown: null,
+          directExpenseBreakdown: Prisma.JsonNull,
           calculationVersion: 2,
           costCoverage: "MATERIAL_PLUS_LINKED_LABOUR"
         }

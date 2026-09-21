@@ -90,18 +90,19 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
       const payload = await response.json() as { data?: ExpoTicket[] | ExpoTicket };
       const tickets = Array.isArray(payload.data) ? payload.data : payload.data ? [payload.data] : [];
 
-      tickets.forEach((ticket, ticketIndex) => {
+      for (let ticketIndex = 0; ticketIndex < tickets.length; ticketIndex++) {
+        const ticket = tickets[ticketIndex];
         const destination = chunk[ticketIndex];
         if (ticket.status === "ok") {
           accepted += 1;
           if (ticket.id) ticketIds.push(ticket.id);
-          return;
+          continue;
         }
 
         const providerError = ticket.details?.error ?? null;
         if (providerError === "DeviceNotRegistered" && destination) {
           invalidDestinations.add(destination);
-          return;
+          continue;
         }
 
         if (ticket.status === "error") {
@@ -112,7 +113,7 @@ export class ExpoNotificationDeliveryProvider implements NotificationDeliveryPro
             transient
           };
         }
-      });
+      }
     }
 
     if (accepted === 0) {

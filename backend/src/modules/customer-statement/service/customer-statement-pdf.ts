@@ -129,7 +129,7 @@ const formatDateTime = (value: string) => {
 
 export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffer {
   const pages: PdfPage[] = [];
-  let page: PdfPage;
+  let page!: PdfPage;
 
   const newPage = () => {
     page = { commands: [], y: 806 };
@@ -140,19 +140,19 @@ export function buildCustomerStatementPdf(input: CustomerStatementExport): Buffe
   newPage();
 
   const cmd = (value: string) => page.commands.push(value);
-  const textAt = (value: string, x: number, y: number, size = 9, font: FontKey = "F1", color = COLORS.navy) => {
+  const textAt = (value: string, x: number, y: number, size = 9, font: FontKey = "F1", color: string = COLORS.navy) => {
     cmd(`BT /${font} ${size} Tf ${color} rg 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${esc(value)}) Tj ET`);
   };
-  const textRight = (value: string, right: number, y: number, size = 9, font: FontKey = "F1", color = COLORS.navy) => {
+  const textRight = (value: string, right: number, y: number, size = 9, font: FontKey = "F1", color: string = COLORS.navy) => {
     textAt(value, Math.max(MARGIN_X, right - approximateWidth(value, size, font === "F2")), y, size, font, color);
   };
-  const textCenter = (value: string, center: number, y: number, size = 9, font: FontKey = "F1", color = COLORS.navy) => {
+  const textCenter = (value: string, center: number, y: number, size = 9, font: FontKey = "F1", color: string = COLORS.navy) => {
     textAt(value, center - approximateWidth(value, size, font === "F2") / 2, y, size, font, color);
   };
-  const line = (y: number, x1 = MARGIN_X, x2 = PAGE_WIDTH - MARGIN_X, color = COLORS.border, width = 0.6) => {
+  const line = (y: number, x1 = MARGIN_X, x2 = PAGE_WIDTH - MARGIN_X, color: string = COLORS.border, width = 0.6) => {
     cmd(`${color} RG ${width} w ${x1} ${y} m ${x2} ${y} l S`);
   };
-  const rect = (x: number, y: number, width: number, height: number, fill?: string, stroke = COLORS.border) => {
+  const rect = (x: number, y: number, width: number, height: number, fill?: string, stroke: string = COLORS.border) => {
     if (fill) cmd(`${fill} rg ${x} ${y} ${width} ${height} re f`);
     cmd(`${stroke} RG 0.6 w ${x} ${y} ${width} ${height} re S`);
   };

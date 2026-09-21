@@ -18,7 +18,7 @@ export class CustomerPaymentReceiptService {
         include: {
           customer: { select: { id: true, name: true, mobile: true } },
           receivedByUser: { select: { fullName: true } },
-          cashier: { select: { id: true, name: true, plantId: true } },
+          cashier: { select: { id: true, plantId: true, user: { select: { fullName: true } } } },
           allocations: {
             select: {
               saleId: true,
@@ -82,7 +82,7 @@ export class CustomerPaymentReceiptService {
         createdAt: payment.createdAt.toISOString(),
         customer: payment.customer,
         receivedBy: payment.receivedByUser?.fullName ?? null,
-        cashier: payment.cashier ? { id: payment.cashier.id, name: payment.cashier.name } : null,
+        cashier: payment.cashier ? { id: payment.cashier.id, name: payment.cashier.user.fullName } : null,
         allocations: payment.allocations.map((row) => ({ saleId: row.saleId, amount: row.amount.toString() }))
       },
       currentOutstanding: currentOutstanding.toFixed(2),

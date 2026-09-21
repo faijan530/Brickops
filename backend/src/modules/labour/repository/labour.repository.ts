@@ -67,7 +67,7 @@ export class LabourRepository {
       ? totalDirectCost.div(production.quantityProduced).toDecimalPlaces(4)
       : new Prisma.Decimal(0);
 
-    const existingBreakdown = Array.isArray(snapshot.labourBreakdown)
+    const existingBreakdown: Array<Record<string, unknown>> = Array.isArray(snapshot.labourBreakdown)
       ? snapshot.labourBreakdown.map((row) =>
           row && typeof row === "object" && !Array.isArray(row)
             ? { ...(row as Record<string, unknown>) }
