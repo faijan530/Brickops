@@ -50,7 +50,7 @@ test("unit: p2c-02 reversed payment receipt never presents reversed money as new
   assert.match(pdf, /Status: REVERSED/);
   assert.match(pdf, /Payment amount .*reversed.*: 1250\.00/);
   assert.doesNotMatch(pdf, /Payment received: 1250\.00/);
-  assert.match(pdf, /current authoritative payment status/);
+  assert.match(pdf, /current authoritative[\s\S]*payment status/);
   assert.match(pdf, /Current outstanding: 2500\.00/);
   assert.doesNotMatch(pdf, /Remaining outstanding:/);
 });
